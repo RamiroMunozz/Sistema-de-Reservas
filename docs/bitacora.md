@@ -5,42 +5,38 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. `main`, `desarrollo` y sus remotos están en `c601ef7` (documentos de la exploración de `mercadopago-por-negocio`; mensaje sin Conventional Commits, ya publicado). Sin commitear (2026-11-30): los artefactos SDD de `mercadopago-por-negocio` (propuesta, specs, diseño y tareas), el código de UT-1a a UT-4, el lote 5 a medias y esta bitácora. No se puede integrar en `main` hasta terminar UT-5 (ver "Próximo paso"). El usuario commitea a mano.
-- **Specs vigentes:** los 5 dominios en `openspec/specs/`, con los requisitos de `reserva-invitado` fusionados (reservas 35, pagos 26, administracion 18, canchas 15).
+- **Rama activa:** `desarrollo`. `main`, `desarrollo` y sus remotos están en `5d19179` (`docs(openspec): planificar mercadopago-por-negocio`). Sin commitear (2026-12-01): todo el código de `mercadopago-por-negocio` (UT-1 a UT-7), sus pruebas, la documentación y esta bitácora. No se integra en `main` hasta cumplir T-7.6 (UT-4 y UT-5 van juntas). El usuario commitea a mano.
+- **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 15, administracion 19, canchas 15, pagos 26, negocios 12). Las deltas de `mercadopago-por-negocio` todavía no se fusionaron.
 - **Cambios SDD:**
   - `specs-base` hecho (su carpeta sigue en `openspec/changes/specs-base/`, sin archivar).
-  - `deuda-auditoria` archivado en `openspec/changes/archive/2026-11-18-deuda-auditoria/`.
-  - `reserva-invitado` (N.º 3) hecho y archivado en `openspec/changes/archive/2026-11-19-reserva-invitado/`: 65 de 65 tareas, `verify-report.md` con la resolución de hallazgos y `archive-report.md`.
-  - `calidad-ci-backend` (N.º 4) hecho y archivado en `openspec/changes/archive/2026-11-24-calidad-ci-backend/`: todas las tareas (UT-0 a UT-5), verificación PASA sin críticos, sin delta specs (archivado a mano: `gentle-ai` exige un `specs/<dominio>/spec.md`).
-  - `multi-tenant-negocios` (N.º 5) hecho y archivado en `openspec/changes/archive/2026-11-25-multi-tenant-negocios/`: 64 de 64 tareas. Specs vigentes fusionadas con el puente de formato de `sdd-archive-compose` 3.7.0, verificado con `diff`. Dominio nuevo `negocios` (12 requisitos); reservas 36, autenticacion 15, administracion 19, canchas 15, pagos 26. Los Propósitos ya no dicen "single-tenant". Quedan referencias a `USER` y `ADMIN` solo en notas históricas ("Previously", "Motivo", Observaciones) y en la normativa de migración.
-  - `mercadopago-por-negocio` (N.º 6) en curso, en `sdd-apply`. Planificación completa en `openspec/changes/mercadopago-por-negocio/`: propuesta (D1 a D13), delta specs (`negocios` NEG-013 a NEG-023; `pagos` PAG-027 a PAG-029 nuevos y 12 modificados; `reservas` RES-023 y RES-032; `administracion` ADM-010 modificado y ADM-020 a ADM-022), diseño y `tasks.md` (75 tareas, UT-0 a UT-7, unas 3.300 líneas). Copias en Engram `sdd/mercadopago-por-negocio/*`; el progreso del apply está en `apply-progress` (hasta el lote 4) y `apply-punto-de-parada`.
-  - Avance del apply: UT-1a, UT-1b, UT-2, UT-3 y UT-4 implementadas con TDD (sin commitear). El lote 5 se detuvo a pedido del usuario: S1 y S2 (correcciones de la revisión multi-tenant de UT-3) tienen las pruebas en RED sin implementar, y UT-5 (webhook) quedó empezada en `payment.controller.ts`, `payment.dto.ts` y `webhookPago.test.ts`. Faltan UT-5, UT-6 y UT-7.
-- **Bases de datos:** desarrollo en el contenedor `sports_booking_postgres` (puerto 5433), con M1 y M2 aplicadas el 2026-11-25 (respaldo previo de T-0.3). Quedan 1 complejo y 16 reservas en `principal`, el dueño `DUENO` con negocio y un `JUGADOR`. No se recargó la semilla, así que esta base no tiene la cuenta `SUPER_ADMIN`. Base descartable en el contenedor `reservas_prueba` (puerto 5434), con M1 y M2, la semilla nueva y datos de la prueba manual (un segundo complejo "Complejo Norte (prueba manual)"); ver `docs/operacion/variables-entorno.md`, que ahora lista las cuentas de la semilla (dueño, jugador y `plataforma@sportsbooking.com`).
-- **Tests del backend:** al cierre del 2026-11-30, `npm run test:unit` da 765 de 770 en 40 archivos: fallan solo las 5 pruebas en RED de S1 y S2 en `conexionMercadoPago.test.ts`. `npx tsc --noEmit` sin errores. Las pruebas `db` nuevas o ajustadas (`migracionConexionMercadoPago`, `concurrenciaRenovacionMercadoPago`, `aislamientoMercadoPago`, `aislamientoReservasPagos`, `negociosPorSlug`, `migracionNegocios`, `migracionReservaInvitado`) no se ejecutaron: el clasificador de permisos bloquea a los agentes los comandos contra la base. Última corrida completa conocida: `npm test` 650 de 650 en 45 archivos contra la base descartable (2026-11-25). `npm run test:unit` solo no necesita base. La prueba `controlClasificacion.test.ts` exige que toda prueba con `DATABASE_URL_PRUEBA` esté en `backend/tests/clasificacion/archivosConBase.ts`. `npx tsc --noEmit` sin errores. Frontend: lint y build sin errores.
-- **CI:** `.github/workflows/ci.yml` en GitHub Actions, en cada push a `desarrollo` y a mano (`workflow_dispatch`), con Node 24 (`.nvmrc`): job `backend` (PostgreSQL 15, `tsc`, `test:unit`, migraciones, semilla y `test:db`) y job `frontend` (lint y build). Última corrida, sobre `738c1b6` (2026-11-25): en verde, igual que las de `d1cedc8` y `6a35114`. `gh` tiene sesión iniciada.
-- **Mercado Pago:** la migración `20261130120000_conexion_mercadopago` (tablas `conexiones_mercadopago` y `estados_oauth_mercadopago`, con el `CHECK` `conexiones_mercadopago_tokens_segun_estado`) existe pero no está aplicada en ninguna base. Todavía no se creó la aplicación OAuth en el panel de desarrolladores ni se cargaron `MERCADOPAGO_CLIENT_ID`, `MERCADOPAGO_CLIENT_SECRET` y `MERCADOPAGO_CLAVE_CIFRADO` (T-0.5). Configuración vigente de la cuenta global: credenciales de prueba y webhook (evento "Pagos (legacy)") cargados en `backend/.env`; `BACKEND_URL` apunta a un túnel rápido de cloudflared, cuya URL cambia en cada arranque. Si el webhook no llega, revisar que `BACKEND_URL` coincida con la URL actual del túnel y reiniciar el backend. Sin sesión de comprador, se paga con la tarjeta de prueba `APRO`.
+  - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24) y `multi-tenant-negocios` (2026-11-25).
+  - `mercadopago-por-negocio` (N.º 6) en curso: 59 de 75 tareas. Todo el trabajo de agente está hecho; quedan los pasos manuales del usuario y los commits. Verificación (`sdd-verify`, 2026-12-01): 0 críticos; el informe está en Engram (`sdd/mercadopago-por-negocio/verify-report`) y en `verify-report.md`. Las advertencias de 500 frente a 502 se resolvieron alineando la delta spec de `pagos` (PAG-007 y PAG-017) a 502.
+- **Bases de datos:**
+  - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): con la migración `20261130120000_conexion_mercadopago` aplicada el 2026-12-01, después del respaldo `D:/USUARIO/Desktop/SistemaReserva/respaldos/antes-mp-2026-12-01.dump` (27 KB). Sin la cuenta `SUPER_ADMIN` (no se recargó la semilla).
+  - Base descartable `reservas_prueba` (puerto 5434): reseteada con `migrate reset --force` (8 migraciones y semilla) el 2026-12-01.
+- **Tests del backend:** al cierre del 2026-12-01, `npm test` contra `reservas_prueba` da 960 de 960 en 55 archivos (después de corregir 2 pruebas `db` nuevas), `npm run test:unit` 779 de 779 en 41 archivos y `npx tsc --noEmit` sin errores. Frontend: lint y build sin errores.
+- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. Última corrida conocida en verde, sobre `738c1b6` (2026-11-25). `gh` tiene sesión iniciada.
+- **Mercado Pago:**
+  - `backend/.env` (lo editó el usuario): `MERCADOPAGO_CLAVE_CIFRADO` con una clave de desarrollo (quedó visible en el chat de la sesión: no usarla en producción); `MERCADOPAGO_CLIENT_ID` y `MERCADOPAGO_CLIENT_SECRET` vacías hasta crear la aplicación (T-0.5). El secreto del webhook vigente también quedó visible en el chat: reemplazarlo por el de la aplicación nueva.
+  - Una `MERCADOPAGO_CLAVE_CIFRADO=` vacía (cadena vacía, no ausente) impide el arranque: la validación solo omite la variable si no está definida.
+  - `MERCADOPAGO_ACCESS_TOKEN` se retiró del código; `.env.example` y `backend/.env.example` los actualizó el usuario a mano.
+  - Sin túnel con dominio fijo todavía (D7): la `redirect_uri` de la aplicación lo necesita.
 - **Flujo de trabajo:** solo SDD, con los comandos globales `/gentle-sdd-*` y sus agentes. No se crean comandos ni agentes SDD propios del proyecto.
-- **Código:** multi-tenant (ADR 0002). Negocio como unidad de aislamiento, roles `JUGADOR`, `DUENO` y `SUPER_ADMIN`, pertenencia "ajeno ≡ inexistente", alta de negocio por `SUPER_ADMIN` (`POST /api/v1/plataforma/negocios`) y rutas públicas por slug (`/api/v1/negocios/:slug/...`; las rutas sin slug se retiraron). El frontend sirve `/:slug` y `/` redirige a `/principal`. Mercado Pago por negocio (N.º 6) a medio implementar: módulo `backend/src/modules/mercadopago/` (conexión cifrada, renovación con `pg_advisory_xact_lock(3, hashtext(idNegocio))`, flujo OAuth del dueño) y cobros con el token del negocio; el webhook todavía consulta con la cuenta global mediante `crearClienteGlobalTransitorio()`.
+- **Código:** multi-tenant (ADR 0002). Cada negocio conecta su Mercado Pago por OAuth (módulo `backend/src/modules/mercadopago/`: conexión cifrada AES-256-GCM, renovación bajo `pg_advisory_xact_lock(3, hashtext(idNegocio))`, flujo OAuth del dueño); cobros, vencimiento del link, reembolso y webhook (`?negocio=`, `collector_id`) usan el token del negocio. Pestaña "Mercado Pago" en el panel del dueño. Los errores del SDK se registran con `describirError` y responden 502 sin detalle.
 
 ## Próximo paso
 
-1. `mercadopago-por-negocio` (N.º 6), retomar el apply con `/gentle-sdd-apply mercadopago-por-negocio`:
-   1. Terminar S1 (releer `activo` del negocio dentro del bloqueo al guardar la conexión) y S2 (borrar los `state` pendientes al desconectar); sus pruebas ya están en RED.
-   2. Terminar UT-5 (webhook por negocio: `?negocio=` con esquema propio, `collector_id`, reserva por id y negocio, D9), retomando lo empezado en `payment.controller.ts`, `payment.dto.ts` y `webhookPago.test.ts`.
-   3. Corregir la advertencia de la revisión T-4.10: 4 logs vuelcan el error crudo del SDK (`linkDePago.ts`, `payment.service.ts` y dos en `reservaInvitado.service.ts`); usar `describirError`.
-   4. UT-6 (pestaña "Mercado Pago" del panel) y UT-7 (retiro de `MERCADOPAGO_ACCESS_TOKEN` y de `crearClienteGlobalTransitorio`, aviso de arranque y documentación).
-   5. Registrar en `tasks.md` el resultado de las revisiones multi-tenant T-3.8 y T-4.10 (sin críticos en ambas).
-2. Pasos del usuario, con `!`:
-   - T-0.2: línea base (`migrate deploy`, `db seed` y `npm test` sobre `reservas_prueba`).
-   - T-0.3: `pg_dump -Fc` de la base de desarrollo (5433) antes de aplicar la migración.
-   - T-1.9: aplicar la migración en `reservas_prueba` y en 5433, y correr las pruebas `db` pendientes y `npm test`.
-   - T-0.5: crear la aplicación en el panel de Mercado Pago (`redirect_uri` del túnel con dominio fijo, scope `offline_access`, webhook), un vendedor de prueba y las variables nuevas.
-   - T-3.9 y T-7.6: pruebas manuales de OAuth y de punta a punta (verifican R1 y R2).
-3. Commits por subunidad (ver la entrada del 2026-11-30). UT-4 y UT-5 se integran juntas en `main`, y solo después de T-7.6.
-4. Advertencias abiertas del `verify-report.md` archivado de `multi-tenant-negocios` que no entran en este cambio: W6 (el jugador recibe la fila completa de la reserva), S3 (el `update` de cancha y de seña filtra solo por `id`) y S6 (el detalle público de la cancha devuelve el complejo completo). Pendiente nuevo fuera de alcance: `createPaymentPreference` responde 403, no 404, con una reserva de otro jugador.
-5. Pendientes registrados de `reserva-invitado`: sondeo cada 20 s y cuenta regresiva con el reloj del navegador (W3, W4), `auto_return` con `https` en el despliegue (W5), `POST /bookings/admin/create` sin lista blanca, y el panel que no avisa cuando vence la sesión del administrador.
-6. Rotar a mano `JWT_SECRET` (`docs/operacion/variables-entorno.md`). Pruebas del frontend en `calidad-ci` (N.º 10). Revisar las vulnerabilidades que informa `npm audit` en el frontend.
-7. Decidir qué hacer con la rama local `respaldo-be522a4` y con `openspec/changes/specs-base/` (hecho, sin archivar).
+1. `mercadopago-por-negocio` (N.º 6), pasos del usuario, en este orden:
+   1. Elegir el túnel con dominio fijo (ngrok con dominio estático gratuito, recomendado, o túnel con nombre de Cloudflare si hay dominio propio) y fijar `BACKEND_URL`.
+   2. T-0.5: crear la aplicación en el panel de Mercado Pago (`redirect_uri` `<BACKEND_URL>/api/v1/mercadopago/callback`, scope `offline_access`, webhook de pagos), un vendedor de prueba, y cargar `MERCADOPAGO_CLIENT_ID`, `MERCADOPAGO_CLIENT_SECRET` y el secreto nuevo del webhook. Pasos en `docs/operacion/variables-entorno.md`.
+   3. Pruebas manuales: T-3.9 (OAuth real), T-6.5 (pestaña del panel) y T-7.6 (punta a punta; verifica R1 y R2). Revisar los textos de advertencia de `SeccionMercadoPago.tsx`, que redactó el agente.
+   4. Commits por subunidad en `desarrollo` (ver la entrada del 2026-12-01) y T-7.8 (cierre, push y CI en verde).
+   5. `/gentle-sdd-archive mercadopago-por-negocio` y escribir el `archive-report`.
+2. Pendientes de las revisiones de este cambio, aceptados sin corregir: carrera residual entre `desconectar` y un callback en vuelo; pagos de la cuenta anterior tras reconectar solo en `console.warn`; sin tope de `state` pendientes por negocio; el webhook responde 502 (reintento sin fin) si `?negocio=` apunta a un vendedor que no ve el pago; sin camino de rotación de la clave de cifrado.
+3. Advertencias abiertas de `multi-tenant-negocios`: W6 (el jugador recibe la fila completa de la reserva), S3 (el `update` de cancha y de seña filtra solo por `id`), S6 (el detalle público de la cancha devuelve el complejo completo) y `createPaymentPreference`, que responde 403, no 404, con una reserva de otro jugador.
+4. Pendientes registrados de `reserva-invitado`: sondeo cada 20 s y cuenta regresiva con el reloj del navegador (W3, W4), `auto_return` con `https` en el despliegue (W5), `POST /bookings/admin/create` sin lista blanca, y el panel que no avisa cuando vence la sesión del administrador.
+5. Rotar a mano `JWT_SECRET` (`docs/operacion/variables-entorno.md`). Pruebas del frontend en `calidad-ci` (N.º 10). Revisar las vulnerabilidades que informa `npm audit` en el frontend.
+6. Decidir qué hacer con la rama local `respaldo-be522a4` y con `openspec/changes/specs-base/` (hecho, sin archivar).
 
 ## Configuración vigente
 
@@ -52,6 +48,30 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Registro de sesiones
 
 La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se resumen en una línea al final.
+
+### 2026-12-01: `mercadopago-por-negocio`, del lote 5 a la verificación
+
+- **Objetivo:** terminar las tareas de `tasks.md` y avanzar con los pasos manuales.
+- **Hecho:**
+  - Apply con TDD estricto: S1 y S2 (correcciones de UT-3), UT-5 (webhook por negocio), logs con `describirError`, UT-6 (pestaña "Mercado Pago" del panel, `SeccionMercadoPago.tsx`) y UT-7 (retiro de `MERCADOPAGO_ACCESS_TOKEN` y de `crearClienteGlobalTransitorio`, aviso de arranque y documentación).
+  - Revisiones `revisor-multitenant`: T-5.6 y T-7.7 sin críticos; se marcaron también T-3.8 y T-4.10. Se corrigieron con TDD sus advertencias de error crudo del SDK: A1 (consulta del pago en el webhook), W1 (creación de la preferencia) y W2 (relectura del monto).
+  - `sdd-verify`: 0 críticos, 4 advertencias. La contradicción 500 frente a 502 se resolvió alineando la delta spec de `pagos` (PAG-007 y PAG-017).
+  - Pasos del usuario con `!`: respaldo de la base de desarrollo (T-0.3), migración en `reservas_prueba` y en 5433 con `migrate diff` vacío (T-1.9), corrida completa `npm test` (T-0.2): 960 de 960 tras corregir 2 pruebas `db`.
+  - `tasks.md`: 59 de 75. Se marcó `(read-only)` la ruta del respaldo de T-0.3, que bloqueaba el apply por `edit_authority_missing`.
+- **Decisiones:**
+  - Ritmo interactivo, artefactos híbridos y estrategia "preguntar si hay riesgo" (preflight de la sesión).
+  - Los errores de Mercado Pago responden 502 sin detalle (incluida la falta de `BACKEND_URL` al crear la preferencia); solo la falla de base de datos del webhook sigue en 500.
+  - `obtenerVariableMercadoPago` queda como función interna en vez de borrarse: la usa el 503 de PAG-007.
+  - Se actualizaron también `README.md` y `docker-compose.yml` con las tres variables nuevas.
+  - Archivar recién después de los pasos manuales y de verificar R1 y R2.
+- **Hallazgos:**
+  - Las 2 pruebas `db` que fallaron eran defectos de las pruebas: un turno repetido en `aislamientoReservasPagos` y un negocio desactivado antes de conectar en `concurrenciaRenovacionMercadoPago` (S1 ya lo rechaza). Del RED contra la base no hay evidencia, porque esas pruebas corrieron por primera vez con el código hecho.
+  - `prisma migrate diff --shadow-database-url` deja la base auxiliar con tablas y sin historial: después `migrate deploy` falla con P3005; se resuelve con `migrate reset --force` sobre la base descartable.
+  - `migrate reset` puede fallar en `generate` con EPERM si el backend está corriendo (el motor está en uso); es inocuo si el esquema no cambió.
+  - `pg_dump` dentro del contenedor y `docker cp` evitan usar la contraseña del `.env` y corromper el binario.
+  - El agente no puede leer ni editar los `.env.example`; los editó el usuario.
+  - El hook de Gentle AI exige el preflight SDD con `AskUserQuestion` antes de lanzar `sdd-apply`.
+- **Commits:** ninguno en la sesión; todo queda sin commitear para el usuario.
 
 ### 2026-11-30: `mercadopago-por-negocio`, de la propuesta al apply de UT-4
 

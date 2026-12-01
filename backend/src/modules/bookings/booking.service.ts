@@ -152,7 +152,7 @@ export class BookingService {
 
     const { courtId } = existente;
 
-    const { cancelada, idPreferencia } = await conBloqueoDeCancha(
+    const { cancelada, idPreferencia, idNegocio } = await conBloqueoDeCancha(
       courtId,
       async (transaccion) => {
         // Una PENDING vencida pasa a EXPIRED antes de validar la transición (RES-011).
@@ -196,12 +196,14 @@ export class BookingService {
             }),
           ),
           idPreferencia: booking.mpPreferenceId,
+          idNegocio: booking.negocioId,
         };
       },
     );
 
     // Después del commit: un fallo de Mercado Pago no revierte la cancelación (PAG-025).
-    await invalidarLinkDePago(idPreferencia);
+    // El link se vence con el token del negocio de la reserva.
+    await invalidarLinkDePago(idNegocio, idPreferencia);
 
     return cancelada;
   }
@@ -316,7 +318,7 @@ export class BookingService {
     );
 
     // Después del commit: un fallo de Mercado Pago no revierte la cancelación (PAG-025).
-    await invalidarLinkDePago(idPreferencia);
+    await invalidarLinkDePago(idNegocio, idPreferencia);
 
     return armarVistaAdmin(actualizada, new Date());
   }

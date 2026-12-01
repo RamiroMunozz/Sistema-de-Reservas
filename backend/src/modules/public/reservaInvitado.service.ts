@@ -7,7 +7,7 @@ import {
 } from "../../core/errors/AppError.js";
 import {
   crearPreferencia,
-  obtenerVariableMercadoPago,
+  verificarAplicacionConfigurada,
 } from "../../core/integraciones/mercadoPago.js";
 import {
   bloquearTelefono,
@@ -22,6 +22,8 @@ import {
   reemplazarPreferenciaVigente,
 } from "../bookings/linkDePago.js";
 import { liberarReservasVencidas } from "../bookings/vencimiento.js";
+import { ConexionMercadoPagoService } from "../mercadopago/conexionMercadoPago.service.js";
+import { describirError } from "../mercadopago/descripcionDeError.js";
 import type { CrearReservaInvitadoDTO } from "./public.dto.js";
 import { calcularSena } from "./sena.js";
 import { TOKEN_VALIDO, generarToken, hashearToken } from "./tokenAcceso.js";
@@ -30,12 +32,6 @@ import type { VistaPublicaReserva } from "./vistaPublica.js";
 
 const MINUTOS_DE_VENCIMIENTO = 15;
 const MS_POR_MINUTO = 60 * 1000;
-
-// Variables que exige la preferencia (PAG-007): se verifican antes de escribir.
-const VARIABLES_DE_MERCADO_PAGO = [
-  "MERCADOPAGO_ACCESS_TOKEN",
-  "MERCADOPAGO_WEBHOOK_SECRET",
-];
 
 const MENSAJE_NO_ENCONTRADA = "Reserva no encontrada.";
 
@@ -49,6 +45,8 @@ export interface ReservaInvitadoCreada {
 }
 
 export class ReservaInvitadoService {
+  constructor(private readonly conexion = new ConexionMercadoPagoService()) {}
+
   async crear(
     idNegocioSolicitado: string,
     datos: CrearReservaInvitadoDTO,
@@ -61,7 +59,10 @@ export class ReservaInvitadoService {
       idNegocioSolicitado,
     );
 
-    VARIABLES_DE_MERCADO_PAGO.forEach(obtenerVariableMercadoPago);
+    // Antes de escribir y de tomar el bloqueo de la cancha (RES-023): sin conexión vigente del negocio
+    // responde 503 aunque el turno esté ocupado, y el teléfono no consume el tope de pendientes.
+    verificarAplicacionConfigurada();
+    await this.conexion.obtenerCliente(idNegocio);
 
     const depositAmount = calcularSena(court.pricePerSlot, depositPercent);
     const token = generarToken();
@@ -94,6 +95,7 @@ export class ReservaInvitadoService {
 
     const initPoint = await this.generarLinkDePago({
       idReserva: reserva.id,
+      idNegocio,
       idCancha: court.id,
       nombreCancha: court.name,
       deporte: court.sport,
@@ -117,7 +119,7 @@ export class ReservaInvitadoService {
   async cancelar(token: string): Promise<VistaPublicaReserva> {
     const { id, courtId } = await this.buscarPorToken(token);
 
-    const { vista, idPreferencia } = await conBloqueoDeCancha(
+    const { vista, idPreferencia, idNegocio } = await conBloqueoDeCancha(
       courtId,
       async (transaccion) => {
         // Una PENDING vencida pasa a EXPIRED antes de validar el estado.
@@ -145,12 +147,13 @@ export class ReservaInvitadoService {
             refundAtOwnerDiscretion: depositPaidAtCancel,
           }),
           idPreferencia: reserva.mpPreferenceId,
+          idNegocio: reserva.negocioId,
         };
       },
     );
 
     // Después del commit: un fallo de Mercado Pago no revierte la cancelación.
-    await invalidarLinkDePago(idPreferencia);
+    await invalidarLinkDePago(idNegocio, idPreferencia);
 
     return vista;
   }
@@ -169,38 +172,45 @@ export class ReservaInvitadoService {
       throw new NotFoundError(MENSAJE_NO_ENCONTRADA);
     }
 
-    VARIABLES_DE_MERCADO_PAGO.forEach(obtenerVariableMercadoPago);
+    verificarAplicacionConfigurada();
 
     const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+    const { depositAmount, expiresAt } = reserva;
     let preferencia: Awaited<ReturnType<typeof crearPreferencia>>;
 
     try {
-      preferencia = await crearPreferencia({
-        idReserva: reserva.id,
-        titulo: `Seña - ${reserva.court.name}`,
-        descripcion: `Seña del turno de ${reserva.court.sport}`,
-        monto: reserva.depositAmount.toNumber(),
-        emailPagador: reserva.guestEmail ?? undefined,
-        urlRetorno: `${frontendUrl}/reserva/${token}`,
-        // Vence junto con la reserva: el reintento no extiende expiresAt.
-        venceEn: reserva.expiresAt,
-      });
+      // Con el negocio de la reserva; sin conexión vigente responde 503 sin tocar la reserva (PAG-021).
+      preferencia = await this.conexion.ejecutar(reserva.negocioId, ({ cliente }) =>
+        crearPreferencia(cliente, reserva.negocioId, {
+          idReserva: reserva.id,
+          titulo: `Seña - ${reserva.court.name}`,
+          descripcion: `Seña del turno de ${reserva.court.sport}`,
+          monto: depositAmount.toNumber(),
+          emailPagador: reserva.guestEmail ?? undefined,
+          urlRetorno: `${frontendUrl}/reserva/${token}`,
+          // Vence junto con la reserva: el reintento no extiende expiresAt.
+          venceEn: expiresAt,
+        }),
+      );
     } catch (error) {
       if (error instanceof AppError) {
         throw error;
       }
 
-      console.error("[RESERVA_INVITADO] No se pudo generar el link de pago.", error);
+      console.error(
+        `[RESERVA_INVITADO] No se pudo generar el link de pago: ${describirError(error)}.`,
+      );
       throw new AppError("No se pudo generar el link de pago. Intenta de nuevo.", 502);
     }
 
     if (!preferencia.id || !preferencia.initPoint) {
-      await invalidarLinkDePago(preferencia.id ?? null);
+      await invalidarLinkDePago(reserva.negocioId, preferencia.id ?? null);
       throw new AppError("No se pudo generar el link de pago. Intenta de nuevo.", 502);
     }
 
     await reemplazarPreferenciaVigente({
       idReserva: reserva.id,
+      idNegocio: reserva.negocioId,
       idAnterior: reserva.mpPreferenceId,
       idNueva: preferencia.id,
       condicion: {
@@ -254,6 +264,7 @@ export class ReservaInvitadoService {
    */
   private async generarLinkDePago(datos: {
     idReserva: string;
+    idNegocio: string;
     idCancha: string;
     nombreCancha: string;
     deporte: string;
@@ -266,15 +277,18 @@ export class ReservaInvitadoService {
     let idPreferencia: string | undefined;
 
     try {
-      const preferencia = await crearPreferencia({
-        idReserva: datos.idReserva,
-        titulo: `Seña - ${datos.nombreCancha}`,
-        descripcion: `Seña del turno de ${datos.deporte}`,
-        monto: datos.monto,
-        emailPagador: datos.emailPagador,
-        urlRetorno: `${frontendUrl}/reserva/${datos.token}`,
-        venceEn: datos.venceEn,
-      });
+      // Una conexión revocada entre la verificación y este punto responde 503 y cancela la reserva (RES-032).
+      const preferencia = await this.conexion.ejecutar(datos.idNegocio, ({ cliente }) =>
+        crearPreferencia(cliente, datos.idNegocio, {
+          idReserva: datos.idReserva,
+          titulo: `Seña - ${datos.nombreCancha}`,
+          descripcion: `Seña del turno de ${datos.deporte}`,
+          monto: datos.monto,
+          emailPagador: datos.emailPagador,
+          urlRetorno: `${frontendUrl}/reserva/${datos.token}`,
+          venceEn: datos.venceEn,
+        }),
+      );
 
       idPreferencia = preferencia.id;
 
@@ -291,13 +305,15 @@ export class ReservaInvitadoService {
     } catch (error) {
       await this.cancelarPorFalla(datos.idCancha, datos.idReserva);
       // Si la preferencia llegó a crearse pero no se guardó, el link no debe quedar pagable.
-      await invalidarLinkDePago(idPreferencia ?? null);
+      await invalidarLinkDePago(datos.idNegocio, idPreferencia ?? null);
 
       if (error instanceof AppError) {
         throw error;
       }
 
-      console.error("[RESERVA_INVITADO] No se pudo generar el link de pago.", error);
+      console.error(
+        `[RESERVA_INVITADO] No se pudo generar el link de pago: ${describirError(error)}.`,
+      );
       throw new AppError(
         "No se pudo generar el link de pago. Intenta de nuevo.",
         502,

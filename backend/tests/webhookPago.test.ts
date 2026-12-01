@@ -11,6 +11,7 @@ const {
   buscarPagoValido,
   crearPago,
   obtenerPago,
+  clientesDelSdk,
 } = vi.hoisted(() => ({
   buscarReserva: vi.fn(),
   actualizarReservas: vi.fn(),
@@ -19,19 +20,20 @@ const {
   buscarPagoValido: vi.fn(),
   crearPago: vi.fn(),
   obtenerPago: vi.fn(),
+  clientesDelSdk: [] as unknown[],
 }));
 
 vi.mock("../src/core/config/prisma.js", () => ({
   prisma: {
     booking: {
-      findUnique: buscarReserva,
+      findFirst: buscarReserva,
       updateMany: actualizarReservas,
     },
     $transaction: (operacion: (transaccion: unknown) => Promise<unknown>) =>
       operacion({
         $executeRaw: async () => 0,
         booking: {
-          findUnique: buscarReserva,
+          findFirst: buscarReserva,
           updateMany: actualizarReservas,
           count: contarReservas,
         },
@@ -48,17 +50,41 @@ vi.mock("mercadopago", async (importarOriginal) => ({
   ...(await importarOriginal<typeof import("mercadopago")>()),
   MercadoPagoConfig: class {},
   Payment: class {
+    constructor(cliente: unknown) {
+      clientesDelSdk.push(cliente);
+    }
     get = obtenerPago;
   },
 }));
 
+// El servicio de conexión se reemplaza por el ayudante: aquí se prueba el webhook, no la conexión.
+vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () => {
+  const { ConexionMercadoPagoServiceFalso } = await import(
+    "./ayudantes/conexionMercadoPagoFalsa.js"
+  );
+  return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
+});
+
 const { default: app } = await import("../src/app.js");
+const {
+  conectarNegocioFalso,
+  reiniciarConexionesFalsas,
+  revocarNegocioFalso,
+  solicitudesDeConexionFalsa,
+} = await import("./ayudantes/conexionMercadoPagoFalsa.js");
+const { ConexionMercadoPagoServiceFalso } = await import("./ayudantes/conexionMercadoPagoFalsa.js");
+const { AppError, ServiceUnavailableError } = await import("../src/core/errors/AppError.js");
 
 const SECRETO_WEBHOOK = "secreto_webhook_de_prueba";
 const ID_PAGO = "123456789";
 const ID_REQUEST = "pedido-1";
 const ID_RESERVA = randomUUID();
-const RUTA = `/api/v1/payments/webhook?data.id=${ID_PAGO}&type=payment`;
+const ID_NEGOCIO = randomUUID();
+const ID_OTRO_NEGOCIO = randomUUID();
+const ID_COLECTOR = "555000111";
+const RUTA = `/api/v1/payments/webhook?data.id=${ID_PAGO}&type=payment&negocio=${ID_NEGOCIO}`;
+const rutaDe = (negocio: string) =>
+  `/api/v1/payments/webhook?data.id=${ID_PAGO}&type=payment&negocio=${negocio}`;
 
 const firmar = (dataId = ID_PAGO, secreto = SECRETO_WEBHOOK) => {
   const ts = "1704908010";
@@ -69,6 +95,7 @@ const firmar = (dataId = ID_PAGO, secreto = SECRETO_WEBHOOK) => {
 
 const reserva = (status: string) => ({
   id: ID_RESERVA,
+  negocioId: ID_NEGOCIO,
   courtId: randomUUID(),
   status,
   totalPrice: 1000,
@@ -81,6 +108,7 @@ const pago = (status: string, monto = 1000) => ({
   status,
   transaction_amount: monto,
   external_reference: ID_RESERVA,
+  collector_id: Number(ID_COLECTOR),
 });
 
 const enviarFirmado = () =>
@@ -94,7 +122,6 @@ const confirmacion = (estado: string) => ({
 describe("POST /payments/webhook", () => {
   beforeAll(() => {
     vi.stubEnv("MERCADOPAGO_WEBHOOK_SECRET", SECRETO_WEBHOOK);
-    vi.stubEnv("MERCADOPAGO_ACCESS_TOKEN", "token_de_prueba");
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
   });
 
@@ -112,6 +139,9 @@ describe("POST /payments/webhook", () => {
     crearPago.mockReset();
     obtenerPago.mockReset();
     vi.mocked(console.warn).mockClear();
+    clientesDelSdk.length = 0;
+    reiniciarConexionesFalsas();
+    conectarNegocioFalso(ID_NEGOCIO, { mpUserId: ID_COLECTOR, accessToken: "token-de-A" });
     actualizarReservas.mockResolvedValue({ count: 1 });
     contarReservas.mockResolvedValue(0);
     buscarPagoPorId.mockResolvedValue(null);
@@ -206,6 +236,7 @@ describe("POST /payments/webhook", () => {
       obtenerPago.mockResolvedValue({
         status: "approved",
         external_reference: ID_RESERVA,
+        collector_id: Number(ID_COLECTOR),
       });
       buscarReserva.mockResolvedValue(reserva("PENDING"));
 
@@ -225,6 +256,7 @@ describe("POST /payments/webhook", () => {
         .mockResolvedValueOnce({
           status: "approved",
           external_reference: ID_RESERVA,
+          collector_id: Number(ID_COLECTOR),
         })
         .mockResolvedValueOnce(pago("approved"));
       buscarReserva.mockResolvedValue(reserva("PENDING"));
@@ -491,7 +523,11 @@ describe("POST /payments/webhook", () => {
 
       it("rama 9: el respaldo reutiliza el monto releído y no vuelve a llamar a Mercado Pago", async () => {
         obtenerPago
-          .mockResolvedValueOnce({ status: "approved", external_reference: ID_RESERVA })
+          .mockResolvedValueOnce({
+            status: "approved",
+            external_reference: ID_RESERVA,
+            collector_id: Number(ID_COLECTOR),
+          })
           .mockResolvedValue(pago("approved"));
         buscarReserva.mockResolvedValue(reserva("EXPIRED"));
         actualizarReservas
@@ -544,7 +580,7 @@ describe("POST /payments/webhook", () => {
   describe("notificaciones que no aplican", () => {
     it("responde 200 sin consultar el pago si el evento no es de pago", async () => {
       const respuesta = await request(app)
-        .post(`/api/v1/payments/webhook?data.id=${ID_PAGO}&type=plan`)
+        .post(`/api/v1/payments/webhook?data.id=${ID_PAGO}&type=plan&negocio=${ID_NEGOCIO}`)
         .set(firmar())
         .send({ type: "plan" });
 
@@ -555,7 +591,7 @@ describe("POST /payments/webhook", () => {
 
     it("responde 200 sin consultar el pago si el ID firmado no es numérico", async () => {
       const respuesta = await request(app)
-        .post("/api/v1/payments/webhook?data.id=1%3Brequest-id%3Ax&type=payment")
+        .post(`/api/v1/payments/webhook?data.id=1%3Brequest-id%3Ax&type=payment&negocio=${ID_NEGOCIO}`)
         .set(firmar("1;request-id:x"))
         .send({ type: "payment" });
 
@@ -567,6 +603,7 @@ describe("POST /payments/webhook", () => {
       obtenerPago.mockResolvedValue({
         status: "approved",
         external_reference: "otra-referencia",
+        collector_id: Number(ID_COLECTOR),
       });
 
       const respuesta = await enviarFirmado();
@@ -574,6 +611,351 @@ describe("POST /payments/webhook", () => {
       expect(respuesta.status).toBe(200);
       expect(buscarReserva).not.toHaveBeenCalled();
       expect(actualizarReservas).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("negocio de la notificación (PAG-027)", () => {
+    const advertencias = () =>
+      vi.mocked(console.warn).mock.calls.map((llamada) => String(llamada[0]));
+
+    it("firma inválida con un negocio inexistente responde 401 y no consulta nada", async () => {
+      const respuesta = await request(app)
+        .post(rutaDe(randomUUID()))
+        .set(firmar(ID_PAGO, "otro_secreto"))
+        .send({ type: "payment" });
+
+      expect(respuesta.status).toBe(401);
+      expect(obtenerPago).not.toHaveBeenCalled();
+      expect(solicitudesDeConexionFalsa()).toEqual([]);
+    });
+
+    it("consulta el pago con el token del negocio del parámetro", async () => {
+      obtenerPago.mockResolvedValue(pago("pending"));
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(200);
+      expect(solicitudesDeConexionFalsa()).toEqual([
+        { metodo: "ejecutar", idNegocio: ID_NEGOCIO },
+      ]);
+      expect(clientesDelSdk).toEqual([{ accessToken: "token-de-A" }]);
+    });
+
+    it("sin el parámetro responde 200, no consulta el pago y avisa", async () => {
+      const respuesta = await request(app)
+        .post(`/api/v1/payments/webhook?data.id=${ID_PAGO}&type=payment`)
+        .set(firmar())
+        .send({ type: "payment" });
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body).toEqual({ received: true });
+      expect(obtenerPago).not.toHaveBeenCalled();
+      expect(solicitudesDeConexionFalsa()).toEqual([]);
+      expect(advertencias().join("\n")).toContain(ID_PAGO);
+      expect(advertencias().join("\n")).toContain("sin negocio");
+    });
+
+    it("con un valor que no es UUID responde 200, no consulta el pago y avisa", async () => {
+      const respuesta = await request(app)
+        .post(rutaDe("abc"))
+        .set(firmar())
+        .send({ type: "payment" });
+
+      expect(respuesta.status).toBe(200);
+      expect(obtenerPago).not.toHaveBeenCalled();
+      expect(crearPago).not.toHaveBeenCalled();
+      expect(advertencias().join("\n")).toContain("sin negocio");
+    });
+
+    it("un negocio inválido no borra el data.id: el evento que no es de pago sigue sin consultarse", async () => {
+      const respuesta = await request(app)
+        .post(`/api/v1/payments/webhook?data.id=${ID_PAGO}&type=plan&negocio=abc`)
+        .set(firmar())
+        .send({ type: "plan" });
+
+      expect(respuesta.status).toBe(200);
+      expect(obtenerPago).not.toHaveBeenCalled();
+      expect(advertencias()).toEqual([]);
+    });
+
+    it.each([
+      ["inexistente", () => randomUUID()],
+      ["sin conexión", () => ID_OTRO_NEGOCIO],
+      [
+        "con la conexión revocada",
+        () => {
+          conectarNegocioFalso(ID_OTRO_NEGOCIO, { mpUserId: "999" });
+          revocarNegocioFalso(ID_OTRO_NEGOCIO);
+          return ID_OTRO_NEGOCIO;
+        },
+      ],
+    ])(
+      "PAG-017 y D9: un negocio %s responde 200 con aviso de revisión manual, sin consultar ni registrar",
+      async (_caso, elegirNegocio) => {
+        const idNegocio = elegirNegocio();
+
+        const respuesta = await request(app)
+          .post(rutaDe(idNegocio))
+          .set(firmar())
+          .send({ type: "payment" });
+
+        expect(respuesta.status).toBe(200);
+        expect(respuesta.body).toEqual({ received: true });
+        expect(obtenerPago).not.toHaveBeenCalled();
+        expect(buscarReserva).not.toHaveBeenCalled();
+        expect(crearPago).not.toHaveBeenCalled();
+        expect(actualizarReservas).not.toHaveBeenCalled();
+        const aviso = advertencias().join("\n");
+        expect(aviso).toContain("revisión manual");
+        expect(aviso).toContain(ID_PAGO);
+        expect(aviso).toContain(idNegocio);
+      },
+    );
+
+    it("el mismo secreto firma las notificaciones de A y de B y cada una usa su token", async () => {
+      conectarNegocioFalso(ID_OTRO_NEGOCIO, { mpUserId: "777", accessToken: "token-de-B" });
+      obtenerPago.mockResolvedValue(pago("pending"));
+
+      const deA = await request(app).post(rutaDe(ID_NEGOCIO)).set(firmar()).send({ type: "payment" });
+      const deB = await request(app)
+        .post(rutaDe(ID_OTRO_NEGOCIO))
+        .set(firmar())
+        .send({ type: "payment" });
+
+      expect(deA.status).toBe(200);
+      expect(deB.status).toBe(200);
+      expect(clientesDelSdk).toEqual([{ accessToken: "token-de-A" }, { accessToken: "token-de-B" }]);
+    });
+  });
+
+  describe("pertenencia del pago (PAG-028)", () => {
+    const advertencias = () =>
+      vi.mocked(console.warn).mock.calls.map((llamada) => String(llamada[0]));
+
+    it("un collector_id distinto del mpUserId responde 200 sin registrar y avisa sin datos sensibles", async () => {
+      obtenerPago.mockResolvedValue({ ...pago("approved"), collector_id: 123 });
+      buscarReserva.mockResolvedValue(reserva("PENDING"));
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(200);
+      expect(buscarReserva).not.toHaveBeenCalled();
+      expect(crearPago).not.toHaveBeenCalled();
+      expect(actualizarReservas).not.toHaveBeenCalled();
+      const aviso = advertencias().join("\n");
+      expect(aviso).toContain("revisión manual");
+      expect(aviso).toContain(ID_PAGO);
+      expect(aviso).toContain(ID_NEGOCIO);
+      expect(aviso).not.toContain("token-de-A");
+    });
+
+    it("un pago sin collector_id no se registra", async () => {
+      obtenerPago.mockResolvedValue({
+        status: "approved",
+        transaction_amount: 1000,
+        external_reference: ID_RESERVA,
+      });
+      buscarReserva.mockResolvedValue(reserva("PENDING"));
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(200);
+      expect(crearPago).not.toHaveBeenCalled();
+      expect(actualizarReservas).not.toHaveBeenCalled();
+    });
+
+    it("el pago de un link de la cuenta anterior (negocio reconectado con otra cuenta) no se registra", async () => {
+      conectarNegocioFalso(ID_NEGOCIO, { mpUserId: "nuevacuenta", accessToken: "token-de-A" });
+      obtenerPago.mockResolvedValue(pago("approved"));
+      buscarReserva.mockResolvedValue(reserva("PENDING"));
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(200);
+      expect(crearPago).not.toHaveBeenCalled();
+      expect(advertencias().join("\n")).toContain("revisión manual");
+    });
+
+    it("compara el collector_id como texto con el mpUserId de la conexión", async () => {
+      conectarNegocioFalso(ID_NEGOCIO, { mpUserId: "42", accessToken: "token-de-A" });
+      obtenerPago.mockResolvedValue({ ...pago("approved"), collector_id: 42 });
+      buscarReserva.mockResolvedValue(reserva("PENDING"));
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(200);
+      expect(crearPago).toHaveBeenCalledTimes(1);
+    });
+
+    it("busca la reserva por id y por negocio, antes del bloqueo y dentro de él", async () => {
+      obtenerPago.mockResolvedValue(pago("approved"));
+      buscarReserva.mockResolvedValue(reserva("PENDING"));
+
+      await enviarFirmado();
+
+      expect(buscarReserva).toHaveBeenCalledTimes(2);
+      expect(buscarReserva).toHaveBeenNthCalledWith(1, {
+        where: { id: ID_RESERVA, negocioId: ID_NEGOCIO },
+        select: { courtId: true },
+      });
+      expect(buscarReserva).toHaveBeenNthCalledWith(2, {
+        where: { id: ID_RESERVA, negocioId: ID_NEGOCIO },
+      });
+    });
+
+    it("una reserva de otro negocio se trata como inexistente: 200, sin registrar ni modificar", async () => {
+      // El parámetro falsificado apunta al negocio A; la reserva es de B.
+      buscarReserva.mockImplementation(
+        async ({ where }: { where: { negocioId: string } }) =>
+          where.negocioId === ID_OTRO_NEGOCIO ? reserva("PENDING") : null,
+      );
+      obtenerPago.mockResolvedValue(pago("approved"));
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(200);
+      expect(crearPago).not.toHaveBeenCalled();
+      expect(actualizarReservas).not.toHaveBeenCalled();
+      expect(advertencias().join("\n")).toContain("requiere revisión manual");
+    });
+
+    it("la misma cuenta en dos negocios: el parámetro de A no registra la reserva de B (D12)", async () => {
+      conectarNegocioFalso(ID_OTRO_NEGOCIO, { mpUserId: ID_COLECTOR, accessToken: "token-de-B" });
+      buscarReserva.mockImplementation(
+        async ({ where }: { where: { negocioId: string } }) =>
+          where.negocioId === ID_OTRO_NEGOCIO ? reserva("PENDING") : null,
+      );
+      obtenerPago.mockResolvedValue(pago("approved"));
+
+      const deA = await request(app).post(rutaDe(ID_NEGOCIO)).set(firmar()).send({ type: "payment" });
+
+      expect(deA.status).toBe(200);
+      expect(crearPago).not.toHaveBeenCalled();
+      expect(actualizarReservas).not.toHaveBeenCalled();
+    });
+
+    it("con el negocio correcto y el collector_id de ese negocio sí registra el pago", async () => {
+      conectarNegocioFalso(ID_OTRO_NEGOCIO, { mpUserId: ID_COLECTOR, accessToken: "token-de-B" });
+      buscarReserva.mockImplementation(
+        async ({ where }: { where: { negocioId: string } }) =>
+          where.negocioId === ID_OTRO_NEGOCIO
+            ? { ...reserva("PENDING"), negocioId: ID_OTRO_NEGOCIO }
+            : null,
+      );
+      obtenerPago.mockResolvedValue(pago("approved"));
+
+      const deB = await request(app)
+        .post(rutaDe(ID_OTRO_NEGOCIO))
+        .set(firmar())
+        .send({ type: "payment" });
+
+      expect(deB.status).toBe(200);
+      expect(crearPago).toHaveBeenCalledWith({
+        data: expect.objectContaining({ bookingId: ID_RESERVA, mpPaymentId: ID_PAGO, isValid: true }),
+      });
+    });
+
+    it("la relectura del monto reutiliza el cliente ya resuelto, sin pedir otro al servicio", async () => {
+      obtenerPago
+        .mockResolvedValueOnce({
+          status: "approved",
+          external_reference: ID_RESERVA,
+          collector_id: Number(ID_COLECTOR),
+        })
+        .mockResolvedValueOnce(pago("approved"));
+      buscarReserva.mockResolvedValue(reserva("PENDING"));
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(200);
+      expect(solicitudesDeConexionFalsa()).toEqual([
+        { metodo: "ejecutar", idNegocio: ID_NEGOCIO },
+      ]);
+      expect(clientesDelSdk).toHaveLength(2);
+      expect(clientesDelSdk[1]).toBe(clientesDelSdk[0]);
+    });
+  });
+
+  describe("errores del webhook (PAG-017)", () => {
+    beforeEach(() => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+    });
+
+    it("una falla de red al consultar el pago responde 502 sin detalle para que Mercado Pago reintente", async () => {
+      obtenerPago.mockRejectedValue(new Error("ECONNRESET"));
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(502);
+      expect(JSON.stringify(respuesta.body)).not.toContain("ECONNRESET");
+      expect(crearPago).not.toHaveBeenCalled();
+    });
+
+    it("el error del SDK no llega crudo al log: puede traer el token del negocio en sus encabezados (T-5.6 A1)", async () => {
+      const errorDelSdk = Object.assign(new Error("fallo del SDK"), {
+        status: 500,
+        headers: { authorization: "Bearer TOKEN_SECRETO_DEL_NEGOCIO" },
+      });
+      obtenerPago.mockRejectedValue(errorDelSdk);
+      const registro = vi.spyOn(console, "error");
+      registro.mockClear();
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(502);
+      expect(JSON.stringify(respuesta.body)).not.toContain("TOKEN_SECRETO_DEL_NEGOCIO");
+      expect(registro).toHaveBeenCalled();
+      expect(registro).not.toHaveBeenCalledWith("[UNHANDLED_ERROR]:", expect.anything());
+      expect(JSON.stringify(registro.mock.calls)).not.toContain("TOKEN_SECRETO_DEL_NEGOCIO");
+    });
+
+    it("un error del SDK al releer el monto responde 502 sin detalle y no llega crudo al log (T-7.7 W2)", async () => {
+      obtenerPago
+        .mockResolvedValueOnce({
+          status: "approved",
+          external_reference: ID_RESERVA,
+          collector_id: Number(ID_COLECTOR),
+        })
+        .mockRejectedValueOnce(
+          Object.assign(new Error("fallo del SDK"), {
+            status: 500,
+            headers: { authorization: "Bearer TOKEN_SECRETO_DEL_NEGOCIO" },
+          }),
+        );
+      buscarReserva.mockResolvedValue(reserva("PENDING"));
+      const registro = vi.spyOn(console, "error");
+      registro.mockClear();
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(502);
+      expect(JSON.stringify(respuesta.body)).not.toContain("TOKEN_SECRETO_DEL_NEGOCIO");
+      expect(registro).toHaveBeenCalled();
+      expect(registro).not.toHaveBeenCalledWith("[UNHANDLED_ERROR]:", expect.anything());
+      expect(JSON.stringify(registro.mock.calls)).not.toContain("TOKEN_SECRETO_DEL_NEGOCIO");
+      expect(crearPago).not.toHaveBeenCalled();
+    });
+
+    it("una falla transitoria al renovar el token responde 502 sin detalle", async () => {
+      vi.spyOn(ConexionMercadoPagoServiceFalso.prototype, "ejecutar").mockRejectedValueOnce(
+        new AppError("No se pudo renovar la conexión con Mercado Pago. Intenta de nuevo.", 502),
+      );
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(502);
+      expect(crearPago).not.toHaveBeenCalled();
+    });
+
+    it("una variable de la aplicación sin configurar responde 503", async () => {
+      vi.spyOn(ConexionMercadoPagoServiceFalso.prototype, "ejecutar").mockRejectedValueOnce(
+        new ServiceUnavailableError("Los pagos con Mercado Pago no están configurados."),
+      );
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(503);
+      expect(crearPago).not.toHaveBeenCalled();
     });
   });
 });

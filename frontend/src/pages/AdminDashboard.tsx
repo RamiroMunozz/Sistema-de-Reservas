@@ -24,7 +24,9 @@ import {
   MessageCircle,
   Undo2,
   Percent,
+  CreditCard,
 } from "lucide-react";
+import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
 import type {
   Sport,
   Surface,
@@ -226,9 +228,17 @@ const ListaPagos: React.FC<ListaPagosProps> = ({
 };
 
 export const AdminDashboard: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<"grid" | "courts" | "bookings">(
-    "grid",
-  );
+  // Al volver de Mercado Pago (`?mercadopago=conectado|error`) abre esa pestaña (ADM-022).
+  const [activeTab, setActiveTab] = useState<
+    "grid" | "courts" | "bookings" | "mercadopago"
+  >(() => {
+    const resultado = new URLSearchParams(window.location.search).get(
+      "mercadopago",
+    );
+    return resultado === "conectado" || resultado === "error"
+      ? "mercadopago"
+      : "grid";
+  });
 
   // Métricas
   const [metrics, setMetrics] = useState<MetricsSummary | null>(null);
@@ -752,6 +762,17 @@ export const AdminDashboard: React.FC = () => {
           >
             <Calendar className="w-4 h-4" />
             Todas las Reservas
+          </button>
+          <button
+            onClick={() => setActiveTab("mercadopago")}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+              activeTab === "mercadopago"
+                ? "bg-emerald-500 text-slate-950"
+                : "text-slate-400 hover:text-white"
+            }`}
+          >
+            <CreditCard className="w-4 h-4" />
+            Mercado Pago
           </button>
         </div>
       </div>
@@ -1354,6 +1375,9 @@ export const AdminDashboard: React.FC = () => {
           )}
         </div>
       )}
+
+      {/* 4. PESTAÑA: MERCADO PAGO */}
+      {activeTab === "mercadopago" && <SeccionMercadoPago />}
 
       {/* Modal Cargar Turno Manual */}
       {isManualModalOpen && (

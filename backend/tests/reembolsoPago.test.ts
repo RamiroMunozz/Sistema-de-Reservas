@@ -4,6 +4,12 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  conectarNegocioFalso,
+  reiniciarConexionesFalsas,
+  revocarNegocioFalso,
+  solicitudesDeConexionFalsa,
+} from "./ayudantes/conexionMercadoPagoFalsa.js";
 
 const {
   buscarPago,
@@ -26,15 +32,34 @@ vi.mock("../src/core/config/prisma.js", () => ({
   },
 }));
 
-vi.mock("../src/core/integraciones/mercadoPago.js", () => ({
+vi.mock("../src/core/integraciones/mercadoPago.js", async (importOriginal) => ({
   crearPreferencia: vi.fn(),
-  obtenerVariableMercadoPago: vi.fn(),
+  verificarAplicacionConfigurada: vi.fn(),
   expirarPreferencia: vi.fn(),
   obtenerPago,
   reembolsarPago,
+  estadoHttpDeMercadoPago: (
+    await importOriginal<typeof import("../src/core/integraciones/mercadoPago.js")>()
+  ).estadoHttpDeMercadoPago,
 }));
 
+// El servicio de conexión se reemplaza por el ayudante: un cliente por negocio, sin base ni cifrado.
+vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () => {
+  const { ConexionMercadoPagoServiceFalso } = await import(
+    "./ayudantes/conexionMercadoPagoFalsa.js"
+  );
+  return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
+});
+
 const { default: app } = await import("../src/app.js");
+
+// El reembolso usa el token del negocio del dueño que lo pide (PAG-024, PAG-029).
+const CLIENTE_DEL_NEGOCIO = expect.objectContaining({
+  accessToken: `token-del-negocio-${ID_NEGOCIO_DE_PRUEBA}`,
+});
+const ID_OTRO_NEGOCIO = randomUUID();
+const MENSAJE_SIN_CONEXION =
+  "Este negocio todavía no tiene Mercado Pago conectado. No se pueden realizar pagos online.";
 
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const ID_PAGO = randomUUID();
@@ -46,8 +71,8 @@ const FORMATO_CLAVE = new RegExp(
   `^reembolso-${ID_PAGO}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`,
 );
 
-const conToken = (rol: RolDePrueba) => ({
-  Authorization: `Bearer ${jwt.sign(payloadDePrueba(rol, randomUUID()), SECRETO_DE_PRUEBA)}`,
+const conToken = (rol: RolDePrueba, idNegocio: string = ID_NEGOCIO_DE_PRUEBA) => ({
+  Authorization: `Bearer ${jwt.sign(payloadDePrueba(rol, randomUUID(), idNegocio), SECRETO_DE_PRUEBA)}`,
 });
 
 const ruta = (id: string = ID_PAGO) => `/api/v1/payments/admin/payments/${id}/refund`;
@@ -102,6 +127,8 @@ describe("Reembolso manual por pago (PAG-024)", () => {
   });
 
   beforeEach(() => {
+    reiniciarConexionesFalsas();
+    conectarNegocioFalso(ID_NEGOCIO_DE_PRUEBA);
     buscarPago.mockReset().mockResolvedValue(pagoRegistrado());
     marcarReembolsado.mockReset().mockResolvedValue({ count: 1 });
     releerReserva.mockReset().mockImplementation(async () => reservaReembolsada());
@@ -199,7 +226,7 @@ describe("Reembolso manual por pago (PAG-024)", () => {
 
       expect(respuesta.status).toBe(200);
       expect(reembolsarPago).toHaveBeenCalledTimes(1);
-      expect(reembolsarPago).toHaveBeenCalledWith(ID_MP, expect.any(String));
+      expect(reembolsarPago).toHaveBeenCalledWith(CLIENTE_DEL_NEGOCIO, ID_MP, expect.any(String));
     });
 
     it("fija refundedAt con un where que exige refundedAt nulo", async () => {
@@ -272,11 +299,110 @@ describe("Reembolso manual por pago (PAG-024)", () => {
     });
   });
 
+  describe("token del negocio del pago (PAG-024, PAG-029)", () => {
+    it("consulta y reembolsa con el cliente del negocio del dueño", async () => {
+      await request(app).post(ruta()).set(conToken("DUENO"));
+
+      expect(obtenerPago).toHaveBeenCalledWith(CLIENTE_DEL_NEGOCIO, ID_MP);
+      expect(reembolsarPago).toHaveBeenCalledWith(CLIENTE_DEL_NEGOCIO, ID_MP, expect.any(String));
+      expect(solicitudesDeConexionFalsa().map((s) => s.idNegocio)).toEqual([ID_NEGOCIO_DE_PRUEBA]);
+    });
+
+    it("el dueño de otro negocio usa el token de su propio negocio", async () => {
+      conectarNegocioFalso(ID_OTRO_NEGOCIO);
+
+      await request(app).post(ruta()).set(conToken("DUENO", ID_OTRO_NEGOCIO));
+
+      const esperado = expect.objectContaining({
+        accessToken: `token-del-negocio-${ID_OTRO_NEGOCIO}`,
+      });
+      expect(buscarPago).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: ID_PAGO, booking: { negocioId: ID_OTRO_NEGOCIO } },
+        }),
+      );
+      expect(obtenerPago).toHaveBeenCalledWith(esperado, ID_MP);
+      expect(reembolsarPago).toHaveBeenCalledWith(esperado, ID_MP, expect.any(String));
+    });
+  });
+
+  describe("negocio sin conexión (D13)", () => {
+    it.each([
+      ["sin fila o desconectado", () => reiniciarConexionesFalsas()],
+      ["con la conexión revocada", () => revocarNegocioFalso(ID_NEGOCIO_DE_PRUEBA)],
+    ])(
+      "%s: 503 con el texto aprobado, sin llamar a Mercado Pago y sin registrar el reembolso",
+      async (_caso, preparar) => {
+        preparar();
+
+        const respuesta = await request(app).post(ruta()).set(conToken("DUENO"));
+
+        expect(respuesta.status).toBe(503);
+        expect(respuesta.body.detail).toBe(MENSAJE_SIN_CONEXION);
+        expect(obtenerPago).not.toHaveBeenCalled();
+        expect(reembolsarPago).not.toHaveBeenCalled();
+        expect(marcarReembolsado).not.toHaveBeenCalled();
+        expect(releerReserva).not.toHaveBeenCalled();
+      },
+    );
+
+    it("al reconectar la misma cuenta, el reembolso pendiente se completa", async () => {
+      reiniciarConexionesFalsas();
+      const sinConexion = await request(app).post(ruta()).set(conToken("DUENO"));
+
+      conectarNegocioFalso(ID_NEGOCIO_DE_PRUEBA);
+      const reconectado = await request(app).post(ruta()).set(conToken("DUENO"));
+
+      expect(sinConexion.status).toBe(503);
+      expect(reconectado.status).toBe(200);
+      expect(reembolsarPago).toHaveBeenCalledTimes(1);
+      expect(marcarReembolsado).toHaveBeenCalledTimes(1);
+    });
+
+    it("tras reconectar otra cuenta, Mercado Pago rechaza el pago anterior: 502 sin detalle, refundedAt nulo y conexión intacta", async () => {
+      obtenerPago.mockRejectedValueOnce(
+        Object.assign(new Error("Payment not found (APP_USR-999)"), { status: 404 }),
+      );
+
+      const respuesta = await request(app).post(ruta()).set(conToken("DUENO"));
+
+      expect(respuesta.status).toBe(502);
+      expect(respuesta.body.detail).toBe(MENSAJE_FALLA);
+      expect(JSON.stringify(respuesta.body)).not.toMatch(/APP_USR|Payment not found/);
+      expect(marcarReembolsado).not.toHaveBeenCalled();
+
+      const siguiente = await request(app).post(ruta()).set(conToken("DUENO"));
+      expect(siguiente.status).toBe(200);
+    });
+
+    it("un pago ajeno o inexistente responde 404 antes que el 503 y sin pedir el cliente", async () => {
+      reiniciarConexionesFalsas();
+      buscarPago.mockResolvedValue(null);
+
+      const respuesta = await request(app).post(ruta()).set(conToken("DUENO"));
+
+      expect(respuesta.status).toBe(404);
+      expect(solicitudesDeConexionFalsa()).toHaveLength(0);
+    });
+
+    it("un pago ya reembolsado responde 409 antes que el 503", async () => {
+      reiniciarConexionesFalsas();
+      buscarPago.mockResolvedValue(
+        pagoRegistrado({ refundedAt: new Date("2031-03-10T20:00:00.000Z") }),
+      );
+
+      const respuesta = await request(app).post(ruta()).set(conToken("DUENO"));
+
+      expect(respuesta.status).toBe(409);
+      expect(solicitudesDeConexionFalsa()).toHaveLength(0);
+    });
+  });
+
   describe("clave de idempotencia por intento (T-0.3, comprobación 5)", () => {
     it("tiene la forma reembolso-<bookingPaymentId>-<uuid>", async () => {
       await request(app).post(ruta()).set(conToken("DUENO"));
 
-      const clave = reembolsarPago.mock.calls[0][1] as string;
+      const clave = reembolsarPago.mock.calls[0][2] as string;
       expect(clave).toMatch(FORMATO_CLAVE);
     });
 
@@ -289,8 +415,8 @@ describe("Reembolso manual por pago (PAG-024)", () => {
       expect(fallido.status).toBe(502);
       expect(reintento.status).toBe(200);
       expect(reembolsarPago).toHaveBeenCalledTimes(2);
-      const primera = reembolsarPago.mock.calls[0][1] as string;
-      const segunda = reembolsarPago.mock.calls[1][1] as string;
+      const primera = reembolsarPago.mock.calls[0][2] as string;
+      const segunda = reembolsarPago.mock.calls[1][2] as string;
       expect(primera).toMatch(FORMATO_CLAVE);
       expect(segunda).toMatch(FORMATO_CLAVE);
       expect(segunda).not.toBe(primera);
@@ -304,7 +430,7 @@ describe("Reembolso manual por pago (PAG-024)", () => {
       const respuesta = await request(app).post(ruta()).set(conToken("DUENO"));
 
       expect(respuesta.status).toBe(200);
-      expect(obtenerPago).toHaveBeenCalledWith(ID_MP);
+      expect(obtenerPago).toHaveBeenCalledWith(CLIENTE_DEL_NEGOCIO, ID_MP);
       expect(reembolsarPago).not.toHaveBeenCalled();
       expect(marcarReembolsado).toHaveBeenCalledTimes(1);
     });
@@ -338,6 +464,25 @@ describe("Reembolso manual por pago (PAG-024)", () => {
       expect(respuesta.body.detail).toBe(MENSAJE_FALLA);
       expect(JSON.stringify(respuesta.body)).not.toMatch(/APP_USR|Refund requested/);
       expect(marcarReembolsado).not.toHaveBeenCalled();
+    });
+
+    it("el registro del servidor no vuelca el error crudo del SDK, solo su nombre y estado", async () => {
+      reembolsarPago.mockRejectedValue(
+        Object.assign(
+          new Error("Refund requested amount is greater than amount paid (token APP_USR-123)"),
+          { status: 400 },
+        ),
+      );
+
+      vi.mocked(console.error).mockClear();
+
+      await request(app).post(ruta()).set(conToken("DUENO"));
+
+      expect(console.error).toHaveBeenCalledTimes(1);
+      const llamada = vi.mocked(console.error).mock.calls[0];
+      expect(llamada).toHaveLength(1);
+      expect(String(llamada[0])).toContain("Error (400)");
+      expect(String(llamada[0])).not.toMatch(/APP_USR|Refund requested/);
     });
 
     it("si falla la consulta previa del pago, responde 502 y no reembolsa", async () => {

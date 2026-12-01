@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
+import { validarClaveDeCifrado } from "./cifrado.js";
 
 const SALT_ROUNDS = 12;
 const ALGORITMO_JWT = "HS256";
@@ -35,6 +36,9 @@ const obtenerSecretoJwt = (): string => {
 
 export const validarConfiguracionDeSeguridad = (): void => {
   obtenerSecretoJwt();
+  // Una variable vacía cuenta como ausente (como en leerClaveDeCifrado): su falta
+  // no impide arrancar, la avisa el arranque (PAG-008) y los cobros responden 503 (PAG-007).
+  validarClaveDeCifrado(process.env.MERCADOPAGO_CLAVE_CIFRADO || undefined);
 };
 
 export const hashPassword = async (password: string): Promise<string> => {

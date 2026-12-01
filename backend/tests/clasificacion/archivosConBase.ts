@@ -6,11 +6,14 @@ import path from "node:path";
 // proyecto "unit" salvo que use la base; en ese caso se agrega a esta lista.
 export const ARCHIVOS_CON_BASE: readonly string[] = [
   "tests/aislamientoAdmin.test.ts",
+  "tests/aislamientoMercadoPago.test.ts",
   "tests/aislamientoReservasPagos.test.ts",
   "tests/altaNegocio.test.ts",
+  "tests/concurrenciaRenovacionMercadoPago.test.ts",
   "tests/concurrenciaReservas.test.ts",
   "tests/integration.test.ts",
   "tests/liberarAlCrearReservaBase.test.ts",
+  "tests/migracionConexionMercadoPago.test.ts",
   "tests/migracionNegocios.test.ts",
   "tests/migracionReservaInvitado.test.ts",
   "tests/negociosPorSlug.test.ts",

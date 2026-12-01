@@ -10,6 +10,10 @@ import { paymentRoutes } from "./modules/payments/payments.routes.js";
 import { publicRoutes } from "./modules/public/public.routes.js";
 import { negocioRoutes } from "./modules/negocios/negocio.routes.js";
 import { plataformaRoutes } from "./modules/negocios/plataforma.routes.js";
+import {
+  rutasCallbackMercadoPago,
+  rutasDuenoMercadoPago,
+} from "./modules/mercadopago/mercadoPago.routes.js";
 
 const app = express();
 
@@ -40,6 +44,9 @@ app.use("/api/v1/payments", paymentRoutes);
 app.use("/api/v1/public", publicRoutes);
 app.use("/api/v1/plataforma", plataformaRoutes);
 app.use("/api/v1/negocios", negocioRoutes);
+// Prefijo singular: negocio del dueño autenticado. El plural `/negocios/:slug` es el público.
+app.use("/api/v1/negocio/mercadopago", rutasDuenoMercadoPago);
+app.use("/api/v1/mercadopago", rutasCallbackMercadoPago);
 
 // Manejador global de errores
 app.use(errorHandler);

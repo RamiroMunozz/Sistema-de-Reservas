@@ -4,10 +4,11 @@ import { prisma } from "../src/core/config/prisma.js";
 import { BookingService } from "../src/modules/bookings/booking.service.js";
 import { ReservaInvitadoService } from "../src/modules/public/reservaInvitado.service.js";
 import { borrarNegocioDePrueba, crearNegocioDePrueba } from "./ayudantes/negociosDePrueba.js";
+import { conectarCualquierNegocioFalso } from "./ayudantes/conexionMercadoPagoFalsa.js";
 
 // La creación de invitado se prueba contra la base real; Mercado Pago, simulado.
 vi.mock("../src/core/integraciones/mercadoPago.js", () => ({
-  obtenerVariableMercadoPago: vi.fn(),
+  verificarAplicacionConfigurada: vi.fn(),
   crearPreferencia: vi.fn(async () => ({
     id: "preferencia-de-prueba",
     initPoint: "https://mp.ejemplo.test/checkout",
@@ -17,6 +18,16 @@ vi.mock("../src/core/integraciones/mercadoPago.js", () => ({
   obtenerPago: vi.fn(),
   reembolsarPago: vi.fn(),
 }));
+
+// El servicio de conexión se reemplaza por el ayudante: aquí no se prueba la conexión, así que
+// todo negocio creado al vuelo figura conectado (las pruebas de la conexión están en aislamientoMercadoPago).
+vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () => {
+  const { ConexionMercadoPagoServiceFalso } = await import(
+    "./ayudantes/conexionMercadoPagoFalsa.js"
+  );
+  return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
+});
+conectarCualquierNegocioFalso();
 
 // Solo corre contra una base descartable con M1 y M2 (20261125120000_negocios y 20261125120100_roles_negocio) aplicadas:
 // escribe y borra filas. Usa SQL directo para no depender de los tipos del cliente.

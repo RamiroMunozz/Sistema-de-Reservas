@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import request from "supertest";
+import { conectarCualquierNegocioFalso } from "./ayudantes/conexionMercadoPagoFalsa.js";
 import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -37,8 +38,18 @@ vi.mock("../src/core/integraciones/mercadoPago.js", () => ({
   crearPreferencia: vi.fn(),
   obtenerPago: vi.fn(),
   reembolsarPago: vi.fn(),
-  obtenerVariableMercadoPago: vi.fn(),
+  verificarAplicacionConfigurada: vi.fn(),
 }));
+
+// El servicio de conexión se reemplaza por el ayudante: aquí no se prueba la conexión, así que
+// todo negocio figura conectado.
+vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () => {
+  const { ConexionMercadoPagoServiceFalso } = await import(
+    "./ayudantes/conexionMercadoPagoFalsa.js"
+  );
+  return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
+});
+conectarCualquierNegocioFalso();
 
 const { default: app } = await import("../src/app.js");
 

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
@@ -9,21 +9,38 @@ import {
   firmarToken,
   type NegocioDePrueba,
 } from "./ayudantes/negociosDePrueba.js";
+import { conectarNegocioFalso, reiniciarConexionesFalsas } from "./ayudantes/conexionMercadoPagoFalsa.js";
 import { payloadDePrueba } from "./ayudantes/tokens.js";
 
-// Mercado Pago, simulado: el aislamiento exige que un pago ajeno nunca llegue a él.
-const { obtenerPago, reembolsarPago } = vi.hoisted(() => ({
+// Mercado Pago, simulado: el aislamiento exige que un pago ajeno nunca llegue a él y que cada
+// operación use el token de su negocio (PAG-029). Los mocks reciben el cliente, así que registran el token.
+const { obtenerPago, reembolsarPago, crearPreferencia, expirarPreferencia } = vi.hoisted(() => ({
   obtenerPago: vi.fn(),
   reembolsarPago: vi.fn(),
+  crearPreferencia: vi.fn(),
+  expirarPreferencia: vi.fn(),
 }));
 
 vi.mock("../src/core/integraciones/mercadoPago.js", () => ({
-  obtenerVariableMercadoPago: vi.fn(),
-  crearPreferencia: vi.fn(),
-  expirarPreferencia: vi.fn(),
+  verificarAplicacionConfigurada: vi.fn(),
+  crearPreferencia,
+  expirarPreferencia,
   obtenerPago,
   reembolsarPago,
 }));
+
+// El servicio de conexión se reemplaza por el ayudante: un cliente por negocio, sin base ni cifrado.
+vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () => {
+  const { ConexionMercadoPagoServiceFalso } = await import(
+    "./ayudantes/conexionMercadoPagoFalsa.js"
+  );
+  return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
+});
+
+// El límite por IP de la reserva de invitado se lee al cargar la app: se sube para que no interfiera.
+vi.hoisted(() => {
+  process.env.LIMITE_CREACION_PUBLICA_MAXIMO = "1000";
+});
 
 // Aislamiento entre negocios en reservas y pagos (NEG-007, NEG-009, RES-005, RES-010, RES-013,
 // RES-015, RES-016, RES-021, RES-036, PAG-024). El dueño A opera con ids de B: la respuesta es la
@@ -165,8 +182,17 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de reservas y pagos entre nego
   });
 
   beforeEach(() => {
+    reiniciarConexionesFalsas();
+    conectarNegocioFalso(negocioA.id);
+    conectarNegocioFalso(negocioB.id);
     obtenerPago.mockReset().mockResolvedValue({ id: "1", status: "approved" });
     reembolsarPago.mockReset().mockResolvedValue({ id: 1 });
+    crearPreferencia.mockReset().mockImplementation(async () => ({
+      id: `preferencia-${randomUUID()}`,
+      initPoint: "https://pago.test/init",
+      sandboxInitPoint: undefined,
+    }));
+    expirarPreferencia.mockReset().mockResolvedValue(undefined);
   });
 
   afterAll(async () => {
@@ -257,6 +283,193 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de reservas y pagos entre nego
       expect(reembolsarPago).toHaveBeenCalledTimes(1);
       const pago = await prisma.bookingPayment.findUniqueOrThrow({ where: { id: idPagoA } });
       expect(pago.refundedAt).not.toBeNull();
+    });
+  });
+
+  describe("token de cada negocio en los cobros (PAG-029)", () => {
+    const tokenDe = (idNegocio: string) => `token-del-negocio-${idNegocio}`;
+
+    const reservarComoInvitado = (slug: string, idCancha: string, telefono: string, hora = 10) =>
+      request(app)
+        .post(`/api/v1/negocios/${slug}/bookings`)
+        .send({
+          courtId: idCancha,
+          ...turno("2033-05-02", hora),
+          guestFirstName: "Ana",
+          guestLastName: "Pérez",
+          guestPhone: telefono,
+        });
+
+    it("la preferencia de cada reserva de invitado usa el token de su negocio y nunca el de otro", async () => {
+      const enA = await reservarComoInvitado(negocioA.slug, idCanchaA, "+54 9 11 5555-0001");
+      const enB = await reservarComoInvitado(negocioB.slug, idCanchaB, "+54 9 11 5555-0002");
+
+      expect(enA.status).toBe(201);
+      expect(enB.status).toBe(201);
+      const clientes = crearPreferencia.mock.calls.map(
+        (llamada) => [llamada[0].accessToken, llamada[1]] as [string, string],
+      );
+      expect(clientes).toEqual([
+        [tokenDe(negocioA.id), negocioA.id],
+        [tokenDe(negocioB.id), negocioB.id],
+      ]);
+    });
+
+    it("al cancelar, el link se vence con el token del negocio de la reserva", async () => {
+      // Otra hora: el turno de las 10 en B sigue ocupado por la reserva PENDING de la prueba anterior.
+      const enB = await reservarComoInvitado(negocioB.slug, idCanchaB, "+54 9 11 5555-0003", 11);
+      expect(enB.status).toBe(201);
+      expirarPreferencia.mockClear();
+
+      const cancelada = await request(app).patch(`/api/v1/public/bookings/${enB.body.token}/cancel`);
+
+      expect(cancelada.status).toBe(200);
+      expect(expirarPreferencia).toHaveBeenCalledTimes(1);
+      expect(expirarPreferencia.mock.calls[0][0].accessToken).toBe(tokenDe(negocioB.id));
+    });
+
+    it("el reembolso del dueño de A usa el token de A", async () => {
+      const idReservaNueva = await crearReserva(idCanchaA, negocioA.id, idJugador, 16);
+      const idPagoNuevo = await crearPago(idReservaNueva);
+
+      const respuesta = await request(app)
+        .post(`/api/v1/payments/admin/payments/${idPagoNuevo}/refund`)
+        .set(tokenDuenoA);
+
+      expect(respuesta.status).toBe(200);
+      expect(obtenerPago.mock.calls.map((llamada) => llamada[0].accessToken)).toEqual([
+        tokenDe(negocioA.id),
+      ]);
+      expect(reembolsarPago.mock.calls.map((llamada) => llamada[0].accessToken)).toEqual([
+        tokenDe(negocioA.id),
+      ]);
+    });
+
+    it("un negocio desconectado no reembolsa con el token de otro: 503 y el pago sigue pendiente", async () => {
+      reiniciarConexionesFalsas();
+      conectarNegocioFalso(negocioB.id);
+      const idReservaNueva = await crearReserva(idCanchaA, negocioA.id, idJugador, 15);
+      const idPagoNuevo = await crearPago(idReservaNueva);
+
+      const respuesta = await request(app)
+        .post(`/api/v1/payments/admin/payments/${idPagoNuevo}/refund`)
+        .set(tokenDuenoA);
+
+      expect(respuesta.status).toBe(503);
+      expect(obtenerPago).not.toHaveBeenCalled();
+      expect(reembolsarPago).not.toHaveBeenCalled();
+      const pago = await prisma.bookingPayment.findUniqueOrThrow({ where: { id: idPagoNuevo } });
+      expect(pago.refundedAt).toBeNull();
+    });
+  });
+
+  describe("webhook: pertenencia del pago (PAG-027, PAG-028)", () => {
+    const SECRETO_WEBHOOK = "secreto_webhook_aislamiento";
+    const COLECTOR_A = "111000111";
+    const COLECTOR_B = "222000222";
+    let siguienteHora = 17;
+
+    beforeAll(() => {
+      vi.stubEnv("MERCADOPAGO_WEBHOOK_SECRET", SECRETO_WEBHOOK);
+    });
+
+    // Una reserva PENDING de B con su pago aprobado simulado en Mercado Pago.
+    const prepararPagoAprobadoDeB = async (colector: string) => {
+      const hora = siguienteHora;
+      siguienteHora += 1;
+      const reserva = await prisma.booking.create({
+        data: {
+          userId: idJugador,
+          courtId: idCanchaB,
+          negocioId: negocioB.id,
+          startTime: new Date(turno("2033-04-02", hora).startTime),
+          endTime: new Date(turno("2033-04-02", hora).endTime),
+          totalPrice: 1000,
+          status: "PENDING",
+        },
+      });
+      const idPagoMp = String(Math.floor(Math.random() * 1e12) + 1e12);
+      obtenerPago.mockReset().mockResolvedValue({
+        status: "approved",
+        transaction_amount: 1000,
+        external_reference: reserva.id,
+        collector_id: Number(colector),
+      });
+      return { idReserva: reserva.id, idPagoMp };
+    };
+
+    const enviarWebhook = (idPagoMp: string, idNegocio: string) => {
+      const ts = "1704908010";
+      const idPedido = `pedido-${idPagoMp}`;
+      const firma = createHmac("sha256", SECRETO_WEBHOOK)
+        .update(`id:${idPagoMp};request-id:${idPedido};ts:${ts};`)
+        .digest("hex");
+
+      return request(app)
+        .post(`/api/v1/payments/webhook?data.id=${idPagoMp}&type=payment&negocio=${idNegocio}`)
+        .set({ "x-signature": `ts=${ts},v1=${firma}`, "x-request-id": idPedido })
+        .send({ type: "payment" });
+    };
+
+    const leerResultado = async (idReserva: string, idPagoMp: string) => ({
+      reserva: await prisma.booking.findUniqueOrThrow({ where: { id: idReserva } }),
+      pagos: await prisma.bookingPayment.count({ where: { mpPaymentId: idPagoMp } }),
+    });
+
+    it("con ?negocio=A falsificado, el pago aprobado de una reserva de B responde 200 y no cambia nada", async () => {
+      conectarNegocioFalso(negocioA.id, { mpUserId: COLECTOR_A });
+      conectarNegocioFalso(negocioB.id, { mpUserId: COLECTOR_B });
+      // El pago es de la cuenta de B: consultado con el token de A, Mercado Pago lo informaría así.
+      const { idReserva, idPagoMp } = await prepararPagoAprobadoDeB(COLECTOR_B);
+
+      const respuesta = await enviarWebhook(idPagoMp, negocioA.id);
+
+      expect(respuesta.status).toBe(200);
+      const { reserva, pagos } = await leerResultado(idReserva, idPagoMp);
+      expect(reserva.status).toBe("PENDING");
+      expect(pagos).toBe(0);
+    });
+
+    it("A y B con el mismo mpUserId: ?negocio=A para una reserva de B no registra el pago", async () => {
+      conectarNegocioFalso(negocioA.id, { mpUserId: COLECTOR_B });
+      conectarNegocioFalso(negocioB.id, { mpUserId: COLECTOR_B });
+      const { idReserva, idPagoMp } = await prepararPagoAprobadoDeB(COLECTOR_B);
+
+      const respuesta = await enviarWebhook(idPagoMp, negocioA.id);
+
+      expect(respuesta.status).toBe(200);
+      const { reserva, pagos } = await leerResultado(idReserva, idPagoMp);
+      expect(reserva.status).toBe("PENDING");
+      expect(pagos).toBe(0);
+    });
+
+    it("con ?negocio=B y el collector_id de B registra el pago y confirma la reserva", async () => {
+      conectarNegocioFalso(negocioA.id, { mpUserId: COLECTOR_A });
+      conectarNegocioFalso(negocioB.id, { mpUserId: COLECTOR_B });
+      const { idReserva, idPagoMp } = await prepararPagoAprobadoDeB(COLECTOR_B);
+
+      const respuesta = await enviarWebhook(idPagoMp, negocioB.id);
+
+      expect(respuesta.status).toBe(200);
+      const { reserva, pagos } = await leerResultado(idReserva, idPagoMp);
+      expect(reserva.status).toBe("CONFIRMED");
+      expect(pagos).toBe(1);
+      expect(obtenerPago.mock.calls.map((llamada) => llamada[0].accessToken)).toEqual([
+        `token-del-negocio-${negocioB.id}`,
+      ]);
+    });
+
+    it("un negocio sin conexión responde 200 sin registrar el pago", async () => {
+      reiniciarConexionesFalsas();
+      const { idReserva, idPagoMp } = await prepararPagoAprobadoDeB(COLECTOR_B);
+
+      const respuesta = await enviarWebhook(idPagoMp, negocioB.id);
+
+      expect(respuesta.status).toBe(200);
+      expect(obtenerPago).not.toHaveBeenCalled();
+      const { reserva, pagos } = await leerResultado(idReserva, idPagoMp);
+      expect(reserva.status).toBe("PENDING");
+      expect(pagos).toBe(0);
     });
   });
 

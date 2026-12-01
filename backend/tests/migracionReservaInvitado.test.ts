@@ -7,10 +7,14 @@ import { cancelarEnTransaccion } from "../src/modules/bookings/cancelacionReserv
 import { PaymentService } from "../src/modules/payments/payment.service.js";
 import { ReservaInvitadoService } from "../src/modules/public/reservaInvitado.service.js";
 import { generarToken, hashearToken } from "../src/modules/public/tokenAcceso.js";
+import {
+  conectarCualquierNegocioFalso,
+  conectarNegocioFalso,
+} from "./ayudantes/conexionMercadoPagoFalsa.js";
 
 // La creación de invitado se prueba contra la base real; Mercado Pago, simulado.
 vi.mock("../src/core/integraciones/mercadoPago.js", () => ({
-  obtenerVariableMercadoPago: vi.fn(),
+  verificarAplicacionConfigurada: vi.fn(),
   crearPreferencia: vi.fn(async () => ({
     id: "preferencia-de-prueba",
     initPoint: "https://mp.ejemplo.test/checkout",
@@ -20,6 +24,16 @@ vi.mock("../src/core/integraciones/mercadoPago.js", () => ({
   obtenerPago: vi.fn(),
   reembolsarPago: vi.fn(),
 }));
+
+// El servicio de conexión se reemplaza por el ayudante: aquí no se prueba la conexión, así que
+// todo negocio creado al vuelo figura conectado (las pruebas de la conexión están en aislamientoMercadoPago).
+vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () => {
+  const { ConexionMercadoPagoServiceFalso } = await import(
+    "./ayudantes/conexionMercadoPagoFalsa.js"
+  );
+  return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
+});
+conectarCualquierNegocioFalso();
 
 // Solo corre contra una base descartable con las migraciones aplicadas:
 // escribe y borra filas. Usa SQL directo para no depender de los tipos del cliente.
@@ -347,6 +361,9 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones de reserva-invitado (base desc
     const SECRETO = "secreto_webhook_concurrencia";
     const servicioPagos = new PaymentService();
     const idsCanchas: string[] = [];
+    // Cuenta de Mercado Pago de la conexión simulada: el webhook compara con ella el collector_id (PAG-028).
+    const ID_COLECTOR = "321";
+    let idNegocioWebhook = "";
 
     const firmar = (idPago: string) => {
       const ts = "1704908010";
@@ -357,8 +374,12 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones de reserva-invitado (base desc
       return { firma: `ts=${ts},v1=${firma}`, idPedido };
     };
 
-    beforeAll(() => {
+    beforeAll(async () => {
       vi.stubEnv("MERCADOPAGO_WEBHOOK_SECRET", SECRETO);
+      idNegocioWebhook = (
+        await prisma.negocio.findUniqueOrThrow({ where: { slug: "principal" }, select: { id: true } })
+      ).id;
+      conectarNegocioFalso(idNegocioWebhook, { mpUserId: ID_COLECTOR });
     });
 
     afterAll(async () => {
@@ -443,13 +464,20 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones de reserva-invitado (base desc
         status: "approved",
         transaction_amount: 1000,
         external_reference: idReserva,
+        collector_id: Number(ID_COLECTOR),
       } as Awaited<ReturnType<typeof obtenerPago>>);
       const { firma, idPedido } = firmar(idPago);
       return {
         idCancha: idCanchaPropia,
         idReserva,
         procesarPago: () =>
-          servicioPagos.procesarNotificacion({ firma, idPedido, idPago, tipo: "payment" }),
+          servicioPagos.procesarNotificacion({
+            firma,
+            idPedido,
+            idPago,
+            tipo: "payment",
+            idNegocio: idNegocioWebhook,
+          }),
         cancelar: () =>
           conBloqueoDeCancha(idCanchaPropia, (transaccion) =>
             cancelarEnTransaccion(transaccion, idReserva),

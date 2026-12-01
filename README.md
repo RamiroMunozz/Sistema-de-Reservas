@@ -113,8 +113,10 @@ npm install
 PORT=3000
 DATABASE_URL="postgresql://usuario:password@localhost:5432/sports_booking?schema=public"
 JWT_SECRET="tu_jwt_secret_seguro"
-MERCADOPAGO_ACCESS_TOKEN="tu_access_token_de_mercadopago"
+MERCADOPAGO_CLIENT_ID="client_id_de_tu_aplicacion"
+MERCADOPAGO_CLIENT_SECRET="client_secret_de_tu_aplicacion"
 MERCADOPAGO_WEBHOOK_SECRET="tu_clave_secreta_de_webhooks"
+MERCADOPAGO_CLAVE_CIFRADO="clave_de_32_bytes_en_base64"
 BACKEND_URL="https://url-publica-del-backend"
 FRONTEND_URL="http://localhost:5173"
 

@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import {
+  consultaNegocioWebhookSchema,
   consultaWebhookSchema,
   crearPreferenciaSchema,
   cuerpoWebhookSchema,
@@ -57,12 +58,14 @@ export class PaymentController {
     try {
       const cuerpo = cuerpoWebhookSchema.parse(req.body);
       const consulta = consultaWebhookSchema.parse(req.query);
+      const negocio = consultaNegocioWebhookSchema.safeParse(req.query);
 
       await this.paymentService.procesarNotificacion({
         firma: req.headers["x-signature"],
         idPedido: req.headers["x-request-id"],
         idPago: consulta["data.id"],
         tipo: cuerpo.type || consulta.type,
+        idNegocio: negocio.success ? negocio.data.negocio : undefined,
       });
 
       return res.status(200).json({ received: true });

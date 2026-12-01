@@ -4,6 +4,12 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ServiceUnavailableError } from "../src/core/errors/AppError.js";
 import { hashearToken } from "../src/modules/public/tokenAcceso.js";
+import {
+  conectarNegocioFalso,
+  reiniciarConexionesFalsas,
+  revocarNegocioFalso,
+  solicitudesDeConexionFalsa,
+} from "./ayudantes/conexionMercadoPagoFalsa.js";
 
 const {
   eventos,
@@ -64,18 +70,35 @@ vi.mock("../src/core/config/prisma.js", () => {
   };
 });
 
-vi.mock("../src/core/integraciones/mercadoPago.js", () => ({
+vi.mock("../src/core/integraciones/mercadoPago.js", async (importOriginal) => ({
   crearPreferencia,
-  obtenerVariableMercadoPago: verificarMercadoPago,
+  verificarAplicacionConfigurada: verificarMercadoPago,
   expirarPreferencia,
   obtenerPago: vi.fn(),
   reembolsarPago: vi.fn(),
+  estadoHttpDeMercadoPago: (
+    await importOriginal<typeof import("../src/core/integraciones/mercadoPago.js")>()
+  ).estadoHttpDeMercadoPago,
 }));
+
+// El servicio de conexión se reemplaza por el ayudante: un cliente por negocio, sin base ni cifrado.
+vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () => {
+  const { ConexionMercadoPagoServiceFalso } = await import(
+    "./ayudantes/conexionMercadoPagoFalsa.js"
+  );
+  return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
+});
 
 // El límite por IP se lee al cargar la app: se sube para que no interfiera aquí.
 vi.stubEnv("LIMITE_CREACION_PUBLICA_MAXIMO", "1000");
 
 const { default: app } = await import("../src/app.js");
+
+const MENSAJE_SIN_CONEXION =
+  "Este negocio todavía no tiene Mercado Pago conectado. No se pueden realizar pagos online.";
+const ID_OTRO_NEGOCIO = randomUUID();
+const CLIENTE_DEL_NEGOCIO = (id: string) =>
+  expect.objectContaining({ accessToken: `token-del-negocio-${id}` });
 
 const RUTA = "/api/v1/negocios/principal/bookings";
 const ID_CANCHA = randomUUID();
@@ -125,6 +148,8 @@ describe("POST /negocios/:slug/bookings (RES-023 a RES-025, RES-030 a RES-032, P
 
   beforeEach(() => {
     eventos.length = 0;
+    reiniciarConexionesFalsas();
+    conectarNegocioFalso(ID_NEGOCIO);
     for (const simulado of [
       buscarCancha,
       actualizarVarias,
@@ -263,7 +288,9 @@ describe("POST /negocios/:slug/bookings (RES-023 a RES-025, RES-030 a RES-032, P
         .post(RUTA)
         .send(cuerpo({ guestEmail: "ana@ejemplo.test" }));
 
-      const datos = crearPreferencia.mock.calls[0][0];
+      const [cliente, idNegocio, datos] = crearPreferencia.mock.calls[0];
+      expect(cliente).toEqual(CLIENTE_DEL_NEGOCIO(ID_NEGOCIO));
+      expect(idNegocio).toBe(ID_NEGOCIO);
 
       expect(datos.idReserva).toBe(ID_RESERVA);
       expect(datos.titulo).toBe("Seña - Cancha 1");
@@ -278,7 +305,7 @@ describe("POST /negocios/:slug/bookings (RES-023 a RES-025, RES-030 a RES-032, P
     it("no envía el correo del pagador si el invitado no lo dio", async () => {
       await request(app).post(RUTA).send(cuerpo());
 
-      expect(crearPreferencia.mock.calls[0][0].emailPagador).toBeUndefined();
+      expect(crearPreferencia.mock.calls[0][2].emailPagador).toBeUndefined();
     });
   });
 
@@ -403,13 +430,145 @@ describe("POST /negocios/:slug/bookings (RES-023 a RES-025, RES-030 a RES-032, P
       expect(crearReserva).not.toHaveBeenCalled();
     });
 
-    it("verifica las dos variables que exige la preferencia", async () => {
+    it("verifica la configuración de la aplicación una vez, antes de pedir la conexión del negocio", async () => {
       await request(app).post(RUTA).send(cuerpo());
 
-      expect(verificarMercadoPago.mock.calls.map((c) => c[0])).toEqual([
-        "MERCADOPAGO_ACCESS_TOKEN",
-        "MERCADOPAGO_WEBHOOK_SECRET",
-      ]);
+      expect(verificarMercadoPago).toHaveBeenCalledTimes(1);
+      expect(verificarMercadoPago.mock.invocationCallOrder[0]).toBeLessThan(
+        crearReserva.mock.invocationCallOrder[0],
+      );
+    });
+
+    it("con la aplicación sin configurar no le pide el cliente al negocio", async () => {
+      verificarMercadoPago.mockImplementation(() => {
+        throw new ServiceUnavailableError(
+          "Los pagos con Mercado Pago no están configurados.",
+        );
+      });
+
+      await request(app).post(RUTA).send(cuerpo());
+
+      expect(solicitudesDeConexionFalsa()).toHaveLength(0);
+    });
+  });
+
+  describe("negocio sin conexión de Mercado Pago (RES-023, RES-031, RES-032, PAG-020)", () => {
+    it("responde 503 con el texto aprobado y no escribe ni llama a Mercado Pago", async () => {
+      reiniciarConexionesFalsas();
+
+      const respuesta = await request(app).post(RUTA).send(cuerpo());
+
+      expect(respuesta.status).toBe(503);
+      expect(respuesta.body.detail).toBe(MENSAJE_SIN_CONEXION);
+      expect(transaccionIniciada).not.toHaveBeenCalled();
+      expect(crearReserva).not.toHaveBeenCalled();
+      expect(crearPreferencia).not.toHaveBeenCalled();
+    });
+
+    it("no consume el tope de reservas PENDING del teléfono", async () => {
+      reiniciarConexionesFalsas();
+
+      await request(app).post(RUTA).send(cuerpo());
+
+      expect(contarPendientes).not.toHaveBeenCalled();
+      expect(eventos).toEqual([]);
+    });
+
+    it("una conexión revocada responde igual que un negocio sin conexión", async () => {
+      revocarNegocioFalso(ID_NEGOCIO);
+
+      const respuesta = await request(app).post(RUTA).send(cuerpo());
+
+      expect(respuesta.status).toBe(503);
+      expect(respuesta.body.detail).toBe(MENSAJE_SIN_CONEXION);
+      expect(crearReserva).not.toHaveBeenCalled();
+    });
+
+    it("un turno ocupado en un negocio sin conexión responde 503 y no 409", async () => {
+      reiniciarConexionesFalsas();
+      crearReserva.mockRejectedValue(
+        new Error('violates exclusion constraint "bookings_sin_solapamiento"'),
+      );
+
+      const respuesta = await request(app).post(RUTA).send(cuerpo());
+
+      expect(respuesta.status).toBe(503);
+    });
+
+    it("un turno pasado en un negocio sin conexión responde 400 (la validación del turno va primero)", async () => {
+      reiniciarConexionesFalsas();
+
+      const respuesta = await request(app)
+        .post(RUTA)
+        .send(
+          cuerpo({
+            startTime: "2020-03-10T18:00:00.000Z",
+            endTime: "2020-03-10T19:00:00.000Z",
+          }),
+        );
+
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body.detail).toBe("No se puede reservar un turno pasado.");
+    });
+
+    it("la preferencia del negocio B usa el token de B y le pide el cliente a B", async () => {
+      conectarNegocioFalso(ID_OTRO_NEGOCIO);
+      buscarCancha.mockResolvedValue(
+        cancha({ complex: { negocioId: ID_OTRO_NEGOCIO, depositPercent: 30 } }),
+      );
+
+      await request(app).post(RUTA).send(cuerpo());
+
+      expect(crearPreferencia.mock.calls[0][0]).toEqual(CLIENTE_DEL_NEGOCIO(ID_OTRO_NEGOCIO));
+      expect(crearPreferencia.mock.calls[0][1]).toBe(ID_OTRO_NEGOCIO);
+      expect(solicitudesDeConexionFalsa().every((s) => s.idNegocio === ID_OTRO_NEGOCIO)).toBe(true);
+    });
+
+    it("verifica la conexión antes de tomar el bloqueo de la cancha", async () => {
+      await request(app).post(RUTA).send(cuerpo());
+
+      expect(solicitudesDeConexionFalsa()[0]).toEqual({
+        metodo: "obtenerCliente",
+        idNegocio: ID_NEGOCIO,
+      });
+      expect(eventos[0]).toBe("bloqueo-cancha");
+    });
+
+    it("si la conexión se revoca durante la creación (dos 401), cancela la reserva, libera el turno y responde 503", async () => {
+      crearPreferencia.mockRejectedValue(Object.assign(new Error("no autorizado"), { status: 401 }));
+
+      const respuesta = await request(app).post(RUTA).send(cuerpo());
+
+      expect(respuesta.status).toBe(503);
+      expect(respuesta.body.detail).toBe(MENSAJE_SIN_CONEXION);
+      expect(crearPreferencia).toHaveBeenCalledTimes(2);
+      expect(eventos.slice(-2)).toEqual(["bloqueo-cancha", "estado-CANCELLED"]);
+      expect(guardarPreferencia).not.toHaveBeenCalled();
+    });
+
+    it("una falla de Mercado Pago ajena a las credenciales responde 502 y cancela, sin revocar la conexión", async () => {
+      crearPreferencia.mockRejectedValue(Object.assign(new Error("caído"), { status: 500 }));
+
+      const respuesta = await request(app).post(RUTA).send(cuerpo());
+
+      expect(respuesta.status).toBe(502);
+      expect(crearPreferencia).toHaveBeenCalledTimes(1);
+      expect(eventos.at(-1)).toBe("estado-CANCELLED");
+      expect(solicitudesDeConexionFalsa().at(-1)?.idNegocio).toBe(ID_NEGOCIO);
+    });
+
+    it("el registro de la falla no vuelca el error crudo del SDK, solo su nombre y estado", async () => {
+      crearPreferencia.mockRejectedValue(
+        Object.assign(new Error("caído (token APP_USR-secreto)"), { status: 500 }),
+      );
+
+      await request(app).post(RUTA).send(cuerpo());
+
+      const registros = vi.mocked(console.error).mock.calls;
+      expect(registros.length).toBeGreaterThan(0);
+      expect(registros.every((llamada) => llamada.length === 1)).toBe(true);
+      expect(JSON.stringify(registros)).not.toContain("APP_USR-secreto");
+      expect(JSON.stringify(registros)).toContain("Error (500)");
     });
   });
 
@@ -475,7 +634,10 @@ describe("POST /negocios/:slug/bookings (RES-023 a RES-025, RES-030 a RES-032, P
 
       expect(respuesta.status).toBeGreaterThanOrEqual(500);
       expect(eventos.at(-1)).toBe("estado-CANCELLED");
-      expect(expirarPreferencia).toHaveBeenCalledWith("preferencia-1");
+      expect(expirarPreferencia).toHaveBeenCalledWith(
+        CLIENTE_DEL_NEGOCIO(ID_NEGOCIO),
+        "preferencia-1",
+      );
     });
 
     it("si la compensación también falla, responde igual con el error original y lo registra", async () => {

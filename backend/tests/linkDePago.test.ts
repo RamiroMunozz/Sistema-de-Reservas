@@ -1,14 +1,18 @@
 import { BookingStatus } from "@prisma/client";
 import type { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SinConexionMercadoPagoError } from "../src/modules/mercadopago/errores.js";
+import {
+  conectarNegocioFalso,
+  reiniciarConexionesFalsas,
+  solicitudesDeConexionFalsa,
+} from "./ayudantes/conexionMercadoPagoFalsa.js";
 
-const { actualizarReservas, buscarReserva, expirarPreferencia } = vi.hoisted(
-  () => ({
-    actualizarReservas: vi.fn(),
-    buscarReserva: vi.fn(),
-    expirarPreferencia: vi.fn(),
-  }),
-);
+const { actualizarReservas, buscarReserva, expirarPreferencia } = vi.hoisted(() => ({
+  actualizarReservas: vi.fn(),
+  buscarReserva: vi.fn(),
+  expirarPreferencia: vi.fn(),
+}));
 
 vi.mock("../src/core/config/prisma.js", () => ({
   prisma: {
@@ -16,9 +20,20 @@ vi.mock("../src/core/config/prisma.js", () => ({
   },
 }));
 
-vi.mock("../src/core/integraciones/mercadoPago.js", () => ({
+vi.mock("../src/core/integraciones/mercadoPago.js", async (importOriginal) => ({
   expirarPreferencia,
+  estadoHttpDeMercadoPago: (
+    await importOriginal<typeof import("../src/core/integraciones/mercadoPago.js")>()
+  ).estadoHttpDeMercadoPago,
 }));
+
+// El servicio de conexión se reemplaza por el ayudante: un cliente por negocio, sin base ni cifrado.
+vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () => {
+  const { ConexionMercadoPagoServiceFalso } = await import(
+    "./ayudantes/conexionMercadoPagoFalsa.js"
+  );
+  return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
+});
 
 const {
   invalidarLinkDePago,
@@ -30,42 +45,80 @@ const CONDICION: Prisma.BookingWhereInput = {
   status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
 };
 
+const ID_NEGOCIO = "negocio-A";
+const ID_OTRO_NEGOCIO = "negocio-B";
+const CLIENTE_DEL_NEGOCIO = { accessToken: `token-del-negocio-${ID_NEGOCIO}` };
+
 const datos = (idAnterior: string | null) => ({
   idReserva: "reserva-1",
+  idNegocio: ID_NEGOCIO,
   idAnterior,
   idNueva: "preferencia-nueva",
   condicion: CONDICION,
 });
 
-describe("invalidarLinkDePago (PAG-025)", () => {
+describe("invalidarLinkDePago (PAG-025, PAG-029)", () => {
   beforeEach(() => {
     expirarPreferencia.mockReset();
+    reiniciarConexionesFalsas();
+    conectarNegocioFalso(ID_NEGOCIO);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
   });
 
   it("no hace nada si la reserva no tiene preferencia guardada", async () => {
-    await invalidarLinkDePago(null);
+    await invalidarLinkDePago(ID_NEGOCIO, null);
 
     expect(expirarPreferencia).not.toHaveBeenCalled();
+    expect(solicitudesDeConexionFalsa()).toHaveLength(0);
   });
 
-  it("pide a Mercado Pago que la preferencia expire", async () => {
+  it("pide a Mercado Pago que la preferencia expire con el token del negocio", async () => {
     expirarPreferencia.mockResolvedValue(undefined);
 
-    await invalidarLinkDePago("preferencia-1");
+    await invalidarLinkDePago(ID_NEGOCIO, "preferencia-1");
 
-    expect(expirarPreferencia).toHaveBeenCalledWith("preferencia-1");
+    expect(expirarPreferencia).toHaveBeenCalledWith(CLIENTE_DEL_NEGOCIO, "preferencia-1");
+    expect(solicitudesDeConexionFalsa().map((s) => s.idNegocio)).toEqual([ID_NEGOCIO]);
+  });
+
+  it("nunca usa el token de otro negocio", async () => {
+    conectarNegocioFalso(ID_OTRO_NEGOCIO);
+    expirarPreferencia.mockResolvedValue(undefined);
+
+    await invalidarLinkDePago(ID_OTRO_NEGOCIO, "preferencia-1");
+
+    expect(expirarPreferencia).toHaveBeenCalledWith(
+      { accessToken: `token-del-negocio-${ID_OTRO_NEGOCIO}` },
+      "preferencia-1",
+    );
   });
 
   it("registra el error del adaptador y no lo propaga", async () => {
-    const error = new Error("Mercado Pago caído");
-    expirarPreferencia.mockRejectedValue(error);
+    vi.mocked(console.error).mockClear();
+    expirarPreferencia.mockRejectedValue(
+      Object.assign(new Error("Mercado Pago caído (token APP_USR-secreto)"), { status: 500 }),
+    );
 
-    await expect(invalidarLinkDePago("preferencia-1")).resolves.toBeUndefined();
+    await expect(invalidarLinkDePago(ID_NEGOCIO, "preferencia-1")).resolves.toBeUndefined();
 
-    expect(console.error).toHaveBeenCalledWith(
+    // Solo el nombre y el estado del error: nunca su mensaje ni el error crudo del SDK.
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(
       expect.stringContaining("preferencia-1"),
-      error,
+    );
+    const registro = String(vi.mocked(console.error).mock.calls[0][0]);
+    expect(registro).toContain("Error (500)");
+    expect(registro).not.toContain("APP_USR-secreto");
+  });
+
+  it("con el negocio sin conexión no lanza, no llama a Mercado Pago y registra que no pudo vencer el link", async () => {
+    reiniciarConexionesFalsas();
+    vi.mocked(console.error).mockClear();
+
+    await expect(invalidarLinkDePago(ID_NEGOCIO, "preferencia-1")).resolves.toBeUndefined();
+
+    expect(expirarPreferencia).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("preferencia-1"),
     );
   });
 });
@@ -92,6 +145,8 @@ describe("reemplazarPreferenciaVigente (PAG-025)", () => {
     actualizarReservas.mockReset();
     buscarReserva.mockReset();
     expirarPreferencia.mockReset();
+    reiniciarConexionesFalsas();
+    conectarNegocioFalso(ID_NEGOCIO);
     expirarPreferencia.mockResolvedValue(undefined);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
   });
@@ -110,7 +165,7 @@ describe("reemplazarPreferenciaVigente (PAG-025)", () => {
       data: { mpPreferenceId: "preferencia-nueva" },
     });
     expect(expirarPreferencia).toHaveBeenCalledOnce();
-    expect(expirarPreferencia).toHaveBeenCalledWith("preferencia-vieja");
+    expect(expirarPreferencia).toHaveBeenCalledWith(CLIENTE_DEL_NEGOCIO, "preferencia-vieja");
   });
 
   it("con 1 fila y sin preferencia anterior no llama a Mercado Pago", async () => {
@@ -119,6 +174,30 @@ describe("reemplazarPreferenciaVigente (PAG-025)", () => {
     await reemplazarPreferenciaVigente(datos(null));
 
     expect(actualizarReservas.mock.calls[0][0].where.mpPreferenceId).toBeNull();
+    expect(expirarPreferencia).not.toHaveBeenCalled();
+  });
+
+  it("con 1 fila vence la anterior con el negocio indicado y no con otro", async () => {
+    conectarNegocioFalso(ID_OTRO_NEGOCIO);
+    actualizarReservas.mockResolvedValue({ count: 1 });
+
+    await reemplazarPreferenciaVigente({ ...datos("preferencia-vieja"), idNegocio: ID_OTRO_NEGOCIO });
+
+    expect(expirarPreferencia).toHaveBeenCalledWith(
+      { accessToken: `token-del-negocio-${ID_OTRO_NEGOCIO}` },
+      "preferencia-vieja",
+    );
+    expect(solicitudesDeConexionFalsa().map((s) => s.idNegocio)).toEqual([ID_OTRO_NEGOCIO]);
+  });
+
+  it("con 1 fila y el negocio sin conexión entrega igualmente la preferencia nueva", async () => {
+    reiniciarConexionesFalsas();
+    actualizarReservas.mockResolvedValue({ count: 1 });
+
+    await expect(
+      reemplazarPreferenciaVigente(datos("preferencia-vieja")),
+    ).resolves.toBeUndefined();
+
     expect(expirarPreferencia).not.toHaveBeenCalled();
   });
 
@@ -146,7 +225,7 @@ describe("reemplazarPreferenciaVigente (PAG-025)", () => {
     });
 
     expect(expirarPreferencia).toHaveBeenCalledOnce();
-    expect(expirarPreferencia).toHaveBeenCalledWith("preferencia-nueva");
+    expect(expirarPreferencia).toHaveBeenCalledWith(CLIENTE_DEL_NEGOCIO, "preferencia-nueva");
   });
 
   it.each(["PENDING", "CONFIRMED"])(
@@ -163,7 +242,7 @@ describe("reemplazarPreferenciaVigente (PAG-025)", () => {
           "La reserva cambió mientras se generaba el pago. Intenta de nuevo.",
       });
 
-      expect(expirarPreferencia).toHaveBeenCalledWith("preferencia-nueva");
+      expect(expirarPreferencia).toHaveBeenCalledWith(CLIENTE_DEL_NEGOCIO, "preferencia-nueva");
     },
   );
 
@@ -187,6 +266,6 @@ describe("reemplazarPreferenciaVigente (PAG-025)", () => {
       reemplazarPreferenciaVigente(datos("preferencia-vieja")),
     ).rejects.toMatchObject({ statusCode: 404 });
 
-    expect(expirarPreferencia).toHaveBeenCalledWith("preferencia-nueva");
+    expect(expirarPreferencia).toHaveBeenCalledWith(CLIENTE_DEL_NEGOCIO, "preferencia-nueva");
   });
 });

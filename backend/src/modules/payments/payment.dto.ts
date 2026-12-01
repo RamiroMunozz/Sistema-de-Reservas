@@ -21,4 +21,8 @@ export const consultaWebhookSchema = z
   })
   .catch({});
 
+// Esquema propio y sin `.catch({})`: un `negocio` inválido no debe borrar también el `data.id`
+// (consultaWebhookSchema). Un valor ausente o que no es UUID se trata como "sin negocio" (PAG-027).
+export const consultaNegocioWebhookSchema = z.object({ negocio: z.uuid() });
+
 export type CrearPreferenciaDTO = z.infer<typeof crearPreferenciaSchema>;

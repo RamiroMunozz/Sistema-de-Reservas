@@ -180,9 +180,9 @@ Motivo: el invitado vuelve a su link privado, que muestra el estado de la reserv
 
 ### PAG-007: Variables requeridas, negocio sin conexión y error 503
 
-El sistema DEBE exigir, para toda operación que use la conexión de un negocio (crear o vencer una preferencia, consultar un pago, reembolsar, renovar) y para iniciar la conexión, las cuatro variables de la aplicación: `MERCADOPAGO_CLIENT_ID`, `MERCADOPAGO_CLIENT_SECRET`, `MERCADOPAGO_WEBHOOK_SECRET` y `MERCADOPAGO_CLAVE_CIFRADO` (necesaria para cifrar y descifrar los tokens). Si falta cualquiera de ellas, DEBE responder 503 con "Los pagos con Mercado Pago no están configurados." (`ServiceUnavailableError`), sin generar el cobro. Si la plataforma está configurada pero el negocio de la operación no tiene conexión vigente (desconectado, revocado, nunca conectado, o inactivo con el token por renovar), DEBE responder 503 con el mensaje "Este negocio todavía no tiene Mercado Pago conectado. No se pueden realizar pagos online.", sin generar el cobro y sin llamar a Mercado Pago. DEBE exigir también `BACKEND_URL`; si falta, la respuesta es 500 (error genérico), no 503. El sistema NO DEBE leer `MERCADOPAGO_ACCESS_TOKEN`.
+El sistema DEBE exigir, para toda operación que use la conexión de un negocio (crear o vencer una preferencia, consultar un pago, reembolsar, renovar) y para iniciar la conexión, las cuatro variables de la aplicación: `MERCADOPAGO_CLIENT_ID`, `MERCADOPAGO_CLIENT_SECRET`, `MERCADOPAGO_WEBHOOK_SECRET` y `MERCADOPAGO_CLAVE_CIFRADO` (necesaria para cifrar y descifrar los tokens). Si falta cualquiera de ellas, DEBE responder 503 con "Los pagos con Mercado Pago no están configurados." (`ServiceUnavailableError`), sin generar el cobro. Si la plataforma está configurada pero el negocio de la operación no tiene conexión vigente (desconectado, revocado, nunca conectado, o inactivo con el token por renovar), DEBE responder 503 con el mensaje "Este negocio todavía no tiene Mercado Pago conectado. No se pueden realizar pagos online.", sin generar el cobro y sin llamar a Mercado Pago. DEBE exigir también `BACKEND_URL`; si falta, la respuesta es 502 sin detalle interno, no 503. Cualquier otro error al crear la preferencia en Mercado Pago DEBE responder 502 sin detalle interno, y el registro del error NO DEBE incluir el objeto de error del SDK (solo su nombre y estado HTTP). El sistema NO DEBE leer `MERCADOPAGO_ACCESS_TOKEN`.
 
-Motivo: el token de acceso deja de ser una variable global y pasa a ser un dato de cada negocio; un negocio sin conexión debe recibir un error claro y distinto del de la plataforma sin configurar (D2, D10).
+Motivo: el token de acceso deja de ser una variable global y pasa a ser un dato de cada negocio; un negocio sin conexión debe recibir un error claro y distinto del de la plataforma sin configurar (D2, D10). Los errores al crear la preferencia responden 502 sin detalle porque el error crudo del SDK puede traer encabezados con el token del negocio (revisión T-7.7, W1).
 (Previously: se exigían `MERCADOPAGO_WEBHOOK_SECRET` y `MERCADOPAGO_ACCESS_TOKEN`, y no existía el caso de negocio sin conexión.)
 
 #### Escenario: Falta el secreto del webhook
@@ -213,7 +213,12 @@ Motivo: el token de acceso deja de ser una variable global y pasa a ser un dato 
 #### Escenario: Falta `BACKEND_URL`
 - Dado `BACKEND_URL` vacía
 - Cuando se crea la preferencia
-- Entonces responde 500 y no se genera el cobro
+- Entonces responde 502 sin detalle interno y no se genera el cobro
+
+#### Escenario: Error de Mercado Pago al crear la preferencia
+- Dado un negocio conectado y un error de Mercado Pago distinto de 401 al crear la preferencia, con el token en los encabezados del error
+- Cuando se crea la preferencia
+- Entonces responde 502 sin detalle interno y el token no aparece en la respuesta ni en los registros
 
 ### PAG-008: Aviso de configuración al arrancar
 
@@ -276,9 +281,9 @@ Motivo: se documenta que el secreto del webhook es de la aplicación y no de cad
 
 ### PAG-017: Errores del webhook y reintento
 
-El sistema DEBE responder 500 genérico (sin detalle interno) ante cualquier error distinto de firma inválida o conflicto de turno (por ejemplo, falla de base de datos o de la consulta a Mercado Pago), y 502 sin detalle interno si falla de forma transitoria la renovación del token del negocio (NEG-021), de modo que Mercado Pago reintente la notificación en ambos casos. Si falta alguna variable de la aplicación distinta del secreto del webhook (PAG-009) al consultar un pago firmado, DEBE responder 503 por `ServiceUnavailableError`. Si el negocio resuelto (PAG-027) no tiene conexión vigente al recibir la notificación (desconectado, revocado, nunca conectado, o inactivo con el token por renovar), DEBE responder 200 con `{ received: true }` sin consultar el pago, registrar una advertencia que identifique la notificación (id del pago y del negocio, sin datos sensibles) para revisión manual, y NO DEBE registrar el pago ni modificar reservas hasta esa revisión (decisión D9).
+El sistema DEBE responder 500 genérico (sin detalle interno) ante cualquier error distinto de firma inválida, conflicto de turno o error de Mercado Pago (por ejemplo, falla de base de datos), y 502 sin detalle interno si falla la consulta del pago a Mercado Pago (incluida la relectura del monto) o si falla de forma transitoria la renovación del token del negocio (NEG-021), de modo que Mercado Pago reintente la notificación en todos los casos. El registro de un error de Mercado Pago NO DEBE incluir el objeto de error del SDK (solo su nombre y estado HTTP). Si falta alguna variable de la aplicación distinta del secreto del webhook (PAG-009) al consultar un pago firmado, DEBE responder 503 por `ServiceUnavailableError`. Si el negocio resuelto (PAG-027) no tiene conexión vigente al recibir la notificación (desconectado, revocado, nunca conectado, o inactivo con el token por renovar), DEBE responder 200 con `{ received: true }` sin consultar el pago, registrar una advertencia que identifique la notificación (id del pago y del negocio, sin datos sensibles) para revisión manual, y NO DEBE registrar el pago ni modificar reservas hasta esa revisión (decisión D9).
 
-Motivo: Mercado Pago reintenta cada 15 minutos ante un error 4xx o 5xx, así que un negocio sin conexión no debe generar reintentos infinitos; el pago queda para revisión manual y la reconciliación automática al reconectar no se hace (D9).
+Motivo: Mercado Pago reintenta cada 15 minutos ante un error 4xx o 5xx, así que un negocio sin conexión no debe generar reintentos infinitos; el pago queda para revisión manual y la reconciliación automática al reconectar no se hace (D9). La falla de la consulta a Mercado Pago responde 502 sin detalle, y no 500, porque el error crudo del SDK puede traer encabezados con el token del negocio (revisiones T-5.6, A1, y T-7.7, W2).
 (Previously: la falta de `MERCADOPAGO_ACCESS_TOKEN` al consultar un pago firmado producía 503.)
 
 #### Escenario: Falla de base de datos
@@ -304,7 +309,7 @@ Motivo: Mercado Pago reintenta cada 15 minutos ante un error 4xx o 5xx, así que
 #### Escenario: Falla transitoria al consultar el pago
 - Dada una conexión vigente y un error de red al consultar el pago en Mercado Pago
 - Cuando se procesa
-- Entonces responde 500 y Mercado Pago reintentará la notificación
+- Entonces responde 502 sin detalle interno, el token no aparece en los registros y Mercado Pago reintentará la notificación
 
 #### Escenario: Falla transitoria al renovar el token
 - Dada una conexión con el token por vencer y un error de red al renovarlo

@@ -14,6 +14,8 @@ description: Glosario, reglas inmutables y mapa de módulos del sistema de reser
 - **Motivos de reembolso** (`RefundReason`): `AMOUNT_MISMATCH`, `SLOT_TAKEN`, `PAID_AFTER_CANCEL`, `DUPLICATE_PAYMENT` (obligatorios) y `OWNER_DISCRETION` (pago válido de una reserva cancelada, a criterio del canchero). Se guardan, no se derivan.
 - **Usuario** (`User`): `firstName`, `lastName`, rol `JUGADOR` (cuenta global, sin negocio), `DUENO` (una cuenta por negocio, con `negocioId`) o `SUPER_ADMIN` (plataforma, sin negocio). El JWT lleva `userId`, `role` y, para el dueño, `negocioId`.
 
+- **Conexión de Mercado Pago** (`ConexionMercadoPago`, tabla `conexiones_mercadopago`): una por negocio (`negocioId` único), con estado `CONECTADA`, `REVOCADA` o `DESCONECTADA`, `mpUserId` y tokens cifrados (solo `CONECTADA` los tiene). El `state` de OAuth (`EstadoOAuthMercadoPago`, tabla `estados_oauth_mercadopago`) es de un solo uso y se guarda como hash. No hay cuenta global: cobros, reembolsos y webhook usan el token del negocio; sin conexión vigente, 503.
+
 Glosario completo: `docs/producto/glosario.md`.
 
 ## Estados de reserva y pagos
@@ -40,6 +42,12 @@ El código es multi-tenant (ADR 0002, cambio `multi-tenant-negocios`).
 - **`validarTurnoReservable(courtId, start, end, idNegocio)`** (`booking.service.ts`): validación compartida por jugador, dueño e invitado. `idNegocio` es obligatorio pero admite `null`: con un negocio, la cancha debe ser de ese negocio; con `null` (reserva del jugador), de cualquier negocio activo. Una cancha ajena o de un negocio inactivo responde igual que una inexistente.
 - **Rutas.** Públicas por slug: `/api/v1/negocios/:slug/...` (el resolutor `resolverNegocio` fija el negocio). Del dueño: `/api/v1/admin/*` y `/api/v1/bookings/admin/*`, con el negocio tomado del token. De la plataforma: `/api/v1/plataforma/negocios`, solo `SUPER_ADMIN`.
 
+## Mercado Pago por negocio: orden de bloqueos
+
+- Claves de `pg_advisory_xact_lock`: por cancha `hashtext(idCancha)` (`bloqueoCancha.ts`), por teléfono `(2, hashtext(negocio || ':' || telefono))` y por conexión `(3, hashtext(idNegocio))` (renovación de tokens).
+- **Regla de orden:** nunca se obtiene un cliente ni se renueva el token dentro de una transacción de cancha. Los servicios obtienen el cliente antes de `conBloqueoDeCancha` y, si lo necesitan adentro (`releerMonto` del webhook), reciben el cliente ya resuelto. Así el bloqueo `(3, ...)` nunca se pide con el de la cancha tomado.
+- Un error del SDK nunca llega crudo al log ni a la respuesta (puede traer el token en los encabezados): se registra con `describirError` y se traduce a un `AppError` sin detalle.
+
 ## Reglas inmutables
 
 1. **UTC estricto**: fechas y horas se reciben, procesan y persisten en UTC (`toISOString()`). El frontend extrae horas con `getUTCHours()` y `getUTCMinutes()`.
@@ -58,7 +66,9 @@ El código es multi-tenant (ADR 0002, cambio `multi-tenant-negocios`).
 | `backend/src/modules/auth/` | Registro e inicio de sesión. |
 | `backend/src/modules/courts/` | Canchas y disponibilidad. |
 | `backend/src/modules/bookings/` | Reservas; `bloqueoCancha.ts` serializa por cancha. |
-| `backend/src/modules/payments/` | Preferencia de Mercado Pago y webhook. |
+| `backend/src/modules/payments/` | Preferencia de Mercado Pago y webhook (por negocio: `?negocio=` y verificación del `collector_id`). |
+| `backend/src/modules/mercadopago/` | Conexión del negocio: `conexionMercadoPago.service.ts` (tokens cifrados, renovación bajo bloqueo, revocación) y `oauthMercadoPago.service.ts` (flujo OAuth del dueño); rutas del dueño y callback. |
+| `backend/src/core/integraciones/mercadoPago.ts` | Único contacto con el SDK; recibe el cliente del negocio, sin cuenta global. |
 | `backend/src/modules/admin/` | Alta/edición de canchas y métricas. |
 | `backend/src/modules/negocios/` | Alta de negocio (plataforma), consulta por slug y `pertenencia.ts`. |
 | `backend/src/core/` | Prisma, secretos, middlewares y errores. |

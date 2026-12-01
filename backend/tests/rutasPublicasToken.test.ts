@@ -4,6 +4,11 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ServiceUnavailableError } from "../src/core/errors/AppError.js";
 import { generarToken, hashearToken } from "../src/modules/public/tokenAcceso.js";
+import {
+  conectarNegocioFalso,
+  reiniciarConexionesFalsas,
+  solicitudesDeConexionFalsa,
+} from "./ayudantes/conexionMercadoPagoFalsa.js";
 
 const {
   eventos,
@@ -59,13 +64,24 @@ vi.mock("../src/core/config/prisma.js", () => {
   };
 });
 
-vi.mock("../src/core/integraciones/mercadoPago.js", () => ({
+vi.mock("../src/core/integraciones/mercadoPago.js", async (importOriginal) => ({
   crearPreferencia,
-  obtenerVariableMercadoPago: verificarMercadoPago,
+  verificarAplicacionConfigurada: verificarMercadoPago,
   expirarPreferencia,
   obtenerPago: vi.fn(),
   reembolsarPago: vi.fn(),
+  estadoHttpDeMercadoPago: (
+    await importOriginal<typeof import("../src/core/integraciones/mercadoPago.js")>()
+  ).estadoHttpDeMercadoPago,
 }));
+
+// El servicio de conexión se reemplaza por el ayudante: un cliente por negocio, sin base ni cifrado.
+vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () => {
+  const { ConexionMercadoPagoServiceFalso } = await import(
+    "./ayudantes/conexionMercadoPagoFalsa.js"
+  );
+  return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
+});
 
 // Los límites se leen al cargar la app: el de consulta lleva un valor reconocible
 // y el de creación otro distinto, para comprobar cuál usa cada ruta.
@@ -74,10 +90,19 @@ vi.stubEnv("LIMITE_CREACION_PUBLICA_MAXIMO", "1000");
 
 const { default: app } = await import("../src/app.js");
 
+const MENSAJE_SIN_CONEXION =
+  "Este negocio todavía no tiene Mercado Pago conectado. No se pueden realizar pagos online.";
+
+
 const BASE = "/api/v1/public/bookings";
 const TOKEN = generarToken();
 const ID_CANCHA = randomUUID();
 const ID_RESERVA = randomUUID();
+const ID_NEGOCIO_DE_LA_RESERVA = randomUUID();
+// El link se vence con el token del negocio de la reserva (PAG-025, PAG-029).
+const CLIENTE_DEL_NEGOCIO = expect.objectContaining({
+  accessToken: `token-del-negocio-${ID_NEGOCIO_DE_LA_RESERVA}`,
+});
 const URL_FRONTEND = "https://front.ejemplo.test";
 const MENSAJE_NO_ENCONTRADA = "Reserva no encontrada.";
 const MENSAJE_CANCELADA =
@@ -104,6 +129,7 @@ const pagoDeMontoIncorrecto = {
 const reserva = (cambios: Record<string, unknown> = {}) => ({
   id: ID_RESERVA,
   courtId: ID_CANCHA,
+  negocioId: ID_NEGOCIO_DE_LA_RESERVA,
   userId: null,
   status: "PENDING",
   startTime: new Date("2031-03-10T18:00:00.000Z"),
@@ -148,6 +174,8 @@ describe("rutas públicas por token (RES-028, RES-029, PAG-021, PAG-023)", () =>
 
   beforeEach(() => {
     eventos.length = 0;
+    reiniciarConexionesFalsas();
+    conectarNegocioFalso(ID_NEGOCIO_DE_LA_RESERVA);
     for (const simulado of [
       buscarPorToken,
       actualizarReserva,
@@ -318,8 +346,19 @@ describe("rutas públicas por token (RES-028, RES-029, PAG-021, PAG-023)", () =>
     it("invalida el link de pago después del commit", async () => {
       await request(app).patch(`${BASE}/${TOKEN}/cancel`);
 
-      expect(expirarPreferencia).toHaveBeenCalledWith("preferencia-vieja");
+      expect(expirarPreferencia).toHaveBeenCalledWith(CLIENTE_DEL_NEGOCIO, "preferencia-vieja");
       expect(eventos.indexOf("invalidar")).toBeGreaterThan(eventos.indexOf("commit"));
+    });
+
+    it("con el negocio sin conexión cancela igual (200), no llama a Mercado Pago y lo registra", async () => {
+      reiniciarConexionesFalsas();
+
+      const respuesta = await request(app).patch(`${BASE}/${TOKEN}/cancel`);
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.status).toBe("CANCELLED");
+      expect(expirarPreferencia).not.toHaveBeenCalled();
+      expect(console.error).toHaveBeenCalled();
     });
 
     it("no invalida nada si la reserva no tiene preferencia guardada", async () => {
@@ -418,7 +457,13 @@ describe("rutas públicas por token (RES-028, RES-029, PAG-021, PAG-023)", () =>
         initPoint: "https://mp.ejemplo.test/checkout/preferencia-nueva",
       });
 
-      const datos = crearPreferencia.mock.calls[0][0];
+      const [cliente, idNegocio, datos] = crearPreferencia.mock.calls[0];
+      expect(cliente).toEqual({ accessToken: `token-del-negocio-${ID_NEGOCIO_DE_LA_RESERVA}` });
+      expect(idNegocio).toBe(ID_NEGOCIO_DE_LA_RESERVA);
+      // Crear la preferencia nueva y vencer la anterior piden el cliente al mismo negocio.
+      expect(new Set(solicitudesDeConexionFalsa().map((s) => s.idNegocio))).toEqual(
+        new Set([ID_NEGOCIO_DE_LA_RESERVA]),
+      );
       expect(datos.idReserva).toBe(ID_RESERVA);
       expect(datos.monto).toBe(300);
       expect(datos.venceEn).toEqual(vigente.expiresAt);
@@ -438,7 +483,7 @@ describe("rutas públicas por token (RES-028, RES-029, PAG-021, PAG-023)", () =>
       });
       expect(where.expiresAt.gt).toBeInstanceOf(Date);
       expect(data).toEqual({ mpPreferenceId: "preferencia-nueva" });
-      expect(expirarPreferencia).toHaveBeenCalledWith("preferencia-vieja");
+      expect(expirarPreferencia).toHaveBeenCalledWith(CLIENTE_DEL_NEGOCIO, "preferencia-vieja");
     });
 
     it("no modifica expiresAt", async () => {
@@ -509,7 +554,7 @@ describe("rutas públicas por token (RES-028, RES-029, PAG-021, PAG-023)", () =>
         "La reserva cambió mientras se generaba el pago. Intenta de nuevo.",
       );
       expect(respuesta.body.initPoint).toBeUndefined();
-      expect(expirarPreferencia).toHaveBeenCalledWith("preferencia-nueva");
+      expect(expirarPreferencia).toHaveBeenCalledWith(CLIENTE_DEL_NEGOCIO, "preferencia-nueva");
     });
 
     it("responde 409 con el aviso de cancelada si se canceló durante el reemplazo", async () => {
@@ -544,6 +589,20 @@ describe("rutas públicas por token (RES-028, RES-029, PAG-021, PAG-023)", () =>
       expect(actualizarReserva).not.toHaveBeenCalled();
     });
 
+    it("el registro de la falla no vuelca el error crudo del SDK, solo su nombre y estado", async () => {
+      crearPreferencia.mockRejectedValue(
+        Object.assign(new Error("caído (token APP_USR-secreto)"), { status: 500 }),
+      );
+
+      await request(app).post(`${BASE}/${TOKEN}/payment`);
+
+      const registros = vi.mocked(console.error).mock.calls;
+      expect(registros.length).toBeGreaterThan(0);
+      expect(registros.every((llamada) => llamada.length === 1)).toBe(true);
+      expect(JSON.stringify(registros)).not.toContain("APP_USR-secreto");
+      expect(JSON.stringify(registros)).toContain("Error (500)");
+    });
+
     it("responde 503 sin crear preferencia si falta la configuración de Mercado Pago", async () => {
       verificarMercadoPago.mockImplementation(() => {
         throw new ServiceUnavailableError("Mercado Pago no está configurado.");
@@ -553,6 +612,38 @@ describe("rutas públicas por token (RES-028, RES-029, PAG-021, PAG-023)", () =>
 
       expect(respuesta.status).toBe(503);
       expect(crearPreferencia).not.toHaveBeenCalled();
+    });
+
+    it("negocio sin conexión al reintentar: 503 con el texto aprobado, sin crear la preferencia ni tocar la reserva", async () => {
+      reiniciarConexionesFalsas();
+
+      const respuesta = await request(app).post(`${BASE}/${TOKEN}/payment`);
+
+      expect(respuesta.status).toBe(503);
+      expect(respuesta.body.detail).toBe(MENSAJE_SIN_CONEXION);
+      expect(crearPreferencia).not.toHaveBeenCalled();
+      expect(actualizarReserva).not.toHaveBeenCalled();
+      expect(expirarPreferencia).not.toHaveBeenCalled();
+    });
+
+    it("el 409 de una reserva cancelada no pasa a 503 aunque el negocio esté sin conexión", async () => {
+      reiniciarConexionesFalsas();
+      buscarPorToken.mockResolvedValue(reserva({ status: "CANCELLED" }));
+
+      const respuesta = await request(app).post(`${BASE}/${TOKEN}/payment`);
+
+      expect(respuesta.status).toBe(409);
+      expect(respuesta.body.detail).toBe(MENSAJE_CANCELADA);
+    });
+
+    it("el 404 de un token inexistente no pasa a 503 aunque no haya conexiones", async () => {
+      reiniciarConexionesFalsas();
+      buscarPorToken.mockResolvedValue(null);
+
+      const respuesta = await request(app).post(`${BASE}/${TOKEN}/payment`);
+
+      expect(respuesta.status).toBe(404);
+      expect(solicitudesDeConexionFalsa()).toHaveLength(0);
     });
 
     it("responde 404 genérico ante un token inexistente o inválido", async () => {

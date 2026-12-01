@@ -8,15 +8,26 @@ import {
   crearNegocioDePrueba,
   type NegocioDePrueba,
 } from "./ayudantes/negociosDePrueba.js";
+import { conectarCualquierNegocioFalso } from "./ayudantes/conexionMercadoPagoFalsa.js";
 
 // Mercado Pago, simulado: la reserva de invitado crea una preferencia de pago.
 vi.mock("../src/core/integraciones/mercadoPago.js", () => ({
-  obtenerVariableMercadoPago: vi.fn(),
+  verificarAplicacionConfigurada: vi.fn(),
   crearPreferencia: vi.fn().mockResolvedValue({ id: "preferencia-de-prueba", initPoint: "https://pago.test/init" }),
   expirarPreferencia: vi.fn(),
   obtenerPago: vi.fn(),
   reembolsarPago: vi.fn(),
 }));
+
+// El servicio de conexión se reemplaza por el ayudante: aquí no se prueba la conexión, así que
+// todo negocio creado al vuelo figura conectado (las pruebas de la conexión están en aislamientoMercadoPago).
+vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () => {
+  const { ConexionMercadoPagoServiceFalso } = await import(
+    "./ayudantes/conexionMercadoPagoFalsa.js"
+  );
+  return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
+});
+conectarCualquierNegocioFalso();
 
 // El límite por IP se lee al cargar la app: se sube para que no interfiera con estas pruebas.
 vi.hoisted(() => {

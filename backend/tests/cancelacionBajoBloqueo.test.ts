@@ -3,6 +3,11 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  conectarNegocioFalso,
+  reiniciarConexionesFalsas,
+  solicitudesDeConexionFalsa,
+} from "./ayudantes/conexionMercadoPagoFalsa.js";
 
 const {
   eventos,
@@ -51,15 +56,34 @@ vi.mock("../src/core/config/prisma.js", () => {
   };
 });
 
-vi.mock("../src/core/integraciones/mercadoPago.js", () => ({
+vi.mock("../src/core/integraciones/mercadoPago.js", async (importOriginal) => ({
   expirarPreferencia,
   crearPreferencia: vi.fn(),
   obtenerPago: vi.fn(),
   reembolsarPago: vi.fn(),
-  obtenerVariableMercadoPago: vi.fn(),
+  verificarAplicacionConfigurada: vi.fn(),
+  estadoHttpDeMercadoPago: (
+    await importOriginal<typeof import("../src/core/integraciones/mercadoPago.js")>()
+  ).estadoHttpDeMercadoPago,
 }));
 
+// El servicio de conexión se reemplaza por el ayudante: un cliente por negocio, sin base ni cifrado.
+vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () => {
+  const { ConexionMercadoPagoServiceFalso } = await import(
+    "./ayudantes/conexionMercadoPagoFalsa.js"
+  );
+  return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
+});
+
 const { default: app } = await import("../src/app.js");
+
+// El negocio de la reserva (el que lee el jugador) y el del token del dueño son distintos a propósito:
+// así se ve de dónde sale el token de Mercado Pago en cada vía (PAG-025, PAG-029).
+const ID_NEGOCIO_DE_LA_RESERVA = randomUUID();
+const CLIENTE_DE_LA_RESERVA = {
+  accessToken: `token-del-negocio-${ID_NEGOCIO_DE_LA_RESERVA}`,
+};
+const CLIENTE_DEL_DUENO = { accessToken: `token-del-negocio-${ID_NEGOCIO_DE_PRUEBA}` };
 
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const ID_USUARIO = randomUUID();
@@ -81,6 +105,7 @@ const reserva = (
 ) => ({
   id: ID_RESERVA,
   courtId: ID_CANCHA,
+  negocioId: ID_NEGOCIO_DE_LA_RESERVA,
   userId: ID_USUARIO,
   status: "CONFIRMED",
   mpPreferenceId: "preferencia-1",
@@ -100,6 +125,9 @@ describe("Cancelación y cambio de estado bajo el bloqueo de la cancha", () => {
 
   beforeEach(() => {
     eventos.length = 0;
+    reiniciarConexionesFalsas();
+    conectarNegocioFalso(ID_NEGOCIO_DE_LA_RESERVA);
+    conectarNegocioFalso(ID_NEGOCIO_DE_PRUEBA);
     for (const simulado of [
       buscarCanchaFuera,
       leerDentro,
@@ -156,7 +184,26 @@ describe("Cancelación y cambio de estado bajo el bloqueo de la cancha", () => {
         "invalidar",
       ]);
       expect(liberarVencidas.mock.calls[0][0].where.courtId).toBe(ID_CANCHA);
-      expect(expirarPreferencia).toHaveBeenCalledWith("preferencia-1");
+      expect(expirarPreferencia).toHaveBeenCalledWith(CLIENTE_DE_LA_RESERVA, "preferencia-1");
+    });
+
+    it("vence el link con el token del negocio de la reserva (booking.negocioId)", async () => {
+      await request(app).patch(RUTA_CANCELAR).set(conToken("JUGADOR"));
+
+      expect(solicitudesDeConexionFalsa().map((s) => s.idNegocio)).toEqual([
+        ID_NEGOCIO_DE_LA_RESERVA,
+      ]);
+    });
+
+    it("con el negocio sin conexión cancela igual (200), no llama a Mercado Pago y lo registra", async () => {
+      reiniciarConexionesFalsas();
+
+      const respuesta = await request(app).patch(RUTA_CANCELAR).set(conToken("JUGADOR"));
+
+      expect(respuesta.status).toBe(200);
+      expect(eventos).toContain("commit");
+      expect(expirarPreferencia).not.toHaveBeenCalled();
+      expect(console.error).toHaveBeenCalled();
     });
 
     it("responde 409 a una reserva PENDING vencida, que ya es EXPIRED al validar", async () => {
@@ -243,7 +290,24 @@ describe("Cancelación y cambio de estado bajo el bloqueo de la cancha", () => {
         "commit",
         "invalidar",
       ]);
-      expect(expirarPreferencia).toHaveBeenCalledWith("preferencia-1");
+      expect(expirarPreferencia).toHaveBeenCalledWith(CLIENTE_DEL_DUENO, "preferencia-1");
+    });
+
+    it("con CANCELLED vence el link con el token del negocio del dueño y no con otro", async () => {
+      await pedirEstado("CANCELLED");
+
+      expect(solicitudesDeConexionFalsa().map((s) => s.idNegocio)).toEqual([ID_NEGOCIO_DE_PRUEBA]);
+    });
+
+    it("con CANCELLED y el negocio sin conexión cancela igual (200) y no llama a Mercado Pago", async () => {
+      reiniciarConexionesFalsas();
+
+      const respuesta = await pedirEstado("CANCELLED");
+
+      expect(respuesta.status).toBe(200);
+      expect(eventos).toContain("commit");
+      expect(expirarPreferencia).not.toHaveBeenCalled();
+      expect(console.error).toHaveBeenCalled();
     });
 
     it("busca la reserva con el negocio del token, fuera y dentro del bloqueo (NEG-007)", async () => {

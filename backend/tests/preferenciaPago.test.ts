@@ -3,6 +3,11 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  conectarNegocioFalso,
+  reiniciarConexionesFalsas,
+  solicitudesDeConexionFalsa,
+} from "./ayudantes/conexionMercadoPagoFalsa.js";
 
 const {
   buscarReserva,
@@ -10,12 +15,15 @@ const {
   crearPreferencia,
   obtenerPreferencia,
   actualizarPreferencia,
+  clientesDelSdk,
 } = vi.hoisted(() => ({
   buscarReserva: vi.fn(),
   actualizarReservas: vi.fn(),
   crearPreferencia: vi.fn(),
   obtenerPreferencia: vi.fn(),
   actualizarPreferencia: vi.fn(),
+  // Configuración con que se construyó cada `Preference`: permite ver con qué token se llamó a Mercado Pago.
+  clientesDelSdk: [] as Array<{ accessToken?: string }>,
 }));
 
 vi.mock("../src/core/config/prisma.js", () => ({
@@ -27,6 +35,9 @@ vi.mock("../src/core/config/prisma.js", () => ({
 vi.mock("mercadopago", () => ({
   MercadoPagoConfig: class {},
   Preference: class {
+    constructor(cliente: { accessToken?: string }) {
+      clientesDelSdk.push(cliente);
+    }
     create = crearPreferencia;
     get = obtenerPreferencia;
     update = actualizarPreferencia;
@@ -34,20 +45,38 @@ vi.mock("mercadopago", () => ({
   Payment: class {},
 }));
 
+// El servicio de conexión se reemplaza por el ayudante: un cliente por negocio, sin base ni cifrado.
+vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () => {
+  const { ConexionMercadoPagoServiceFalso } = await import(
+    "./ayudantes/conexionMercadoPagoFalsa.js"
+  );
+  return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
+});
+
 const { default: app } = await import("../src/app.js");
 
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const RUTA = "/api/v1/payments/create-preference";
 const ID_DUENO = randomUUID();
 const ID_RESERVA = randomUUID();
+const ID_NEGOCIO = randomUUID();
+const ID_OTRO_NEGOCIO = randomUUID();
+const MENSAJE_SIN_CONEXION =
+  "Este negocio todavía no tiene Mercado Pago conectado. No se pueden realizar pagos online.";
+const MENSAJE_NO_CONFIGURADO = "Los pagos con Mercado Pago no están configurados.";
 
 const conToken = (userId: string) => ({
   Authorization: `Bearer ${jwt.sign(payloadDePrueba("JUGADOR", userId), SECRETO_DE_PRUEBA)}`,
 });
 
-const reserva = (status: string, mpPreferenceId: string | null = null) => ({
+const reserva = (
+  status: string,
+  mpPreferenceId: string | null = null,
+  negocioId: string = ID_NEGOCIO,
+) => ({
   id: ID_RESERVA,
   userId: ID_DUENO,
+  negocioId,
   status,
   mpPreferenceId,
   totalPrice: 1000,
@@ -59,8 +88,10 @@ describe("POST /payments/create-preference", () => {
   beforeAll(() => {
     vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
     vi.stubEnv("BACKEND_URL", "https://api.ejemplo.test");
-    vi.stubEnv("MERCADOPAGO_ACCESS_TOKEN", "token_de_prueba");
+    vi.stubEnv("MERCADOPAGO_CLIENT_ID", "app-1234");
+    vi.stubEnv("MERCADOPAGO_CLIENT_SECRET", "secreto_de_la_aplicacion");
     vi.stubEnv("MERCADOPAGO_WEBHOOK_SECRET", "secreto_webhook_de_prueba");
+    vi.stubEnv("MERCADOPAGO_CLAVE_CIFRADO", "clave_de_cifrado_de_prueba");
   });
 
   afterAll(() => {
@@ -73,6 +104,9 @@ describe("POST /payments/create-preference", () => {
     crearPreferencia.mockReset();
     obtenerPreferencia.mockReset();
     actualizarPreferencia.mockReset();
+    clientesDelSdk.length = 0;
+    reiniciarConexionesFalsas();
+    conectarNegocioFalso(ID_NEGOCIO);
     actualizarReservas.mockResolvedValue({ count: 1 });
     obtenerPreferencia.mockResolvedValue({ id: "vieja", items: [] });
     actualizarPreferencia.mockResolvedValue({});
@@ -193,7 +227,7 @@ describe("POST /payments/create-preference", () => {
     },
   );
 
-  it("arma notification_url desde BACKEND_URL", async () => {
+  it("arma notification_url desde BACKEND_URL con el negocio de la reserva (PAG-006)", async () => {
     buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
 
     await request(app)
@@ -202,7 +236,7 @@ describe("POST /payments/create-preference", () => {
       .send({ bookingId: ID_RESERVA });
 
     expect(crearPreferencia.mock.calls[0][0].body.notification_url).toBe(
-      "https://api.ejemplo.test/api/v1/payments/webhook?source_news=webhooks",
+      `https://api.ejemplo.test/api/v1/payments/webhook?source_news=webhooks&negocio=${ID_NEGOCIO}`,
     );
   });
 
@@ -217,12 +251,18 @@ describe("POST /payments/create-preference", () => {
       .send({ bookingId: ID_RESERVA });
 
     vi.stubEnv("BACKEND_URL", "https://api.ejemplo.test");
-    expect(respuesta.status).toBe(500);
+    // Con W1 el fallo de configuración se traduce igual que el del SDK: 502 sin detalle (como reservaInvitado).
+    expect(respuesta.status).toBe(502);
     expect(crearPreferencia).not.toHaveBeenCalled();
   });
 
-  it("no genera el cobro si falta MERCADOPAGO_WEBHOOK_SECRET", async () => {
-    vi.stubEnv("MERCADOPAGO_WEBHOOK_SECRET", "");
+  it.each([
+    "MERCADOPAGO_CLIENT_ID",
+    "MERCADOPAGO_WEBHOOK_SECRET",
+    "MERCADOPAGO_CLAVE_CIFRADO",
+  ])("no genera el cobro si falta %s (PAG-007)", async (variable) => {
+    const valor = process.env[variable] ?? "";
+    vi.stubEnv(variable, "");
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
 
@@ -231,30 +271,113 @@ describe("POST /payments/create-preference", () => {
       .set(conToken(ID_DUENO))
       .send({ bookingId: ID_RESERVA });
 
-    vi.stubEnv("MERCADOPAGO_WEBHOOK_SECRET", "secreto_webhook_de_prueba");
+    vi.stubEnv(variable, valor);
     expect(respuesta.status).toBe(503);
-    expect(respuesta.body.detail).toBe(
-      "Los pagos con Mercado Pago no están configurados.",
-    );
+    expect(respuesta.body.detail).toBe(MENSAJE_NO_CONFIGURADO);
     expect(crearPreferencia).not.toHaveBeenCalled();
+    expect(actualizarReservas).not.toHaveBeenCalled();
   });
 
-  it("no genera el cobro si falta MERCADOPAGO_ACCESS_TOKEN", async () => {
-    vi.stubEnv("MERCADOPAGO_ACCESS_TOKEN", "");
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
+  describe("token del negocio de la reserva (PAG-001, PAG-005, PAG-029)", () => {
+    it("crea la preferencia con el monto, la referencia y el pagador de la reserva, sin comisión", async () => {
+      buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
 
-    const respuesta = await request(app)
-      .post(RUTA)
-      .set(conToken(ID_DUENO))
-      .send({ bookingId: ID_RESERVA });
+      await request(app).post(RUTA).set(conToken(ID_DUENO)).send({ bookingId: ID_RESERVA });
 
-    vi.stubEnv("MERCADOPAGO_ACCESS_TOKEN", "token_de_prueba");
-    expect(respuesta.status).toBe(503);
-    expect(respuesta.body.detail).toBe(
-      "Los pagos con Mercado Pago no están configurados.",
-    );
-    expect(crearPreferencia).not.toHaveBeenCalled();
+      const { items, external_reference, payer } = crearPreferencia.mock.calls[0][0].body;
+      expect(items[0].unit_price).toBe(1000);
+      expect(external_reference).toBe(ID_RESERVA);
+      expect(payer).toEqual({ email: "dueno@example.com" });
+      expect(JSON.stringify(crearPreferencia.mock.calls[0][0])).not.toContain("marketplace_fee");
+    });
+
+    it("usa el token del negocio de la reserva y le pide el cliente a ese negocio", async () => {
+      buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
+
+      await request(app).post(RUTA).set(conToken(ID_DUENO)).send({ bookingId: ID_RESERVA });
+
+      expect(clientesDelSdk[0].accessToken).toBe(`token-del-negocio-${ID_NEGOCIO}`);
+      expect(solicitudesDeConexionFalsa().map((s) => s.idNegocio)).toEqual([ID_NEGOCIO]);
+    });
+
+    it("con dos negocios conectados, cada preferencia usa su token y su notification_url", async () => {
+      conectarNegocioFalso(ID_OTRO_NEGOCIO);
+      buscarReserva.mockResolvedValueOnce(reserva("CONFIRMED", null, ID_NEGOCIO));
+      buscarReserva.mockResolvedValueOnce(reserva("CONFIRMED", null, ID_OTRO_NEGOCIO));
+
+      await request(app).post(RUTA).set(conToken(ID_DUENO)).send({ bookingId: ID_RESERVA });
+      await request(app).post(RUTA).set(conToken(ID_DUENO)).send({ bookingId: ID_RESERVA });
+
+      expect(clientesDelSdk.map((c) => c.accessToken)).toEqual([
+        `token-del-negocio-${ID_NEGOCIO}`,
+        `token-del-negocio-${ID_OTRO_NEGOCIO}`,
+      ]);
+      expect(crearPreferencia.mock.calls[0][0].body.notification_url).toContain(
+        `negocio=${ID_NEGOCIO}`,
+      );
+      expect(crearPreferencia.mock.calls[1][0].body.notification_url).toContain(
+        `negocio=${ID_OTRO_NEGOCIO}`,
+      );
+    });
+
+    it("sin conexión responde 503 con el texto aprobado y no llama a Mercado Pago ni cambia la reserva", async () => {
+      buscarReserva.mockResolvedValue(reserva("CONFIRMED", null, ID_OTRO_NEGOCIO));
+
+      const respuesta = await request(app)
+        .post(RUTA)
+        .set(conToken(ID_DUENO))
+        .send({ bookingId: ID_RESERVA });
+
+      expect(respuesta.status).toBe(503);
+      expect(respuesta.body.detail).toBe(MENSAJE_SIN_CONEXION);
+      expect(crearPreferencia).not.toHaveBeenCalled();
+      expect(actualizarReservas).not.toHaveBeenCalled();
+    });
+
+    it("sin conexión no usa el token del entorno aunque esté definido", async () => {
+      vi.stubEnv("MERCADOPAGO_ACCESS_TOKEN", "token_global_que_no_se_usa");
+      buscarReserva.mockResolvedValue(reserva("CONFIRMED", null, ID_OTRO_NEGOCIO));
+
+      const respuesta = await request(app)
+        .post(RUTA)
+        .set(conToken(ID_DUENO))
+        .send({ bookingId: ID_RESERVA });
+
+      vi.stubEnv("MERCADOPAGO_ACCESS_TOKEN", "");
+      expect(respuesta.status).toBe(503);
+      expect(respuesta.body.detail).toBe(MENSAJE_SIN_CONEXION);
+      expect(clientesDelSdk).toHaveLength(0);
+    });
+
+    it("el 409 de una reserva CANCELLED va antes que el 503 del negocio sin conexión", async () => {
+      buscarReserva.mockResolvedValue(reserva("CANCELLED", null, ID_OTRO_NEGOCIO));
+
+      const respuesta = await request(app)
+        .post(RUTA)
+        .set(conToken(ID_DUENO))
+        .send({ bookingId: ID_RESERVA });
+
+      expect(respuesta.status).toBe(409);
+      expect(solicitudesDeConexionFalsa()).toHaveLength(0);
+    });
+
+    it("el 403 y el 404 van antes que el 503 del negocio sin conexión", async () => {
+      buscarReserva.mockResolvedValue(reserva("CONFIRMED", null, ID_OTRO_NEGOCIO));
+      const ajeno = await request(app)
+        .post(RUTA)
+        .set(conToken(randomUUID()))
+        .send({ bookingId: ID_RESERVA });
+
+      buscarReserva.mockResolvedValue(null);
+      const inexistente = await request(app)
+        .post(RUTA)
+        .set(conToken(ID_DUENO))
+        .send({ bookingId: ID_RESERVA });
+
+      expect(ajeno.status).toBe(403);
+      expect(inexistente.status).toBe(404);
+      expect(solicitudesDeConexionFalsa()).toHaveLength(0);
+    });
   });
 
   describe("preferencia vigente de la reserva (PAG-025)", () => {
@@ -292,6 +415,18 @@ describe("POST /payments/create-preference", () => {
         "vieja",
       );
       expect(actualizarPreferencia.mock.calls[0][0].id).toBe("vieja");
+    });
+
+    it("vence la anterior con el token del negocio de la reserva", async () => {
+      buscarReserva.mockResolvedValue(reserva("CONFIRMED", "vieja"));
+
+      await request(app).post(RUTA).set(conToken(ID_DUENO)).send({ bookingId: ID_RESERVA });
+
+      // El primer cliente crea la preferencia nueva; el segundo vence la anterior: los dos son del negocio.
+      expect(clientesDelSdk.map((c) => c.accessToken)).toEqual([
+        `token-del-negocio-${ID_NEGOCIO}`,
+        `token-del-negocio-${ID_NEGOCIO}`,
+      ]);
     });
 
     it("entrega la preferencia nueva aunque falle al vencer la anterior", async () => {
@@ -342,6 +477,33 @@ describe("POST /payments/create-preference", () => {
       expect(respuesta.body.detail).toBe(
         "Esta reserva fue cancelada y no se puede pagar. Realiza una reserva nueva.",
       );
+    });
+  });
+
+  describe("error del SDK al crear la preferencia (T-7.7 W1)", () => {
+    it("responde 502 sin detalle y el error crudo no llega a ningún log, porque puede traer el token del negocio", async () => {
+      buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
+      crearPreferencia.mockRejectedValue(
+        Object.assign(new Error("fallo del SDK"), {
+          status: 500,
+          headers: { authorization: "Bearer TOKEN_SECRETO_DEL_NEGOCIO" },
+        }),
+      );
+      const registro = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      const respuesta = await request(app)
+        .post(RUTA)
+        .set(conToken(ID_DUENO))
+        .send({ bookingId: ID_RESERVA });
+
+      expect(respuesta.status).toBe(502);
+      expect(respuesta.body.detail).toBe("No se pudo generar el link de pago. Intenta de nuevo.");
+      expect(JSON.stringify(respuesta.body)).not.toContain("TOKEN_SECRETO_DEL_NEGOCIO");
+      expect(registro).toHaveBeenCalled();
+      expect(registro).not.toHaveBeenCalledWith("[UNHANDLED_ERROR]:", expect.anything());
+      expect(JSON.stringify(registro.mock.calls)).not.toContain("TOKEN_SECRETO_DEL_NEGOCIO");
+      expect(actualizarReservas).not.toHaveBeenCalled();
+      registro.mockRestore();
     });
   });
 });

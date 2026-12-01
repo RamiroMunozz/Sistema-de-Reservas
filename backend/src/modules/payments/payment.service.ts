@@ -18,7 +18,9 @@ import {
   crearPreferencia,
   obtenerPago,
   reembolsarPago as reembolsarEnMercadoPago,
+  verificarAplicacionConfigurada,
 } from "../../core/integraciones/mercadoPago.js";
+import type { ClienteMercadoPago } from "../../core/integraciones/mercadoPago.js";
 import { conBloqueoDeCancha } from "../bookings/bloqueoCancha.js";
 import { filtroOcupaTurno } from "../bookings/filtrosReserva.js";
 import {
@@ -26,6 +28,9 @@ import {
   reemplazarPreferenciaVigente,
 } from "../bookings/linkDePago.js";
 import { liberarReservasVencidas } from "../bookings/vencimiento.js";
+import { ConexionMercadoPagoService } from "../mercadopago/conexionMercadoPago.service.js";
+import { describirError } from "../mercadopago/descripcionDeError.js";
+import { SinConexionMercadoPagoError } from "../mercadopago/errores.js";
 import { buscarPagoPropio } from "../negocios/pertenencia.js";
 import { armarVistaAdmin, incluirParaVistaAdmin } from "../bookings/vistaAdmin.js";
 
@@ -45,9 +50,19 @@ export interface NotificacionWebhook {
   idPedido: string | string[] | undefined;
   idPago: string | undefined;
   tipo: string | undefined;
+  /** Parámetro `negocio` de la URL del webhook: solo elige con qué token se consulta el pago (PAG-027). */
+  idNegocio: string | undefined;
+}
+
+/** Negocio de la notificación y el cliente con su token, resuelto una sola vez (fuera de todo bloqueo de cancha). */
+interface ContextoDeWebhook {
+  idNegocio: string;
+  cliente: ClienteMercadoPago;
 }
 
 export class PaymentService {
+  constructor(private readonly conexion = new ConexionMercadoPagoService()) {}
+
   async createPaymentPreference(bookingId: string, idUsuario: string) {
     const booking = await prisma.booking.findUnique({
       where: { id: bookingId },
@@ -73,15 +88,36 @@ export class PaymentService {
 
     const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
 
-    const preferencia = await crearPreferencia({
-      idReserva: booking.id,
-      titulo: `Reserva - ${booking.court.name}`,
-      descripcion: `Turno para deporte: ${booking.court.sport}`,
-      monto: Number(booking.totalPrice),
-      // userId coincide con idUsuario (validado arriba), así que la cuenta existe
-      emailPagador: booking.user?.email,
-      urlRetorno: `${frontendUrl}/mis-reservas`,
-    });
+    // Después de las validaciones de arriba (404, 403, 409): sin conexión del negocio responde 503
+    // y la reserva no cambia (PAG-001, PAG-029).
+    verificarAplicacionConfigurada();
+
+    let preferencia;
+
+    try {
+      preferencia = await this.conexion.ejecutar(booking.negocioId, ({ cliente }) =>
+        crearPreferencia(cliente, booking.negocioId, {
+          idReserva: booking.id,
+          titulo: `Reserva - ${booking.court.name}`,
+          descripcion: `Turno para deporte: ${booking.court.sport}`,
+          monto: Number(booking.totalPrice),
+          // userId coincide con idUsuario (validado arriba), así que la cuenta existe
+          emailPagador: booking.user?.email,
+          urlRetorno: `${frontendUrl}/mis-reservas`,
+        }),
+      );
+    } catch (error) {
+      // Los AppError (503 sin conexión, 502 de renovación) ya llevan su código sin detalle.
+      if (error instanceof AppError) {
+        throw error;
+      }
+
+      // Un error del SDK puede traer encabezados con el token del negocio: nunca llega al errorHandler.
+      console.error(
+        `[PAGO] No se pudo generar el link de pago de la reserva ${booking.id}: ${describirError(error)}.`,
+      );
+      throw new AppError("No se pudo generar el link de pago. Intenta de nuevo.", 502);
+    }
 
     if (!preferencia.id) {
       throw new Error("Mercado Pago no devolvió el id de la preferencia.");
@@ -90,6 +126,7 @@ export class PaymentService {
     // La preferencia nueva pasa a ser la vigente y la anterior se vence (PAG-025).
     await reemplazarPreferenciaVigente({
       idReserva: booking.id,
+      idNegocio: booking.negocioId,
       idAnterior: booking.mpPreferenceId,
       idNueva: preferencia.id,
       condicion: { status: { in: ESTADOS_PAGABLES } },
@@ -120,7 +157,8 @@ export class PaymentService {
       throw new ConflictError("Este pago ya fue reembolsado.");
     }
 
-    await this.reembolsarEnMercadoPago(pago.id, pago.mpPaymentId);
+    // Sin conexión vigente del negocio responde 503 antes de tocar el pago: refundedAt sigue nulo (D13).
+    await this.reembolsarEnMercadoPago(idNegocio, pago.id, pago.mpPaymentId);
 
     // El where evita registrar dos veces un reembolso si otro pedido llegó antes.
     await prisma.bookingPayment.updateMany({
@@ -142,17 +180,30 @@ export class PaymentService {
    * un reintento no repita el error guardado. Si el pago ya figura reembolsado
    * (un intento anterior reembolsó pero no llegó a registrarlo) no se reembolsa
    * de nuevo.
+   *
+   * Con el token del negocio (PAG-029). Un negocio sin conexión vigente se deja pasar como 503
+   * sin llamar a Mercado Pago; cualquier otra falla (incluido el rechazo de un pago de una
+   * cuenta anterior) se traduce a 502 sin detalle y sin tocar la conexión.
    */
-  private async reembolsarEnMercadoPago(idPago: string, idPagoMp: string) {
-    try {
-      const pagoMp = await obtenerPago(idPagoMp);
+  private async reembolsarEnMercadoPago(idNegocio: string, idPago: string, idPagoMp: string) {
+    // Una clave por intento: un 401 se reintenta sin haber reembolsado nada, así que reutilizarla es seguro.
+    const claveIdempotencia = `reembolso-${idPago}-${randomUUID()}`;
 
-      if (pagoMp.status !== "refunded") {
-        await reembolsarEnMercadoPago(idPagoMp, `reembolso-${idPago}-${randomUUID()}`);
-      }
+    try {
+      await this.conexion.ejecutar(idNegocio, async ({ cliente }) => {
+        const pagoMp = await obtenerPago(cliente, idPagoMp);
+
+        if (pagoMp.status !== "refunded") {
+          await reembolsarEnMercadoPago(cliente, idPagoMp, claveIdempotencia);
+        }
+      });
     } catch (error) {
+      if (error instanceof SinConexionMercadoPagoError) {
+        throw error;
+      }
+
       // El detalle queda en el log del servidor y nunca llega a la respuesta.
-      console.error(`[PAGO] Falló el reembolso del pago ${idPagoMp}:`, error);
+      console.error(`[PAGO] Falló el reembolso del pago ${idPagoMp}: ${describirError(error)}.`);
       throw new AppError("No se pudo procesar el reembolso con Mercado Pago.", 502);
     }
   }
@@ -160,7 +211,7 @@ export class PaymentService {
   async procesarNotificacion(notificacion: NotificacionWebhook) {
     this.validarFirma(notificacion);
 
-    const { idPago, tipo } = notificacion;
+    const { idPago, tipo, idNegocio } = notificacion;
 
     if (
       idPago &&
@@ -168,7 +219,16 @@ export class PaymentService {
       tipo &&
       EVENTOS_DE_PAGO.includes(tipo)
     ) {
-      await this.processWebhook(idPago);
+      // Sin negocio válido (también las preferencias anteriores al cambio) no hay token con que
+      // consultar: 200 para que Mercado Pago no reintente, y el pago queda para revisión manual.
+      if (!idNegocio) {
+        console.warn(
+          `[PAGO] La notificación del pago ${idPago} llegó sin negocio válido y se ignora: requiere revisión manual.`,
+        );
+        return;
+      }
+
+      await this.processWebhook(idNegocio, idPago);
     }
   }
 
@@ -196,8 +256,24 @@ export class PaymentService {
     }
   }
 
-  private async processWebhook(paymentId: string) {
-    const paymentData = await obtenerPago(paymentId);
+  private async processWebhook(idNegocio: string, paymentId: string) {
+    const consulta = await this.consultarPagoDelNegocio(idNegocio, paymentId);
+
+    // Negocio sin conexión vigente: ya se avisó para revisión manual y no se registra nada (D9).
+    if (!consulta) {
+      return;
+    }
+
+    const { pago: paymentData, cliente, mpUserId } = consulta;
+
+    // El parámetro `negocio` no prueba pertenencia: lo que decide es el vendedor del pago (PAG-028).
+    if (String(paymentData.collector_id) !== mpUserId) {
+      console.warn(
+        `[PAGO] El pago ${paymentId} no pertenece a la cuenta conectada del negocio ${idNegocio}: requiere revisión manual.`,
+      );
+      return;
+    }
+
     const referencia = referenciaReservaSchema.safeParse(
       paymentData.external_reference,
     );
@@ -209,10 +285,46 @@ export class PaymentService {
     // Solo los pagos aprobados se registran; los demás estados no modifican nada (PAG-016).
     if (paymentData.status === "approved") {
       await this.registrarPagoAprobado(
+        { idNegocio, cliente },
         referencia.data,
         paymentId,
         paymentData.transaction_amount,
       );
+    }
+  }
+
+  /**
+   * Consulta el pago con el token del negocio. Devuelve el cliente ya resuelto para que la relectura
+   * del monto no renueve el token bajo el bloqueo de la cancha. Un negocio inexistente, desconectado
+   * o revocado avisa para revisión manual y devuelve `undefined` (200, sin reintentos, D9); cualquier
+   * otro error se propaga (500, o 502 y 503 según el caso) para que Mercado Pago reintente.
+   */
+  private async consultarPagoDelNegocio(idNegocio: string, idPago: string) {
+    try {
+      return await this.conexion.ejecutar(idNegocio, async ({ cliente, mpUserId }) => ({
+        pago: await obtenerPago(cliente, idPago),
+        cliente,
+        mpUserId,
+      }));
+    } catch (error) {
+      if (!(error instanceof SinConexionMercadoPagoError)) {
+        // Los AppError ya llevan su código sin detalle (502 de renovación, 503 sin configurar).
+        if (error instanceof AppError) {
+          throw error;
+        }
+
+        // Un error del SDK puede traer encabezados con el token del negocio: nunca llega al errorHandler.
+        // Sigue siendo un código no 2xx para que Mercado Pago reintente.
+        console.error(
+          `[PAGO] Falló la consulta del pago ${idPago} del negocio ${idNegocio}: ${describirError(error)}.`,
+        );
+        throw new AppError("No se pudo consultar el pago en Mercado Pago.", 502);
+      }
+
+      console.warn(
+        `[PAGO] El pago ${idPago} del negocio ${idNegocio} no se consultó porque el negocio no tiene Mercado Pago conectado: requiere revisión manual.`,
+      );
+      return undefined;
     }
   }
 
@@ -224,12 +336,14 @@ export class PaymentService {
    * (decisión 7 del diseño); el reembolso en sí no ocurre aquí.
    */
   private async registrarPagoAprobado(
+    contexto: ContextoDeWebhook,
     idReserva: string,
     idPago: string,
     montoPagado: number | undefined,
   ) {
-    const reservaPrevia = await prisma.booking.findUnique({
-      where: { id: idReserva },
+    // Por id y por negocio a la vez: una reserva de otro negocio responde igual que una inexistente.
+    const reservaPrevia = await prisma.booking.findFirst({
+      where: { id: idReserva, negocioId: contexto.idNegocio },
       select: { courtId: true },
     });
 
@@ -251,6 +365,7 @@ export class PaymentService {
       await conBloqueoDeCancha(reservaPrevia.courtId, (transaccion) =>
         this.clasificarPago(
           transaccion,
+          contexto,
           idReserva,
           idPago,
           montoPagado,
@@ -289,6 +404,7 @@ export class PaymentService {
 
   private async clasificarPago(
     transaccion: Prisma.TransactionClient,
+    contexto: ContextoDeWebhook,
     idReserva: string,
     idPago: string,
     montoPagado: number | undefined,
@@ -302,8 +418,8 @@ export class PaymentService {
       return;
     }
 
-    const reserva = await transaccion.booking.findUnique({
-      where: { id: idReserva },
+    const reserva = await transaccion.booking.findFirst({
+      where: { id: idReserva, negocioId: contexto.idNegocio },
     });
 
     if (!reserva) {
@@ -315,7 +431,7 @@ export class PaymentService {
       return;
     }
 
-    const monto = montoPagado ?? (await this.releerMonto(idPago));
+    const monto = montoPagado ?? (await this.releerMonto(contexto.cliente, idPago));
 
     if (monto === undefined) {
       this.advertirRevisionManual(
@@ -487,9 +603,21 @@ export class PaymentService {
     });
   }
 
-  private async releerMonto(idPago: string): Promise<number | undefined> {
-    const pagoActual = await obtenerPago(idPago);
-    return pagoActual.transaction_amount;
+  private async releerMonto(
+    cliente: ClienteMercadoPago,
+    idPago: string,
+  ): Promise<number | undefined> {
+    try {
+      const pagoActual = await obtenerPago(cliente, idPago);
+      return pagoActual.transaction_amount;
+    } catch (error) {
+      // Un error del SDK puede traer encabezados con el token del negocio: nunca llega al errorHandler.
+      // Sigue siendo un código no 2xx para que Mercado Pago reintente.
+      console.error(
+        `[PAGO] Falló la relectura del monto del pago ${idPago}: ${describirError(error)}.`,
+      );
+      throw new AppError("No se pudo consultar el pago en Mercado Pago.", 502);
+    }
   }
 
   private advertirRevisionManual(

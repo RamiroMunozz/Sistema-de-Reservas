@@ -138,3 +138,14 @@ export interface User {
   role: Rol;
   phone?: string;
 }
+
+// Conexión de Mercado Pago del negocio (ADM-020): refleja la respuesta de GET /negocio/mercadopago.
+export type EstadoConexion = "CONECTADA" | "REVOCADA" | "DESCONECTADA";
+
+export interface EstadoConexionMercadoPago {
+  conectado: boolean;
+  estado: EstadoConexion;
+  mpUserId: string | null;
+  // ISO UTC
+  conectadoEn: string | null;
+}

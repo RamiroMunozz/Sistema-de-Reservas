@@ -54,6 +54,12 @@ enum RefundReason {
   OWNER_DISCRETION
 }
 
+enum EstadoConexionMercadoPago {
+  CONECTADA
+  REVOCADA
+  DESCONECTADA
+}
+
 // ------------------------------------
 // MODELOS
 // ------------------------------------
@@ -91,7 +97,45 @@ model Negocio {
   reservas  Booking[]
   usuarios  User[]
 
+  conexionMercadoPago     ConexionMercadoPago?
+  estadosOAuthMercadoPago EstadoOAuthMercadoPago[]
+
   @@map("negocios")
+}
+
+// La migración <timestamp>_conexion_mercadopago agrega una restricción que Prisma no representa:
+// conexiones_mercadopago_tokens_segun_estado (CHECK: solo CONECTADA tiene tokens y vencimiento).
+// Solo modules/mercadopago/conexionMercadoPago.service.ts lee esta tabla.
+model ConexionMercadoPago {
+  id                  String                    @id @default(uuid()) @db.Uuid
+  negocioId           String                    @unique @map("negocio_id") @db.Uuid
+  estado              EstadoConexionMercadoPago
+  mpUserId            String                    @map("mp_user_id") @db.VarChar(30)
+  accessTokenCifrado  String?                   @map("access_token_cifrado") @db.Text
+  refreshTokenCifrado String?                   @map("refresh_token_cifrado") @db.Text
+  venceEn             DateTime?                 @map("vence_en") @db.Timestamptz()
+  conectadoEn         DateTime                  @map("conectado_en") @db.Timestamptz()
+  renovadoEn          DateTime?                 @map("renovado_en") @db.Timestamptz()
+  ultimoError         String?                   @map("ultimo_error") @db.VarChar(50)
+  updatedAt           DateTime                  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  negocio Negocio @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+
+  @@map("conexiones_mercadopago")
+}
+
+// State de un solo uso del flujo OAuth: solo se guarda su hash SHA-256.
+model EstadoOAuthMercadoPago {
+  id         String   @id @default(uuid()) @db.Uuid
+  hashEstado String   @unique @map("hash_estado") @db.Char(64)
+  negocioId  String   @map("negocio_id") @db.Uuid
+  venceEn    DateTime @map("vence_en") @db.Timestamptz()
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  negocio Negocio @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+
+  @@index([venceEn])
+  @@map("estados_oauth_mercadopago")
 }
 
 // La migración 20261119120000_reserva_invitado agrega una restricción que Prisma no

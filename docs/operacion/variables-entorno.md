@@ -13,8 +13,10 @@ Nota: `.env.example` no pudo leerse al redactar este documento; compare esta lis
 | `PORT` | No | Puerto del servidor; por defecto `3000`. |
 | `FRONTEND_URL` | No | Origen permitido por CORS y destino de redirecciones; por defecto `http://localhost:5173`. |
 | `BACKEND_URL` | Solo para cobrar | URL pública del backend; se usa para `notification_url` del webhook. En desarrollo requiere un túnel público (Mercado Pago no puede llamar a `localhost`). |
-| `MERCADOPAGO_ACCESS_TOKEN` | Solo para cobrar | Credencial de Mercado Pago. En el objetivo será por negocio. En desarrollo, el access token de prueba (ver "Credenciales de prueba de Mercado Pago"). |
-| `MERCADOPAGO_WEBHOOK_SECRET` | Solo para cobrar | Clave para validar la firma del webhook. Sin ella el webhook responde 401. Es la clave secreta que Mercado Pago muestra al configurar las notificaciones. |
+| `MERCADOPAGO_CLIENT_ID` | Solo para cobrar | `Client ID` de la aplicación de la plataforma en Mercado Pago. Sirve para que cada negocio conecte su cuenta con OAuth (ver "Mercado Pago por negocio"). |
+| `MERCADOPAGO_CLIENT_SECRET` | Solo para cobrar | `Client secret` de la misma aplicación. Se usa para canjear y renovar los tokens de cada negocio. |
+| `MERCADOPAGO_WEBHOOK_SECRET` | Solo para cobrar | Clave para validar la firma del webhook. Sin ella el webhook responde 401. Es la clave secreta que Mercado Pago muestra al configurar las notificaciones; es una por aplicación, no por negocio. |
+| `MERCADOPAGO_CLAVE_CIFRADO` | Solo para cobrar | Clave de 32 bytes en base64 con la que se cifran en la base los tokens de cada negocio (AES-256-GCM). Si está definida y no es válida, el backend no arranca. |
 | `NODE_ENV` | No | Lo lee `backend/src/core/config/prisma.ts`. |
 | `DATABASE_URL_PRUEBA` | Solo para pruebas de base | Base descartable, **distinta** de `DATABASE_URL`. Las pruebas del proyecto `db` (`test:db` y `npm test`) borran reservas: nunca debe apuntar a la base de desarrollo ni a una con datos reales. `test:unit` no la necesita. Ver "Base descartable para pruebas". |
 | `TRUST_PROXY` | No | Saltos de proxy de confianza para obtener la IP real del cliente (límite por IP de la API pública). Sin definir vale `false`; un número indica la cantidad de saltos. Nunca se acepta `true`. Mal configurada anula el límite por IP. |
@@ -31,7 +33,7 @@ Nota: `.env.example` no pudo leerse al redactar este documento; compare esta lis
 
 ## Docker Compose (`.env` en la raíz)
 
-`docker-compose.yml` toma `JWT_SECRET` (obligatoria), `BACKEND_URL`, `FRONTEND_URL`, `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` del entorno. La conexión a la base y `VITE_API_URL` están fijadas en el propio archivo.
+`docker-compose.yml` toma `JWT_SECRET` (obligatoria), `BACKEND_URL`, `FRONTEND_URL`, `MERCADOPAGO_CLIENT_ID`, `MERCADOPAGO_CLIENT_SECRET`, `MERCADOPAGO_WEBHOOK_SECRET` y `MERCADOPAGO_CLAVE_CIFRADO` del entorno. La conexión a la base y `VITE_API_URL` están fijadas en el propio archivo.
 
 ## Base descartable para pruebas
 
@@ -62,14 +64,48 @@ Aquí `DATABASE_URL` y `DATABASE_URL_PRUEBA` coinciden solo porque ambas apuntan
 | `jugador@example.com` | `JUGADOR` | ninguno | `UserPass123` |
 | `plataforma@sportsbooking.com` | `SUPER_ADMIN` | ninguno | `PlataformaPass123` |
 
+## Mercado Pago por negocio
+
+Cada negocio cobra con su propia cuenta de Mercado Pago, que el dueño conecta desde la pestaña "Mercado Pago" del panel (OAuth, cambio `mercadopago-por-negocio`). La plataforma solo tiene una aplicación en Mercado Pago; las cuatro variables `MERCADOPAGO_*` de arriba son las de esa aplicación. **`MERCADOPAGO_ACCESS_TOKEN` se retiró**: ya no existe una cuenta global, y definirla no tiene ningún efecto (ni evita el aviso de arranque ni sirve para cobrar). Si queda en tu `backend/.env` o en el `.env` de la raíz, se puede borrar.
+
+Sin alguna de las cuatro variables el backend arranca igual, avisa en la consola con el texto "Mercado Pago no está configurado (faltan: ...). Los pagos online responderán 503." y los pagos online responden 503.
+
+### Clave de cifrado (`MERCADOPAGO_CLAVE_CIFRADO`)
+
+- Generarla con `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`.
+- Respaldarla **fuera del repositorio** (por ejemplo, en un gestor de contraseñas). No se versiona ni se copia en la documentación.
+- Si se pierde, los tokens guardados quedan ilegibles: los cobros responden 502 y cada negocio debe desconectar y volver a conectar su cuenta desde el panel.
+- Rotarla no está soportado todavía (los tokens llevan el prefijo `v1`).
+
+### Aplicación en el panel de desarrolladores
+
+1. En `developers.mercadopago.com`, crear una aplicación (Tus integraciones) con el modelo de cobro por marketplace u OAuth.
+2. Cargar como `redirect_uri` exactamente `<BACKEND_URL>/api/v1/mercadopago/callback`. Mercado Pago exige que coincida carácter por carácter con la que envía el backend; una diferencia (barra final, `http` en vez de `https`) rompe la conexión.
+3. Habilitar el scope `offline_access`, para recibir el refresh token.
+4. Configurar el webhook (evento "Pagos") con la URL `<BACKEND_URL>/api/v1/payments/webhook`. El secreto que muestra es `MERCADOPAGO_WEBHOOK_SECRET`: es uno por aplicación y firma las notificaciones de todos los negocios.
+5. Copiar `Client ID` y `Client secret` de la aplicación en `MERCADOPAGO_CLIENT_ID` y `MERCADOPAGO_CLIENT_SECRET`.
+
+### Túnel con dominio fijo
+
+La `redirect_uri` registrada no puede cambiar. Un túnel rápido de cloudflared cambia de URL en cada arranque y obligaría a actualizar la aplicación cada vez, así que para conectar cuentas se usa un túnel con dominio fijo (decisión D7) y su URL va en `BACKEND_URL`. Las preferencias ya creadas conservan la `notification_url` con la que se generaron.
+
+### Vendedor de prueba
+
+Para probar la conexión con una cuenta real de Mercado Pago, crear en el panel de desarrolladores una cuenta de prueba de tipo vendedor y conectar el negocio con ella. Un comprador de prueba (o la tarjeta de prueba `APRO` sin sesión de comprador) paga la seña.
+
+### Riesgo aceptado: renovación con commit fallido
+
+Mercado Pago rota el refresh token en cada renovación. Si la renovación tiene éxito pero falla el guardado en la base, el refresh token anterior queda inválido y la conexión pasa a `REVOCADA`: el dueño debe reconectar. Se acepta porque la renovación ocurre cada varios meses (el access token dura unos 180 días) y no se reintenta para no gastar un token ya rotado.
+
 ## Credenciales de prueba de Mercado Pago
 
 Todas se obtienen en `developers.mercadopago.com`. Nunca se versionan ni se copian en la documentación.
 
 | Variable | Dónde se obtiene |
 |---|---|
-| `MERCADOPAGO_ACCESS_TOKEN` | Tus integraciones, aplicación, Credenciales de prueba: access token de prueba. |
+| `MERCADOPAGO_CLIENT_ID` y `MERCADOPAGO_CLIENT_SECRET` | Tus integraciones, aplicación, Credenciales de producción o de prueba: `Client ID` y `Client secret`. |
 | `MERCADOPAGO_WEBHOOK_SECRET` | Tus integraciones, aplicación, Webhooks, Configurar notificaciones: clave secreta del webhook. |
+| `MERCADOPAGO_CLAVE_CIFRADO` | Se genera localmente (ver "Clave de cifrado"); no la entrega Mercado Pago. |
 | `BACKEND_URL` | Un túnel público hacia el backend local; la ruta de notificación es `POST /api/v1/payments/webhook`. |
 
 ## Rotación de `JWT_SECRET`
