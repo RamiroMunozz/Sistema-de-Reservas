@@ -5,7 +5,7 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. `mercadopago-por-negocio` está completo y archivado; `main` se integra por fast-forward con la CI en verde sobre el commit del archivo (confirmar con `git log`).
+- **Rama activa:** `desarrollo`. `main` y `origin/main` integradas en `be818e2` (cambio `mercadopago-por-negocio` archivado). Sin commitear al cierre del 2026-12-02: solo esta bitácora.
 - **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 15, administracion 22, canchas 15, pagos 29, negocios 23), con `mercadopago-por-negocio` fusionado.
 - **Cambios SDD:**
   - `specs-base` hecho (su carpeta sigue en `openspec/changes/specs-base/`, sin archivar).
@@ -15,7 +15,7 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
   - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): con la migración `20261130120000_conexion_mercadopago` aplicada el 2026-12-01, después del respaldo `D:/USUARIO/Desktop/SistemaReserva/respaldos/antes-mp-2026-12-01.dump` (27 KB). Sin la cuenta `SUPER_ADMIN` (no se recargó la semilla).
   - Base descartable `reservas_prueba` (puerto 5434): encendida, al día, con un negocio de prueba `negocio-b` inactivo que se borra al recargar la semilla.
 - **Tests del backend:** 2026-12-02, `npm test` 965 de 965 en 55 archivos contra `reservas_prueba` y `tsc` sin errores. Frontend: lint y build sin errores.
-- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `1d20a98`, lanzada a mano: ese push no la inició y la causa no se determinó.
+- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `be818e2` (corrida 46946390336). Los dos push del 2026-12-02 no la iniciaron y la causa no se determinó: se lanzó con `gh workflow run ci.yml --ref desarrollo`. Revisar en el próximo push.
 - **Mercado Pago:**
   - Túnel: ngrok 3.39.13 con el dominio fijo `crock-lasso-reawake.ngrok-free.dev` hacia el puerto 3000. Resuelve D7. `BACKEND_URL` ya apunta ahí.
   - Aplicación vigente: `Reservas Prueba`, creada con una cuenta de prueba Marketplace (Checkout Pro, PKCE en No, webhook "Pagos (legacy)" en modo productivo). La anterior, `SistemaDeReservas`, quedó sin uso.
@@ -58,9 +58,9 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - Desconexión, reconexión y permiso quitado desde Mercado Pago, correctos (`REVOCADA`, `renovacion_rechazada`).
   - Panel con negocio inactivo y con otro negocio, verificado en la base descartable.
   - Pruebas completas, CI en verde, specs fusionadas y cambio archivado.
-- **Decisiones:** el reembolso directo por API queda como pendiente aceptado; la revisión de Gentle AI se omitió tres veces por decisión del usuario.
+- **Decisiones:** el reembolso directo por API queda como pendiente aceptado; la revisión de Gentle AI se omitió tres veces por decisión del usuario, así que la corrección de NEG-023 no tuvo revisión independiente.
 - **Hallazgos:** el permiso se quita en `mercadopago.com.ar/account/security/applications/connections`; con `npx.cmd`, detener la tarea puede dejar vivo el proceso de Node.
-- **Commits:** `9633c21`, `a69667c`, `1d20a98` y el del archivo, hechos por el agente a pedido del usuario ("hazlo todo tu").
+- **Commits:** `9633c21`, `a69667c`, `1d20a98` y `be818e2`, hechos por el agente (el usuario pidió "hazlo todo tu") e integrados en `main`. El cierre de la bitácora queda sin commitear.
 
 ### 2026-12-02 (tarde): Túnel, aplicación de Mercado Pago y conexión OAuth real
 
