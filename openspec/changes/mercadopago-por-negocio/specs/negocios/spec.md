@@ -305,7 +305,7 @@ El sistema NO DEBE renovar los tokens de un negocio con `activo` falso (D3), y D
 
 ### NEG-023: Conexión revocada
 
-El sistema DEBE marcar la conexión como `REVOCADA` (borrando los tokens y guardando un código de último error sin datos sensibles) y responder 503 con el mensaje de negocio sin conexión de PAG-007 en estos dos casos únicamente: (a) Mercado Pago rechaza con 400, 401 o 403 el endpoint de tokens (`/oauth/token`) al renovar la conexión; (b) una operación del negocio recibe un 401, el sistema renueva el token y reintenta una sola vez, y el reintento vuelve a recibir 401. Un 401 en una operación NO DEBE revocar la conexión antes de intentar esa renovación y un reintento. Un 403 en una operación (por ejemplo, una política de Mercado Pago para ese vendedor) y cualquier otro error (400 de datos, 404, 5xx, red) NO DEBEN revocar la conexión: se propagan con el error propio de la operación. Una conexión `REVOCADA` NO DEBE volver a usarse hasta una nueva conexión (NEG-020).
+El sistema DEBE marcar la conexión como `REVOCADA` (borrando los tokens y guardando un código de último error sin datos sensibles) y responder 503 con el mensaje de negocio sin conexión de PAG-007 en un único caso: Mercado Pago rechaza con 400, 401 o 403 el endpoint de tokens (`/oauth/token`) al renovar la conexión. Ante un 401 en una operación del negocio, el sistema DEBE renovar el token y reintentar una sola vez. Si la renovación funciona y el reintento vuelve a recibir 401, la conexión NO DEBE revocarse: Mercado Pago rechaza esa operación y no el permiso del negocio, y el error se propaga con el error propio de la operación, registrando solo códigos (NEG-014). Un 403 en una operación (por ejemplo, una política de Mercado Pago para ese vendedor) y cualquier otro error (400 de datos, 404, 5xx, red) NO DEBEN revocar la conexión: se propagan con el error propio de la operación. Una conexión `REVOCADA` NO DEBE volver a usarse hasta una nueva conexión (NEG-020).
 
 #### Escenario: Renovación rechazada
 - Dada una conexión vigente cuyo refresh token Mercado Pago rechaza con 400, 401 o 403 al renovar
@@ -317,10 +317,10 @@ El sistema DEBE marcar la conexión como `REVOCADA` (borrando los tokens y guard
 - Cuando se ejecuta la operación
 - Entonces se renueva una vez, se reintenta una vez con el token nuevo y la operación termina con normalidad sin cambiar el estado
 
-#### Escenario: Segundo 401
-- Dada una conexión vigente cuyo reintento tras la renovación vuelve a recibir 401
-- Cuando se ejecuta la operación
-- Entonces la conexión pasa a `REVOCADA`, responde 503 y no se crea la preferencia
+#### Escenario: Segundo 401 tras renovar
+- Dada una conexión vigente cuya renovación funciona y cuyo reintento vuelve a recibir 401
+- Cuando se ejecuta la operación (por ejemplo, un reembolso o la creación de una preferencia)
+- Entonces la conexión sigue `CONECTADA` con los tokens renovados y la operación falla con su error propio (502 sin detalle interno)
 
 #### Escenario: Un 403 en una operación no revoca
 - Dada una conexión vigente cuya operación de cobro recibe un 403 de Mercado Pago

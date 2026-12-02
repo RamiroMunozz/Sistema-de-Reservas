@@ -103,17 +103,8 @@ export class ConexionMercadoPagoServiceFalso
       }
     }
 
-    // Un 401 se reintenta una vez; un segundo 401 revoca la conexión (NEG-023).
-    try {
-      return await operacion(this.resolver(idNegocio));
-    } catch (error) {
-      if (fueRechazoDeCredenciales(error)) {
-        revocarNegocioFalso(idNegocio);
-        throw new SinConexionMercadoPagoError();
-      }
-
-      throw error;
-    }
+    // Un 401 se reintenta una vez; un segundo 401 se propaga sin revocar (NEG-023).
+    return operacion(this.resolver(idNegocio));
   }
 
   private resolver(idNegocio: string): ClienteDelNegocio {

@@ -12,7 +12,7 @@ import type {
   ClienteMercadoPago,
   TokensMercadoPago,
 } from "../../core/integraciones/mercadoPago.js";
-import { describirError } from "./descripcionDeError.js";
+import { describirError, describirRechazo } from "./descripcionDeError.js";
 import { MENSAJE_NEGOCIO_INACTIVO, SinConexionMercadoPagoError } from "./errores.js";
 
 // Único módulo que lee la tabla de conexiones. Ninguna respuesta ni registro lleva tokens.
@@ -81,7 +81,6 @@ const MENSAJE_RENOVACION_FALLIDA =
 // Códigos fijos de `ultimoError`: nunca un mensaje de Mercado Pago.
 const ERROR_RENOVACION_RECHAZADA = "renovacion_rechazada";
 const ERROR_RENOVACION_FALLIDA = "renovacion_fallida";
-const ERROR_CREDENCIALES_RECHAZADAS = "credenciales_rechazadas";
 
 // Un 401 en una operación se recupera renovando una vez; un 403 no revoca (política del vendedor).
 const ESTADO_CREDENCIALES_RECHAZADAS = 401;
@@ -134,8 +133,9 @@ export class ConexionMercadoPagoService {
 
   /**
    * Ejecuta una operación de Mercado Pago con el cliente del negocio. Un 401 se recupera con una
-   * renovación y un único reintento; un segundo 401 revoca la conexión (NEG-023). Cualquier otro
-   * error se propaga sin tocar la conexión: cada servicio conserva su propia traducción.
+   * renovación y un único reintento; si la renovación funciona y el reintento vuelve a dar 401, el
+   * permiso sigue vigente y lo rechazado es la operación (NEG-023). Ese y cualquier otro error se
+   * propagan sin tocar la conexión: cada servicio conserva su propia traducción.
    */
   async ejecutar<T>(
     idNegocio: string,
@@ -165,37 +165,13 @@ export class ConexionMercadoPagoService {
     try {
       return await operacion(this.armarCliente(idNegocio, renovada));
     } catch (error) {
-      if (estadoHttpDeMercadoPago(error) !== ESTADO_CREDENCIALES_RECHAZADAS) {
-        throw error;
+      if (estadoHttpDeMercadoPago(error) === ESTADO_CREDENCIALES_RECHAZADAS) {
+        console.error(
+          `[MERCADOPAGO] Segundo rechazo de credenciales para el negocio ${idNegocio}: ${describirRechazo(error)}.`,
+        );
       }
 
-      await this.revocar(idNegocio, renovada.accessTokenCifrado);
-      throw new SinConexionMercadoPagoError();
-    }
-  }
-
-  /**
-   * Compara y revoca: solo si la fila sigue con el token que Mercado Pago rechazó, para no pisar
-   * una reconexión simultánea. Mejor esfuerzo: un fallo al guardar no cambia la respuesta 503.
-   */
-  private async revocar(idNegocio: string, accessTokenRechazado: string): Promise<void> {
-    try {
-      await prisma.conexionMercadoPago.updateMany({
-        where: {
-          negocioId: idNegocio,
-          estado: EstadoConexionMercadoPago.CONECTADA,
-          accessTokenCifrado: accessTokenRechazado,
-        },
-        data: {
-          estado: EstadoConexionMercadoPago.REVOCADA,
-          ...DATOS_SIN_TOKENS,
-          ultimoError: ERROR_CREDENCIALES_RECHAZADAS,
-        },
-      });
-    } catch (error) {
-      console.error(
-        `[MERCADOPAGO] No se pudo revocar la conexión del negocio ${idNegocio}: ${describirError(error)}.`,
-      );
+      throw error;
     }
   }
 

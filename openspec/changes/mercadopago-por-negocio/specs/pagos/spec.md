@@ -216,7 +216,7 @@ Motivo: el token de acceso deja de ser una variable global y pasa a ser un dato 
 - Entonces responde 502 sin detalle interno y no se genera el cobro
 
 #### Escenario: Error de Mercado Pago al crear la preferencia
-- Dado un negocio conectado y un error de Mercado Pago distinto de 401 al crear la preferencia, con el token en los encabezados del error
+- Dado un negocio conectado y un error de Mercado Pago que no revoca la conexión (NEG-023) al crear la preferencia, con el token en los encabezados del error
 - Cuando se crea la preferencia
 - Entonces responde 502 sin detalle interno y el token no aparece en la respuesta ni en los registros
 

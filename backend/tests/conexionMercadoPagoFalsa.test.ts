@@ -86,18 +86,15 @@ describe("ConexionMercadoPagoServiceFalso (ayudante de pruebas)", () => {
       expect(operacion).toHaveBeenCalledTimes(2);
     });
 
-    it("un segundo 401 revoca la conexión y responde con el 503 de negocio sin conexión", async () => {
+    it("un segundo 401 se propaga y la conexión sigue vigente", async () => {
       conectarNegocioFalso("negocio-A");
-      const operacion = vi.fn().mockRejectedValue(rechazo(401));
+      const error = rechazo(401);
+      const operacion = vi.fn().mockRejectedValue(error);
 
-      await expect(servicio.ejecutar("negocio-A", operacion)).rejects.toBeInstanceOf(
-        SinConexionMercadoPagoError,
-      );
+      await expect(servicio.ejecutar("negocio-A", operacion)).rejects.toBe(error);
 
       expect(operacion).toHaveBeenCalledTimes(2);
-      await expect(servicio.obtenerCliente("negocio-A")).rejects.toBeInstanceOf(
-        SinConexionMercadoPagoError,
-      );
+      await expect(servicio.obtenerCliente("negocio-A")).resolves.toBeDefined();
     });
 
     it.each([400, 403, 404, 500])("un %i se propaga sin reintentar ni revocar", async (estado) => {

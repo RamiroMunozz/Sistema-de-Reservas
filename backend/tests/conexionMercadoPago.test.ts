@@ -541,33 +541,60 @@ describe("ConexionMercadoPagoService", () => {
       expect(renovarTokens).not.toHaveBeenCalled();
     });
 
-    it("un segundo 401 deja la conexión REVOCADA con credenciales_rechazadas y responde 503", async () => {
+    it("un segundo 401 tras una renovación exitosa conserva la conexión y propaga el error de la operación", async () => {
       buscarConexion.mockResolvedValue(conexion());
-      const operacion = vi.fn().mockRejectedValue(rechazo401());
+      const segundoRechazo = rechazo401();
+      const operacion = vi
+        .fn()
+        .mockRejectedValueOnce(rechazo401())
+        .mockRejectedValueOnce(segundoRechazo);
 
-      const error: unknown = await servicio.ejecutar(ID_NEGOCIO, operacion).catch((e: unknown) => e);
+      await expect(servicio.ejecutar(ID_NEGOCIO, operacion)).rejects.toBe(segundoRechazo);
 
-      expect(error).toBeInstanceOf(SinConexionMercadoPagoError);
-      expect(error).toMatchObject({ statusCode: 503, message: MENSAJE_SIN_CONEXION });
       expect(operacion).toHaveBeenCalledTimes(2);
       expect(renovarTokens).toHaveBeenCalledOnce();
-      // Se revoca solo si la fila sigue con el token rechazado: una reconexión simultánea no se pisa.
-      const tokenRechazado = actualizarConexion.mock.calls[0][0].data.accessTokenCifrado;
-      expect(actualizarVarias).toHaveBeenCalledExactlyOnceWith({
-        where: {
-          negocioId: ID_NEGOCIO,
-          estado: "CONECTADA",
-          accessTokenCifrado: tokenRechazado,
-        },
-        data: {
-          estado: "REVOCADA",
-          accessTokenCifrado: null,
-          refreshTokenCifrado: null,
-          venceEn: null,
-          ultimoError: "credenciales_rechazadas",
-        },
-      });
+      // La única escritura es la de la renovación: no cambia el estado ni borra los tokens.
+      expect(actualizarConexion).toHaveBeenCalledOnce();
+      expect(actualizarConexion.mock.calls[0][0].data).not.toHaveProperty("estado");
+      expect(actualizarVarias).not.toHaveBeenCalled();
       expect(textoDeLosRegistros()).not.toContain("APP_USR-acceso");
+    });
+
+    it("un segundo 401 registra los códigos de Mercado Pago sin su mensaje ni textos libres (NEG-014)", async () => {
+      buscarConexion.mockResolvedValue(conexion());
+      const operacion = vi.fn().mockRejectedValue(
+        new MPAuthenticationError({
+          status: 401,
+          message: "mensaje-secreto",
+          error: "unauthorized",
+          cause: [
+            { code: 7, description: "descripcion-secreta" },
+            { code: "APP_USR-codigo-secreto" },
+            null,
+          ],
+        }),
+      );
+
+      await servicio.ejecutar(ID_NEGOCIO, operacion).catch((e: unknown) => e);
+
+      const registros = textoDeLosRegistros();
+      expect(registros).toContain("MPAuthenticationError (401), error: unauthorized, causas: 7");
+      expect(registros).toContain(ID_NEGOCIO);
+      expect(registros).not.toContain("secret");
+    });
+
+    it("un segundo 401 con un código de error que no es un identificador simple no lo registra (NEG-014)", async () => {
+      buscarConexion.mockResolvedValue(conexion());
+      const operacion = vi
+        .fn()
+        .mockRejectedValue(
+          new MPAuthenticationError({ status: 401, error: "APP_USR-123-secreto" }),
+        );
+
+      await servicio.ejecutar(ID_NEGOCIO, operacion).catch((e: unknown) => e);
+
+      expect(textoDeLosRegistros()).toContain("MPAuthenticationError (401)");
+      expect(textoDeLosRegistros()).not.toContain("secreto");
     });
 
     it("un 401 cuya renovación es rechazada deja la conexión REVOCADA, responde 503 y no reintenta", async () => {

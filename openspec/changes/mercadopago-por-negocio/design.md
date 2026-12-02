@@ -147,7 +147,7 @@ PostgreSQL no superpone el espacio de un argumento con el de dos enteros. El pri
 1. `obtenerCliente(idNegocio)` (puede renovar por vencimiento).
 2. Ejecuta `operacion(cliente)`.
 3. Si lanza `MPAuthenticationError` (401): llama a `renovar(idNegocio, observado)` una vez (si otro pedido ya renovó, usa ese token) y reintenta la operación una sola vez.
-4. Si el reintento vuelve a dar 401: marca `REVOCADA` (`ultimoError = "credenciales_rechazadas"`) y lanza `SinConexionMercadoPagoError` (503, NEG-023).
+4. Si el reintento vuelve a dar 401: registra los códigos del rechazo y propaga el error sin cambiar la conexión (NEG-023, corregida el 2026-12-02). La renovación recién aceptada prueba que el permiso sigue vigente: en la prueba real, Mercado Pago rechazó solo el reembolso (401, causa 7) y la regla anterior dejaba al negocio sin cobrar. Riesgo aceptado: si Mercado Pago quitara el permiso pero aceptara renovar, el panel diría conectado y cada operación fallaría con 502.
 5. Cualquier otro error (400 de datos, 404, 5xx, red) se propaga sin cambiar la conexión (NEG-023, "error ajeno a las credenciales"); cada servicio conserva su traducción actual (502 en la preferencia del invitado y en el reembolso).
 
 Un 403 en una operación de cobro **no** revoca la conexión: Mercado Pago lo usa también para políticas (por ejemplo, una operación no permitida a ese vendedor). Solo se trata como revocación en el endpoint `/oauth/token` (decisión 5). La spec NEG-023 debe reflejar esta distinción (401 en las operaciones; 400, 401 o 403 en la renovación).
@@ -274,7 +274,7 @@ POST /negocios/:slug/bookings
                                                                     │ vence en < 7 días → renovar [lock (3, negocio)]
   └─ conBloqueoDeCancha: crear PENDING
   └─ conexion.ejecutar(idNegocio, c => crearPreferencia(c, idNegocio, datos))
-         │ 401 → renovar + reintento; 401 otra vez → REVOCADA → 503 (reserva cancelada, RES-032)
+         │ 401 → renovar + reintento; 401 otra vez → 502 sin revocar (reserva cancelada, RES-032)
          └─> notification_url ...?negocio=<idNegocio>
 ```
 
@@ -366,7 +366,7 @@ model EstadoOAuthMercadoPago {
 // En Negocio: conexionMercadoPago ConexionMercadoPago?  y  estadosOAuthMercadoPago EstadoOAuthMercadoPago[]
 ```
 
-`ultimoError` guarda solo códigos fijos: `renovacion_rechazada`, `renovacion_fallida`, `credenciales_rechazadas`. Nunca un mensaje de Mercado Pago.
+`ultimoError` guarda solo códigos fijos: `renovacion_rechazada`, `renovacion_fallida`. Nunca un mensaje de Mercado Pago.
 
 SQL manual que se agrega al final de la migración generada:
 
@@ -537,7 +537,7 @@ TDD estricto en el backend: cada prueba se escribe y se ve fallar (RED) antes de
 | Cifrado | Ida y vuelta; IV distinto en dos cifrados del mismo token; etiqueta alterada, AAD de otro negocio o de otro campo, versión desconocida y formato roto lanzan; el mensaje del error no contiene el token; clave mal formada (longitud, caracteres) | `cifradoTokens.test.ts`, sin simulaciones | `unit` |
 | Arranque | `validarConfiguracionDeSeguridad` lanza con una clave inválida y no lanza sin clave (NEG-014) | `claveCifradoArranque.test.ts` con `vi.stubEnv` | `unit` |
 | Adaptador | La preferencia usa el token del cliente recibido y la `notification_url` lleva `negocio`; URL de autorización con `client_id`, `state` y la `redirect_uri` fija; `canjearCodigo` y `renovarTokens` validan la respuesta, pasan `maxRetries: 0` en la renovación y no exponen el cuerpo en el error | `adaptadorMercadoPago.test.ts` (ajustado), `vi.mock("mercadopago")` | `unit` |
-| Servicio de conexión | Sin fila o no `CONECTADA`: 503 sin llamar a Mercado Pago; token lejos de vencer: no renueva; por vencer: renueva y guarda los dos tokens; sin `expires_in`: 180 días; negocio inactivo: 503 sin renovar (NEG-022); renovación rechazada: `REVOCADA` persistida y 503; falla transitoria: fila intacta y 502; 401 en la operación: una renovación y un reintento; 401 dos veces: `REVOCADA`; 400 o 403 en la operación: no revoca; el SQL del bloqueo es `pg_advisory_xact_lock(3, hashtext(?))`; `console` nunca recibe tokens | `conexionMercadoPago.test.ts`, Prisma simulado con `$transaction` que ejecuta la función (patrón de `limitadorPublico.test.ts`) | `unit` |
+| Servicio de conexión | Sin fila o no `CONECTADA`: 503 sin llamar a Mercado Pago; token lejos de vencer: no renueva; por vencer: renueva y guarda los dos tokens; sin `expires_in`: 180 días; negocio inactivo: 503 sin renovar (NEG-022); renovación rechazada: `REVOCADA` persistida y 503; falla transitoria: fila intacta y 502; 401 en la operación: una renovación y un reintento; 401 dos veces con renovación exitosa: no revoca y propaga el error; 400 o 403 en la operación: no revoca; el SQL del bloqueo es `pg_advisory_xact_lock(3, hashtext(?))`; `console` nunca recibe tokens | `conexionMercadoPago.test.ts`, Prisma simulado con `$transaction` que ejecuta la función (patrón de `limitadorPublico.test.ts`) | `unit` |
 | Renovación concurrente | Dos `obtenerCliente` simultáneos del mismo negocio con el token vencido: `OAuth.refresh` se llama una vez y los dos usan el token nuevo; dos negocios distintos no se bloquean | `concurrenciaRenovacionMercadoPago.test.ts`, base real y `OAuth.refresh` simulado con demora | `db` |
 | Migración | La tabla existe; el `CHECK` rechaza `CONECTADA` sin tokens y `DESCONECTADA` con tokens; `negocio_id` único; borrar el negocio borra la conexión y los `state`; `prisma migrate diff` no propone borrar la restricción | `migracionConexionMercadoPago.test.ts` | `db` |
 | Rutas OAuth | Inicio: 401 sin token, 403 para `JUGADOR` y `SUPER_ADMIN`, 403 negocio inactivo sin `state`, 503 sin configurar sin `state`, 200 con `state` guardado como hash; callback: formato inválido, inexistente, vencido y reutilizado responden 400 sin llamar a Mercado Pago ni guardar; `error` de Mercado Pago y canje fallido redirigen con error sin guardar; negocio inactivo al volver no guarda; éxito guarda y redirige; reconexión estando `CONECTADA` con otro `mpUserId` reemplaza tokens y registra el cambio de cuenta sin tokens en el log (D11); estado con exactamente cuatro claves; desconexión idempotente | `rutasMercadoPagoDueno.test.ts` (Prisma simulado, `supertest`) | `unit` |
@@ -586,8 +586,8 @@ Amenazas de la aplicación que este diseño sí cubre (cada una tiene su prueba 
 
 Técnicas, a confirmar en la prueba manual (no bloquean el diseño; cada una tiene un comportamiento tolerante definido):
 
-- [ ] R1. `collector_id` de un pago creado con el token del vendedor en modo marketplace es el `user_id` del vendedor. Si no lo fuera, la verificación de la decisión 9 ignoraría todos los pagos: se detecta en la prueba de punta a punta antes de integrar en `main`.
-- [ ] R2. El portador que espera `/oauth/token` cuando el SDK envía `Authorization: Bearer <client_secret>`. Plan B: `fetch` directo sin cabecera, en el mismo adaptador.
+- [x] R1. `collector_id` de un pago creado con el token del vendedor en modo marketplace es el `user_id` del vendedor. Si no lo fuera, la verificación de la decisión 9 ignoraría todos los pagos: se detecta en la prueba de punta a punta antes de integrar en `main`.
+- [x] R2. El portador que espera `/oauth/token` cuando el SDK envía `Authorization: Bearer <client_secret>`. Plan B: `fetch` directo sin cabecera, en el mismo adaptador.
 - [ ] Código de error de un token revocado en operaciones de cobro (se asume 401) y presencia de `expires_in` (se asumen 180 días si falta).
 
 De producto: ninguna. Las preguntas P1 y P2 de la versión anterior quedaron resueltas por el usuario el 2026-11-30 (D12 y D11).

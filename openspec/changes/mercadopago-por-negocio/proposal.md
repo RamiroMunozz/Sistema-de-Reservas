@@ -44,7 +44,7 @@ Texto aprobado del 503 por negocio sin conexión: "Este negocio todavía no tien
    - Servicio nuevo `conexionMercadoPago.service`: único punto que lee y descifra los tokens del negocio y entrega un cliente del SDK.
    - `core/integraciones/mercadoPago.ts` deja de leer `MERCADOPAGO_ACCESS_TOKEN` y recibe el cliente o el negocio.
    - Renovación bajo demanda (cerca del vencimiento o ante un rechazo por token vencido), serializada por negocio con `pg_advisory_xact_lock`, porque el refresh token rota en cada renovación. Un negocio inactivo no renueva (D3).
-   - Un token revocado (rechazo de Mercado Pago por credenciales) marca la conexión como revocada y responde 503.
+   - Un token revocado (Mercado Pago rechaza su renovación) marca la conexión como revocada y responde 503.
 3. **Flujo OAuth del dueño:**
    - Iniciar la conexión (solo `DUENO`, negocio activo, D3): devuelve la URL de autorización con un `state` aleatorio, de un solo uso, guardado en el servidor con el negocio y un vencimiento de unos 10 minutos.
    - Callback público con `redirect_uri` fija (`<BACKEND_URL>/api/v1/mercadopago/callback`): valida el `state`, canjea el `code`, cifra y guarda los tokens, y redirige al panel con el resultado. Un `state` inválido, vencido o reutilizado responde 400 sin guardar nada.

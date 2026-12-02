@@ -485,6 +485,25 @@ describe("Reembolso manual por pago (PAG-024)", () => {
       expect(String(llamada[0])).not.toMatch(/APP_USR|Refund requested/);
     });
 
+    it.each([
+      ["consulta del pago", obtenerPago],
+      ["reembolso", reembolsarPago],
+    ])("un 401 repetido responde 502, deja refundedAt nulo y registra el paso: %s", async (paso, simulado) => {
+      vi.mocked(console.error).mockClear();
+      buscarPago.mockResolvedValue(pagoRegistrado({ isValid: false }));
+      obtenerPago.mockResolvedValue({ id: Number(ID_MP), status: "approved" });
+      simulado.mockRejectedValue(Object.assign(new Error("detalle-interno"), { status: 401 }));
+
+      const respuesta = await request(app).post(ruta()).set(conToken("DUENO"));
+
+      expect(respuesta.status).toBe(502);
+      expect(respuesta.body.detail).toBe(MENSAJE_FALLA);
+      expect(marcarReembolsado).not.toHaveBeenCalled();
+      const registros = JSON.stringify(vi.mocked(console.error).mock.calls);
+      expect(registros).toContain(`en el paso ${paso}`);
+      expect(registros).not.toContain("detalle-interno");
+    });
+
     it("si falla la consulta previa del pago, responde 502 y no reembolsa", async () => {
       obtenerPago.mockRejectedValue(new Error("timeout interno"));
 

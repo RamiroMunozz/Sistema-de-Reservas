@@ -534,16 +534,35 @@ describe("POST /negocios/:slug/bookings (RES-023 a RES-025, RES-030 a RES-032, P
       expect(eventos[0]).toBe("bloqueo-cancha");
     });
 
-    it("si la conexión se revoca durante la creación (dos 401), cancela la reserva, libera el turno y responde 503", async () => {
-      crearPreferencia.mockRejectedValue(Object.assign(new Error("no autorizado"), { status: 401 }));
+    it("si la conexión se revoca durante la creación, cancela la reserva, libera el turno y responde 503", async () => {
+      // La renovación que sigue al 401 es rechazada: el negocio queda sin conexión vigente.
+      crearPreferencia.mockImplementation(async () => {
+        revocarNegocioFalso(ID_NEGOCIO);
+        throw Object.assign(new Error("no autorizado"), { status: 401 });
+      });
 
       const respuesta = await request(app).post(RUTA).send(cuerpo());
 
       expect(respuesta.status).toBe(503);
       expect(respuesta.body.detail).toBe(MENSAJE_SIN_CONEXION);
+      expect(crearPreferencia).toHaveBeenCalledTimes(1);
+      expect(eventos.slice(-2)).toEqual(["bloqueo-cancha", "estado-CANCELLED"]);
+      expect(guardarPreferencia).not.toHaveBeenCalled();
+    });
+
+    it("dos 401 con la conexión vigente cancelan la reserva y responden 502 sin revocar (NEG-023)", async () => {
+      crearPreferencia.mockRejectedValue(Object.assign(new Error("no autorizado"), { status: 401 }));
+
+      const respuesta = await request(app).post(RUTA).send(cuerpo());
+
+      expect(respuesta.status).toBe(502);
       expect(crearPreferencia).toHaveBeenCalledTimes(2);
       expect(eventos.slice(-2)).toEqual(["bloqueo-cancha", "estado-CANCELLED"]);
       expect(guardarPreferencia).not.toHaveBeenCalled();
+
+      crearPreferencia.mockReset();
+      crearPreferencia.mockResolvedValue({ id: "pref-2", initPoint: "https://mp.test/2" });
+      expect((await request(app).post(RUTA).send(cuerpo())).status).toBe(201);
     });
 
     it("una falla de Mercado Pago ajena a las credenciales responde 502 y cancela, sin revocar la conexión", async () => {

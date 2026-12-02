@@ -91,6 +91,6 @@ Motivo: la compensación sigue cubriendo la falla posterior a la escritura; la f
 - Entonces responde 503 con el mensaje de PAG-007, no se escribe la reserva (RES-023) y el turno sigue libre
 
 #### Escenario: Conexión revocada durante la creación
-- Dado un negocio con conexión vigente cuyo token Mercado Pago rechaza por credenciales al crear la preferencia
+- Dado un negocio con conexión vigente cuyo token Mercado Pago rechaza con 401 al crear la preferencia y cuya renovación también rechaza (NEG-023)
 - Cuando un invitado crea una reserva válida
 - Entonces responde 503, la reserva queda `CANCELLED` y el turno puede reservarse de nuevo

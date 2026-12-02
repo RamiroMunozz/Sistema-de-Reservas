@@ -188,12 +188,15 @@ export class PaymentService {
   private async reembolsarEnMercadoPago(idNegocio: string, idPago: string, idPagoMp: string) {
     // Una clave por intento: un 401 se reintenta sin haber reembolsado nada, así que reutilizarla es seguro.
     const claveIdempotencia = `reembolso-${idPago}-${randomUUID()}`;
+    let paso = "conexión";
 
     try {
       await this.conexion.ejecutar(idNegocio, async ({ cliente }) => {
+        paso = "consulta del pago";
         const pagoMp = await obtenerPago(cliente, idPagoMp);
 
         if (pagoMp.status !== "refunded") {
+          paso = "reembolso";
           await reembolsarEnMercadoPago(cliente, idPagoMp, claveIdempotencia);
         }
       });
@@ -203,7 +206,9 @@ export class PaymentService {
       }
 
       // El detalle queda en el log del servidor y nunca llega a la respuesta.
-      console.error(`[PAGO] Falló el reembolso del pago ${idPagoMp}: ${describirError(error)}.`);
+      console.error(
+        `[PAGO] Falló el reembolso del pago ${idPagoMp} en el paso ${paso}: ${describirError(error)}.`,
+      );
       throw new AppError("No se pudo procesar el reembolso con Mercado Pago.", 502);
     }
   }
