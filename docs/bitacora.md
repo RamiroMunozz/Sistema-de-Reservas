@@ -5,17 +5,19 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. `main` y `origin/main` integradas en `be818e2` (cambio `mercadopago-por-negocio` archivado). Sin commitear al cierre del 2026-12-02: solo esta bitácora.
-- **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 15, administracion 22, canchas 15, pagos 29, negocios 23), con `mercadopago-por-negocio` fusionado.
+- **Rama activa:** `desarrollo` en `d0aef5e`, publicada en `origin/desarrollo`. `main` y `origin/main` siguen en `925c32c`. Al cierre del 2026-12-03 quedan sin commitear las specs fusionadas, la hoja de ruta y esta bitácora.
+- **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 15, administracion 22, canchas 15, pagos 29, negocios 23), con `anticipacion-reserva` fusionado.
 - **Cambios SDD:**
   - `specs-base` hecho (su carpeta sigue en `openspec/changes/specs-base/`, sin archivar).
-  - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24) y `multi-tenant-negocios` (2026-11-25).
-  - `mercadopago-por-negocio` (N.º 6) archivado el 2026-12-02, 75 de 75 tareas con salvedades (ver `archive-report.md`). No hay cambios en curso.
+  - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02) y `anticipacion-reserva` (2026-12-03).
+  - `anticipacion-reserva` (N.º 7) archivado el 2026-12-03, 27 de 27 tareas con salvedades (ver `archive-report.md`). No hay cambios en curso.
 - **Bases de datos:**
   - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): con la migración `20261130120000_conexion_mercadopago` aplicada el 2026-12-01, después del respaldo `D:/USUARIO/Desktop/SistemaReserva/respaldos/antes-mp-2026-12-01.dump` (27 KB). Sin la cuenta `SUPER_ADMIN` (no se recargó la semilla).
-  - Base descartable `reservas_prueba` (puerto 5434): encendida, al día, con un negocio de prueba `negocio-b` inactivo que se borra al recargar la semilla.
-- **Tests del backend:** 2026-12-02, `npm test` 965 de 965 en 55 archivos contra `reservas_prueba` y `tsc` sin errores. Frontend: lint y build sin errores.
-- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `be818e2` (corrida 46946390336). Los dos push del 2026-12-02 no la iniciaron y la causa no se determinó: se lanzó con `gh workflow run ci.yml --ref desarrollo`. Revisar en el próximo push.
+  - Base descartable `reservas_prueba` (puerto 5434): encendida, con la semilla recargada el 2026-12-03 y datos de la prueba de humo (se borran al recargarla).
+- **Pruebas:** 2026-12-03, `tsc` sin errores, `test:unit` 821 de 821 en 43 archivos, `npm test` 1002 de 1002 en 57 archivos contra `reservas_prueba` recién sembrada, y lint y build del frontend correctos. Prueba de humo en el navegador correcta; el flujo de pago de Mercado Pago no se probó.
+- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `d0aef5e` (corrida 47155511867), iniciada por el push.
+- **Revisión de Gentle AI:** `925c32c..d0aef5e` aprobada, con una sugerencia (R3-001: la lógica de hora del frontend no tiene pruebas automáticas; va a `calidad-ci`).
+- **Hora del negocio:** `startTime` y `endTime` son hora de reloj de Buenos Aires rotulada UTC; `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Se convierten con `core/tiempo/horaNegocio.ts` (copia parcial en `frontend/src/utils/horaNegocio.ts`).
 - **Mercado Pago:**
   - Túnel: ngrok 3.39.13 con el dominio fijo `crock-lasso-reawake.ngrok-free.dev` hacia el puerto 3000. Resuelve D7. `BACKEND_URL` ya apunta ahí.
   - Aplicación vigente: `Reservas Prueba`, creada con una cuenta de prueba Marketplace (Checkout Pro, PKCE en No, webhook "Pagos (legacy)" en modo productivo). La anterior, `SistemaDeReservas`, quedó sin uso.
@@ -30,11 +32,15 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Próximo paso
 
-1. Empezar `politica-cobro` (N.º 7), que incluye la reserva con cuenta que nace `CONFIRMED` sin pago. Antes de ofrecer el sistema, probar el reembolso directo con una cuenta real y un monto chico, y verificar `expires_in`. Revisar también los textos de advertencia de `SeccionMercadoPago.tsx`.
+0. Commitear el archivo de `anticipacion-reserva` y, con la CI en verde, integrar en `main`. Queda por corregir la observación 12 de la spec de `reservas` (advertencia R3-001 de la última revisión): dice que "Mis reservas" ofrece "Cancelar" en reservas `COMPLETED`, y el código ya no lo hace.
+1. Seguir con el plan aprobado el 2026-12-03, un cambio por vez: `sesion-persistente` (N.º 8: token de refresco, acceso de 15 minutos renovado solo, 30 días desde el último uso, revocable; incluye migración), `registro-jugadores` (N.º 9: solo cuentas de jugador) y `edicion-canchas` (N.º 10: todos los datos, desactivar y reactivar; incluye la advertencia S3; horarios y duración quedan para después).
+   Después, `politica-cobro` (N.º 11), que incluye la reserva con cuenta que nace `CONFIRMED` sin pago. Antes de ofrecer el sistema, probar el reembolso directo con una cuenta real y un monto chico, y verificar `expires_in`. Revisar también los textos de advertencia de `SeccionMercadoPago.tsx`.
 2. Pendientes de las revisiones de `mercadopago-por-negocio`, aceptados sin corregir: carrera residual entre `desconectar` y un callback en vuelo; pagos de la cuenta anterior tras reconectar solo en `console.warn`; sin tope de `state` pendientes por negocio; el webhook responde 502 (reintento sin fin) si `?negocio=` apunta a un vendedor que no ve el pago; sin camino de rotación de la clave de cifrado.
 3. Advertencias abiertas de `multi-tenant-negocios`: W6 (el jugador recibe la fila completa de la reserva), S3 (el `update` de cancha y de seña filtra solo por `id`), S6 (el detalle público de la cancha devuelve el complejo completo) y `createPaymentPreference`, que responde 403, no 404, con una reserva de otro jugador.
 4. Pendientes registrados de `reserva-invitado`: sondeo cada 20 s y cuenta regresiva con el reloj del navegador (W3, W4), `auto_return` con `https` en el despliegue (W5), `POST /bookings/admin/create` sin lista blanca, y el panel que no avisa cuando vence la sesión del administrador.
-5. Pruebas del frontend en `calidad-ci` (N.º 10). Revisar las vulnerabilidades que informa `npm audit` en el frontend.
+5. Pruebas del frontend en `calidad-ci` (N.º 14).
+   Vulnerabilidades de `npm audit` solo de producción (2026-12-03): backend 4 (crítica `proxy-addr`; altas `body-parser` y `zod`); frontend 5 (altas `follow-redirects`, `react-router`, `source-map-js` y `vite`). Informan arreglo disponible; falta decidir cuándo aplicarlo.
+   Las specs vigentes de `reservas` (RES-020) y `administracion` (ADM-011) todavía citan rutas anteriores a las de slug.
 6. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile` (ver "Entorno local").
 7. Decidir qué hacer con la rama local `respaldo-be522a4` y con `openspec/changes/specs-base/` (hecho, sin archivar).
 
@@ -48,6 +54,23 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Registro de sesiones
 
 La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se resumen en una línea al final.
+
+### 2026-12-03: `anticipacion-reserva` completo y plan de cuatro cambios
+
+- **Objetivo:** corregir los problemas detectados al usar el sistema antes de `politica-cobro`.
+- **Hecho:**
+  - Plan aprobado: `anticipacion-reserva`, `sesion-persistente`, `registro-jugadores` y `edicion-canchas` (hoja de ruta N.º 7 a 10).
+  - `anticipacion-reserva` con SDD y TDD estricto: reserva hasta 1 hora antes para jugadores e invitados, turno no iniciado para el dueño, comparaciones en hora de Buenos Aires y métricas con el mes local.
+  - Pruebas completas del sistema, revisión de Gentle AI, verificación SDD (0 críticos) y fusión de las specs.
+- **Decisiones:** sesión con token de refresco; registro solo de jugadores; los horarios y la duración del turno quedan para un cambio posterior; preflight SDD interactivo, híbrido y "preguntar si hay riesgo".
+- **Hallazgos:**
+  - Los turnos se cerraban 3 horas antes por comparar la hora del negocio con el instante real.
+  - La sesión se pierde porque el token vence a los 15 minutos del inicio, sin renovación ni manejo del 401.
+  - No hay pantalla de registro; el panel no permite editar canchas aunque la API sí.
+  - En Git Bash de este equipo, el prefijo `TZ=...` no llega a Node.
+  - Con archivos nuevos sin seguimiento, `review start` puede exigir `--untracked-scope=exclude` con el inventario esperado.
+  - El clasificador de permisos denegó al agente el traslado de la carpeta del cambio al archivo; se hizo después con `git mv`, a pedido del usuario.
+- **Commits:** del usuario, `802b163` y `d0aef5e` (sin formato Conventional Commits), publicados en `desarrollo` con la CI en verde.
 
 ### 2026-12-02 (cierre): pagos reales de prueba, NEG-023 y archivo de `mercadopago-por-negocio`
 
