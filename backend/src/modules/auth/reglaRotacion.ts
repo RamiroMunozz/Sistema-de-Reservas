@@ -1,0 +1,52 @@
+/** Plazo, desde el primer uso, en el que un token usado sigue siendo aceptado (AUT-018). */
+export const GRACIA_ROTACION_MS = 60_000;
+
+/** Inactividad máxima de una sesión: cada renovación aceptada vuelve a contarla (AUT-021). */
+export const VIGENCIA_SESION_MS = 30 * 24 * 60 * 60 * 1000;
+
+export interface EntradaRotacion {
+  ahora: Date;
+  sesion: { venceEn: Date; revocadaEn: Date | null };
+  token: { usadoEn: Date | null; invalidadoEn: Date | null };
+  hayHijoUsado: boolean;
+}
+
+export type MotivoEmision = "normal" | "gracia" | "respuesta_perdida";
+
+export type DecisionRotacion =
+  | { tipo: "emitir"; motivo: MotivoEmision }
+  | { tipo: "revocar" }
+  | { tipo: "rechazar" };
+
+const emitir = (motivo: MotivoEmision): DecisionRotacion => ({ tipo: "emitir", motivo });
+
+/**
+ * Decide qué hacer con un token de refresco presentado. Los casos se evalúan en orden y gana el
+ * primero que se cumple. No usa la base ni el reloj: `ahora` llega como dato.
+ */
+export const decidirRotacion = ({
+  ahora,
+  sesion,
+  token,
+  hayHijoUsado,
+}: EntradaRotacion): DecisionRotacion => {
+  if (sesion.revocadaEn || sesion.venceEn.getTime() <= ahora.getTime()) {
+    return { tipo: "rechazar" };
+  }
+
+  // El cliente legítimo nunca conserva un token invalidado: quien lo presenta lo obtuvo por otra vía.
+  if (token.invalidadoEn) {
+    return { tipo: "revocar" };
+  }
+
+  if (!token.usadoEn) {
+    return emitir("normal");
+  }
+
+  // La gracia se evalúa antes que el reúso: dos pedidos casi simultáneos no cierran la sesión.
+  if (ahora.getTime() - token.usadoEn.getTime() <= GRACIA_ROTACION_MS) {
+    return emitir("gracia");
+  }
+
+  return hayHijoUsado ? { tipo: "revocar" } : emitir("respuesta_perdida");
+};

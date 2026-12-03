@@ -81,8 +81,44 @@ model User {
 
   negocio      Negocio?  @relation(fields: [negocioId], references: [id], onDelete: Restrict)
   bookings     Booking[]
+  sesiones     SesionUsuario[]
 
   @@map("users")
+}
+
+// Sesión persistente de un usuario (AUT-016): una por registro o inicio de sesión. Es un dato de la
+// cuenta, no de un negocio. Es la unidad que se revoca y que vence.
+model SesionUsuario {
+  id         String    @id @default(uuid()) @db.Uuid
+  usuarioId  String    @map("usuario_id") @db.Uuid
+  venceEn    DateTime  @map("vence_en") @db.Timestamptz()
+  revocadaEn DateTime? @map("revocada_en") @db.Timestamptz()
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  usuario User            @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  tokens  TokenRefresco[]
+
+  @@index([usuarioId])
+  @@map("sesiones_usuario")
+}
+
+// Token de refresco rotativo: solo se guarda su hash SHA-256. `padreId` apunta al token que lo originó.
+model TokenRefresco {
+  id           String    @id @default(uuid()) @db.Uuid
+  sesionId     String    @map("sesion_id") @db.Uuid
+  padreId      String?   @map("padre_id") @db.Uuid
+  hashToken    String    @unique @map("hash_token") @db.Char(64)
+  usadoEn      DateTime? @map("usado_en") @db.Timestamptz()
+  invalidadoEn DateTime? @map("invalidado_en") @db.Timestamptz()
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  sesion SesionUsuario   @relation(fields: [sesionId], references: [id], onDelete: Cascade)
+  padre  TokenRefresco?  @relation("ArbolTokens", fields: [padreId], references: [id], onDelete: SetNull)
+  hijos  TokenRefresco[] @relation("ArbolTokens")
+
+  @@index([sesionId])
+  @@index([padreId])
+  @@map("tokens_refresco")
 }
 
 // Cada negocio es un tenant: sus complejos, canchas y reservas le pertenecen.
