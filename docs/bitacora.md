@@ -5,17 +5,17 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo` en `79dfeee`, publicada en `origin/desarrollo`. `main` y `origin/main` siguen en `925c32c`: falta integrar todo lo del 2026-12-03. Sin commitear al cierre: solo esta bitácora.
+- **Rama activa:** `desarrollo`. `desarrollo`, `main` y sus remotos en `7523218` (verificado el 2026-12-03). Sin commitear al cierre: solo esta bitácora.
 - **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 27, administracion 22, canchas 15, pagos 29, negocios 23), con `sesion-persistente` fusionado.
 - **Cambios SDD:**
-  - `specs-base` hecho (su carpeta sigue en `openspec/changes/specs-base/`, sin archivar).
+  - `specs-base` hecho y archivado en `openspec/changes/archive/2026-12-03-specs-base/`.
   - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `anticipacion-reserva` y `sesion-persistente` (2026-12-03).
   - `sesion-persistente` (N.º 8) archivado el 2026-12-03, 55 de 55 tareas (ver `archive-report.md`). No hay cambios en curso.
 - **Bases de datos:**
   - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): con la migración `20261203120000_sesiones_usuario` aplicada el 2026-12-03, después del respaldo `D:/USUARIO/Desktop/SistemaReserva/respaldos/antes-sesion-2026-12-03.dump` (34 KB). Sin la cuenta `SUPER_ADMIN` (no se recargó la semilla).
   - Base descartable `reservas_prueba` (puerto 5434): encendida, con la semilla recargada al cerrar el 2026-12-03.
 - **Pruebas:** 2026-12-03 al cierre, sobre `79dfeee`: `tsc` sin errores, `test:unit` 866 de 866 en 45 archivos y `npm test` 1074 de 1074 en 61 archivos contra `reservas_prueba` recién sembrada. Escenarios de sesión probados en el navegador.
-- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `79dfeee` (corrida 47170824809).
+- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `7523218` (corrida 47172977948).
 - **Revisión de Gentle AI:** `anticipacion-reserva` y la sesión persistente (hasta `907f3cd`) aprobadas sin hallazgos bloqueantes. Los commits `0f3f9ca` y `79dfeee` (archivo y corte de la renovación) no tienen revisión. Un rango mayor a unas 2.100 líneas excede el límite del revisor.
 - **Hora del negocio:** `startTime` y `endTime` son hora de reloj de Buenos Aires rotulada UTC; `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Se convierten con `core/tiempo/horaNegocio.ts` (copia parcial en `frontend/src/utils/horaNegocio.ts`).
 - **Mercado Pago:**
@@ -26,22 +26,22 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
   - Secretos expuestos en el chat y `JWT_SECRET`: el usuario confirmó que los renovó. La clave de cifrado tiene respaldo fuera del repositorio, según el usuario.
   - Una `MERCADOPAGO_CLAVE_CIFRADO=` vacía (cadena vacía, no ausente) impide el arranque: la validación solo omite la variable si no está definida.
   - `MERCADOPAGO_ACCESS_TOKEN` se retiró del código; `.env.example` y `backend/.env.example` los actualizó el usuario a mano.
-- **Entorno local:** a Git for Windows (`D:\Git`, 2.56.0) le falta `usr/bin/env.exe`, así que en Git Bash fallan los scripts con `#!/usr/bin/env` (`npm`, `npx`, `docker`, `code`, `docker-compose`, `gga`). Arreglo provisorio en `~/.bashrc` y `~/.bash_profile` (funciones para `npm`, `npx`, `docker` y `code`); desde los agentes, usar `npm.cmd`, `npx.cmd` y `docker.exe`. El definitivo es reinstalar Git y borrar esos dos archivos.
+- **Entorno local:** a Git for Windows (`D:\Git`, 2.56.0) le falta `usr/bin/env.exe`, así que en Git Bash fallan los scripts con `#!/usr/bin/env` (`npm`, `npx`, `docker`, `code`, `docker-compose`, `gga`). Arreglo provisorio en `~/.bashrc` y `~/.bash_profile` (funciones para `npm`, `npx`, `docker` y `code`); desde los agentes, usar `npm.cmd`, `npx.cmd` y `docker.exe`. El definitivo es reinstalar Git y borrar esos dos archivos. CodeGraph actualizado a v1.6.7; este repositorio no tiene índice (`.codegraph/`).
 - **Flujo de trabajo:** solo SDD, con los comandos globales `/gentle-sdd-*` y sus agentes. No se crean comandos ni agentes SDD propios del proyecto.
 - **Código:** multi-tenant (ADR 0002). Cada negocio conecta su Mercado Pago por OAuth (módulo `backend/src/modules/mercadopago/`: conexión cifrada AES-256-GCM, renovación bajo `pg_advisory_xact_lock(3, hashtext(idNegocio))`, flujo OAuth del dueño); cobros, vencimiento del link, reembolso y webhook (`?negocio=`, `collector_id`) usan el token del negocio. Pestaña "Mercado Pago" en el panel del dueño. Los errores del SDK se registran con `describirError` y responden 502 sin detalle.
 
 ## Próximo paso
 
-0. Commitear esta bitácora, resolver la revisión de Gentle AI que se ofrezca e integrar `desarrollo` en `main` por fast-forward.
+0. Commitear esta bitácora e integrar `desarrollo` en `main` por fast-forward.
 1. `registro-jugadores` (N.º 9): página `/registro` y botón "Crear cuenta" sobre `POST /auth/register`, solo para jugadores; máximos de longitud en `auth.dto.ts`; corregir el nombre en blanco de la barra (`Navbar.tsx` usa `name`).
 2. `edicion-canchas` (N.º 10): editar todos los datos desde el panel, desactivar y reactivar; `GET /admin/complexes` debe devolver también las inactivas; incluye la advertencia S3. Los horarios y la duración del turno quedan para un cambio posterior.
 3. `politica-cobro` (N.º 11), con la reserva con cuenta que nace `CONFIRMED` sin pago. Antes de ofrecer el sistema: probar el reembolso directo con una cuenta real, verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
 4. Advertencias abiertas de la revisión de la sesión: sin `navigator.locks`, dos pestañas pueden quedarse con un token anulado; las renovaciones exitosas no tienen límite y cada una agrega una fila (corregir antes de publicar); después de un cierre voluntario el ingreso vuelve a la página anterior; `leerSesion` borra claves y su nombre no lo indica.
-5. Vulnerabilidades de `npm audit` solo de producción (2026-12-03): backend 4 (crítica `proxy-addr`; altas `body-parser` y `zod`); frontend 5 (altas `follow-redirects`, `react-router`, `source-map-js` y `vite`). Informan arreglo disponible.
+5. `npm audit` de producción sin vulnerabilidades en backend y frontend (2026-12-03, solo cambian los `package-lock.json`). Quedan las de dependencias de desarrollo, sin revisar. Falta `npm test` contra la base descartable (o la CI) y probar el frontend en el navegador.
 6. Pendientes aceptados de `mercadopago-por-negocio`: carrera residual entre `desconectar` y un callback en vuelo; pagos de la cuenta anterior tras reconectar solo en `console.warn`; sin tope de `state` pendientes; el webhook responde 502 sin fin si `?negocio=` apunta a un vendedor que no ve el pago; sin rotación de la clave de cifrado.
 7. Advertencias de `multi-tenant-negocios` (W6, S3, S6 y el 403 de `createPaymentPreference`) y de `reserva-invitado` (W3, W4, W5 y `POST /bookings/admin/create` sin lista blanca).
 8. Pruebas del frontend en `calidad-ci` (N.º 14). RES-020 y ADM-011 todavía citan rutas anteriores a las de slug.
-9. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile`. Decidir qué hacer con la rama `respaldo-be522a4` y con `openspec/changes/specs-base/`.
+9. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile`. Decidir qué hacer con la rama `respaldo-be522a4` (frente a `bea286a` solo difiere en versiones anteriores de la bitácora y la hoja de ruta).
 
 ## Configuración vigente
 
@@ -53,6 +53,19 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Registro de sesiones
 
 La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se resumen en una línea al final.
+
+### 2026-12-03 (noche): puesta al día y actualización de CodeGraph
+
+- **Objetivo:** retomar el contexto.
+- **Hecho:**
+  - Puesta al día: sin cambios SDD activos; lo del 2026-12-03 ya está integrado en `main`.
+  - CodeGraph actualizado por el usuario de v1.6.2 a v1.6.7.
+- **Decisiones:** ninguna.
+- **Hallazgos:**
+  - La actualización de CodeGraph agregó una sección al `CLAUDE.md` global que indica omitir CodeGraph si no hay `.codegraph/`; contradice la sección anterior, que manda inicializarlo.
+  - npm no pudo borrar una carpeta temporal de la versión anterior (EPERM, `node.exe` en uso).
+  - No se tocó código ni se corrieron pruebas.
+- **Commits:** ninguno en la sesión.
 
 ### 2026-12-03 (cierre): `sesion-persistente` completo
 
@@ -256,33 +269,7 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   8. `refactor(negocios): retirar las rutas sin slug del catálogo, la disponibilidad y la reserva de invitado`
   9. `docs: documentar multi-tenant en specs, ADR, skills, glosario, hoja de ruta y bitácora`
 
-### 2026-11-24: Specs vigentes y cambio `calidad-ci-backend` completo
-
-- **Objetivo:** cerrar los pendientes de las specs vigentes y construir la red de seguridad antes de `multi-tenant-negocios`.
-- **Hecho:**
-  - Se quitó `[OBJETIVO]` de 24 requisitos ya implementados (RES-023 a RES-035, PAG-020 a PAG-026, ADM-015 a ADM-018). PAG-015 conserva "reactivar".
-  - Hoja de ruta: nuevo N.º 4 `calidad-ci-backend`; los siguientes corren un lugar (`multi-tenant-negocios` pasa a N.º 5 y `calidad-ci` queda solo con el frontend, N.º 10).
-  - Ciclo SDD completo de `calidad-ci-backend`: exploración, propuesta, specs (sin deltas), diseño, tareas, implementación, verificación y archivo.
-  - Proyectos de Vitest `unit` y `db`, scripts `test:unit` y `test:db`, prueba de control de la clasificación (UT-1b y UT-5, con TDD), CI en GitHub Actions con Node 24 y documentación (skill `testing-backend`, `desarrollo-local.md`, `variables-entorno.md`, `config.yaml` y `/cerrar-sesion`).
-  - CI en verde en 6 corridas (5 por push y 1 manual).
-  - Integración en `main` hecha por el usuario: `main` en `26b09d3`.
-- **Decisiones:**
-  - Adelantar una parte de `calidad-ci` antes del multi-tenant.
-  - Los 3 archivos que usan la base sin gate pasan completos al grupo `db`, sin editarlos.
-  - Acciones `@v7` (las vigentes) en lugar de `@v5`; `JWT_SECRET` ficticio en el YAML.
-  - Cerrar con TDD los huecos de la revisión: pruebas con gate fuera de la lista, también en subcarpetas, y rutas de la lista inexistentes.
-  - Archivar a mano el cambio sin deltas, sin inventar una spec de dominio.
-- **Hallazgos:**
-  - `npm test` sin base fallaba por 3 archivos sin gate: `integration`, `secretosJwt` y el primer `describe` de `rutasAdminReservas`.
-  - En Vitest 4, con `extends: true` los arreglos se concatenan: la raíz no debe declarar `include` ni `exclude`.
-  - Prisma 5 solo completa desde `backend/.env` las variables no definidas: apuntar `DATABASE_URL` a un puerto cerrado prueba que un grupo no usa la base.
-  - `npm ci` del frontend falla con EPERM si Vite está corriendo, y deja `node_modules` a medias.
-  - La revisión de Gentle AI de todo `desarrollo` contra `main` excedía el contexto del revisor (`lens_context_budget_exceeded`): hubo que revisar por commits.
-  - `gentle-ai sdd-status` bloquea el archivo de un cambio sin `specs/<dominio>/spec.md`.
-  - El `mv` del archivo falló con EBUSY porque el directorio de trabajo de la sesión estaba dentro de la carpeta del cambio.
-  - Node local v26.12.1; la CI usa 24.
-- **Commits:** `74e6825`, `9a484b7`, `7f30b2b`, `764e21e` y `26b09d3` en `desarrollo` y `main`, del usuario. Los tres primeros agrupan varias unidades y no siguen Conventional Commits; ya están publicados.
-
+- 2026-11-24: specs vigentes sin `[OBJETIVO]` en lo implementado y cambio `calidad-ci-backend` completo, con CI en GitHub Actions (commits `74e6825`, `9a484b7`, `7f30b2b`, `764e21e` y `26b09d3`).
 - 2026-11-19: `reserva-invitado` de UT-6 al archivo, con las specs vigentes fusionadas (sin commits en la sesión).
 - 2026-11-18 (tarde): specs, diseño y primeras entregas de `reserva-invitado` (commits `8202f04`, `7621aad` y `8995431`).
 - 2026-11-17 y 2026-11-18: specs base completas y cambio `deuda-auditoria` (commits `ff0af29` y `46ec70d`).
