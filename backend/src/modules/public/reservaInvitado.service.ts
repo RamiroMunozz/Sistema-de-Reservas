@@ -57,6 +57,7 @@ export class ReservaInvitadoService {
       datos.startTime,
       datos.endTime,
       idNegocioSolicitado,
+      "PUBLICA",
     );
 
     // Antes de escribir y de tomar el bloqueo de la cancha (RES-023): sin conexión vigente del negocio

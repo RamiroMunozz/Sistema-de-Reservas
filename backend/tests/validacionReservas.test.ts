@@ -612,7 +612,7 @@ describe("validarTurnoReservable y el negocio de la cancha (NEG-007, NEG-009)", 
   });
 
   it("con un negocio exige que la cancha sea de ese negocio y que esté activo", async () => {
-    await validarTurnoReservable(ID_CANCHA, inicio, fin, ID_NEGOCIO_DE_PRUEBA);
+    await validarTurnoReservable(ID_CANCHA, inicio, fin, ID_NEGOCIO_DE_PRUEBA, "PUBLICA");
 
     expect(buscarCancha.mock.calls[0]?.[0].where).toEqual({
       id: ID_CANCHA,
@@ -621,7 +621,7 @@ describe("validarTurnoReservable y el negocio de la cancha (NEG-007, NEG-009)", 
   });
 
   it("con null acepta cualquier negocio, pero exige que esté activo", async () => {
-    await validarTurnoReservable(ID_CANCHA, inicio, fin, null);
+    await validarTurnoReservable(ID_CANCHA, inicio, fin, null, "PUBLICA");
 
     expect(buscarCancha.mock.calls[0]?.[0].where).toEqual({
       id: ID_CANCHA,
@@ -633,7 +633,7 @@ describe("validarTurnoReservable y el negocio de la cancha (NEG-007, NEG-009)", 
     buscarCancha.mockResolvedValue(null);
 
     await expect(
-      validarTurnoReservable(ID_CANCHA, inicio, fin, ID_NEGOCIO_DE_PRUEBA),
+      validarTurnoReservable(ID_CANCHA, inicio, fin, ID_NEGOCIO_DE_PRUEBA, "PUBLICA"),
     ).rejects.toThrow("La cancha no existe.");
   });
 });

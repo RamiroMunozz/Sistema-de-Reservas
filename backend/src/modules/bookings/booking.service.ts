@@ -6,6 +6,8 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "../../core/errors/AppError.js";
+import { horaDelNegocio } from "../../core/tiempo/horaNegocio.js";
+import { validarAnticipacion, type ReglaAnticipacion } from "./anticipacion.js";
 import { conBloqueoDeCancha } from "./bloqueoCancha.js";
 import { cancelarEnTransaccion } from "./cancelacionReserva.js";
 import { buscarReservaPropia } from "../negocios/pertenencia.js";
@@ -43,20 +45,23 @@ export const puedeTransicionar = (
 ): boolean => TRANSICIONES_PERMITIDAS[actual].includes(nuevo);
 
 /**
- * Valida horario, existencia y disponibilidad de la cancha y que el turno
- * no haya pasado. Devuelve la cancha, las fechas ya convertidas, el negocio del
- * complejo de la cancha (la reserva lo hereda; nunca viene del cliente) y el
- * porcentaje de seña de ese complejo.
+ * Valida horario, existencia y disponibilidad de la cancha y la anticipación del
+ * turno según la hora del negocio. Devuelve la cancha, las fechas ya convertidas,
+ * el negocio del complejo de la cancha (la reserva lo hereda; nunca viene del
+ * cliente) y el porcentaje de seña de ese complejo.
  *
  * `idNegocio` obligatorio, aunque admite `null`, para que cada llamada decida su alcance: con un
  * negocio, la cancha debe ser de ese negocio; con `null` (reserva del jugador), de cualquier
  * negocio activo. Una cancha ajena o de un negocio inactivo responde igual que una inexistente.
+ *
+ * `regla` es obligatoria para que cada vía de creación elija su anticipación (RES-005).
  */
 export const validarTurnoReservable = async (
   courtId: string,
   startTime: string | Date,
   endTime: string | Date,
   idNegocio: string | null,
+  regla: ReglaAnticipacion,
 ) => {
   const start = new Date(startTime);
   const end = new Date(endTime);
@@ -82,9 +87,7 @@ export const validarTurnoReservable = async (
     throw new AppError("La cancha no está disponible.");
   }
 
-  if (start <= new Date()) {
-    throw new AppError("No se puede reservar un turno pasado.");
-  }
+  validarAnticipacion(start, regla, horaDelNegocio(new Date()));
 
   return {
     court,
@@ -103,6 +106,7 @@ export class BookingService {
       data.startTime,
       data.endTime,
       null,
+      "PUBLICA",
     );
 
     return conBloqueoDeCancha(data.courtId, async (transaccion) => {
@@ -339,6 +343,7 @@ export class BookingService {
       data.startTime,
       data.endTime,
       idNegocioDueno,
+      "DUENO",
     );
 
     return conBloqueoDeCancha(data.courtId, async (transaccion) => {

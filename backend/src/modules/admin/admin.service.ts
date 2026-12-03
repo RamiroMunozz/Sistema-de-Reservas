@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
+import { instanteDesdeHoraDelNegocio } from "../../core/tiempo/horaNegocio.js";
 import { filtroNoVencida } from "../bookings/filtrosReserva.js";
 import { buscarCanchaPropia, buscarComplejoPropio } from "../negocios/pertenencia.js";
 import {
@@ -77,8 +78,9 @@ export class AdminService {
   }
 
   async getMetrics(idNegocio: string, dto: MetricsQueryDTO) {
-    const start = new Date(`${dto.startDate}T00:00:00.000Z`);
-    const end = new Date(`${dto.endDate}T23:59:59.999Z`);
+    // createdAt es un instante real; el período son fechas del negocio (ADM-004).
+    const start = instanteDesdeHoraDelNegocio(new Date(`${dto.startDate}T00:00:00.000Z`));
+    const end = instanteDesdeHoraDelNegocio(new Date(`${dto.endDate}T23:59:59.999Z`));
 
     const bookings = await prisma.booking.findMany({
       where: {

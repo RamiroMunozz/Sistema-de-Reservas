@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ServiceUnavailableError } from "../src/core/errors/AppError.js";
 import { hashearToken } from "../src/modules/public/tokenAcceso.js";
 import {
@@ -588,6 +588,61 @@ describe("POST /negocios/:slug/bookings (RES-023 a RES-025, RES-030 a RES-032, P
       expect(registros.every((llamada) => llamada.length === 1)).toBe(true);
       expect(JSON.stringify(registros)).not.toContain("APP_USR-secreto");
       expect(JSON.stringify(registros)).toContain("Error (500)");
+    });
+  });
+
+  describe("anticipación de 1 hora según la hora del negocio (RES-023)", () => {
+    // INICIO es el turno de las 18:00 del negocio; las 18:00 del negocio son las 21:00 UTC.
+    const A_30_MINUTOS = "2031-03-10T20:30:00.000Z";
+    const A_60_MINUTOS = "2031-03-10T20:00:00.000Z";
+    const YA_INICIADO = "2031-03-10T21:00:00.000Z";
+    const MENSAJE_ANTICIPACION = "Los turnos se pueden reservar hasta 1 hora antes de su inicio.";
+
+    const pedirEn = (instante: string) => {
+      vi.setSystemTime(new Date(instante));
+      return request(app).post(RUTA).send(cuerpo());
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("rechaza con 400 un turno a 30 minutos, sin crear la reserva ni llamar a Mercado Pago", async () => {
+      const respuesta = await pedirEn(A_30_MINUTOS);
+
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body.detail).toBe(MENSAJE_ANTICIPACION);
+      expect(crearReserva).not.toHaveBeenCalled();
+      expect(crearPreferencia).not.toHaveBeenCalled();
+    });
+
+    it("en un negocio sin conexión, un turno a 30 minutos responde 400 y no 503", async () => {
+      reiniciarConexionesFalsas();
+
+      const respuesta = await pedirEn(A_30_MINUTOS);
+
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body.detail).toBe(MENSAJE_ANTICIPACION);
+    });
+
+    it("crea la reserva de un turno a 60 minutos exactos", async () => {
+      const respuesta = await pedirEn(A_60_MINUTOS);
+
+      expect(respuesta.status).toBe(201);
+      expect(datosDeCreacion().startTime).toEqual(new Date(INICIO));
+    });
+
+    it("en un negocio sin conexión, un turno ya iniciado responde 400 y no 503", async () => {
+      reiniciarConexionesFalsas();
+
+      const respuesta = await pedirEn(YA_INICIADO);
+
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body.detail).toBe("No se puede reservar un turno pasado.");
     });
   });
 

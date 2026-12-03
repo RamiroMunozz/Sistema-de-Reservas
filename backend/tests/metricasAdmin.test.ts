@@ -178,6 +178,37 @@ describe("Métricas de administración", () => {
     });
   });
 
+  describe("ADM-004: período según el mes local del negocio", () => {
+    // gte y lte son inclusivos: las 22:00 del 31 de agosto (2026-09-01T01:00Z) quedan en agosto.
+    it.each([
+      {
+        mes: "agosto",
+        startDate: "2026-08-01",
+        endDate: "2026-08-31",
+        desde: "2026-08-01T03:00:00.000Z",
+        hasta: "2026-09-01T02:59:59.999Z",
+      },
+      {
+        mes: "diciembre, con cruce de año",
+        startDate: "2026-12-01",
+        endDate: "2026-12-31",
+        desde: "2026-12-01T03:00:00.000Z",
+        hasta: "2027-01-01T02:59:59.999Z",
+      },
+    ])("filtra createdAt entre los límites de $mes", async ({ startDate, endDate, desde, hasta }) => {
+      const respuesta = await request(app)
+        .get(RUTA_METRICAS)
+        .query({ startDate, endDate })
+        .set(tokenAdmin);
+
+      expect(respuesta.status).toBe(200);
+      expect(buscarReservas.mock.calls[0]?.[0].where.createdAt).toEqual({
+        gte: new Date(desde),
+        lte: new Date(hasta),
+      });
+    });
+  });
+
   describe("ADM-004, ADM-005 y decisión 12: recaudación con pagos", () => {
     const INICIO = new Date("2031-08-10T12:00:00.000Z");
     const consultar = () =>
