@@ -5,7 +5,7 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo` en `907f3cd`, publicada en `origin/desarrollo`. `main` y `origin/main` siguen en `925c32c`. Queda sin commitear el archivo de `sesion-persistente` con las specs fusionadas, la hoja de ruta y esta bitácora.
+- **Rama activa:** `desarrollo` en `79dfeee`, publicada en `origin/desarrollo`. `main` y `origin/main` siguen en `925c32c`: falta integrar todo lo del 2026-12-03. Sin commitear al cierre: solo esta bitácora.
 - **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 27, administracion 22, canchas 15, pagos 29, negocios 23), con `sesion-persistente` fusionado.
 - **Cambios SDD:**
   - `specs-base` hecho (su carpeta sigue en `openspec/changes/specs-base/`, sin archivar).
@@ -13,10 +13,10 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
   - `sesion-persistente` (N.º 8) archivado el 2026-12-03, 55 de 55 tareas (ver `archive-report.md`). No hay cambios en curso.
 - **Bases de datos:**
   - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): con la migración `20261203120000_sesiones_usuario` aplicada el 2026-12-03, después del respaldo `D:/USUARIO/Desktop/SistemaReserva/respaldos/antes-sesion-2026-12-03.dump` (34 KB). Sin la cuenta `SUPER_ADMIN` (no se recargó la semilla).
-  - Base descartable `reservas_prueba` (puerto 5434): encendida, con la semilla recargada el 2026-12-03 y datos de la prueba de humo (se borran al recargarla).
-- **Pruebas:** 2026-12-03, `tsc` sin errores, `test:unit` 866 de 866 en 45 archivos, `npm test` 1074 de 1074 en 61 archivos contra `reservas_prueba`, y lint y build del frontend correctos. Escenarios de sesión probados en el navegador.
-- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `907f3cd` (corrida 47169129874).
-- **Revisión de Gentle AI:** sesión persistente (desde `5bb6fea` hasta `907f3cd`) aprobada con cuatro revisores y sin hallazgos bloqueantes; las advertencias están en "Próximo paso". Un rango mayor a unas 2.100 líneas excede el límite del revisor.
+  - Base descartable `reservas_prueba` (puerto 5434): encendida, con la semilla recargada al cerrar el 2026-12-03.
+- **Pruebas:** 2026-12-03 al cierre, sobre `79dfeee`: `tsc` sin errores, `test:unit` 866 de 866 en 45 archivos y `npm test` 1074 de 1074 en 61 archivos contra `reservas_prueba` recién sembrada. Escenarios de sesión probados en el navegador.
+- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `79dfeee` (corrida 47170824809).
+- **Revisión de Gentle AI:** `anticipacion-reserva` y la sesión persistente (hasta `907f3cd`) aprobadas sin hallazgos bloqueantes. Los commits `0f3f9ca` y `79dfeee` (archivo y corte de la renovación) no tienen revisión. Un rango mayor a unas 2.100 líneas excede el límite del revisor.
 - **Hora del negocio:** `startTime` y `endTime` son hora de reloj de Buenos Aires rotulada UTC; `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Se convierten con `core/tiempo/horaNegocio.ts` (copia parcial en `frontend/src/utils/horaNegocio.ts`).
 - **Mercado Pago:**
   - Túnel: ngrok 3.39.13 con el dominio fijo `crock-lasso-reawake.ngrok-free.dev` hacia el puerto 3000. Resuelve D7. `BACKEND_URL` ya apunta ahí.
@@ -32,17 +32,16 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Próximo paso
 
-0. Commitear el archivo de `sesion-persistente` y, con la CI en verde, integrar en `main`. Antes de seguir conviene corregir las advertencias de la revisión de la sesión: (ya corregida: la renovación corta a los 10 segundos, AUT-024, probada con un servidor que no responde); sin `navigator.locks`, dos pestañas pueden quedarse con un token anulado; las renovaciones exitosas no tienen límite y cada una agrega una fila; después de un cierre voluntario el ingreso vuelve a la página anterior.
-1. Seguir con el plan aprobado el 2026-12-03, un cambio por vez: `registro-jugadores` (N.º 9: solo cuentas de jugador) y `edicion-canchas` (N.º 10: todos los datos, desactivar y reactivar; incluye la advertencia S3; horarios y duración quedan para después).
-   Después, `politica-cobro` (N.º 11), que incluye la reserva con cuenta que nace `CONFIRMED` sin pago. Antes de ofrecer el sistema, probar el reembolso directo con una cuenta real y un monto chico, y verificar `expires_in`. Revisar también los textos de advertencia de `SeccionMercadoPago.tsx`.
-2. Pendientes de las revisiones de `mercadopago-por-negocio`, aceptados sin corregir: carrera residual entre `desconectar` y un callback en vuelo; pagos de la cuenta anterior tras reconectar solo en `console.warn`; sin tope de `state` pendientes por negocio; el webhook responde 502 (reintento sin fin) si `?negocio=` apunta a un vendedor que no ve el pago; sin camino de rotación de la clave de cifrado.
-3. Advertencias abiertas de `multi-tenant-negocios`: W6 (el jugador recibe la fila completa de la reserva), S3 (el `update` de cancha y de seña filtra solo por `id`), S6 (el detalle público de la cancha devuelve el complejo completo) y `createPaymentPreference`, que responde 403, no 404, con una reserva de otro jugador.
-4. Pendientes registrados de `reserva-invitado`: sondeo cada 20 s y cuenta regresiva con el reloj del navegador (W3, W4), `auto_return` con `https` en el despliegue (W5) y `POST /bookings/admin/create` sin lista blanca.
-5. Pruebas del frontend en `calidad-ci` (N.º 14).
-   Vulnerabilidades de `npm audit` solo de producción (2026-12-03): backend 4 (crítica `proxy-addr`; altas `body-parser` y `zod`); frontend 5 (altas `follow-redirects`, `react-router`, `source-map-js` y `vite`). Informan arreglo disponible; falta decidir cuándo aplicarlo.
-   Las specs vigentes de `reservas` (RES-020) y `administracion` (ADM-011) todavía citan rutas anteriores a las de slug.
-6. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile` (ver "Entorno local").
-7. Decidir qué hacer con la rama local `respaldo-be522a4` y con `openspec/changes/specs-base/` (hecho, sin archivar).
+0. Commitear esta bitácora, resolver la revisión de Gentle AI que se ofrezca e integrar `desarrollo` en `main` por fast-forward.
+1. `registro-jugadores` (N.º 9): página `/registro` y botón "Crear cuenta" sobre `POST /auth/register`, solo para jugadores; máximos de longitud en `auth.dto.ts`; corregir el nombre en blanco de la barra (`Navbar.tsx` usa `name`).
+2. `edicion-canchas` (N.º 10): editar todos los datos desde el panel, desactivar y reactivar; `GET /admin/complexes` debe devolver también las inactivas; incluye la advertencia S3. Los horarios y la duración del turno quedan para un cambio posterior.
+3. `politica-cobro` (N.º 11), con la reserva con cuenta que nace `CONFIRMED` sin pago. Antes de ofrecer el sistema: probar el reembolso directo con una cuenta real, verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
+4. Advertencias abiertas de la revisión de la sesión: sin `navigator.locks`, dos pestañas pueden quedarse con un token anulado; las renovaciones exitosas no tienen límite y cada una agrega una fila (corregir antes de publicar); después de un cierre voluntario el ingreso vuelve a la página anterior; `leerSesion` borra claves y su nombre no lo indica.
+5. Vulnerabilidades de `npm audit` solo de producción (2026-12-03): backend 4 (crítica `proxy-addr`; altas `body-parser` y `zod`); frontend 5 (altas `follow-redirects`, `react-router`, `source-map-js` y `vite`). Informan arreglo disponible.
+6. Pendientes aceptados de `mercadopago-por-negocio`: carrera residual entre `desconectar` y un callback en vuelo; pagos de la cuenta anterior tras reconectar solo en `console.warn`; sin tope de `state` pendientes; el webhook responde 502 sin fin si `?negocio=` apunta a un vendedor que no ve el pago; sin rotación de la clave de cifrado.
+7. Advertencias de `multi-tenant-negocios` (W6, S3, S6 y el 403 de `createPaymentPreference`) y de `reserva-invitado` (W3, W4, W5 y `POST /bookings/admin/create` sin lista blanca).
+8. Pruebas del frontend en `calidad-ci` (N.º 14). RES-020 y ADM-011 todavía citan rutas anteriores a las de slug.
+9. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile`. Decidir qué hacer con la rama `respaldo-be522a4` y con `openspec/changes/specs-base/`.
 
 ## Configuración vigente
 
@@ -54,6 +53,21 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Registro de sesiones
 
 La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se resumen en una línea al final.
+
+### 2026-12-03 (cierre): `sesion-persistente` completo
+
+- **Objetivo:** que el panel no pierda la sesión.
+- **Hecho:**
+  - SDD completo con TDD estricto en el backend: tablas de sesión, token de refresco con rotación, renovación y cierre, y cliente con una sola renovación compartida.
+  - Migración aplicada en desarrollo con respaldo previo; escenarios de sesión probados en el navegador.
+  - Revisión de Gentle AI con cuatro revisores, aprobada; se corrigió la renovación sin tiempo máximo (corte a los 10 segundos, AUT-024).
+  - Cambio archivado y verificación completa del cierre en verde.
+- **Decisiones:** la sesión vence a los 30 días sin uso, sin máximo absoluto; el token de refresco queda en `localStorage` hasta `despliegue`; la renovación con un negocio inactivo se comporta como el ingreso.
+- **Hallazgos:**
+  - En Express 5, un manejador de error del router no recibe los errores del `express.json()` global.
+  - El revisor nativo excede su contexto con rangos de unas 2.300 líneas o más.
+  - Los limitadores están en memoria: reiniciar el backend los reinicia.
+- **Commits:** del usuario, de `161d17d` a `79dfeee`, publicados en `desarrollo` con la CI en verde.
 
 ### 2026-12-03: `anticipacion-reserva` completo y plan de cuatro cambios
 
@@ -269,66 +283,8 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - Node local v26.12.1; la CI usa 24.
 - **Commits:** `74e6825`, `9a484b7`, `7f30b2b`, `764e21e` y `26b09d3` en `desarrollo` y `main`, del usuario. Los tres primeros agrupan varias unidades y no siguen Conventional Commits; ya están publicados.
 
-### 2026-11-19: `reserva-invitado`, de UT-6 al archivo
-
-- **Objetivo:** terminar, verificar y archivar `reserva-invitado`.
-- **Hecho:**
-  - UT-6: `estadoSena.ts`, `vistaPublica.ts` y las rutas por token (consultar, cancelar y reintentar el pago).
-  - T-0.3 cerrada en el sandbox de Mercado Pago (reembolso sin monto e idempotencia).
-  - UT-7: vista de administrador con pagos, `depositPercent` y reembolso por pago con clave de idempotencia por intento y consulta previa del pago.
-  - UT-8: frontend público (formulario de invitado y `/reserva/<código>`); T-8.4 manual con chrome-devtools y sus ajustes T-8.5 a T-8.7.
-  - UT-9a y UT-9b: panel con invitados, `wa.me`, "Vencida", reembolso por pago y porcentaje de seña; T-9a.3 (teléfono `+54 9` en formato internacional).
-  - T-7.7: reembolso real desde el panel, con 409 en el segundo intento.
-  - T-10.5 (hoja de ruta) y T-11.1: `sdd-verify` sobre unos 263 escenarios, sin ninguno sin cobertura; UT-12 corrigió C1 y W1 con TDD y ajustó W2 en la spec.
-  - Archivo en `openspec/changes/archive/2026-11-19-reserva-invitado/` con las specs vigentes fusionadas.
-- **Decisiones:**
-  - Avanzar paso por paso: una unidad a la vez, con el OK del usuario antes de la siguiente.
-  - Clave de idempotencia del reembolso por intento (`reembolso-<id>-<uuid>`) y consulta previa del pago en Mercado Pago.
-  - El invitado ve su link `/reserva/<código>` antes de pagar; `auto_return` solo con `https`.
-  - `expirarPreferencia` vence el link con una hora de margen.
-  - Teléfono con prefijo fijo `+54 9` y guardado como `549…`.
-  - Pago aprobado sin monto: advertencia en el log, sin fila (PAG-014 y PAG-026 ajustadas).
-  - W3 a W8 aceptados y registrados en `verify-report.md`.
-- **Hallazgos:**
-  - La clave de idempotencia de Mercado Pago guarda la respuesta fallida.
-  - El webhook "perdido" era `BACKEND_URL` apuntando a un túnel vencido; la `notification_url` queda fija en cada preferencia.
-  - Con `expiration_date_to` igual a "ahora", el link viejo seguía pagable unos 53 s por desfase de reloj.
-  - Sin `auto_return` (no se permite con `localhost`), Mercado Pago no devuelve al invitado al sitio.
-  - `wa.me` necesita el número con código de país.
-  - `toLocaleString` mostraba "03:56" en vez de 15:56; se usan métodos UTC.
-  - La creación de jugador y de administrador no liberaba las vencidas (C1), y el PATCH de administrador devolvía `accessTokenHash` (W1).
-  - Con la sesión de administrador vencida, el panel muestra todo vacío sin avisar.
-  - `sdd-archive-compose` 3.7.0 sigue exigiendo `### Requirement:`; se fusionó con un puente de formato verificado con `diff`.
-  - Claude Code puede cortar procesos en segundo plano (el túnel) si falta memoria.
-- **Commits:** ninguno en la sesión; todo queda sin commitear para el usuario. El commit `be9eda5` (UT-5b, del usuario) no sigue Conventional Commits y ya está publicado.
-
-### 2026-11-18 (tarde): `reserva-invitado`, de specs a las primeras entregas
-
-- **Objetivo:** cerrar specs, diseño y tareas de `reserva-invitado` y empezar la implementación.
-- **Hecho:**
-  - Delta specs en 7 revisiones (47 requisitos en `reservas`, `pagos`, `administracion` y `canchas`), diseño y `tasks.md` con 12 unidades de trabajo.
-  - UT-0: línea base y verificación de las dos migraciones en una base descartable; T-0.3 parcial en el sandbox de Mercado Pago (comprobaciones 1 a 3).
-  - UT-1 (partida en 1a y 1b) y UT-2 implementadas con TDD estricto y commiteadas.
-  - Documentación: glosario, skill `dominio-reservas`, `variables-entorno.md`, `README.md` y corrección de `proposal.md`.
-  - Base descartable `reservas_prueba` (puerto 5434), migraciones aplicadas a la base de desarrollo (con respaldo previo), sistema levantado y probado de punta a punta por la API y el navegador.
-  - Webhook de Mercado Pago configurado en modo prueba con un túnel de cloudflared.
-- **Decisiones:**
-  - Estado nuevo `EXPIRED`, solo para `PENDING` vencidas: no ocupa turno ni cuenta como cancelación.
-  - Una `CANCELLED` nunca se reactiva (cuenta e invitado). Cancelada sin pago no se puede pagar: 409 y reserva nueva. Al cancelar por cualquier vía se vence el link de Mercado Pago (mejor esfuerzo).
-  - Cancelar una `CONFIRMED` con seña pagada: sin límite de tiempo, con advertencia de que la devolución queda a criterio del canchero.
-  - Tabla `BookingPayment`: una fila por pago aprobado, con los motivos `AMOUNT_MISMATCH`, `SLOT_TAKEN`, `PAID_AFTER_CANCEL`, `DUPLICATE_PAYMENT` y `OWNER_DISCRETION`; reembolso por pago.
-  - Recaudación de invitados: solo el pago válido no reembolsado.
-  - Entregas: la 5 y la 9 se parten, la 8 sigue con excepción de tamaño; si una unidad pasa 400 líneas, se parte en commits sin consultar salvo que no haya un corte limpio.
-  - Usar los MCP conectados en paralelo cuando aporten.
-- **Hallazgos:**
-  - PostgreSQL no deja usar un valor de enum agregado con `ADD VALUE` en la misma transacción: hacen falta dos migraciones.
-  - Prisma 5 borra los índices que no modela: la unicidad parcial va como restricción `EXCLUDE`.
-  - El reloj de la PC está 3 horas adelantado respecto de Mercado Pago; con `expiration_date_from` local la preferencia queda "disponible desde" el futuro.
-  - `Preference.update` exige reenviar `items`.
-  - `prisma migrate dev --create-only` no corre en una terminal no interactiva; se usó `prisma migrate diff`.
-  - El clasificador de permisos bloquea que un agente ejecute scripts que leen `.env`; los corre el usuario con `!`.
-- **Commits:** `8202f04`, `7621aad` y `8995431` en `desarrollo`. La documentación y los artefactos SDD quedan sin commitear.
-
+- 2026-11-19: `reserva-invitado` de UT-6 al archivo, con las specs vigentes fusionadas (sin commits en la sesión).
+- 2026-11-18 (tarde): specs, diseño y primeras entregas de `reserva-invitado` (commits `8202f04`, `7621aad` y `8995431`).
 - 2026-11-17 y 2026-11-18: specs base completas y cambio `deuda-auditoria` (commits `ff0af29` y `46ec70d`).
 - 2026-11-16: migración a SDD (fundación): `openspec/`, `docs/` con ADR 0001 a 0003, skills, comandos, agentes y esta bitácora; decisiones de producto multi-tenant, roles y cobro configurable (commits `4050ead`, `4acb8e2`, `7f28287`, `bb1a116`).
 - 2026-11-09: prevención de overbooking (restricción `EXCLUDE` gist, bloqueo por cancha con `pg_advisory_xact_lock`, 409 ante solapamiento y tests de concurrencia), integrada en `main` con `fix/security-audit`.
