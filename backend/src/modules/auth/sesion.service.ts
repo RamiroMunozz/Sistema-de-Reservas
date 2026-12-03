@@ -1,0 +1,206 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "../../core/config/prisma.js";
+import { armarPayloadJwt, generateAccessToken, type Rol } from "../../core/config/security.js";
+import { UnauthorizedError } from "../../core/errors/AppError.js";
+import { generarToken, hashearToken } from "../public/tokenAcceso.js";
+import { VIGENCIA_SESION_MS, decidirRotacion } from "./reglaRotacion.js";
+
+const MENSAJE_SESION_INVALIDA = "La sesión no es válida. Iniciá sesión de nuevo.";
+
+/** Un token usado hace más de este plazo se borra al rotar su sesión. */
+const RETENCION_TOKENS_USADOS_MS = 30 * 24 * 60 * 60 * 1000;
+
+// El mismo margen que el bloqueo de cancha: las renovaciones simultáneas de una sesión hacen cola.
+const OPCIONES_DE_TRANSACCION = { maxWait: 5000, timeout: 10000 };
+
+export interface UsuarioPublico {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: Rol;
+}
+
+export interface SesionEmitida {
+  user: UsuarioPublico;
+  accessToken: string;
+  refreshToken: string;
+}
+
+// La transacción no lanza errores de negocio: así una revocación queda confirmada antes del 401.
+type ResultadoRenovacion =
+  | { tipo: "emitida"; sesion: SesionEmitida }
+  | { tipo: "revocada"; idSesion: string }
+  | { tipo: "rechazada" };
+
+export class SesionService {
+  constructor(private readonly reloj: () => Date = () => new Date()) {}
+
+  /** Borra las sesiones revocadas o vencidas del usuario, crea una nueva y devuelve el token en claro. */
+  async crearSesion(tx: Prisma.TransactionClient, usuarioId: string): Promise<string> {
+    const ahora = this.reloj();
+    await tx.sesionUsuario.deleteMany({
+      where: { usuarioId, OR: [{ revocadaEn: { not: null } }, { venceEn: { lte: ahora } }] },
+    });
+
+    const token = generarToken();
+    await tx.sesionUsuario.create({
+      data: {
+        usuarioId,
+        venceEn: this.vencimientoDesde(ahora),
+        tokens: { create: { hashToken: hashearToken(token) } },
+      },
+    });
+
+    return token;
+  }
+
+  /**
+   * Rota el token de refresco. Lanza UnauthorizedError, con un único mensaje, ante cualquier
+   * rechazo; si hubo que revocar la sesión, la revocación ya quedó guardada.
+   */
+  async renovar(refreshToken: string): Promise<SesionEmitida> {
+    const resultado = await prisma.$transaction(
+      (tx) => this.rotar(tx, hashearToken(refreshToken)),
+      OPCIONES_DE_TRANSACCION,
+    );
+
+    if (resultado.tipo === "emitida") {
+      return resultado.sesion;
+    }
+
+    if (resultado.tipo === "revocada") {
+      console.warn(`[sesion] Sesión revocada por reúso de un token de refresco: ${resultado.idSesion}`);
+    }
+
+    throw new UnauthorizedError(MENSAJE_SESION_INVALIDA);
+  }
+
+  /** Revoca la sesión del token. Es idempotente y nunca lanza por un token desconocido. */
+  async cerrar(refreshToken: string): Promise<void> {
+    const token = await prisma.tokenRefresco.findUnique({
+      where: { hashToken: hashearToken(refreshToken) },
+      select: { sesionId: true },
+    });
+
+    if (!token) {
+      return;
+    }
+
+    // El UPDATE toma el bloqueo de la fila: espera a que termine una rotación en curso.
+    await prisma.sesionUsuario.updateMany({
+      where: { id: token.sesionId, revocadaEn: null },
+      data: { revocadaEn: this.reloj() },
+    });
+  }
+
+  private async rotar(
+    tx: Prisma.TransactionClient,
+    hashToken: string,
+  ): Promise<ResultadoRenovacion> {
+    await tx.$executeRaw`SET LOCAL lock_timeout = '5s'`;
+
+    const hallado = await tx.tokenRefresco.findUnique({
+      where: { hashToken },
+      select: { id: true, sesionId: true },
+    });
+
+    if (!hallado) {
+      return { tipo: "rechazada" };
+    }
+
+    // Todas las decisiones dependen de los tokens de una sesión: bloquearla ordena sus renovaciones.
+    await tx.$queryRaw`SELECT id FROM sesiones_usuario WHERE id = ${hallado.sesionId}::uuid FOR UPDATE`;
+
+    // Se relee después del bloqueo: otra transacción pudo cambiar el estado mientras se esperaba.
+    const token = await tx.tokenRefresco.findUnique({
+      where: { id: hallado.id },
+      select: {
+        id: true,
+        sesionId: true,
+        usadoEn: true,
+        invalidadoEn: true,
+        hijos: { where: { usadoEn: { not: null } }, select: { id: true }, take: 1 },
+        sesion: {
+          select: {
+            venceEn: true,
+            revocadaEn: true,
+            usuario: {
+              select: {
+                id: true,
+                email: true,
+                firstName: true,
+                lastName: true,
+                role: true,
+                negocioId: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!token) {
+      return { tipo: "rechazada" };
+    }
+
+    const ahora = this.reloj();
+    const decision = decidirRotacion({
+      ahora,
+      sesion: token.sesion,
+      token,
+      hayHijoUsado: token.hijos.length > 0,
+    });
+
+    if (decision.tipo === "rechazar") {
+      return { tipo: "rechazada" };
+    }
+
+    if (decision.tipo === "revocar") {
+      await tx.sesionUsuario.update({ where: { id: token.sesionId }, data: { revocadaEn: ahora } });
+      return { tipo: "revocada", idSesion: token.sesionId };
+    }
+
+    if (decision.motivo === "respuesta_perdida") {
+      await tx.tokenRefresco.updateMany({
+        where: { padreId: token.id, usadoEn: null, invalidadoEn: null },
+        data: { invalidadoEn: ahora },
+      });
+    }
+
+    // Solo el primer uso fija `usadoEn`: los usos posteriores no extienden la gracia.
+    if (!token.usadoEn) {
+      await tx.tokenRefresco.update({ where: { id: token.id }, data: { usadoEn: ahora } });
+    }
+
+    const refreshToken = generarToken();
+    await tx.tokenRefresco.create({
+      data: { sesionId: token.sesionId, padreId: token.id, hashToken: hashearToken(refreshToken) },
+    });
+    await tx.sesionUsuario.update({
+      where: { id: token.sesionId },
+      data: { venceEn: this.vencimientoDesde(ahora) },
+    });
+    await tx.tokenRefresco.deleteMany({
+      where: {
+        sesionId: token.sesionId,
+        usadoEn: { lt: new Date(ahora.getTime() - RETENCION_TOKENS_USADOS_MS) },
+      },
+    });
+
+    const { negocioId: _negocioId, ...user } = token.sesion.usuario;
+
+    return {
+      tipo: "emitida",
+      sesion: {
+        user,
+        accessToken: generateAccessToken(armarPayloadJwt(token.sesion.usuario)),
+        refreshToken,
+      },
+    };
+  }
+
+  private vencimientoDesde(ahora: Date): Date {
+    return new Date(ahora.getTime() + VIGENCIA_SESION_MS);
+  }
+}

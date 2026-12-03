@@ -10,8 +10,11 @@ import {
   UnauthorizedError,
 } from "../../core/errors/AppError.js";
 import { RegisterDTO, LoginDTO } from "./auth.dto.js";
+import { SesionService } from "./sesion.service.js";
 
 export class AuthService {
+  constructor(private readonly sesionService = new SesionService()) {}
+
   async register(dto: RegisterDTO) {
     const existingUser = await prisma.user.findUnique({
       where: { email: dto.email },
@@ -23,30 +26,38 @@ export class AuthService {
 
     const passwordHash = await hashPassword(dto.password);
 
-    const user = await prisma.user.create({
-      data: {
-        email: dto.email,
-        passwordHash,
-        firstName: dto.firstName,
-        lastName: dto.lastName,
-        phone: dto.phone,
-        role: "JUGADOR",
-      },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        role: true,
-        negocioId: true,
-        createdAt: true,
-      },
+    // La cuenta y su primera sesión se crean juntas: no queda una cuenta sin sesión a medio registrar.
+    const { user, refreshToken } = await prisma.$transaction(async (transaccion) => {
+      const creado = await transaccion.user.create({
+        data: {
+          email: dto.email,
+          passwordHash,
+          firstName: dto.firstName,
+          lastName: dto.lastName,
+          phone: dto.phone,
+          role: "JUGADOR",
+        },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          role: true,
+          negocioId: true,
+          createdAt: true,
+        },
+      });
+
+      return {
+        user: creado,
+        refreshToken: await this.sesionService.crearSesion(transaccion, creado.id),
+      };
     });
 
     const accessToken = generateAccessToken(armarPayloadJwt(user));
     const { negocioId: _negocioId, ...usuarioPublico } = user;
 
-    return { user: usuarioPublico, accessToken };
+    return { user: usuarioPublico, accessToken, refreshToken };
   }
 
   async login(dto: LoginDTO) {
@@ -68,6 +79,9 @@ export class AuthService {
     }
 
     const accessToken = generateAccessToken(armarPayloadJwt(user));
+    const refreshToken = await prisma.$transaction((transaccion) =>
+      this.sesionService.crearSesion(transaccion, user.id),
+    );
 
     return {
       user: {
@@ -78,6 +92,7 @@ export class AuthService {
         role: user.role,
       },
       accessToken,
+      refreshToken,
     };
   }
 }

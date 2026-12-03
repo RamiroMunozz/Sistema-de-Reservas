@@ -1,0 +1,485 @@
+import { randomUUID } from "node:crypto";
+import jwt from "jsonwebtoken";
+import request from "supertest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import app from "../src/app.js";
+import { hashPassword, verifyAccessToken } from "../src/core/config/security.js";
+import { prisma } from "../src/core/config/prisma.js";
+import { UnauthorizedError } from "../src/core/errors/AppError.js";
+import { SesionService } from "../src/modules/auth/sesion.service.js";
+import { TOKEN_VALIDO, hashearToken } from "../src/modules/public/tokenAcceso.js";
+import { borrarNegocioDePrueba, crearNegocioDePrueba } from "./ayudantes/negociosDePrueba.js";
+
+// Solo corre contra una base descartable con la migración 20261203120000_sesiones_usuario aplicada:
+// escribe y borra los usuarios y negocios que crea.
+const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
+
+const SECRETO_DE_PRUEBA = "secreto_de_prueba";
+const MENSAJE_DE_RECHAZO = "La sesión no es válida. Iniciá sesión de nuevo.";
+const INICIO = new Date("2026-12-03T12:00:00.000Z");
+const SEGUNDO = 1000;
+const MINUTO = 60 * SEGUNDO;
+const DIA = 24 * 60 * MINUTO;
+
+describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", () => {
+  let ahora = INICIO;
+  const servicio = new SesionService(() => ahora);
+  const idsUsuarios: string[] = [];
+  const idsNegocios: string[] = [];
+
+  const avanzarHasta = (milisegundos: number): void => {
+    ahora = new Date(INICIO.getTime() + milisegundos);
+  };
+
+  const crearUsuario = async () => {
+    const id = randomUUID();
+    idsUsuarios.push(id);
+    return prisma.user.create({
+      data: {
+        id,
+        email: `sesion-${id}@prueba.test`,
+        passwordHash: "hash-que-no-se-usa",
+        firstName: "Sesión",
+        lastName: "Prueba",
+        role: "JUGADOR",
+      },
+    });
+  };
+
+  const abrirSesion = (usuarioId: string): Promise<string> =>
+    prisma.$transaction((transaccion) => servicio.crearSesion(transaccion, usuarioId));
+
+  const leerToken = (token: string) =>
+    prisma.tokenRefresco.findUnique({
+      where: { hashToken: hashearToken(token) },
+      include: { sesion: true },
+    });
+
+  const leerSesiones = (usuarioId: string) =>
+    prisma.sesionUsuario.findMany({ where: { usuarioId }, include: { tokens: true } });
+
+  const esperarRechazo = async (token: string): Promise<void> => {
+    const error: unknown = await servicio.renovar(token).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(UnauthorizedError);
+    expect(error).toMatchObject({ statusCode: 401, message: MENSAJE_DE_RECHAZO });
+  };
+
+  beforeAll(() => {
+    vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  });
+
+  beforeEach(() => {
+    ahora = INICIO;
+    vi.mocked(console.warn).mockClear();
+  });
+
+  afterAll(async () => {
+    await prisma.user.deleteMany({ where: { id: { in: idsUsuarios } } });
+    for (const idNegocio of idsNegocios) {
+      await borrarNegocioDePrueba(idNegocio);
+    }
+    await prisma.$disconnect();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  describe("creación de la sesión (AUT-016)", () => {
+    it("guarda solo el hash del token, con vencimiento a 30 días", async () => {
+      const usuario = await crearUsuario();
+
+      const token = await abrirSesion(usuario.id);
+
+      expect(token).toMatch(TOKEN_VALIDO);
+      const sesiones = await leerSesiones(usuario.id);
+      expect(sesiones).toHaveLength(1);
+      expect(sesiones[0].venceEn).toEqual(new Date(INICIO.getTime() + 30 * DIA));
+      expect(sesiones[0].revocadaEn).toBeNull();
+      expect(sesiones[0].tokens.map((fila) => fila.hashToken)).toEqual([hashearToken(token)]);
+      expect(JSON.stringify(sesiones)).not.toContain(token);
+    });
+
+    it("las sesiones de un mismo usuario son independientes", async () => {
+      const usuario = await crearUsuario();
+      const primera = await abrirSesion(usuario.id);
+      const segunda = await abrirSesion(usuario.id);
+
+      await servicio.cerrar(primera);
+
+      await esperarRechazo(primera);
+      await expect(servicio.renovar(segunda)).resolves.toMatchObject({
+        user: { id: usuario.id },
+      });
+    });
+
+    it("borrar el usuario borra sus sesiones y tokens", async () => {
+      const usuario = await crearUsuario();
+      const token = await abrirSesion(usuario.id);
+
+      await prisma.user.delete({ where: { id: usuario.id } });
+
+      expect(await leerSesiones(usuario.id)).toEqual([]);
+      expect(await leerToken(token)).toBeNull();
+      await esperarRechazo(token);
+    });
+
+    it("borra las sesiones revocadas o vencidas del mismo usuario y respeta las demás (D6)", async () => {
+      const usuario = await crearUsuario();
+      const otro = await crearUsuario();
+      const vencida = await abrirSesion(usuario.id);
+      const deOtroUsuario = await abrirSesion(otro.id);
+      avanzarHasta(10 * DIA);
+      const revocada = await abrirSesion(usuario.id);
+      const vigente = await abrirSesion(usuario.id);
+      await servicio.cerrar(revocada);
+      avanzarHasta(31 * DIA);
+
+      const nueva = await abrirSesion(usuario.id);
+
+      expect(await leerToken(vencida)).toBeNull();
+      expect(await leerToken(revocada)).toBeNull();
+      expect(await leerSesiones(usuario.id)).toHaveLength(2);
+      expect(await leerToken(vigente)).not.toBeNull();
+      expect(await leerToken(nueva)).not.toBeNull();
+      expect(await leerToken(deOtroUsuario)).not.toBeNull();
+    });
+  });
+
+  describe("renovación (AUT-006, AUT-017)", () => {
+    it("devuelve el usuario sin passwordHash, un JWT HS256 de 15 minutos y otro token de refresco", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+
+      const renovada = await servicio.renovar(inicial);
+
+      expect(renovada.user).toStrictEqual({
+        id: usuario.id,
+        email: usuario.email,
+        firstName: "Sesión",
+        lastName: "Prueba",
+        role: "JUGADOR",
+      });
+      expect(renovada.refreshToken).toMatch(TOKEN_VALIDO);
+      expect(renovada.refreshToken).not.toBe(inicial);
+      expect(verifyAccessToken(renovada.accessToken)).toEqual({
+        userId: usuario.id,
+        role: "JUGADOR",
+      });
+      const decodificado = jwt.decode(renovada.accessToken, { complete: true });
+      expect(decodificado?.header.alg).toBe("HS256");
+      const carga = decodificado?.payload as jwt.JwtPayload;
+      expect((carga.exp ?? 0) - (carga.iat ?? 0)).toBe(15 * 60);
+
+      const siguiente = await servicio.renovar(renovada.refreshToken);
+
+      expect(siguiente.refreshToken).not.toBe(renovada.refreshToken);
+      const usado = await leerToken(renovada.refreshToken);
+      const hijo = await leerToken(siguiente.refreshToken);
+      expect(usado?.usadoEn).toEqual(INICIO);
+      expect(hijo?.padreId).toBe(usado?.id);
+      expect(hijo?.sesionId).toBe(usado?.sesionId);
+    });
+
+    it("refleja el rol y el negocio actuales del usuario", async () => {
+      const usuario = await crearUsuario();
+      const token = await abrirSesion(usuario.id);
+      const negocio = await crearNegocioDePrueba();
+      idsNegocios.push(negocio.id);
+      await prisma.user.update({
+        where: { id: usuario.id },
+        data: { role: "DUENO", negocioId: negocio.id },
+      });
+
+      const renovada = await servicio.renovar(token);
+
+      expect(renovada.user.role).toBe("DUENO");
+      expect(verifyAccessToken(renovada.accessToken)).toEqual({
+        userId: usuario.id,
+        role: "DUENO",
+        negocioId: negocio.id,
+      });
+    });
+
+    it("el dueño de un negocio inactivo renueva igual que al iniciar sesión", async () => {
+      const usuario = await crearUsuario();
+      const negocio = await crearNegocioDePrueba();
+      idsNegocios.push(negocio.id);
+      await prisma.user.update({
+        where: { id: usuario.id },
+        data: { role: "DUENO", negocioId: negocio.id },
+      });
+      const token = await abrirSesion(usuario.id);
+      await prisma.negocio.update({ where: { id: negocio.id }, data: { activo: false } });
+
+      await expect(servicio.renovar(token)).resolves.toMatchObject({ user: { role: "DUENO" } });
+    });
+
+    it("rechaza un valor nunca emitido, con o sin el formato de un token", async () => {
+      await esperarRechazo("A".repeat(43));
+      await esperarRechazo("no-es-un-token");
+    });
+  });
+
+  describe("gracia y respuesta perdida (AUT-018, AUT-019)", () => {
+    it("repetir el token a los 30 segundos emite otro reemplazo sin revocar", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const primero = await servicio.renovar(inicial);
+      avanzarHasta(30 * SEGUNDO);
+
+      const segundo = await servicio.renovar(inicial);
+
+      expect(segundo.refreshToken).not.toBe(primero.refreshToken);
+      const fila = await leerToken(inicial);
+      expect(fila?.usadoEn).toEqual(INICIO);
+      expect(fila?.sesion.revocadaEn).toBeNull();
+      expect((await leerToken(primero.refreshToken))?.invalidadoEn).toBeNull();
+    });
+
+    it("la gracia no se extiende: pasados 60 segundos del primer uso, con un hijo usado, es reúso", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const primero = await servicio.renovar(inicial);
+      avanzarHasta(50 * SEGUNDO);
+      await servicio.renovar(inicial);
+      await servicio.renovar(primero.refreshToken);
+      avanzarHasta(61 * SEGUNDO);
+
+      await esperarRechazo(inicial);
+
+      expect((await leerToken(inicial))?.sesion.revocadaEn).toEqual(ahora);
+    });
+
+    it("ante una respuesta perdida acepta el token viejo, invalida el hijo y el reemplazo nuevo funciona", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const perdido = await servicio.renovar(inicial);
+      avanzarHasta(5 * MINUTO);
+
+      const recuperado = await servicio.renovar(inicial);
+
+      expect(recuperado.refreshToken).not.toBe(perdido.refreshToken);
+      expect((await leerToken(perdido.refreshToken))?.invalidadoEn).toEqual(ahora);
+      expect((await leerToken(recuperado.refreshToken))?.invalidadoEn).toBeNull();
+      expect((await leerToken(inicial))?.usadoEn).toEqual(INICIO);
+      await expect(servicio.renovar(recuperado.refreshToken)).resolves.toMatchObject({
+        user: { id: usuario.id },
+      });
+    });
+  });
+
+  describe("reúso y revocación (AUT-020)", () => {
+    it("el reúso revoca la sesión de forma permanente y no toca las otras", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const otraSesion = await abrirSesion(usuario.id);
+      const segundo = await servicio.renovar(inicial);
+      const tercero = await servicio.renovar(segundo.refreshToken);
+      avanzarHasta(5 * MINUTO);
+
+      await esperarRechazo(inicial);
+
+      expect((await leerToken(inicial))?.sesion.revocadaEn).toEqual(ahora);
+      await esperarRechazo(tercero.refreshToken);
+      await expect(servicio.renovar(otraSesion)).resolves.toMatchObject({
+        user: { id: usuario.id },
+      });
+    });
+
+    it("presentar un token invalidado revoca la sesión, incluido el token vigente", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const invalidado = await servicio.renovar(inicial);
+      avanzarHasta(5 * MINUTO);
+      const vigente = await servicio.renovar(inicial);
+
+      await esperarRechazo(invalidado.refreshToken);
+
+      expect((await leerToken(inicial))?.sesion.revocadaEn).toEqual(ahora);
+      await esperarRechazo(vigente.refreshToken);
+    });
+
+    it("la advertencia de revocación nombra la sesión y nunca el token", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const segundo = await servicio.renovar(inicial);
+      await servicio.renovar(segundo.refreshToken);
+      const fila = await leerToken(inicial);
+      avanzarHasta(5 * MINUTO);
+
+      await esperarRechazo(inicial);
+
+      expect(console.warn).toHaveBeenCalledTimes(1);
+      const advertencia = vi.mocked(console.warn).mock.calls[0].join(" ");
+      expect(advertencia).toContain(fila?.sesionId);
+      expect(advertencia).not.toContain(inicial);
+      expect(advertencia).not.toContain(hashearToken(inicial));
+    });
+  });
+
+  describe("vencimiento y limpieza (AUT-021, D6)", () => {
+    it("con uso continuado la sesión sigue viva y el plazo vuelve a contar 30 días", async () => {
+      const usuario = await crearUsuario();
+      let token = await abrirSesion(usuario.id);
+      for (const dia of [29, 31]) {
+        avanzarHasta(dia * DIA);
+        token = (await servicio.renovar(token)).refreshToken;
+      }
+      avanzarHasta(60 * DIA);
+
+      const renovada = await servicio.renovar(token);
+
+      expect((await leerToken(renovada.refreshToken))?.sesion.venceEn).toEqual(
+        new Date(ahora.getTime() + 30 * DIA),
+      );
+    });
+
+    it("rechaza una sesión sin renovaciones desde hace más de 30 días", async () => {
+      const usuario = await crearUsuario();
+      const token = await abrirSesion(usuario.id);
+      avanzarHasta(30 * DIA + 1);
+
+      await esperarRechazo(token);
+
+      const fila = await leerToken(token);
+      expect(fila?.usadoEn).toBeNull();
+      expect(fila?.sesion.revocadaEn).toBeNull();
+    });
+
+    it("al rotar borra los tokens de la sesión usados hace más de 30 días", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      avanzarHasta(1 * DIA);
+      const segundo = await servicio.renovar(inicial);
+      avanzarHasta(20 * DIA);
+      const tercero = await servicio.renovar(segundo.refreshToken);
+      avanzarHasta(40 * DIA);
+
+      await servicio.renovar(tercero.refreshToken);
+
+      expect(await leerToken(inicial)).toBeNull();
+      const sobreviviente = await leerToken(segundo.refreshToken);
+      expect(sobreviviente?.padreId).toBeNull();
+      expect((await leerSesiones(usuario.id))[0].tokens).toHaveLength(3);
+    });
+  });
+
+  describe("flujo HTTP (AUT-016, AUT-017, AUT-022)", () => {
+    const CONTRASENA = "ClaveSegura123";
+
+    const crearUsuarioConContrasena = async () => {
+      const usuario = await crearUsuario();
+      return prisma.user.update({
+        where: { id: usuario.id },
+        data: { passwordHash: await hashPassword(CONTRASENA) },
+      });
+    };
+
+    const ingresar = async (email: string): Promise<string> => {
+      const respuesta = await request(app)
+        .post("/api/v1/auth/login")
+        .send({ email, password: CONTRASENA });
+      expect(respuesta.status).toBe(200);
+      return respuesta.body.refreshToken;
+    };
+
+    const renovarPorHttp = (refreshToken: string) =>
+      request(app).post("/api/v1/auth/refresh").send({ refreshToken });
+
+    const cerrarPorHttp = (refreshToken: string) =>
+      request(app).post("/api/v1/auth/logout").send({ refreshToken });
+
+    it("inicia, renueva dos veces, cierra y la renovación posterior responde 401", async () => {
+      const usuario = await crearUsuarioConContrasena();
+      const inicial = await ingresar(usuario.email);
+
+      const primera = await renovarPorHttp(inicial);
+      expect(primera.status).toBe(200);
+      const segunda = await renovarPorHttp(primera.body.refreshToken);
+      expect(segunda.status).toBe(200);
+      expect(segunda.body.user).toMatchObject({ id: usuario.id, role: "JUGADOR" });
+
+      expect((await cerrarPorHttp(segunda.body.refreshToken)).status).toBe(204);
+
+      const rechazada = await renovarPorHttp(segunda.body.refreshToken);
+      expect(rechazada.status).toBe(401);
+      expect(rechazada.body.detail).toBe(MENSAJE_DE_RECHAZO);
+    });
+
+    it("el registro abre una sesión que se puede renovar", async () => {
+      const email = `registro-${randomUUID()}@prueba.test`;
+
+      const registro = await request(app)
+        .post("/api/v1/auth/register")
+        .send({ email, password: CONTRASENA, firstName: "Registro", lastName: "Prueba" });
+
+      expect(registro.status).toBe(201);
+      idsUsuarios.push(registro.body.user.id);
+      expect((await renovarPorHttp(registro.body.refreshToken)).status).toBe(200);
+    });
+
+    it("dos inicios de sesión dan sesiones independientes", async () => {
+      const usuario = await crearUsuarioConContrasena();
+      const primera = await ingresar(usuario.email);
+      const segunda = await ingresar(usuario.email);
+
+      await cerrarPorHttp(primera);
+
+      expect((await renovarPorHttp(primera)).status).toBe(401);
+      expect((await renovarPorHttp(segunda)).status).toBe(200);
+    });
+
+    it("el inicio de sesión borra las sesiones vencidas y revocadas del usuario (D6)", async () => {
+      const usuario = await crearUsuarioConContrasena();
+      const ayer = new Date(Date.now() - DIA);
+      const manana = new Date(Date.now() + DIA);
+      await prisma.sesionUsuario.createMany({
+        data: [
+          { usuarioId: usuario.id, venceEn: ayer },
+          { usuarioId: usuario.id, venceEn: manana, revocadaEn: ayer },
+        ],
+      });
+
+      const token = await ingresar(usuario.email);
+
+      const sesiones = await leerSesiones(usuario.id);
+      expect(sesiones).toHaveLength(1);
+      expect(sesiones[0].tokens[0].hashToken).toBe(hashearToken(token));
+    });
+  });
+
+  describe("cierre de sesión (AUT-022)", () => {
+    it("cierra la sesión con el token más reciente y admite repetir el cierre", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const reciente = (await servicio.renovar(inicial)).refreshToken;
+
+      await servicio.cerrar(reciente);
+      avanzarHasta(MINUTO);
+      await servicio.cerrar(reciente);
+
+      expect((await leerToken(reciente))?.sesion.revocadaEn).toEqual(INICIO);
+      await esperarRechazo(reciente);
+    });
+
+    it("cierra la sesión también con un token anterior", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const reciente = (await servicio.renovar(inicial)).refreshToken;
+
+      await servicio.cerrar(inicial);
+
+      await esperarRechazo(reciente);
+    });
+
+    it("no falla ni cambia sesiones ante un token desconocido", async () => {
+      const usuario = await crearUsuario();
+      await abrirSesion(usuario.id);
+
+      await expect(servicio.cerrar("B".repeat(43))).resolves.toBeUndefined();
+
+      expect((await leerSesiones(usuario.id))[0].revocadaEn).toBeNull();
+    });
+  });
+});

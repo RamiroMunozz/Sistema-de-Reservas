@@ -10,6 +10,7 @@ export const ARCHIVOS_CON_BASE: readonly string[] = [
   "tests/aislamientoReservasPagos.test.ts",
   "tests/altaNegocio.test.ts",
   "tests/concurrenciaRenovacionMercadoPago.test.ts",
+  "tests/concurrenciaRenovacionSesion.test.ts",
   "tests/concurrenciaReservas.test.ts",
   "tests/integration.test.ts",
   "tests/liberarAlCrearReservaBase.test.ts",
@@ -19,6 +20,7 @@ export const ARCHIVOS_CON_BASE: readonly string[] = [
   "tests/negociosPorSlug.test.ts",
   "tests/rutasAdminReservas.test.ts",
   "tests/secretosJwt.test.ts",
+  "tests/sesionPersistente.test.ts",
 ];
 
 // Marca que delata una prueba protegida por la base descartable.

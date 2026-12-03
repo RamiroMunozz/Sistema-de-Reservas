@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TOKEN_VALIDO } from "../public/tokenAcceso.js";
 
 export const contrasenaSchema = z
   .string()
@@ -31,6 +32,18 @@ export const loginSchema = z.object({
     .toLowerCase()
     .trim(),
   password: z.string().min(1, "La contraseña es requerida"),
+});
+
+// La renovación solo exige un texto no vacío: cualquier valor nunca emitido responde 401 (AUT-017).
+export const tokenRefrescoSchema = z.object({
+  refreshToken: z
+    .string("El token de refresco es requerido")
+    .min(1, "El token de refresco es requerido"),
+});
+
+// En el cierre, un valor sin el formato de un token no puede pertenecer a ninguna sesión (AUT-022).
+export const cierreSesionSchema = z.object({
+  refreshToken: z.string().regex(TOKEN_VALIDO),
 });
 
 export type RegisterDTO = z.infer<typeof registerSchema>;
