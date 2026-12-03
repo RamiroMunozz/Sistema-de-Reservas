@@ -1,4 +1,5 @@
 import { createContext } from "react";
+import type { SesionRecibida } from "../api/sesion";
 import type { User } from "../types/index";
 
 export interface AuthContextType {
@@ -6,7 +7,7 @@ export interface AuthContextType {
   token: string | null;
   isAuthenticated: boolean;
   loading: boolean;
-  login: (token: string, user: User) => void;
+  login: (sesion: SesionRecibida) => void;
   logout: () => void;
 }
 

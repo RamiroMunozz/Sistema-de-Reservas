@@ -1,9 +1,25 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, type Location } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { useAuth } from "../context/useAuth.js";
 import api from "../api/axios";
+import type { SesionRecibida } from "../api/sesion";
 import { Lock, Mail, AlertCircle } from "lucide-react";
+
+/** Estado de navegación que deja `ProtectedRoute` al redirigir al ingreso. */
+interface EstadoIngreso {
+  from?: Partial<Pick<Location, "pathname" | "search">>;
+}
+
+/** Ruta interna de origen o, si no la hay, la raíz (AUT-012). */
+const destinoTrasIngresar = (estado: EstadoIngreso | null): string => {
+  const ruta = estado?.from?.pathname;
+
+  if (!ruta?.startsWith("/") || ruta.startsWith("//") || ruta === "/login") {
+    return "/";
+  }
+  return `${ruta}${estado?.from?.search ?? ""}`;
+};
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState("");
@@ -13,6 +29,7 @@ export const LoginPage: React.FC = () => {
 
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -20,10 +37,14 @@ export const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const response = await api.post("/auth/login", { email, password });
-      const { accessToken, user } = response.data;
-      login(accessToken, user);
-      navigate("/");
+      const { data } = await api.post<SesionRecibida>("/auth/login", {
+        email,
+        password,
+      });
+      login(data);
+      navigate(destinoTrasIngresar(location.state as EstadoIngreso | null), {
+        replace: true,
+      });
     } catch (err: unknown) {
       if (isAxiosError<{ detail?: string }>(err)) {
         setError(
