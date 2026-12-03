@@ -12,6 +12,12 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { mensajeDeError } from "../utils/mensajeDeError";
+import {
+  estadoTemporalDelTurno,
+  fechaDelNegocio,
+  horaDelNegocio,
+  type EstadoTemporalTurno,
+} from "../utils/horaNegocio";
 import type {
   Court,
   CrearReservaInvitadoPayload,
@@ -58,8 +64,8 @@ export const BookingsPage: React.FC = () => {
     useState<FormularioInvitado>(FORMULARIO_VACIO);
   const [courts, setCourts] = useState<Court[]>([]);
   const [selectedSport, setSelectedSport] = useState<Sport | "ALL">("ALL");
-  const [selectedDate, setSelectedDate] = useState<string>(
-    new Date().toISOString().split("T")[0],
+  const [selectedDate, setSelectedDate] = useState<string>(() =>
+    fechaDelNegocio(new Date()),
   );
   const [loading, setLoading] = useState(true);
   const [negocioNoEncontrado, setNegocioNoEncontrado] = useState(false);
@@ -168,12 +174,18 @@ export const BookingsPage: React.FC = () => {
     return Array.isArray(occupiedList) && occupiedList.includes(time);
   };
 
-  // El turno se arma en UTC (`${fecha}T${hora}:00.000Z`), igual que startTime.
-  const isSlotPast = (time: string): boolean =>
-    new Date(`${selectedDate}T${time}:00.000Z`).getTime() <= ahora;
+  // El turno se arma como startTime (hora de reloj del negocio con rótulo UTC),
+  // así que `ahora` (instante real) se convierte antes de comparar.
+  const ahoraNegocio = horaDelNegocio(new Date(ahora));
+  const estadoDelHorario = (time: string): EstadoTemporalTurno =>
+    estadoTemporalDelTurno(
+      new Date(`${selectedDate}T${time}:00.000Z`),
+      ahoraNegocio,
+    );
 
   const handleOpenBookingModal = (court: Court, time: string) => {
-    if (isSlotOccupied(court.id, time) || isSlotPast(time)) return;
+    if (isSlotOccupied(court.id, time) || estadoDelHorario(time) !== "ABIERTO")
+      return;
 
     setSelectedSlot({
       courtId: court.id,
@@ -441,15 +453,16 @@ export const BookingsPage: React.FC = () => {
                 <div className="grid grid-cols-3 gap-2">
                   {timeSlots.map((time) => {
                     const occupied = isSlotOccupied(court.id, time);
-                    const past = isSlotPast(time);
+                    const estado = estadoDelHorario(time);
+                    const deshabilitado = occupied || estado !== "ABIERTO";
 
                     return (
                       <button
                         key={time}
-                        disabled={occupied || past}
+                        disabled={deshabilitado}
                         onClick={() => handleOpenBookingModal(court, time)}
                         className={`py-2 rounded-lg text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border ${
-                          occupied || past
+                          deshabilitado
                             ? "bg-slate-950/60 border-slate-800 text-slate-600 cursor-not-allowed opacity-50 line-through"
                             : "bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 border-emerald-500/30"
                         }`}
@@ -463,9 +476,9 @@ export const BookingsPage: React.FC = () => {
                             Ocupado
                           </span>
                         )}
-                        {!occupied && past && (
+                        {!occupied && estado !== "ABIERTO" && (
                           <span className="text-[9px] text-slate-500 font-semibold no-underline">
-                            Pasado
+                            {estado === "PASADO" ? "Pasado" : "Cerrado"}
                           </span>
                         )}
                       </button>

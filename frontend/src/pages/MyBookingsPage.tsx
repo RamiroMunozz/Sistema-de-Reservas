@@ -4,6 +4,7 @@ import { isAxiosError } from "axios";
 import { Link } from "react-router-dom";
 import { Calendar, Clock, MapPin, AlertCircle, XCircle } from "lucide-react";
 import type { NegocioResumen } from "../types/index.js";
+import { horaDelNegocio } from "../utils/horaNegocio";
 
 interface Booking {
   id: string;
@@ -105,6 +106,10 @@ export const MyBookingsPage: React.FC = () => {
     }
   };
 
+  // startTime es hora de reloj del negocio con rótulo UTC: `ahora` (instante
+  // real) se convierte antes de comparar.
+  const ahoraNegocio = horaDelNegocio(new Date(ahora)).getTime();
+
   if (loading) {
     return (
       <div className="max-w-5xl mx-auto px-4 py-12 text-center text-slate-400 text-sm">
@@ -153,7 +158,7 @@ export const MyBookingsPage: React.FC = () => {
             const puedeCancelar =
               (booking.status === "PENDING" ||
                 booking.status === "CONFIRMED") &&
-              startDate.getTime() > ahora;
+              startDate.getTime() > ahoraNegocio;
 
             return (
               <div

@@ -12,6 +12,9 @@ Eres un Arquitecto de Software y Revisor de Código Senior operando bajo la meto
 
 ### Manejo del Tiempo y Zonas Horarias
 - **UTC Estricto:** Todas las fechas y horas deben recibirse, procesarse y persistirse en la base de datos estrictamente en UTC (`toISOString()`).
+  - `startTime` y `endTime` son la **hora de reloj del negocio** (`America/Argentina/Buenos_Aires`) con rótulo UTC: el turno de las 18:00 es `18:00:00.000Z`.
+  - `createdAt`, `expiresAt` y `refundedAt` son instantes reales.
+  - Nunca se comparan unos con otros sin convertir: usar `horaDelNegocio` o `instanteDesdeHoraDelNegocio` (`backend/src/core/tiempo/horaNegocio.ts`; copia de `horaDelNegocio` en `frontend/src/utils/horaNegocio.ts`).
 - **Frontend:** Para el renderizado de horarios, extrae las horas usando métodos UTC nativos (`getUTCHours()`, `getUTCMinutes()`) para evitar que el navegador local modifique la hora de la reserva.
 
 ### TypeScript y Calidad de Código

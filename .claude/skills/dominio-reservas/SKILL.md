@@ -39,7 +39,8 @@ Estado en `desarrollo` (cambio `reserva-invitado`, entregas 1 y 2 ya hechas; el 
 El código es multi-tenant (ADR 0002, cambio `multi-tenant-negocios`).
 
 - **Pertenencia, "ajeno ≡ inexistente".** Toda operación por id usa `backend/src/modules/negocios/pertenencia.ts` (`buscarComplejoPropio`, `buscarCanchaPropia`, `buscarReservaPropia`, `buscarPagoPropio`): busca por id y por negocio en el mismo `where`. Un recurso de otro negocio responde igual que uno inexistente (404); nunca se lee y se compara después.
-- **`validarTurnoReservable(courtId, start, end, idNegocio)`** (`booking.service.ts`): validación compartida por jugador, dueño e invitado. `idNegocio` es obligatorio pero admite `null`: con un negocio, la cancha debe ser de ese negocio; con `null` (reserva del jugador), de cualquier negocio activo. Una cancha ajena o de un negocio inactivo responde igual que una inexistente.
+- **`validarTurnoReservable(courtId, start, end, idNegocio, regla)`** (`booking.service.ts`): validación compartida por jugador, dueño e invitado. `idNegocio` es obligatorio pero admite `null`: con un negocio, la cancha debe ser de ese negocio; con `null` (reserva del jugador), de cualquier negocio activo. Una cancha ajena o de un negocio inactivo responde igual que una inexistente.
+- **Anticipación por vía** (`validarAnticipacion`, en `bookings/anticipacion.ts`, contra la hora del negocio). Jugador (`POST /bookings`) e invitado: el turno debe empezar en 60 minutos o más. Dueño desde el panel (`POST /bookings/admin/create`): basta con que el turno no haya empezado. La regla depende de la vía, no del rol, y `validarTurnoReservable` la recibe como quinto parámetro obligatorio (`"PUBLICA"` o `"DUENO"`).
 - **Rutas.** Públicas por slug: `/api/v1/negocios/:slug/...` (el resolutor `resolverNegocio` fija el negocio). Del dueño: `/api/v1/admin/*` y `/api/v1/bookings/admin/*`, con el negocio tomado del token. De la plataforma: `/api/v1/plataforma/negocios`, solo `SUPER_ADMIN`.
 
 ## Mercado Pago por negocio: orden de bloqueos
@@ -50,7 +51,7 @@ El código es multi-tenant (ADR 0002, cambio `multi-tenant-negocios`).
 
 ## Reglas inmutables
 
-1. **UTC estricto**: fechas y horas se reciben, procesan y persisten en UTC (`toISOString()`). El frontend extrae horas con `getUTCHours()` y `getUTCMinutes()`.
+1. **UTC estricto**: fechas y horas se reciben, procesan y persisten en UTC (`toISOString()`). El frontend extrae horas con `getUTCHours()` y `getUTCMinutes()`. `startTime` y `endTime` son la hora de reloj del negocio (`America/Argentina/Buenos_Aires`) con rótulo UTC (el turno de las 18:00 es `18:00:00.000Z`); `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Nunca se comparan unos con otros sin convertir (`horaDelNegocio`, `instanteDesdeHoraDelNegocio`).
 2. **Aislamiento por negocio**: todo dato de negocio pertenece a un negocio; los servicios filtran siempre por negocio y nunca confían en IDs del cliente sin verificar pertenencia.
 3. **Usuarios**: siempre `firstName` y `lastName`, nunca un campo `name` unificado.
 4. **Cero `any`**: todo payload, respuesta, variable y estado tiene tipo explícito.
@@ -65,13 +66,13 @@ El código es multi-tenant (ADR 0002, cambio `multi-tenant-negocios`).
 | `backend/src/app.ts` | Middlewares globales y rutas `/api/v1`. |
 | `backend/src/modules/auth/` | Registro e inicio de sesión. |
 | `backend/src/modules/courts/` | Canchas y disponibilidad. |
-| `backend/src/modules/bookings/` | Reservas; `bloqueoCancha.ts` serializa por cancha. |
+| `backend/src/modules/bookings/` | Reservas; `bloqueoCancha.ts` serializa por cancha y `anticipacion.ts` aplica la anticipación de la reserva (`validarAnticipacion`). |
 | `backend/src/modules/payments/` | Preferencia de Mercado Pago y webhook (por negocio: `?negocio=` y verificación del `collector_id`). |
 | `backend/src/modules/mercadopago/` | Conexión del negocio: `conexionMercadoPago.service.ts` (tokens cifrados, renovación bajo bloqueo, revocación) y `oauthMercadoPago.service.ts` (flujo OAuth del dueño); rutas del dueño y callback. |
 | `backend/src/core/integraciones/mercadoPago.ts` | Único contacto con el SDK; recibe el cliente del negocio, sin cuenta global. |
 | `backend/src/modules/admin/` | Alta/edición de canchas y métricas. |
 | `backend/src/modules/negocios/` | Alta de negocio (plataforma), consulta por slug y `pertenencia.ts`. |
-| `backend/src/core/` | Prisma, secretos, middlewares y errores. |
+| `backend/src/core/` | Prisma, secretos, middlewares, errores y la hora del negocio (`tiempo/horaNegocio.ts`). |
 | `backend/prisma/` | Esquema, migraciones y seed. |
 | `backend/tests/` | Pruebas con Vitest. |
 | `frontend/src/pages/` | `BookingsPage`, `LoginPage`, `MyBookingsPage`, `AdminDashboard`. |

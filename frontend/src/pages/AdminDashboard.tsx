@@ -39,6 +39,7 @@ import type {
 } from "../types/index.js";
 import { armarEnlaceWhatsApp, formatearTurnoUTC } from "../utils/whatsapp";
 import { mensajeDeError } from "../utils/mensajeDeError";
+import { fechaDelNegocio, horaDelNegocio } from "../utils/horaNegocio";
 
 interface MetricsSummary {
   totalBookings: number;
@@ -256,8 +257,8 @@ export const AdminDashboard: React.FC = () => {
   const [isIndoor, setIsIndoor] = useState(false);
 
   // Grilla Diaria de Turnos
-  const [selectedDate, setSelectedDate] = useState<string>(
-    new Date().toISOString().split("T")[0],
+  const [selectedDate, setSelectedDate] = useState<string>(() =>
+    fechaDelNegocio(new Date()),
   );
   const [dailyBookings, setDailyBookings] = useState<AdminBooking[]>([]);
   const [loadingDaily, setLoadingDaily] = useState(true);
@@ -322,7 +323,8 @@ export const AdminDashboard: React.FC = () => {
   useEffect(() => {
     let isMounted = true;
 
-    const now = new Date();
+    // Mes en curso según el calendario del negocio (ADM-011).
+    const now = horaDelNegocio(new Date());
     const year = now.getUTCFullYear();
     const month = String(now.getUTCMonth() + 1).padStart(2, "0");
     const lastDay = new Date(
