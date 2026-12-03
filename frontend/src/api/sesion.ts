@@ -25,8 +25,14 @@ const ROLES_VALIDOS: readonly Rol[] = ["SUPER_ADMIN", "DUENO", "JUGADOR"];
 const EVENTO_SESION = "sesion-cambiada";
 const CANDADO_RENOVACION = "sesion-renovacion";
 
+// Tope de espera: un pedido colgado retendría el candado y frenaría a todas las pestañas.
+const TIEMPO_MAXIMO_SESION_MS = 10_000;
+
 // Instancia sin interceptores: un 401 de la renovación no puede volver a renovar.
-const clienteSesion = axios.create({ baseURL: URL_BASE_API });
+const clienteSesion = axios.create({
+  baseURL: URL_BASE_API,
+  timeout: TIEMPO_MAXIMO_SESION_MS,
+});
 
 const esUsuarioVigente = (valor: unknown): valor is User =>
   typeof valor === "object" &&
