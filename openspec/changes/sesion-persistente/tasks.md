@@ -147,21 +147,24 @@ Commit sugerido: `feat(auth): entregar el token de refresco en el registro y el 
 
 No la ejecuta `sdd-apply`. Depende de la fase 1 aplicada y verificada. Hacerla antes de levantar el backend de S2b contra la base de desarrollo, porque sin las tablas fallan el login y el registro.
 
-- [ ] 6.1 Pedir confirmación explícita al usuario para tocar la base de desarrollo (contenedor `sports_booking_postgres`, puerto 5433). Sin ese sí, no continuar.
-- [ ] 6.2 Respaldar la base con `pg_dump` dentro del contenedor y copiar el archivo con `docker.exe cp` a la carpeta de respaldos fuera del repositorio; comprobar que el archivo existe y no está vacío.
-- [ ] 6.3 Con el respaldo hecho, aplicar `npx.cmd prisma migrate deploy` en la base de desarrollo (sin `db seed` ni `migrate reset`) y comprobar con `prisma migrate diff` que no queda diferencia.
+- [x] 6.1 Pedir confirmación explícita al usuario para tocar la base de desarrollo (contenedor `sports_booking_postgres`, puerto 5433). Sin ese sí, no continuar.
+- [x] 6.2 Respaldar la base con `pg_dump` dentro del contenedor y copiar el archivo con `docker.exe cp` a la carpeta de respaldos fuera del repositorio; comprobar que el archivo existe y no está vacío.
+- [x] 6.3 Con el respaldo hecho, aplicar `npx.cmd prisma migrate deploy` en la base de desarrollo (sin `db seed` ni `migrate reset`) y comprobar con `prisma migrate diff` que no queda diferencia.
+  - Observado (2026-12-03): confirmado por el usuario; respaldo `respaldos/antes-sesion-2026-12-03.dump` (34 KB, 10 entradas de datos); `migrate deploy` aplicó `20261203120000_sesiones_usuario` en `localhost:5433`; antes y después: 2 usuarios, 23 reservas y 3 canchas. `prisma migrate diff --from-schema-datasource --to-schema-datamodel --exit-code` respondió "No difference detected" (salida 0).
 
 ## Fase 7: S3, cliente
 
 Depende de la fase 5 (contrato del backend). Sin pruebas automáticas en el frontend (cambio `calidad-ci`). Si la unidad supera 400 líneas, partirla en dos commits: 7.1 solo (módulo sin consumidores) y 7.2 a 7.7. No separar el interceptor del contexto y del login: el ingreso quedaría roto entre commits.
 
-- [ ] 7.1 Crear `frontend/src/api/sesion.ts` (D10, D11): `SesionGuardada`, `ResultadoRenovacion`, `leerSesion` (limpia las tres claves si falta una, no parsea o el rol no es vigente), `guardarSesion`, `limpiarSesion`, `renovarSesion` (promesa compartida, candado `navigator.locks` "sesion-renovacion" con ejecución directa si no existe, instancia de axios sin interceptores, no resucitar una sesión cerrada, solo 400 o 401 limpia; red, 5xx y 429 conservan), `cerrarSesionEnServidor` y `suscribirCambios` (`storage` y `sesion-cambiada`). (AUT-012, AUT-024, AUT-025, AUT-026, AUT-027)
-- [ ] 7.2 Reescribir los interceptores de `frontend/src/api/axios.ts` (D12): `Authorization` desde `leerSesion` sin las lecturas viejas; interceptor de respuestas que renueva y reintenta una vez solo ante 401 de un pedido con `Authorization`, fuera de las rutas de autenticación (auth) y no reintentado, sin reintentar si cambió el usuario; campos propios tipados con `declare module "axios"`. (AUT-013, AUT-025)
-- [ ] 7.3 Actualizar la firma de `login` en `frontend/src/context/authContextDef.ts` para recibir `{ accessToken, refreshToken, user }`.
-- [ ] 7.4 Adaptar `frontend/src/context/AuthContext.tsx` (D13): estado inicial desde `leerSesion`, suscripción en `useEffect` con `setState` solo en el manejador, `isAuthenticated` con los dos tokens y el usuario, `logout` que limpia primero lo local y después llama al servidor sin esperar. (AUT-012, AUT-014, AUT-026, AUT-027)
-- [ ] 7.5 [P] En `frontend/src/pages/LoginPage.tsx`, pasar `refreshToken` a `login` y navegar con `replace` a `state.from` (ruta interna que empieza con barra y no es la de ingreso) o a la raíz, con tipo explícito; conservar los mensajes de error. (AUT-012)
-- [ ] 7.6 [P] Verificar `frontend/src/components/Navbar.tsx`: cambiarlo solo si la firma de `logout` lo exige. (AUT-026)
-- [ ] 7.7 Cerrar S3: `npm.cmd run lint` y `npm.cmd run build` en `frontend/` sin errores.
+- [x] 7.1 Crear `frontend/src/api/sesion.ts` (D10, D11): `SesionGuardada`, `ResultadoRenovacion`, `leerSesion` (limpia las tres claves si falta una, no parsea o el rol no es vigente), `guardarSesion`, `limpiarSesion`, `renovarSesion` (promesa compartida, candado `navigator.locks` "sesion-renovacion" con ejecución directa si no existe, instancia de axios sin interceptores, no resucitar una sesión cerrada, solo 400 o 401 limpia; red, 5xx y 429 conservan), `cerrarSesionEnServidor` y `suscribirCambios` (`storage` y `sesion-cambiada`). (AUT-012, AUT-024, AUT-025, AUT-026, AUT-027)
+  - Nota de apply: desviación: `leerSesion` (limpia restos) se usa solo al restaurar; se agregó `consultarSesion` (no escribe) para los cambios de otra pestaña, el interceptor y la renovación, porque otra pestaña puede verse a medio escribir. Si la sesión guardada cambió durante la renovación pero es del mismo usuario, el resultado es `renovada` y no se pide el cierre, para no revocar la sesión compartida cuando falta `navigator.locks`.
+- [x] 7.2 Reescribir los interceptores de `frontend/src/api/axios.ts` (D12): `Authorization` desde `leerSesion` sin las lecturas viejas; interceptor de respuestas que renueva y reintenta una vez solo ante 401 de un pedido con `Authorization`, fuera de las rutas de autenticación (auth) y no reintentado, sin reintentar si cambió el usuario; campos propios tipados con `declare module "axios"`. (AUT-013, AUT-025)
+- [x] 7.3 Actualizar la firma de `login` en `frontend/src/context/authContextDef.ts` para recibir `{ accessToken, refreshToken, user }`.
+- [x] 7.4 Adaptar `frontend/src/context/AuthContext.tsx` (D13): estado inicial desde `leerSesion`, suscripción en `useEffect` con `setState` solo en el manejador, `isAuthenticated` con los dos tokens y el usuario, `logout` que limpia primero lo local y después llama al servidor sin esperar. (AUT-012, AUT-014, AUT-026, AUT-027)
+- [x] 7.5 [P] En `frontend/src/pages/LoginPage.tsx`, pasar `refreshToken` a `login` y navegar con `replace` a `state.from` (ruta interna que empieza con barra y no es la de ingreso) o a la raíz, con tipo explícito; conservar los mensajes de error. (AUT-012)
+- [x] 7.6 [P] Verificar `frontend/src/components/Navbar.tsx`: cambiarlo solo si la firma de `logout` lo exige. (AUT-026)
+- [x] 7.7 Cerrar S3: `npm.cmd run lint` y `npm.cmd run build` en `frontend/` sin errores.
+  - Observado: `npm.cmd run lint` sin errores y `npm.cmd run build` correcto. S3 quedó en unas 370 líneas: un solo commit.
 
 Commit sugerido: `feat(frontend): renovar la sesión automáticamente y cerrarla en el servidor`
 
@@ -169,30 +172,38 @@ Commit sugerido: `feat(frontend): renovar la sesión automáticamente y cerrarla
 
 Depende de la fase 7. Backend contra `reservas_prueba` con la semilla recargada (o contra la base de desarrollo solo si la fase 6 está hecha). Para simular el vencimiento, reemplazar `token` en `localStorage` por un valor inválido.
 
-- [ ] 8.1 Ingreso directo desde la página de ingreso va a la raíz; quien fue redirigido desde Mis reservas vuelve a Mis reservas; con credenciales inválidas muestra el error sin intentar renovar. (AUT-012, AUT-013)
-- [ ] 8.2 Con el token de acceso inválido, el panel de administración carga sin cortar la sesión y la red muestra una sola llamada a `refresh` para varias peticiones. (AUT-013, AUT-025)
-- [ ] 8.3 Dos pestañas: ambas siguen con sesión al renovar a la vez; la renovación se refleja en la otra; cerrar sesión en una redirige la otra a la página de ingreso. (AUT-025, AUT-027)
-- [ ] 8.4 Sesión revocada en la base: la siguiente petición limpia las tres claves y redirige a la página de ingreso conservando el origen. (AUT-024)
-- [ ] 8.5 Backend apagado: la sesión se conserva ante la falla de renovación y el cierre de sesión igual limpia las claves. (AUT-024, AUT-026)
-- [ ] 8.6 Sesión guardada sin `refreshToken` o con rol anterior se limpia al cargar; cerrar sesión desde la barra llama a `logout` con 204. (AUT-012, AUT-026)
-- [ ] 8.7 Renovación en vuelo (red lenta) con cierre de sesión en el medio: no queda ningún token guardado; con renovación 429 la sesión se conserva; un cambio de rol en la base se refleja sin recargar. (AUT-024, AUT-026)
+- [x] 8.1 Ingreso directo desde la página de ingreso va a la raíz; quien fue redirigido desde Mis reservas vuelve a Mis reservas; con credenciales inválidas muestra el error sin intentar renovar. (AUT-012, AUT-013)
+  - Observado (2026-12-03, backend contra `reservas_prueba`): las credenciales inválidas muestran el error sin llamar a `refresh`; quien fue redirigido desde Mis reservas vuelve ahí; el ingreso directo va a la raíz.
+- [x] 8.2 Con el token de acceso inválido, el panel de administración carga sin cortar la sesión y la red muestra una sola llamada a `refresh` para varias peticiones. (AUT-013, AUT-025)
+  - Observado (2026-12-03, backend contra `reservas_prueba`): con el token inválido el panel cargó; 6 respuestas 401, una sola llamada a `refresh` (200) y reintento correcto.
+- [x] 8.3 Dos pestañas: ambas siguen con sesión al renovar a la vez; la renovación se refleja en la otra; cerrar sesión en una redirige la otra a la página de ingreso. (AUT-025, AUT-027)
+  - Observado (2026-12-03, backend contra `reservas_prueba`): con dos pestañas renovando a la vez hubo una sola llamada a `refresh` y ambas siguieron con sesión; cerrar sesión en una llevó la otra al ingreso.
+- [x] 8.4 Sesión revocada en la base: la siguiente petición limpia las tres claves y redirige a la página de ingreso conservando el origen. (AUT-024)
+  - Observado (2026-12-03, backend contra `reservas_prueba`): con las sesiones revocadas en la base, la petición siguiente borró las claves, redirigió al ingreso con origen `/admin` y al reingresar volvió ahí.
+- [x] 8.5 Backend apagado: la sesión se conserva ante la falla de renovación y el cierre de sesión igual limpia las claves. (AUT-024, AUT-026)
+  - Observado (2026-12-03, backend contra `reservas_prueba`): con el backend apagado la sesión se conservó; cerrar sesión borró las claves.
+- [x] 8.6 Sesión guardada sin `refreshToken` o con rol anterior se limpia al cargar; cerrar sesión desde la barra llama a `logout` con 204. (AUT-012, AUT-026)
+  - Observado (2026-12-03, backend contra `reservas_prueba`): la sesión sin `refreshToken` y la de rol anterior se limpiaron al cargar; cerrar sesión llamó a `logout` con 204. Observado aparte: después de un cierre voluntario en `/admin`, el ingreso siguiente vuelve a `/admin` y no a la raíz.
+- [x] 8.7 Renovación en vuelo (red lenta) con cierre de sesión en el medio: no queda ningún token guardado; con renovación 429 la sesión se conserva; un cambio de rol en la base se refleja sin recargar. (AUT-024, AUT-026)
+  - Observado (2026-12-03, backend contra `reservas_prueba`): con la renovación demorada y cierre en el medio no quedó ninguna clave; con 429 la sesión se conservó; un cambio de rol en la base quedó en `user` sin recargar.
 
 ## Fase 9: S4, documentación
 
 Puede adelantarse; solo 9.1 y 9.3 describen comportamiento ya implementado y conviene cerrarlas al final.
 
-- [ ] 9.1 [P] Reescribir la sección "Rotación de `JWT_SECRET`" de `docs/operacion/variables-entorno.md`: rotar invalida los tokens de acceso pero ya no cierra las sesiones (el cliente renueva y obtiene uno firmado con el secreto nuevo). Documentar cómo cerrar todas las sesiones por SQL (`UPDATE sesiones_usuario SET revocada_en = now() WHERE revocada_en IS NULL;`) y que un token de acceso emitido vale hasta 15 minutos.
-- [ ] 9.2 [P] Reescribir entera la observación 12 de `openspec/specs/reservas/spec.md`, porque todas sus afirmaciones están desactualizadas. Verificar contra `frontend/src/pages/MyBookingsPage.tsx` (read-only) y describir: rótulo propio por estado (Pendiente, Confirmada, Cancelada, Jugada); hora y minutos con métodos UTC; fecha con `timeZone: "UTC"`; "Cancelar" solo en `PENDING` o `CONFIRMED` no iniciadas, comparando con la hora del negocio (RES-021). Observado además: el tipo de estado de la página no incluye `EXPIRED`; registrarlo solo como hecho, sin corregir código. No tocar otras observaciones ni requisitos.
-- [ ] 9.3 [P] Agregar a `docs/producto/glosario.md` "Sesión" y "Token de refresco", y distinguir el token de acceso (JWT) de la entrada existente "Token de acceso" de la reserva de invitado.
-- [ ] 9.4 [P] Actualizar la fila del módulo `auth` en el mapa de módulos de `.claude/skills/dominio-reservas/SKILL.md` (sesión, renovación y cierre).
-- [ ] 9.5 [P] Revisar la fila `sesion-persistente` de `docs/producto/hoja-de-ruta.md` (ya modificada sin commitear): dejar el estado real; "hecho" corresponde al archivar.
-- [ ] 9.6 Cerrar S4 releyendo los textos contra el código. La delta de `autenticacion` y sus observaciones 2, 3 y 5 se fusionan en `sdd-archive`, no aquí.
+- [x] 9.1 [P] Reescribir la sección "Rotación de `JWT_SECRET`" de `docs/operacion/variables-entorno.md`: rotar invalida los tokens de acceso pero ya no cierra las sesiones (el cliente renueva y obtiene uno firmado con el secreto nuevo). Documentar cómo cerrar todas las sesiones por SQL (`UPDATE sesiones_usuario SET revocada_en = now() WHERE revocada_en IS NULL;`) y que un token de acceso emitido vale hasta 15 minutos.
+- [x] 9.2 [P] Reescribir entera la observación 12 de `openspec/specs/reservas/spec.md`, porque todas sus afirmaciones están desactualizadas. Verificar contra `frontend/src/pages/MyBookingsPage.tsx` (read-only) y describir: rótulo propio por estado (Pendiente, Confirmada, Cancelada, Jugada); hora y minutos con métodos UTC; fecha con `timeZone: "UTC"`; "Cancelar" solo en `PENDING` o `CONFIRMED` no iniciadas, comparando con la hora del negocio (RES-021). Observado además: el tipo de estado de la página no incluye `EXPIRED`; registrarlo solo como hecho, sin corregir código. No tocar otras observaciones ni requisitos.
+- [x] 9.3 [P] Agregar a `docs/producto/glosario.md` "Sesión" y "Token de refresco", y distinguir el token de acceso (JWT) de la entrada existente "Token de acceso" de la reserva de invitado.
+- [x] 9.4 [P] Actualizar la fila del módulo `auth` en el mapa de módulos de `.claude/skills/dominio-reservas/SKILL.md` (sesión, renovación y cierre).
+- [x] 9.5 [P] Revisar la fila `sesion-persistente` de `docs/producto/hoja-de-ruta.md` (ya modificada sin commitear): dejar el estado real; "hecho" corresponde al archivar.
+- [x] 9.6 Cerrar S4 releyendo los textos contra el código. La delta de `autenticacion` y sus observaciones 2, 3 y 5 se fusionan en `sdd-archive`, no aquí.
 
 Commit sugerido: `docs(auth): documentar la sesión persistente y corregir la observación de Mis reservas`
 
 ## Fase 10: verificación final
 
-- [ ] 10.1 En `backend/`: `npm.cmd run test:unit`, `npm.cmd test` contra `reservas_prueba` (semilla recargada) y `npx.cmd tsc --noEmit`; en `frontend/`: `npm.cmd run lint` y `npm.cmd run build`. Registrar los resultados observados.
+- [x] 10.1 En `backend/`: `npm.cmd run test:unit`, `npm.cmd test` contra `reservas_prueba` (semilla recargada) y `npx.cmd tsc --noEmit`; en `frontend/`: `npm.cmd run lint` y `npm.cmd run build`. Registrar los resultados observados.
+  - Observado (2026-12-03): semilla recargada; `tsc` sin errores; `test:unit` 866 de 866 en 45 archivos con `DATABASE_URL` inalcanzable; `npm test` 1074 de 1074 en 61 archivos contra `reservas_prueba`; lint y build del frontend con salida 0.
 
 ## Puntos a confirmar
 

@@ -113,5 +113,17 @@ Todas se obtienen en `developers.mercadopago.com`. Nunca se versionan ni se copi
 1. Generar un secreto largo y aleatorio, por ejemplo con `node -e "console.log(require('node:crypto').randomBytes(64).toString('hex'))"`.
 2. Reemplazar el valor a mano en `backend/.env` (ejecución local) y en el `.env` de la raíz (Docker Compose).
 3. Reiniciar el backend o el contenedor.
-4. Impacto: todos los tokens emitidos se invalidan y las sesiones activas deben volver a iniciar sesión (los tokens duran 15 minutos y no se renuevan). Conviene hacerlo en un horario de baja actividad.
+4. Impacto: los tokens de acceso (JWT) firmados con el secreto anterior dejan de servir, pero las sesiones **no** se cierran. El token de refresco no depende de `JWT_SECRET`: ante el primer 401 el cliente renueva la sesión, recibe un token de acceso firmado con el secreto nuevo y reintenta el pedido sin que el usuario lo note.
 5. El valor anterior sigue en el historial de git: rotar lo vuelve inútil, pero no lo borra. No se vuelve nunca a un secreto anterior; ante un problema se genera otro nuevo.
+
+## Cierre de todas las sesiones
+
+Si además de rotar el secreto hay que obligar a todos a ingresar de nuevo (por ejemplo, ante la sospecha de que se filtraron tokens de refresco), se revocan las sesiones en la base:
+
+```sql
+UPDATE sesiones_usuario SET revocada_en = now() WHERE revocada_en IS NULL;
+```
+
+- Desde ese momento ninguna sesión se puede renovar: `POST /api/v1/auth/refresh` responde 401 y el cliente cierra la sesión local; en una ruta protegida, redirige a la página de ingreso.
+- Un token de acceso ya emitido sigue valiendo hasta su vencimiento, como mucho 15 minutos, porque el backend no consulta la base para validarlo. Para invalidarlo de inmediato hay que rotar además `JWT_SECRET`.
+- Para un solo usuario, agregar `AND usuario_id = '<id del usuario>'` a la condición.

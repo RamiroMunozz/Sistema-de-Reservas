@@ -64,7 +64,7 @@ El código es multi-tenant (ADR 0002, cambio `multi-tenant-negocios`).
 | Ubicación | Contenido |
 |---|---|
 | `backend/src/app.ts` | Middlewares globales y rutas `/api/v1`. |
-| `backend/src/modules/auth/` | Registro e inicio de sesión. |
+| `backend/src/modules/auth/` | Registro, inicio de sesión y sesión persistente: `sesion.service.ts` (alta, renovación bajo bloqueo de la sesión y cierre) y `reglaRotacion.ts` (rotación y reúso del token de refresco). |
 | `backend/src/modules/courts/` | Canchas y disponibilidad. |
 | `backend/src/modules/bookings/` | Reservas; `bloqueoCancha.ts` serializa por cancha y `anticipacion.ts` aplica la anticipación de la reserva (`validarAnticipacion`). |
 | `backend/src/modules/payments/` | Preferencia de Mercado Pago y webhook (por negocio: `?negocio=` y verificación del `collector_id`). |
@@ -76,7 +76,7 @@ El código es multi-tenant (ADR 0002, cambio `multi-tenant-negocios`).
 | `backend/prisma/` | Esquema, migraciones y seed. |
 | `backend/tests/` | Pruebas con Vitest. |
 | `frontend/src/pages/` | `BookingsPage`, `LoginPage`, `MyBookingsPage`, `AdminDashboard`. |
-| `frontend/src/api/axios.ts` | Cliente HTTP. |
+| `frontend/src/api/` | `axios.ts` (cliente HTTP, renueva y reintenta ante un 401) y `sesion.ts` (único dueño de la sesión en `localStorage` y de su renovación). |
 | `frontend/src/context/` | Sesión de usuario. |
 
 Cada módulo de backend usa `*.routes.ts`, `*.controller.ts`, `*.service.ts` y `*.dto.ts` (validación con Zod).

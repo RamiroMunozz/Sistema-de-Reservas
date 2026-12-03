@@ -129,7 +129,11 @@ Dentro de la misma pestaña, `guardarSesion` y `limpiarSesion` emiten el evento 
 **Alternativa descartada:** dejar la lógica en `AuthContext`. El interceptor de axios corre fuera de React y no puede leer el contexto.
 **Razón:** concentra en un solo lugar las claves de `localStorage`, que hoy están repetidas en `axios.ts` y `AuthContext.tsx`.
 
+**Ajuste de `sdd-apply`:** `leerSesion()` (la que limpia) se usa solo al restaurar la sesión al cargar. El resto lee con `consultarSesion()`, que no escribe: otra pestaña guarda las tres claves de a una y limpiar ante un estado a medias borraría una sesión buena.
+
 ### D11. Una sola renovación compartida: promesa y `navigator.locks`
+
+**Ajuste de `sdd-apply`:** si durante la renovación la sesión guardada cambió pero sigue siendo del mismo usuario (otra pestaña renovó, posible sin `navigator.locks`), el resultado es `"renovada"` y no se llama a `logout`, porque revocaría la sesión compartida. Solo se pide el cierre del token recién recibido si ya no hay sesión o es de otro usuario. Lo mismo vale ante un 400 o 401.
 
 **Elección:**
 
