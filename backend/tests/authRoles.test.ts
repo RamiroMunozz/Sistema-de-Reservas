@@ -1,22 +1,39 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { buscarUsuario, crearUsuario, borrarSesiones, crearSesion } = vi.hoisted(() => ({
-  buscarUsuario: vi.fn(),
-  crearUsuario: vi.fn(),
-  borrarSesiones: vi.fn(),
-  crearSesion: vi.fn(),
-}));
+const { buscarUsuario, crearUsuario, borrarSesiones, crearSesion, abrirTransaccion } = vi.hoisted(
+  () => ({
+    buscarUsuario: vi.fn(),
+    crearUsuario: vi.fn(),
+    borrarSesiones: vi.fn(),
+    crearSesion: vi.fn(),
+    abrirTransaccion: vi.fn(),
+  }),
+);
 
 vi.mock("../src/core/config/prisma.js", () => {
   const cliente = {
+    // El alta de la sesión bloquea al usuario y sus sesiones antes de contarlas (AUT-030).
+    $executeRaw: async () => 0,
+    $queryRaw: async () => [],
     user: { findUnique: buscarUsuario, create: crearUsuario },
-    sesionUsuario: { deleteMany: borrarSesiones, create: crearSesion },
+    sesionUsuario: {
+      deleteMany: borrarSesiones,
+      findMany: async () => [],
+      updateMany: async () => ({ count: 0 }),
+      create: crearSesion,
+    },
   };
   return {
     prisma: {
       ...cliente,
-      $transaction: <T>(operacion: (transaccion: typeof cliente) => Promise<T>) => operacion(cliente),
+      $transaction: <T>(
+        operacion: (transaccion: typeof cliente) => Promise<T>,
+        opciones?: { maxWait: number; timeout: number },
+      ) => {
+        abrirTransaccion(opciones);
+        return operacion(cliente);
+      },
     },
   };
 });
@@ -29,6 +46,9 @@ const { TOKEN_VALIDO, hashearToken } = await import("../src/modules/public/token
 
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const CONTRASENA = "ClaveSegura123";
+
+// El alta de la sesión puede esperar bloqueos: la transacción necesita más que el plazo por defecto.
+const OPCIONES_ESPERADAS = { maxWait: 5000, timeout: 10000 };
 
 // La sesión creada guarda el hash del token entregado, para el usuario indicado (AUT-016).
 const esperarSesionAbierta = (usuarioId: string, refreshToken: string): void => {
@@ -56,6 +76,7 @@ describe("AuthService con roles de negocio (AUT-001, AUT-006)", () => {
     crearUsuario.mockReset();
     borrarSesiones.mockReset();
     crearSesion.mockReset();
+    abrirTransaccion.mockReset();
   });
 
   it("register crea la cuenta con rol JUGADOR, firma un token sin negocio y abre una sesión", async () => {
@@ -78,6 +99,7 @@ describe("AuthService con roles de negocio (AUT-001, AUT-006)", () => {
     });
 
     esperarSesionAbierta(id, refreshToken);
+    expect(abrirTransaccion).toHaveBeenCalledExactlyOnceWith(OPCIONES_ESPERADAS);
 
     const datos = crearUsuario.mock.calls[0][0].data;
     expect(datos.role).toBe("JUGADOR");
@@ -104,6 +126,7 @@ describe("AuthService con roles de negocio (AUT-001, AUT-006)", () => {
     });
 
     esperarSesionAbierta(id, refreshToken);
+    expect(abrirTransaccion).toHaveBeenCalledExactlyOnceWith(OPCIONES_ESPERADAS);
 
     expect(verifyAccessToken(accessToken)).toEqual({
       userId: id,

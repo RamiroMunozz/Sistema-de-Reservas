@@ -22,6 +22,7 @@ vi.mock("../src/core/config/prisma.js", () => {
 });
 
 vi.mock("../src/modules/auth/sesion.service.js", () => ({
+  OPCIONES_DE_TRANSACCION: { maxWait: 5000, timeout: 10000 },
   SesionService: class {
     renovar = renovar;
     cerrar = cerrar;

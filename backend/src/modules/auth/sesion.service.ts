@@ -3,6 +3,7 @@ import { prisma } from "../../core/config/prisma.js";
 import { armarPayloadJwt, generateAccessToken, type Rol } from "../../core/config/security.js";
 import { AppError, UnauthorizedError } from "../../core/errors/AppError.js";
 import { generarToken, hashearToken } from "../public/tokenAcceso.js";
+import { MAXIMO_SESIONES_ACTIVAS, elegirSesionesACerrar } from "./limiteSesiones.js";
 import {
   VIGENCIA_SESION_MS,
   decidirRotacion,
@@ -16,8 +17,10 @@ const MENSAJE_SESION_INVALIDA = "La sesión no es válida. Iniciá sesión de nu
 // El mismo texto que responde el limitador por IP.
 const MENSAJE_CUPO_AGOTADO = "Demasiados intentos. Probá de nuevo más tarde.";
 
-// El mismo margen que el bloqueo de cancha: las renovaciones simultáneas de una sesión hacen cola.
-const OPCIONES_DE_TRANSACCION = { maxWait: 5000, timeout: 10000 };
+// El mismo margen que el bloqueo de cancha: las renovaciones simultáneas de una sesión y los
+// ingresos simultáneos de un usuario hacen cola. El plazo por defecto de Prisma (5 s) cortaría la
+// transacción antes que el `lock_timeout`.
+export const OPCIONES_DE_TRANSACCION = { maxWait: 5000, timeout: 10000 };
 
 export interface UsuarioPublico {
   id: string;
@@ -43,12 +46,36 @@ type ResultadoRenovacion =
 export class SesionService {
   constructor(private readonly reloj: () => Date = () => new Date()) {}
 
-  /** Borra las sesiones revocadas o vencidas del usuario, crea una nueva y devuelve el token en claro. */
+  /**
+   * Borra las sesiones revocadas o vencidas del usuario, revoca las activas que superarían el máximo
+   * (AUT-030), crea una nueva y devuelve el token en claro. Debe correr dentro de una transacción
+   * abierta con `OPCIONES_DE_TRANSACCION`: puede esperar bloqueos.
+   */
   async crearSesion(tx: Prisma.TransactionClient, usuarioId: string): Promise<string> {
+    await tx.$executeRaw`SET LOCAL lock_timeout = '5s'`;
+    // Ordena los ingresos del mismo usuario, también cuando todavía no tiene sesiones. `NO KEY` no
+    // hace esperar a las inserciones que apuntan al usuario, como una reserva con cuenta.
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${usuarioId}::uuid FOR NO KEY UPDATE`;
+
     const ahora = this.reloj();
     await tx.sesionUsuario.deleteMany({
       where: { usuarioId, OR: [{ revocadaEn: { not: null } }, { venceEn: { lte: ahora } }] },
     });
+
+    // Se espera a las renovaciones y cierres en curso: se elige con la actividad que dejen.
+    await tx.$queryRaw`SELECT id FROM sesiones_usuario WHERE usuario_id = ${usuarioId}::uuid FOR UPDATE`;
+    const activas = await tx.sesionUsuario.findMany({
+      where: { usuarioId, revocadaEn: null, venceEn: { gt: ahora } },
+      orderBy: [{ venceEn: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+      select: { id: true, venceEn: true, createdAt: true },
+    });
+    const sobrantes = elegirSesionesACerrar(activas, MAXIMO_SESIONES_ACTIVAS);
+    if (sobrantes.length > 0) {
+      await tx.sesionUsuario.updateMany({
+        where: { id: { in: sobrantes }, revocadaEn: null },
+        data: { revocadaEn: ahora },
+      });
+    }
 
     const token = generarToken();
     await tx.sesionUsuario.create({

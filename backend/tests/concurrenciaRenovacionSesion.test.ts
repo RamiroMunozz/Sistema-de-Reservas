@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "../src/core/config/prisma.js";
 import { UnauthorizedError } from "../src/core/errors/AppError.js";
-import { SesionService } from "../src/modules/auth/sesion.service.js";
+import { OPCIONES_DE_TRANSACCION, SesionService } from "../src/modules/auth/sesion.service.js";
 import { hashearToken } from "../src/modules/public/tokenAcceso.js";
 
 // Solo corre contra una base descartable con la migración 20261203120000_sesiones_usuario aplicada:
@@ -14,6 +14,7 @@ const REPETICIONES = 5;
 const DEMORA_CON_EL_BLOQUEO_TOMADO_MS = 300;
 const ATRASO_DE_LA_RESPUESTA_PERDIDA_MS = 5 * 60_000;
 const RENOVACIONES_ANTES_DEL_BORDE_DEL_CUPO = 29;
+const MAXIMO_DE_SESIONES = 10;
 
 const esperar = (ms: number) => new Promise<void>((resolver) => setTimeout(resolver, ms));
 
@@ -21,7 +22,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Renovación concurrente de la sesión (bas
   const servicio = new SesionService();
   const idsUsuarios: string[] = [];
 
-  const abrirSesion = async (): Promise<string> => {
+  const crearUsuario = async (): Promise<string> => {
     const id = randomUUID();
     idsUsuarios.push(id);
     await prisma.user.create({
@@ -34,8 +35,35 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Renovación concurrente de la sesión (bas
         role: "JUGADOR",
       },
     });
-    return prisma.$transaction((transaccion) => servicio.crearSesion(transaccion, id));
+    return id;
   };
+
+  // Con las mismas opciones que el ingreso: un ingreso puede esperar los bloqueos de otro.
+  const abrirSesionDe = (usuarioId: string, sesiones: SesionService = servicio): Promise<string> =>
+    prisma.$transaction(
+      (transaccion) => sesiones.crearSesion(transaccion, usuarioId),
+      OPCIONES_DE_TRANSACCION,
+    );
+
+  const abrirSesion = async (): Promise<string> => abrirSesionDe(await crearUsuario());
+
+  // Abre sesiones con un minuto de diferencia en el pasado y devuelve sus tokens, la más vieja primero.
+  const prepararSesiones = async (usuarioId: string, cantidad: number): Promise<string[]> => {
+    const tokens: string[] = [];
+    for (let indice = 0; indice < cantidad; indice += 1) {
+      const instante = new Date(Date.now() - (cantidad - indice) * 60_000);
+      tokens.push(await abrirSesionDe(usuarioId, new SesionService(() => instante)));
+    }
+    return tokens;
+  };
+
+  const contarActivas = (usuarioId: string): Promise<number> =>
+    prisma.sesionUsuario.count({
+      where: { usuarioId, revocadaEn: null, venceEn: { gt: new Date() } },
+    });
+
+  const estaRevocada = async (token: string): Promise<boolean> =>
+    (await leerToken(token)).sesion.revocadaEn !== null;
 
   const leerToken = (token: string) =>
     prisma.tokenRefresco.findUniqueOrThrow({
@@ -109,6 +137,104 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Renovación concurrente de la sesión (bas
     expect(await prisma.tokenRefresco.count({ where: { sesionId, padreId: { not: null } } })).toBe(
       RENOVACIONES_ANTES_DEL_BORDE_DEL_CUPO + 1,
     );
+  });
+
+  it("con 10 activas, dos ingresos simultáneos dejan exactamente 10 con las dos nuevas (AUT-030)", async () => {
+    for (let repeticion = 0; repeticion < REPETICIONES; repeticion += 1) {
+      const usuarioId = await crearUsuario();
+      const previas = await prepararSesiones(usuarioId, MAXIMO_DE_SESIONES);
+
+      const nuevas = await Promise.all([abrirSesionDe(usuarioId), abrirSesionDe(usuarioId)]);
+
+      expect(await contarActivas(usuarioId)).toBe(MAXIMO_DE_SESIONES);
+      expect(await Promise.all(nuevas.map(estaRevocada))).toEqual([false, false]);
+      // Cada ingreso cierra una. El segundo, además, borra la que cerró el primero (D6).
+      const [masVieja, segunda, tercera] = previas;
+      expect(
+        await prisma.tokenRefresco.findUnique({ where: { hashToken: hashearToken(masVieja) } }),
+      ).toBeNull();
+      expect(await Promise.all([segunda, tercera].map(estaRevocada))).toEqual([true, false]);
+    }
+  });
+
+  it("con 9 activas, tres ingresos simultáneos dejan exactamente 10 (AUT-030)", async () => {
+    const usuarioId = await crearUsuario();
+    await prepararSesiones(usuarioId, MAXIMO_DE_SESIONES - 1);
+
+    await Promise.all(Array.from({ length: 3 }, () => abrirSesionDe(usuarioId)));
+
+    expect(await contarActivas(usuarioId)).toBe(MAXIMO_DE_SESIONES);
+  });
+
+  it("un ingreso espera a otro sin confirmar aunque el usuario no tenga sesiones previas (AUT-030)", async () => {
+    const usuarioId = await crearUsuario();
+    let avisarSesionesCreadas: () => void = () => undefined;
+    const sesionesCreadas = new Promise<void>((resolver) => {
+      avisarSesionesCreadas = resolver;
+    });
+
+    // Sin filas de sesión confirmadas que bloquear, solo el bloqueo del usuario ordena los ingresos.
+    const primero = prisma.$transaction(async (transaccion) => {
+      for (let vez = 0; vez < MAXIMO_DE_SESIONES; vez += 1) {
+        await servicio.crearSesion(transaccion, usuarioId);
+      }
+      avisarSesionesCreadas();
+      await esperar(DEMORA_CON_EL_BLOQUEO_TOMADO_MS);
+    }, OPCIONES_DE_TRANSACCION);
+    await sesionesCreadas;
+
+    await abrirSesionDe(usuarioId);
+    await primero;
+
+    expect(await contarActivas(usuarioId)).toBe(MAXIMO_DE_SESIONES);
+  });
+
+  it("un ingreso y la renovación de la sesión más vieja en paralelo terminan sin error de bloqueo (AUT-030)", async () => {
+    for (let repeticion = 0; repeticion < REPETICIONES; repeticion += 1) {
+      const usuarioId = await crearUsuario();
+      const [masVieja] = await prepararSesiones(usuarioId, MAXIMO_DE_SESIONES);
+
+      const [renovacion, ingreso] = await Promise.allSettled([
+        servicio.renovar(masVieja),
+        abrirSesionDe(usuarioId),
+      ]);
+
+      expect(ingreso.status).toBe("fulfilled");
+      expect(await contarActivas(usuarioId)).toBe(MAXIMO_DE_SESIONES);
+      // Si la renovación llegó antes, la sesión ya no es la más vieja; si no, quedó cerrada.
+      expect(await estaRevocada(masVieja)).toBe(renovacion.status === "rejected");
+      if (renovacion.status === "rejected") {
+        expect(renovacion.reason).toBeInstanceOf(UnauthorizedError);
+      }
+    }
+  });
+
+  it("un ingreso espera la renovación en curso y elige con la actividad posterior (AUT-030)", async () => {
+    const usuarioId = await crearUsuario();
+    const [masVieja, segunda] = await prepararSesiones(usuarioId, MAXIMO_DE_SESIONES);
+    const { sesionId } = await leerToken(masVieja);
+    let avisarBloqueoTomado: () => void = () => undefined;
+    const bloqueoTomado = new Promise<void>((resolver) => {
+      avisarBloqueoTomado = resolver;
+    });
+
+    // Otra transacción retiene la fila de la sesión más vieja y extiende su vencimiento, como una
+    // renovación, antes de soltarla.
+    const renovacion = prisma.$transaction(async (transaccion) => {
+      await transaccion.$queryRaw`SELECT id FROM sesiones_usuario WHERE id = ${sesionId}::uuid FOR UPDATE`;
+      avisarBloqueoTomado();
+      await esperar(DEMORA_CON_EL_BLOQUEO_TOMADO_MS);
+      await transaccion.sesionUsuario.update({
+        where: { id: sesionId },
+        data: { venceEn: new Date(Date.now() + 30 * 24 * 60 * 60_000) },
+      });
+    });
+    await bloqueoTomado;
+
+    await abrirSesionDe(usuarioId);
+    await renovacion;
+
+    expect(await Promise.all([masVieja, segunda].map(estaRevocada))).toEqual([false, true]);
   });
 
   it("una renovación y un cierre en paralelo dejan la sesión revocada (AUT-022)", async () => {

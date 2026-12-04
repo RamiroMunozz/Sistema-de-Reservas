@@ -539,7 +539,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
         reemplazos.push((await servicio.renovar(padre)).refreshToken);
       }
 
-      // La renovación 30 presenta un reemplazo: el padre ya no está excluido de la purga.
+      // La renovación 30 presenta un reemplazo, así que el padre ya no es el token presentado. Lo
+      // conservan su uso reciente y sus reemplazos creados dentro de la ventana del cupo.
       const ultimo = (await servicio.renovar(reemplazos[0])).refreshToken;
 
       await esperarCupoAgotado(ultimo);
@@ -816,6 +817,165 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
       expect(usadoHace20Dias?.padreId).toBeNull();
       expect((await leerToken(tercero.refreshToken))?.padreId).toBe(usadoHace20Dias?.id);
       expect((await leerSesiones(usuario.id))[0].tokens).toHaveLength(3);
+    });
+  });
+
+  describe("máximo de sesiones activas (AUT-030, AUT-016)", () => {
+    // Abre sesiones separadas por un minuto y devuelve sus tokens, de la más vieja a la más nueva.
+    const abrirVarias = async (usuarioId: string, cantidad: number): Promise<string[]> => {
+      const tokens: string[] = [];
+      for (let vez = 0; vez < cantidad; vez += 1) {
+        ahora = new Date(ahora.getTime() + MINUTO);
+        tokens.push(await abrirSesion(usuarioId));
+      }
+      return tokens;
+    };
+
+    const estaRevocada = async (token: string): Promise<boolean> => {
+      const fila = await prisma.tokenRefresco.findUniqueOrThrow({
+        where: { hashToken: hashearToken(token) },
+        include: { sesion: true },
+      });
+      return fila.sesion.revocadaEn !== null;
+    };
+
+    const revocadas = (tokens: string[]): Promise<boolean[]> => Promise.all(tokens.map(estaRevocada));
+
+    const contarActivas = (usuarioId: string): Promise<number> =>
+      prisma.sesionUsuario.count({
+        where: { usuarioId, revocadaEn: null, venceEn: { gt: ahora } },
+      });
+
+    it("con 9 activas, el ingreso no cierra ninguna", async () => {
+      const usuario = await crearUsuario();
+      const previas = await abrirVarias(usuario.id, 9);
+
+      await abrirVarias(usuario.id, 1);
+
+      expect(await revocadas(previas)).toEqual(Array.from({ length: 9 }, () => false));
+      expect(await contarActivas(usuario.id)).toBe(10);
+    });
+
+    it("con 10 activas, revoca la de actividad más vieja y su token deja de servir", async () => {
+      const usuario = await crearUsuario();
+      const [masVieja, ...resto] = await abrirVarias(usuario.id, 10);
+
+      const [nueva] = await abrirVarias(usuario.id, 1);
+
+      expect((await leerToken(masVieja))?.sesion.revocadaEn).toEqual(ahora);
+      expect(await revocadas([...resto, nueva])).toEqual(Array.from({ length: 10 }, () => false));
+      await esperarRechazo(masVieja);
+    });
+
+    it("conserva una sesión antigua renovada hace poco y cierra la que le sigue", async () => {
+      const usuario = await crearUsuario();
+      const [primera, segunda] = await abrirVarias(usuario.id, 10);
+      ahora = new Date(ahora.getTime() + MINUTO);
+      const renovada = (await servicio.renovar(primera)).refreshToken;
+
+      await abrirVarias(usuario.id, 1);
+
+      expect(await revocadas([primera, segunda])).toEqual([false, true]);
+      await expect(servicio.renovar(renovada)).resolves.toMatchObject({ user: { id: usuario.id } });
+    });
+
+    it("no cuenta las sesiones revocadas ni las vencidas", async () => {
+      const usuario = await crearUsuario();
+      await abrirVarias(usuario.id, 2);
+      avanzarHasta(31 * DIA);
+      const activas = await abrirVarias(usuario.id, 9);
+      const [revocada] = await abrirVarias(usuario.id, 1);
+      await servicio.cerrar(revocada);
+
+      await abrirVarias(usuario.id, 1);
+
+      expect(await revocadas(activas)).toEqual(Array.from({ length: 9 }, () => false));
+      expect(await contarActivas(usuario.id)).toBe(10);
+    });
+
+    it("recorta a 10 un usuario que ya superaba el máximo", async () => {
+      const usuario = await crearUsuario();
+      // Doce sesiones creadas sin pasar por el servicio, como las anteriores al cambio.
+      const previas = await Promise.all(
+        Array.from({ length: 12 }, (_, indice) =>
+          prisma.sesionUsuario.create({
+            data: { usuarioId: usuario.id, venceEn: new Date(ahora.getTime() + (indice + 1) * DIA) },
+          }),
+        ),
+      );
+
+      await abrirSesion(usuario.id);
+
+      const cerradas = await prisma.sesionUsuario.findMany({
+        where: { usuarioId: usuario.id, revocadaEn: { not: null } },
+        select: { id: true },
+      });
+      expect(cerradas.map(({ id }) => id).sort()).toEqual(
+        previas
+          .slice(0, 3)
+          .map(({ id }) => id)
+          .sort(),
+      );
+      expect(await contarActivas(usuario.id)).toBe(10);
+    });
+
+    it("no cambia las sesiones de otro usuario", async () => {
+      const usuario = await crearUsuario();
+      const otro = await crearUsuario();
+      const ajenas = await abrirVarias(otro.id, 10);
+      await abrirVarias(usuario.id, 10);
+
+      await abrirVarias(usuario.id, 1);
+
+      expect(await revocadas(ajenas)).toEqual(Array.from({ length: 10 }, () => false));
+      expect(await contarActivas(usuario.id)).toBe(10);
+    });
+
+    describe("por HTTP", () => {
+      const CONTRASENA = "ClaveSegura123";
+
+      // El ingreso por HTTP usa el reloj real: las sesiones previas se abren en la última hora.
+      const prepararUsuarioConDiezSesiones = async () => {
+        const { id } = await crearUsuario();
+        const usuario = await prisma.user.update({
+          where: { id },
+          data: { passwordHash: await hashPassword(CONTRASENA) },
+        });
+        ahora = new Date(Date.now() - 60 * MINUTO);
+        return { usuario, previas: await abrirVarias(usuario.id, 10) };
+      };
+
+      const ingresar = (email: string, password: string) =>
+        request(app).post("/api/v1/auth/login").send({ email, password });
+
+      it("el ingreso número 11 responde 200 y cierra la sesión de actividad más vieja", async () => {
+        const { usuario, previas } = await prepararUsuarioConDiezSesiones();
+
+        const respuesta = await ingresar(usuario.email, CONTRASENA);
+
+        expect(respuesta.status).toBe(200);
+        expect(await revocadas([previas[0], previas[1], respuesta.body.refreshToken])).toEqual([
+          true,
+          false,
+          false,
+        ]);
+        ahora = new Date();
+        expect(await contarActivas(usuario.id)).toBe(10);
+        const renovacion = await request(app)
+          .post("/api/v1/auth/refresh")
+          .send({ refreshToken: previas[0] });
+        expect(renovacion.status).toBe(401);
+        expect(renovacion.body.detail).toBe(MENSAJE_DE_RECHAZO);
+      });
+
+      it("un ingreso con la contraseña incorrecta no cierra ninguna sesión", async () => {
+        const { usuario, previas } = await prepararUsuarioConDiezSesiones();
+
+        const respuesta = await ingresar(usuario.email, "OtraClave123");
+
+        expect(respuesta.status).toBe(401);
+        expect(await revocadas(previas)).toEqual(Array.from({ length: 10 }, () => false));
+      });
     });
   });
 

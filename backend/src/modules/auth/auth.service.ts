@@ -10,7 +10,7 @@ import {
   UnauthorizedError,
 } from "../../core/errors/AppError.js";
 import { RegisterDTO, LoginDTO } from "./auth.dto.js";
-import { SesionService } from "./sesion.service.js";
+import { OPCIONES_DE_TRANSACCION, SesionService } from "./sesion.service.js";
 
 export class AuthService {
   constructor(private readonly sesionService = new SesionService()) {}
@@ -52,7 +52,7 @@ export class AuthService {
         user: creado,
         refreshToken: await this.sesionService.crearSesion(transaccion, creado.id),
       };
-    });
+    }, OPCIONES_DE_TRANSACCION);
 
     const accessToken = generateAccessToken(armarPayloadJwt(user));
     const { negocioId: _negocioId, ...usuarioPublico } = user;
@@ -79,8 +79,9 @@ export class AuthService {
     }
 
     const accessToken = generateAccessToken(armarPayloadJwt(user));
-    const refreshToken = await prisma.$transaction((transaccion) =>
-      this.sesionService.crearSesion(transaccion, user.id),
+    const refreshToken = await prisma.$transaction(
+      (transaccion) => this.sesionService.crearSesion(transaccion, user.id),
+      OPCIONES_DE_TRANSACCION,
     );
 
     return {

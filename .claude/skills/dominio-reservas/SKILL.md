@@ -49,6 +49,21 @@ El código es multi-tenant (ADR 0002, cambio `multi-tenant-negocios`).
 - **Regla de orden:** nunca se obtiene un cliente ni se renueva el token dentro de una transacción de cancha. Los servicios obtienen el cliente antes de `conBloqueoDeCancha` y, si lo necesitan adentro (`releerMonto` del webhook), reciben el cliente ya resuelto. Así el bloqueo `(3, ...)` nunca se pide con el de la cancha tomado.
 - Un error del SDK nunca llega crudo al log ni a la respuesta (puede traer el token en los encabezados): se registra con `describirError` y se traduce a un `AppError` sin detalle.
 
+## Sesión: máximo por usuario y orden de bloqueos
+
+Un usuario tiene a lo sumo 10 sesiones activas (AUT-030; regla pura en `auth/limiteSesiones.ts`). Un ingreso o registro que lo supere revoca las de actividad más vieja (menor `venceEn`, que supone la vigencia fija) y nunca se rechaza por eso.
+
+| Operación | Qué bloquea, en orden |
+|---|---|
+| Ingreso y registro (`crearSesion`) | fila de `users` (`FOR NO KEY UPDATE`) → filas de `sesiones_usuario` del usuario |
+| Renovación (`rotar`) | una fila de `sesiones_usuario` (`FOR UPDATE`) |
+| Cierre (`cerrar`) | una fila de `sesiones_usuario` (el `UPDATE`) |
+| Borrar un usuario | fila de `users` → sus sesiones (cascada) |
+| Reserva con cuenta | `KEY SHARE` sobre `users` al insertar (compatible con `NO KEY UPDATE`) |
+
+- Ninguna operación toma una sesión y después el usuario; solo el ingreso toma varias sesiones, con el usuario ya bloqueado.
+- Las transacciones que crean o rotan sesiones usan `lock_timeout` de 5 s y `OPCIONES_DE_TRANSACCION` (`sesion.service.ts`).
+
 ## Reglas inmutables
 
 1. **UTC estricto**: fechas y horas se reciben, procesan y persisten en UTC (`toISOString()`). El frontend extrae horas con `getUTCHours()` y `getUTCMinutes()`. `startTime` y `endTime` son la hora de reloj del negocio (`America/Argentina/Buenos_Aires`) con rótulo UTC (el turno de las 18:00 es `18:00:00.000Z`); `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Nunca se comparan unos con otros sin convertir (`horaDelNegocio`, `instanteDesdeHoraDelNegocio`).
@@ -64,7 +79,7 @@ El código es multi-tenant (ADR 0002, cambio `multi-tenant-negocios`).
 | Ubicación | Contenido |
 |---|---|
 | `backend/src/app.ts` | Middlewares globales y rutas `/api/v1`. |
-| `backend/src/modules/auth/` | Registro, inicio de sesión y sesión persistente: `sesion.service.ts` (alta, renovación bajo bloqueo de la sesión y cierre) y `reglaRotacion.ts` (rotación y reúso del token de refresco). |
+| `backend/src/modules/auth/` | Registro, inicio de sesión y sesión persistente: `sesion.service.ts` (alta bajo bloqueo del usuario, renovación bajo bloqueo de la sesión y cierre), `reglaRotacion.ts` (rotación, reúso, cupo y purga del token de refresco) y `limiteSesiones.ts` (máximo de sesiones activas). |
 | `backend/src/modules/courts/` | Canchas y disponibilidad. |
 | `backend/src/modules/bookings/` | Reservas; `bloqueoCancha.ts` serializa por cancha y `anticipacion.ts` aplica la anticipación de la reserva (`validarAnticipacion`). |
 | `backend/src/modules/payments/` | Preferencia de Mercado Pago y webhook (por negocio: `?negocio=` y verificación del `collector_id`). |
