@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { payloadDePrueba } from "./ayudantes/tokens.js";
+import { leerRespetandoUsuario } from "./ayudantes/lecturaPorUsuario.js";
+import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   conectarNegocioFalso,
@@ -26,9 +27,14 @@ const {
   clientesDelSdk: [] as Array<{ accessToken?: string }>,
 }));
 
+// `findFirst` es la lectura de la preferencia (por id y usuario); `findUnique`, la relectura del link.
 vi.mock("../src/core/config/prisma.js", () => ({
   prisma: {
-    booking: { findUnique: buscarReserva, updateMany: actualizarReservas },
+    booking: {
+      findFirst: buscarReserva,
+      findUnique: buscarReserva,
+      updateMany: actualizarReservas,
+    },
   },
 }));
 
@@ -65,8 +71,8 @@ const MENSAJE_SIN_CONEXION =
   "Este negocio todavía no tiene Mercado Pago conectado. No se pueden realizar pagos online.";
 const MENSAJE_NO_CONFIGURADO = "Los pagos con Mercado Pago no están configurados.";
 
-const conToken = (userId: string) => ({
-  Authorization: `Bearer ${jwt.sign(payloadDePrueba("JUGADOR", userId), SECRETO_DE_PRUEBA)}`,
+const conToken = (userId: string, rol: RolDePrueba = "JUGADOR") => ({
+  Authorization: `Bearer ${jwt.sign(payloadDePrueba(rol, userId), SECRETO_DE_PRUEBA)}`,
 });
 
 const reserva = (
@@ -128,19 +134,53 @@ describe("POST /payments/create-preference", () => {
     expect(crearPreferencia).not.toHaveBeenCalled();
   });
 
-  it("rechaza con 403 a quien no es dueño de la reserva y no genera el cobro", async () => {
-    buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
+  // El negocio de la reserva no tiene conexión: el 404 va antes que el 503, igual que antes que el 409.
+  it.each<[string, string | null, string, RolDePrueba]>([
+    ["de otro usuario", ID_DUENO, "CONFIRMED", "JUGADOR"],
+    ["de invitado", null, "CONFIRMED", "JUGADOR"],
+    ["ajena en estado terminal (CANCELLED)", ID_DUENO, "CANCELLED", "JUGADOR"],
+    ["ajena pedida con rol DUENO", ID_DUENO, "CONFIRMED", "DUENO"],
+  ])(
+    "responde 404 igual que una inexistente a una reserva %s y no genera el cobro (PAG-003, PAG-018)",
+    async (_caso, idTitular, estado, rol) => {
+      const idSolicitante = randomUUID();
+      const pagar = () =>
+        request(app).post(RUTA).set(conToken(idSolicitante, rol)).send({ bookingId: ID_RESERVA });
+
+      buscarReserva.mockResolvedValue(null);
+      const inexistente = await pagar();
+      buscarReserva.mockImplementation(
+        leerRespetandoUsuario({ ...reserva(estado, null, ID_OTRO_NEGOCIO), userId: idTitular }),
+      );
+      const ajena = await pagar();
+
+      expect(ajena.status).toBe(404);
+      expect(ajena.body).toEqual({
+        type: expect.any(String),
+        title: expect.any(String),
+        status: 404,
+        detail: "Reserva no encontrada",
+        instance: RUTA,
+      });
+      expect(ajena.body).toEqual(inexistente.body);
+      expect(solicitudesDeConexionFalsa()).toHaveLength(0);
+      expect(crearPreferencia).not.toHaveBeenCalled();
+      expect(actualizarReservas).not.toHaveBeenCalled();
+    },
+  );
+
+  it("busca la reserva por id y por el usuario del token (PAG-003)", async () => {
+    buscarReserva.mockImplementation(leerRespetandoUsuario(reserva("CONFIRMED")));
 
     const respuesta = await request(app)
       .post(RUTA)
-      .set(conToken(randomUUID()))
+      .set(conToken(ID_DUENO))
       .send({ bookingId: ID_RESERVA });
 
-    expect(respuesta.status).toBe(403);
-    expect(respuesta.body.detail).toBe(
-      "No tienes autorización para pagar esta reserva.",
+    expect(respuesta.status).toBe(200);
+    expect(buscarReserva).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: ID_RESERVA, userId: ID_DUENO } }),
     );
-    expect(crearPreferencia).not.toHaveBeenCalled();
   });
 
   it("rechaza con 409 una reserva CANCELLED, indica reservar de nuevo y no genera el cobro (PAG-004)", async () => {
@@ -358,24 +398,6 @@ describe("POST /payments/create-preference", () => {
         .send({ bookingId: ID_RESERVA });
 
       expect(respuesta.status).toBe(409);
-      expect(solicitudesDeConexionFalsa()).toHaveLength(0);
-    });
-
-    it("el 403 y el 404 van antes que el 503 del negocio sin conexión", async () => {
-      buscarReserva.mockResolvedValue(reserva("CONFIRMED", null, ID_OTRO_NEGOCIO));
-      const ajeno = await request(app)
-        .post(RUTA)
-        .set(conToken(randomUUID()))
-        .send({ bookingId: ID_RESERVA });
-
-      buscarReserva.mockResolvedValue(null);
-      const inexistente = await request(app)
-        .post(RUTA)
-        .set(conToken(ID_DUENO))
-        .send({ bookingId: ID_RESERVA });
-
-      expect(ajeno.status).toBe(403);
-      expect(inexistente.status).toBe(404);
       expect(solicitudesDeConexionFalsa()).toHaveLength(0);
     });
   });

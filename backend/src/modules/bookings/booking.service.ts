@@ -1,11 +1,6 @@
 import { BookingStatus, PaymentMethod } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
-import {
-  AppError,
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-} from "../../core/errors/AppError.js";
+import { AppError, ConflictError, NotFoundError } from "../../core/errors/AppError.js";
 import { horaDelNegocio } from "../../core/tiempo/horaNegocio.js";
 import { validarAnticipacion, type ReglaAnticipacion } from "./anticipacion.js";
 import { conBloqueoDeCancha } from "./bloqueoCancha.js";
@@ -144,8 +139,9 @@ export class BookingService {
   }
 
   async cancelBooking(bookingId: string, userId: string) {
-    const existente = await prisma.booking.findUnique({
-      where: { id: bookingId },
+    // Una reserva ajena o de invitado (sin userId) responde igual que una inexistente (RES-011).
+    const existente = await prisma.booking.findFirst({
+      where: { id: bookingId, userId },
       select: { courtId: true },
     });
 
@@ -161,19 +157,12 @@ export class BookingService {
         // Una PENDING vencida pasa a EXPIRED antes de validar la transición (RES-011).
         await liberarReservasVencidas(transaccion, courtId);
 
-        const booking = await transaccion.booking.findUnique({
-          where: { id: bookingId },
+        const booking = await transaccion.booking.findFirst({
+          where: { id: bookingId, userId },
         });
 
         if (!booking) {
           throw new NotFoundError("Reserva no encontrada.");
-        }
-
-        // Una reserva de invitado no tiene userId y no pertenece a ninguna cuenta.
-        if (booking.userId !== userId) {
-          throw new ForbiddenError(
-            "No tienes autorización para cancelar esta reserva.",
-          );
         }
 
         if (booking.status === BookingStatus.CANCELLED) {

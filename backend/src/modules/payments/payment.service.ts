@@ -10,7 +10,6 @@ import { prisma } from "../../core/config/prisma.js";
 import {
   AppError,
   ConflictError,
-  ForbiddenError,
   NotFoundError,
   UnauthorizedError,
 } from "../../core/errors/AppError.js";
@@ -64,8 +63,9 @@ export class PaymentService {
   constructor(private readonly conexion = new ConexionMercadoPagoService()) {}
 
   async createPaymentPreference(bookingId: string, idUsuario: string) {
-    const booking = await prisma.booking.findUnique({
-      where: { id: bookingId },
+    // Una reserva ajena o de invitado (sin userId) responde igual que una inexistente (PAG-003).
+    const booking = await prisma.booking.findFirst({
+      where: { id: bookingId, userId: idUsuario },
       include: {
         court: true,
         user: true,
@@ -76,19 +76,13 @@ export class PaymentService {
       throw new NotFoundError("Reserva no encontrada");
     }
 
-    if (booking.userId !== idUsuario) {
-      throw new ForbiddenError(
-        "No tienes autorización para pagar esta reserva.",
-      );
-    }
-
     if (!ESTADOS_PAGABLES.includes(booking.status)) {
       throw new ConflictError(mensajeReservaNoPagable(booking.status));
     }
 
     const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
 
-    // Después de las validaciones de arriba (404, 403, 409): sin conexión del negocio responde 503
+    // Después de las validaciones de arriba (404 y 409): sin conexión del negocio responde 503
     // y la reserva no cambia (PAG-001, PAG-029).
     verificarAplicacionConfigurada();
 
@@ -101,7 +95,7 @@ export class PaymentService {
           titulo: `Reserva - ${booking.court.name}`,
           descripcion: `Turno para deporte: ${booking.court.sport}`,
           monto: Number(booking.totalPrice),
-          // userId coincide con idUsuario (validado arriba), así que la cuenta existe
+          // La reserva se buscó por el userId del token, así que la cuenta existe
           emailPagador: booking.user?.email,
           urlRetorno: `${frontendUrl}/mis-reservas`,
         }),

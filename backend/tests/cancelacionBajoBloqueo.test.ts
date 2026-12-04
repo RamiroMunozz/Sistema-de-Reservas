@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import request from "supertest";
+import { type ConsultaDeReserva, leerRespetandoUsuario } from "./ayudantes/lecturaPorUsuario.js";
 import { filaDeReservaDePrueba } from "./ayudantes/reservasDePrueba.js";
 import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -140,14 +141,14 @@ describe("Cancelación y cambio de estado bajo el bloqueo de la cancha", () => {
     ]) {
       simulado.mockReset();
     }
-    buscarCanchaFuera.mockResolvedValue({ courtId: ID_CANCHA });
+    buscarCanchaFuera.mockImplementation(leerRespetandoUsuario(reserva()));
     liberarVencidas.mockImplementation(async () => {
       eventos.push("liberar");
       return { count: 0 };
     });
-    leerDentro.mockImplementation(async () => {
+    leerDentro.mockImplementation(async (consulta: ConsultaDeReserva) => {
       eventos.push("leer");
-      return reserva();
+      return leerRespetandoUsuario(reserva())(consulta);
     });
     // Reserva completa: las vistas leen pagos, cancha, negocio y titular.
     leerFinal.mockResolvedValue(filaDeReservaDePrueba({ id: ID_RESERVA, status: "CANCELLED" }));
@@ -240,19 +241,52 @@ describe("Cancelación y cambio de estado bajo el bloqueo de la cancha", () => {
       expect(expirarPreferencia).not.toHaveBeenCalled();
     });
 
-    it("responde 403 a una reserva de invitado y no la cancela", async () => {
+    it.each<[string, string | null, string, RolDePrueba]>([
+      ["de otro usuario", randomUUID(), "CONFIRMED", "JUGADOR"],
+      ["de invitado", null, "CONFIRMED", "JUGADOR"],
+      ["ajena en estado terminal (CANCELLED)", randomUUID(), "CANCELLED", "JUGADOR"],
+      ["ajena pedida con rol DUENO", randomUUID(), "CONFIRMED", "DUENO"],
+    ])(
+      "una reserva %s responde 404 sin bloqueo, sin escritura y sin Mercado Pago",
+      async (_caso, userId, status, rol) => {
+        const ajena = reserva({ userId, status });
+        buscarCanchaFuera.mockImplementation(leerRespetandoUsuario(ajena));
+        leerDentro.mockImplementation(leerRespetandoUsuario(ajena));
+
+        const respuesta = await request(app).patch(RUTA_CANCELAR).set(conToken(rol));
+
+        expect(respuesta.status).toBe(404);
+        expect(respuesta.body.detail).toBe("Reserva no encontrada.");
+        expect(eventos).toEqual([]);
+        expect(actualizarReserva).not.toHaveBeenCalled();
+        expect(marcarPagos).not.toHaveBeenCalled();
+        expect(solicitudesDeConexionFalsa()).toHaveLength(0);
+        expect(expirarPreferencia).not.toHaveBeenCalled();
+      },
+    );
+
+    it("busca la reserva por id y usuario, fuera y dentro del bloqueo (RES-011)", async () => {
+      await request(app).patch(RUTA_CANCELAR).set(conToken("JUGADOR"));
+
+      expect(buscarCanchaFuera).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: ID_RESERVA, userId: ID_USUARIO } }),
+      );
+      expect(leerDentro).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: ID_RESERVA, userId: ID_USUARIO } }),
+      );
+    });
+
+    it("responde 404 si la reserva deja de ser visible dentro del bloqueo y no la cancela", async () => {
       leerDentro.mockImplementation(async () => {
         eventos.push("leer");
-        return reserva({ userId: null });
+        return null;
       });
 
-      const respuesta = await request(app)
-        .patch(RUTA_CANCELAR)
-        .set(conToken("JUGADOR"));
+      const respuesta = await request(app).patch(RUTA_CANCELAR).set(conToken("JUGADOR"));
 
-      expect(respuesta.status).toBe(403);
+      expect(respuesta.status).toBe(404);
+      expect(eventos).toEqual(["liberar", "leer"]);
       expect(actualizarReserva).not.toHaveBeenCalled();
-      expect(expirarPreferencia).not.toHaveBeenCalled();
     });
 
     it("responde 404 si la reserva no existe y no abre el bloqueo", async () => {
@@ -263,6 +297,7 @@ describe("Cancelación y cambio de estado bajo el bloqueo de la cancha", () => {
         .set(conToken("JUGADOR"));
 
       expect(respuesta.status).toBe(404);
+      expect(respuesta.body.detail).toBe("Reserva no encontrada.");
       expect(eventos).toEqual([]);
     });
   });

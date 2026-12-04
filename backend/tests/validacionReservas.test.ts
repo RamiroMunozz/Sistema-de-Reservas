@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import request from "supertest";
+import { leerRespetandoUsuario } from "./ayudantes/lecturaPorUsuario.js";
 import { filaDeReservaDePrueba } from "./ayudantes/reservasDePrueba.js";
 import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -428,20 +429,30 @@ describe("Validación de reservas", () => {
       expect(respuesta.status).toBe(404);
     });
 
-    it("responde 403 si la reserva es de otro usuario", async () => {
-      buscarReserva.mockResolvedValue({
-        id: ID_RESERVA,
-        userId: randomUUID(),
-        status: "CONFIRMED",
-      });
+    it.each<[string, string | null, string, RolDePrueba]>([
+      ["de otro usuario", randomUUID(), "CONFIRMED", "JUGADOR"],
+      ["de invitado", null, "CONFIRMED", "JUGADOR"],
+      ["ajena en estado terminal (CANCELLED)", randomUUID(), "CANCELLED", "JUGADOR"],
+      ["ajena pedida con rol DUENO", randomUUID(), "CONFIRMED", "DUENO"],
+    ])(
+      "responde 404 igual que una inexistente a una reserva %s (RES-011)",
+      async (_caso, idTitular, estado, rol) => {
+        const cancelar = () =>
+          request(app).patch(`${RUTA_RESERVAS}/${ID_RESERVA}/cancel`).set(conToken(rol));
 
-      const respuesta = await request(app)
-        .patch(`${RUTA_RESERVAS}/${ID_RESERVA}/cancel`)
-        .set(conToken());
+        buscarReserva.mockResolvedValue(null);
+        const inexistente = await cancelar();
+        buscarReserva.mockImplementation(
+          leerRespetandoUsuario({ id: ID_RESERVA, userId: idTitular, status: estado }),
+        );
+        const ajena = await cancelar();
 
-      expect(respuesta.status).toBe(403);
-      expect(actualizarReserva).not.toHaveBeenCalled();
-    });
+        expect(ajena.status).toBe(404);
+        expect(ajena.body.detail).toBe("Reserva no encontrada.");
+        expect(ajena.body).toEqual(inexistente.body);
+        expect(actualizarReserva).not.toHaveBeenCalled();
+      },
+    );
 
     it.each(["CANCELLED", "COMPLETED"])(
       "responde 409 si la reserva está en estado %s",
@@ -462,11 +473,9 @@ describe("Validación de reservas", () => {
     );
 
     it("cancela la reserva propia", async () => {
-      buscarReserva.mockResolvedValue({
-        id: ID_RESERVA,
-        userId: ID_USUARIO,
-        status: "CONFIRMED",
-      });
+      buscarReserva.mockImplementation(
+        leerRespetandoUsuario({ id: ID_RESERVA, userId: ID_USUARIO, status: "CONFIRMED" }),
+      );
       actualizarReserva.mockResolvedValue({ id: ID_RESERVA, status: "CANCELLED" });
 
       const respuesta = await request(app)

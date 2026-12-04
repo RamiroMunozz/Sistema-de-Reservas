@@ -93,10 +93,10 @@ Orden: estrictamente secuencial (U1, U2a, U2b, U3, U4). U1 y U2 comparten `booki
 
 ### U2a: reserva ajena igual a inexistente
 
-- [ ] 2.1 RED en `backend/tests/validacionReservas.test.ts` y `backend/tests/cancelacionBajoBloqueo.test.ts`: los mocks de lectura respetan el `where` (devuelven la fila solo si `where.userId` coincide). Cambiar los casos de 403 (otro usuario y reserva de invitado) por 404 con el mismo `detail` que una inexistente, sin escritura, sin bloqueo y sin Mercado Pago. Agregar "Reserva ajena en estado terminal" (`CANCELLED` ajena responde 404, no 409), el caso con rol `DUENO` y la verificación con `toHaveBeenCalledWith` de `{ id, userId }` fuera y dentro del bloqueo. Observar el fallo.
-- [ ] 2.2 RED en `backend/tests/preferenciaPago.test.ts`: el mock de Prisma agrega `findFirst` sobre la misma función que `findUnique` (la relectura de `linkDePago` sigue usando `findUnique`) y respeta `where.userId`. Reemplazar "rechaza con 403" y "el 403 y el 404 van antes que el 503" por: 404 con `detail` "Reserva no encontrada" y el formato de error estándar (PAG-018), igual para ajena, invitado, inexistente, ajena `CANCELLED` y rol `DUENO`; sin llamar a Mercado Pago, sin pedir conexión y sin cambiar la reserva. Observar el fallo.
-- [ ] 2.3 GREEN en `backend/src/modules/bookings/booking.service.ts`: las dos lecturas de `cancelBooking` pasan a `findFirst` con `{ id: bookingId, userId }`; `NotFoundError("Reserva no encontrada.")`; quitar la rama y la importación de `ForbiddenError` (diseño D3).
-- [ ] 2.4 [P] GREEN en `backend/src/modules/payments/payment.service.ts`: `createPaymentPreference` usa `findFirst` con `{ id: bookingId, userId: idUsuario }`; `NotFoundError("Reserva no encontrada")` sin punto final; quitar `ForbiddenError` y actualizar los comentarios que citan el 403 y el `userId` "validado arriba".
+- [x] 2.1 RED en `backend/tests/validacionReservas.test.ts` y `backend/tests/cancelacionBajoBloqueo.test.ts`: los mocks de lectura respetan el `where` (devuelven la fila solo si `where.userId` coincide). Cambiar los casos de 403 (otro usuario y reserva de invitado) por 404 con el mismo `detail` que una inexistente, sin escritura, sin bloqueo y sin Mercado Pago. Agregar "Reserva ajena en estado terminal" (`CANCELLED` ajena responde 404, no 409), el caso con rol `DUENO` y la verificación con `toHaveBeenCalledWith` de `{ id, userId }` fuera y dentro del bloqueo. Observar el fallo.
+- [x] 2.2 RED en `backend/tests/preferenciaPago.test.ts`: el mock de Prisma agrega `findFirst` sobre la misma función que `findUnique` (la relectura de `linkDePago` sigue usando `findUnique`) y respeta `where.userId`. Reemplazar "rechaza con 403" y "el 403 y el 404 van antes que el 503" por: 404 con `detail` "Reserva no encontrada" y el formato de error estándar (PAG-018), igual para ajena, invitado, inexistente, ajena `CANCELLED` y rol `DUENO`; sin llamar a Mercado Pago, sin pedir conexión y sin cambiar la reserva. Observar el fallo.
+- [x] 2.3 GREEN en `backend/src/modules/bookings/booking.service.ts`: las dos lecturas de `cancelBooking` pasan a `findFirst` con `{ id: bookingId, userId }`; `NotFoundError("Reserva no encontrada.")`; quitar la rama y la importación de `ForbiddenError` (diseño D3).
+- [x] 2.4 [P] GREEN en `backend/src/modules/payments/payment.service.ts`: `createPaymentPreference` usa `findFirst` con `{ id: bookingId, userId: idUsuario }`; `NotFoundError("Reserva no encontrada")` sin punto final; quitar `ForbiddenError` y actualizar los comentarios que citan el 403 y el `userId` "validado arriba".
 - [ ] 2.5 Cierre de U2a: `npm.cmd run test:unit` y `npx.cmd tsc --noEmit`; (usuario o agente) `aislamientoReservasPagos` contra `reservas_prueba` con la semilla recargada; contar líneas, y (usuario) commit y revisión. Mensaje: `fix(pertenencia): responder 404 ante una reserva ajena al cancelar y al pagar`.
 
 ### U2b: panel, detalle público y limpieza
@@ -204,3 +204,19 @@ Tareas hechas: 0.1 (planificación commiteada en `82092af`), 0.2 y 1.1 a 1.14. C
 - Base descartable `reservas_prueba` (1.14): `aislamientoReservasPagos` 16 de 16; además, el proyecto `db` completo 259 de 259 en 16 archivos. La semilla quedó recargada. La aserción cambiada en 1.11 no tuvo RED observado.
 - Líneas del tramo (código y pruebas, sin artefactos SDD): 320 agregadas y 67 borradas, 387 en total, por encima de la estimación de 260-330 y por debajo del presupuesto de 400.
 - Desvíos del diseño: ninguno.
+
+### U2a (apply del 2026-12-04)
+
+Tareas hechas: 2.1 a 2.4. La 2.5 queda sin marcar: la verificación y el conteo están hechos (ver abajo) y solo faltan el commit y la revisión, que son del usuario. Total: 22 de 63 tareas.
+
+- Red de seguridad: `validacionReservas`, `cancelacionBajoBloqueo` y `preferenciaPago` 108 de 108 antes de editar.
+- Soporte de pruebas: nuevo `backend/tests/ayudantes/lecturaPorUsuario.ts` (`leerRespetandoUsuario`), una lectura simulada que respeta `where.userId`.
+- RED (2.1 y 2.2): 14 pruebas en rojo y 105 en verde. Los casos de reserva ajena, de invitado, ajena `CANCELLED` y rol `DUENO` respondían 403 en lugar de 404, y las lecturas de cancelar y de la preferencia no filtraban por `userId`. La prueba "deja de ser visible dentro del bloqueo" nació en verde (cubre un comportamiento que ya existía).
+- GREEN (2.3 y 2.4): los tres archivos enfocados 119 de 119.
+- REFACTOR: sin cambios adicionales; los comentarios que citaban el 403 quedaron actualizados.
+- Cierre (2.5): `test:unit` 900 de 900 en 46 archivos, también con `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`; `tsc` sin errores.
+- Base descartable `reservas_prueba`: `migrate deploy` (sin pendientes), `db seed` y `aislamientoReservasPagos` 16 de 16. Ningún caso de esa prueba esperaba 403, así que no se modificó.
+- Caso con base agregado después: cancelación de una reserva de otra cuenta y de invitado en `aislamientoReservasPagos`. RED contra los dos servicios anteriores (403 en lugar de 404; 1 en rojo y 16 en verde) y GREEN con el arreglo, 17 de 17; `tsc` sin errores y semilla recargada.
+- Líneas del tramo (código y pruebas, sin artefactos SDD): 192 agregadas y 86 borradas, 278 en total, por debajo del presupuesto de 400.
+- Desvíos del diseño: ninguno.
+- Mensaje sugerido para el commit: `fix(pertenencia): responder 404 ante una reserva ajena al cancelar y al pagar`.

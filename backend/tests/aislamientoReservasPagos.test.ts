@@ -224,6 +224,50 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de reservas y pagos entre nego
     });
   });
 
+  describe("cancelación del jugador (RES-011)", () => {
+    it("sobre una reserva de otra cuenta o de invitado responde igual que sobre una inexistente y no la modifica", async () => {
+      const otroJugador = await prisma.user.create({
+        data: {
+          email: `${randomUUID()}@prueba.test`,
+          passwordHash: "hash",
+          firstName: "Otro",
+          lastName: "Jugador",
+          role: "JUGADOR",
+        },
+      });
+      idsUsuarios.push(otroJugador.id);
+      const idAjena = await crearReserva(idCanchaB, negocioB.id, otroJugador.id, 8);
+      const invitada = await prisma.booking.create({
+        data: {
+          courtId: idCanchaA,
+          negocioId: negocioA.id,
+          startTime: new Date(turno("2033-04-01", 8).startTime),
+          endTime: new Date(turno("2033-04-01", 8).endTime),
+          totalPrice: 1000,
+          status: "CONFIRMED",
+          guestFirstName: "Ana",
+          guestLastName: "Pérez",
+          guestPhone: "+5491155550009",
+          accessTokenHash: randomUUID(),
+        },
+      });
+      const cancelar = (id: string) =>
+        request(app).patch(`/api/v1/bookings/${id}/cancel`).set(tokenJugador);
+
+      const inexistente = await cancelar(randomUUID());
+
+      for (const id of [idAjena, invitada.id]) {
+        const respuesta = await cancelar(id);
+
+        expect(respuesta.status).toBe(404);
+        expect(respuesta.status).toBe(inexistente.status);
+        expect(sinInstancia(respuesta.body)).toEqual(sinInstancia(inexistente.body));
+        const reserva = await prisma.booking.findUniqueOrThrow({ where: { id } });
+        expect(reserva.status).toBe("CONFIRMED");
+      }
+    });
+  });
+
   describe("creación por el dueño (RES-010)", () => {
     const cuerpoDe = (courtId: string, hora: number) => ({
       courtId,
