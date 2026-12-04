@@ -68,7 +68,7 @@ const borrarClaves = (): void => {
  * (sin token de refresco, con un rol anterior o ilegibles). No usarla ante cambios
  * de otra pestaña: puede verlos a medio escribir y borraría una sesión buena.
  */
-export function leerSesion(): SesionGuardada | null {
+export function restaurarSesionODescartar(): SesionGuardada | null {
   const sesion = consultarSesion();
   if (!sesion) borrarClaves();
   return sesion;

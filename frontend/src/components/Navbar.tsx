@@ -1,4 +1,4 @@
-import React from "react";
+import React, { startTransition } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { Calendar, Shield, LogOut, LogIn } from "lucide-react";
@@ -7,9 +7,13 @@ export const Navbar: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
 
+  // El router navega en una transición: si el cierre quedara fuera, la ruta protegida
+  // redirigiría antes y dejaría esta página como destino del próximo ingreso (AUT-026).
   const handleLogout = () => {
-    logout();
-    navigate("/login");
+    startTransition(() => {
+      logout();
+      navigate("/login");
+    });
   };
 
   const isDueno = user?.role === "DUENO";

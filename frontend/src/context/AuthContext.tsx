@@ -3,8 +3,8 @@ import {
   cerrarSesionEnServidor,
   consultarSesion,
   guardarSesion,
-  leerSesion,
   limpiarSesion,
+  restaurarSesionODescartar,
   suscribirCambios,
   type SesionGuardada,
   type SesionRecibida,
@@ -14,7 +14,9 @@ import { AuthContext } from "./authContextDef";
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [sesion, setSesion] = useState<SesionGuardada | null>(leerSesion);
+  const [sesion, setSesion] = useState<SesionGuardada | null>(
+    restaurarSesionODescartar,
+  );
 
   // Refleja la renovación y el cierre hechos por el cliente HTTP o por otra pestaña.
   useEffect(
