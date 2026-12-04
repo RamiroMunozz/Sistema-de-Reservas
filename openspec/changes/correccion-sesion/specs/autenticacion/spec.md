@@ -55,9 +55,9 @@ Motivo: las renovaciones exitosas no tenían límite y cada una guarda un token 
 
 ### AUT-029: Purga de tokens de refresco viejos
 
-Con cada renovación exitosa, el sistema DEBE borrar los tokens de refresco de esa sesión creados hace más de 30 días, estén usados, invalidados o nunca usados, salvo el token presentado en esa renovación. La purga NO DEBE borrar tokens de otras sesiones. Un token borrado se trata como desconocido: renovar con él responde 401 (AUT-017) y NO revoca la sesión; la revocación de AUT-020 se aplica solo a los tokens que el sistema todavía conserva. Una renovación rechazada o que supera el cupo (AUT-028) NO DEBE purgar.
+Con cada renovación exitosa, el sistema DEBE borrar, de los tokens de refresco de esa sesión, los usados cuyo primer uso fue hace más de 30 días y los nunca usados (incluidos los invalidados) creados hace más de 30 días, salvo el token presentado en esa renovación y los tokens que tienen un reemplazo emitido hace menos de 15 minutos (la ventana del cupo de AUT-028). Los tokens usados por primera vez hace 30 días o menos DEBEN conservarse, aunque se hayan creado antes. La purga NO DEBE reducir las renovaciones que cuentan para el cupo de AUT-028 y NO DEBE borrar tokens de otras sesiones. Un token borrado se trata como desconocido: renovar con él responde 401 (AUT-017) y NO revoca la sesión; la revocación de AUT-020 se aplica solo a los tokens que el sistema todavía conserva. Una renovación rechazada o que supera el cupo (AUT-028) NO DEBE purgar.
 
-Motivo: los tokens nunca usados no se borraban mientras la sesión siguiera viva.
+Motivo: los tokens nunca usados no se borraban mientras la sesión siguiera viva. Los tokens usados conservan su plazo desde el uso para no debilitar la detección de reúso (AUT-020).
 
 #### Escenario: Token viejo sin usar
 - Dada una sesión activa con un reemplazo nunca usado creado hace 31 días
@@ -69,9 +69,40 @@ Motivo: los tokens nunca usados no se borraban mientras la sesión siguiera viva
 - Cuando se renueva
 - Entonces ese token se conserva
 
+#### Escenario: Token creado hace mucho y usado hace poco
+- Dada una sesión activa con un token creado hace 35 días, usado hace 10, cuyo reemplazo ya se usó
+- Cuando se renueva con otro token válido y después se presenta aquel token
+- Entonces la primera renovación lo conserva y la segunda responde 401 y revoca la sesión (AUT-020)
+
+#### Escenario: Token usado hace más de 30 días
+- Dada una sesión activa con un token usado por primera vez hace 31 días distinto del presentado, sin reemplazos emitidos en los últimos 15 minutos
+- Cuando se renueva
+- Entonces ese token se borra
+
+#### Escenario: Token usado hace más de 30 días con un reemplazo reciente
+- Dada una sesión activa con un token usado por primera vez hace 31 días, distinto del presentado, con un reemplazo emitido hace menos de 15 minutos
+- Cuando se renueva
+- Entonces ese token se conserva
+- Y se borra en una renovación posterior en la que todos sus reemplazos se hayan emitido hace 15 minutos o más
+
+#### Escenario: La purga no libera cupo de un padre usado hace poco
+- Dada una sesión con un token creado hace 31 días, usado hace un momento, con 29 reemplazos emitidos dentro de los últimos 15 minutos
+- Cuando se renueva con uno de esos reemplazos y después se envía otra renovación válida
+- Entonces la primera responde 200 y la segunda 429 (AUT-028)
+
+#### Escenario: La purga no libera cupo de un padre usado hace más de 30 días
+- Dada una sesión con un token usado por primera vez hace más de 30 días (o que cumple ese plazo dentro de la ventana), con 29 reemplazos emitidos dentro de los últimos 15 minutos por respuestas perdidas
+- Cuando se renueva con uno de esos reemplazos y después se envía otra renovación válida
+- Entonces la primera responde 200 y la segunda 429 (AUT-028)
+
+#### Escenario: Varios tokens usados que cumplen el plazo de forma escalonada
+- Dada una sesión con tres tokens usados por primera vez con 5 minutos de diferencia, que suman 29 reemplazos emitidos un minuto antes de que el primero cumpla 30 días de usado
+- Cuando se renueva en cadena a medida que cada token cumple ese plazo, dentro de los mismos 15 minutos
+- Entonces solo una renovación más responde 200 y las siguientes responden 429 (AUT-028)
+
 #### Escenario: El token presentado se conserva
-- Dado un token válido creado hace 31 días
-- Cuando se renueva con él
+- Dado un token usado por primera vez hace 31 días, sin reemplazos usados, de una sesión activa
+- Cuando se renueva con él (AUT-019)
 - Entonces responde 200 y ese token no se borra en esa renovación
 
 #### Escenario: Presentar un token borrado

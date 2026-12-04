@@ -20,7 +20,7 @@ Lo que se busca: una sesión que no se pierde sin motivo, un crecimiento acotado
 - **Advertencia 2 (servidor).**
   - Cupo de 30 renovaciones exitosas cada 15 minutos por sesión, contado en la base dentro de la transacción ya bloqueada por sesión. Solo se evalúa cuando la decisión es emitir un token. Al superarlo responde 429 sin efectos: no marca el token como usado, no emite otro y no revoca la sesión. En el cliente, el 429 ya conserva la sesión (AUT-024).
   - Sin limitador adicional por IP.
-  - Purga: al rotar, borrar los tokens de la sesión creados hace más de 30 días, aunque nunca se hayan usado, salvo el token presentado.
+  - Purga: al rotar, borrar los tokens de la sesión usados hace más de 30 días y los nunca usados creados hace más de 30 días, salvo el token presentado y los que tienen un reemplazo emitido hace menos de 15 minutos (para que la purga no libere cupo).
 - **Máximo de 10 sesiones activas por usuario.** Al crear una sesión nueva (ingreso o registro) que supere el máximo, se cierra la sesión menos usada. El ingreso nunca se rechaza por este motivo. Se serializa por usuario para que dos ingresos simultáneos no dejen 11 sesiones.
 - **Advertencia 3 (cliente, solo la pestaña que cierra).** En `Navbar.tsx`, ejecutar `logout()` y `navigate("/login")` dentro de un mismo `startTransition`. Si en el navegador no se confirma la corrección, se usa una marca de cierre voluntario en `AuthContext`. Las otras pestañas no cambian: siguen yendo a `/login` y conservan la ubicación de origen.
 - **Advertencia 4.** Renombrar `leerSesion` a `restaurarSesionODescartar` (`frontend/src/api/sesion.ts` y su único uso en `AuthContext.tsx`).
@@ -120,7 +120,7 @@ La fusión de specs al archivar suma unas 40 a 60 líneas más. **Riesgo frente 
 
 - [ ] Tras una respuesta perdida, dos renovaciones simultáneas con el mismo token dejan a ambas pestañas con un token válido y la sesión vigente (prueba `db`).
 - [ ] La renovación número 31 de una sesión dentro de 15 minutos responde 429 sin efectos, y otra sesión del mismo usuario no se ve afectada.
-- [ ] Al rotar, se borran los tokens de la sesión de más de 30 días, salvo el presentado.
+- [ ] Al rotar, se borran los tokens de la sesión usados hace más de 30 días y los nunca usados creados hace más de 30 días, salvo el presentado y los que tienen un reemplazo emitido hace menos de 15 minutos.
 - [ ] Un usuario nunca tiene más de 10 sesiones activas, incluso con ingresos simultáneos, y el ingreso número 11 responde 200 y cierra la sesión menos usada.
 - [ ] Después de un cierre voluntario, el siguiente ingreso en esa pestaña lleva a la página por defecto, no a la anterior (verificado en el navegador).
 - [ ] `leerSesion` ya no existe; `restaurarSesionODescartar` la reemplaza.

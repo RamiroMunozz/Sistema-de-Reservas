@@ -7,7 +7,7 @@ El cambio corrige cinco puntos de la sesión persistente sin tocar el esquema de
 - **Servidor (U1 y U2).** Se modifica `rotar` en `backend/src/modules/auth/sesion.service.ts`:
   - la anulación de "respuesta perdida" ignora los reemplazos recientes;
   - se agrega un cupo de renovaciones por sesión;
-  - la purga pasa a contar desde la creación del token.
+  - la purga borra también los tokens nunca usados, contando desde su creación; los usados siguen contando desde su primer uso. Ningún token con un reemplazo dentro de la ventana del cupo se borra.
   Las reglas con números (umbrales, ventana y cupo) son funciones puras en `reglaRotacion.ts`.
 - **Servidor (U3).** `crearSesion` serializa por usuario y cierra la sesión de actividad más vieja cuando se supera el máximo de 10. La regla pura vive en un archivo nuevo, `limiteSesiones.ts`.
 - **Cliente (U4).** `Navbar.tsx` cierra la sesión y navega dentro de un mismo `startTransition`. `leerSesion` pasa a llamarse `restaurarSesionODescartar`.
@@ -68,23 +68,50 @@ Riesgo residual: si B llega al servidor más de 60 s después que A, T2 se anula
 
 **Efecto lateral aceptado:** `limitadorRenovacion.ts` usa `skipSuccessfulRequests`, así que cada 429 del cupo suma también un fallo al limitador por IP. En el uso normal no se llega al cupo, y el cliente no reintenta en bucle (AUT-024 conserva la sesión ante un 429).
 
-**Caso borde aceptado:** si la purga borra el padre de un token reciente, `padreId` queda nulo (`ON DELETE SET NULL`) y ese token deja de contar. Solo pasa si se presenta, dentro de la ventana, un token creado hace más de 30 días distinto del presentado, que es un caso casi imposible.
+**La cuenta no pierde filas (R3-001, cerrado en U2d):** la purga de D3 no borra un token con un reemplazo creado dentro de la ventana, así que `padreId` (`ON DELETE SET NULL`) nunca queda nulo en un reemplazo que todavía cuenta. El argumento no depende del recorrido:
 
-### D3. Purga por fecha de creación, salvo el token presentado
+1. La única operación que borra tokens de una sesión que sigue en uso es la purga (`crearSesion` borra sesiones enteras, revocadas o vencidas).
+2. La purga no borra una fila creada dentro de la ventana: una nunca usada es demasiado nueva para el plazo de 30 días, y una usada se usó después de crearse.
+3. La purga solo borra un padre si ningún hijo cumple `createdAt > ahora - 15 min`. Los que pierden el padre ya no cumplen esa condición, y tampoco la cumplen en una renovación posterior, porque `ahora` solo avanza (se lee con la sesión ya bloqueada).
+4. El conteo y la purga usan el mismo `inicioVentana`: un reemplazo creado hace exactamente 15 minutos no cuenta y no retiene a su padre.
 
-**Elección:** el `deleteMany` actual de `rotar` (tokens con `usadoEn` de más de 30 días) se reemplaza por uno solo:
+Por lo tanto, toda renovación exitosa de la ventana conserva su fila con `padreId`, también con varios padres escalonados. El supuesto es el mismo que el de la ventana: el reloj del servicio no retrocede.
+
+Medición contra la base descartable (2026-12-04), renovaciones exitosas dentro de 15 minutos con un cupo de 30:
+
+| Recorrido | Pasos | Antes de U2d | Con U2d |
+|---|---|---|---|
+| Respuestas perdidas repetidas | El padre se usa el día 0 y de nuevo el día 20. El día 40 se presenta 29 veces y después se renueva en cadena desde uno de esos reemplazos | 59 | 30 |
+| En el límite de los 30 días | El padre se usa el día 0, se presenta 29 veces un minuto antes del día 30 y un minuto después se renueva en cadena desde uno de esos reemplazos | 59 | 30 |
+| Padres escalonados | Tres hermanos usados con 5 minutos de diferencia suman 29 reemplazos un minuto antes del día 30; se renueva en cadena 1, 6 y 11 minutos después del día 30 | 40 | 30 |
+
+### D3. Purga: usados desde su uso, nunca usados desde su creación, salvo los que tienen un reemplazo reciente
+
+**Elección:** el `deleteMany` de `rotar` borra con un solo límite de 30 días (`limitePurga`):
 
 ```ts
 where: {
   sesionId: token.sesionId,
-  createdAt: { lt: new Date(ahora.getTime() - RETENCION_TOKENS_MS) }, // 30 días
-  id: { not: token.id },
+  hijos: { none: { sesionId: token.sesionId, createdAt: { gt: inicioVentana } } }, // el cupo (D2)
+  OR: [
+    { usadoEn: { lt: limite } },                  // usados: desde su primer uso
+    { usadoEn: null, createdAt: { lt: limite } }, // nunca usados: desde su creación
+  ],
 }
 ```
 
-Corre en la misma transacción, después de crear el reemplazo y solo en las emisiones.
+Corre en la misma transacción, después de crear el reemplazo y solo en las emisiones. `inicioVentana` es el mismo valor que usa el conteo del cupo.
 
-**Razón:** como `usadoEn` nunca es anterior a `createdAt`, la regla nueva incluye a la anterior y además borra los tokens nunca usados (hermanos de la gracia y huérfanos de D1). El presentado se excluye porque en "respuesta perdida" puede ser viejo y es el padre del reemplazo recién creado.
+**Razón:** los tokens usados conservan la retención que tenían antes del cambio, así que la detección de reúso (AUT-020) no se debilita. Lo que se agrega es el borrado de los nunca usados (hermanos de la gracia, huérfanos de D1 e invalidados), que nunca tienen hijos. Un token usado que ya cumplió el plazo se retiene, además, mientras tenga un reemplazo dentro de la ventana, y se borra en la primera renovación posterior a eso. Mientras se conserva, AUT-019 y AUT-020 se le aplican como a cualquier otro.
+
+**El presentado no necesita una exclusión propia:** su reemplazo se crea antes de la purga con `createdAt: ahora`, así que el filtro de hijos lo conserva siempre, también en "respuesta perdida" con un primer uso de más de 30 días (comprobado: al quitar el filtro de hijos fallan esa prueba y las del cupo).
+
+**`sesionId` dentro del filtro de hijos:** no cambia el resultado (un reemplazo pertenece a la sesión de su padre). Prisma genera `id NOT IN (SELECT padre_id ...)` sin correlación; sin `sesionId`, la subconsulta recorrería los tokens de todas las sesiones. Con él usa `tokens_refresco_sesion_id_idx` (comprobado con `EXPLAIN` sobre 100.000 filas en la base descartable).
+
+**Alternativas descartadas:**
+- Contar la retención de todos los tokens desde su creación (versión aplicada en el tramo 2). Borraba tokens usados hace poco, con lo que su reúso dejaba de revocar la sesión (R1-001), y dejaba nulo el `padreId` de reemplazos recientes en el flujo normal (R3-001).
+- Excluir solo el presentado (versión de U2c). Una renovación desde un reemplazo borraba al padre ya vencido y sus reemplazos recientes dejaban de contar.
+- Marcar la renovación en una columna propia, en lugar de usar `padreId`: exige migración.
 
 **Riesgo aceptado (ya registrado en la exploración):** un token invalidado que se borró ya no se encuentra. Si alguien lo presenta, recibe 401 sin revocar la sesión.
 
@@ -187,7 +214,8 @@ POST /auth/refresh -> SesionService.renovar
                         -> marcar usado (si es el primer uso)
                         -> crear hijo (createdAt = ahora)
                         -> extender venceEn
-                        -> purgar tokens de más de 30 días, salvo el presentado
+                        -> purgar usados hace más de 30 días y nunca usados creados hace más de 30 días,
+                           salvo los que tienen un reemplazo de la ventana (incluye el presentado)
                         -> emitida -> 200
 
 POST /auth/login | /auth/register -> AuthService -> $transaction(OPCIONES) -> crearSesion
@@ -236,7 +264,8 @@ export function limiteAnulacionRespuestaPerdida(ahora: Date): Date; // ahora - G
 /** Cuentan para el cupo las renovaciones creadas después de este instante. */
 export function inicioVentanaCupo(ahora: Date): Date;                // ahora - VENTANA_CUPO_MS
 export function superaCupo(renovacionesEnVentana: number): boolean;  // >= CUPO_RENOVACIONES
-/** Se purgan los tokens creados antes de este instante. */
+/** Se purgan los tokens usados antes de este instante y los nunca usados creados antes de él,
+ *  salvo los que tienen un reemplazo creado dentro de la ventana del cupo. */
 export function limitePurga(ahora: Date): Date;                      // ahora - RETENCION_TOKENS_MS
 ```
 
@@ -279,7 +308,8 @@ TDD estricto en el backend: RED observado antes de cada GREEN. `npm run test:uni
 | DB (U1) | Respuesta perdida y, a los 5 min, dos renovaciones seguidas con T0: T1 queda anulado y renovar con T2 y con T3 responde 200, sin revocar la sesión. **RED esperado hoy:** la segunda anula T2 y renovar con T2 revoca la sesión. Un reemplazo de exactamente 60 s no se anula; uno de 60 s + 1 ms sí | `sesionPersistente.test.ts`, reloj inyectado |
 | DB (U1) | La misma carrera en paralelo (`Promise.all`): la sesión sigue vigente y los dos tokens recibidos sirven | `concurrenciaRenovacionSesion.test.ts` |
 | DB (U2) | 30 renovaciones en la ventana dan 200 y la 31 da 429 sin efectos (token sin `usadoEn` nuevo, sin fila nueva, `venceEn` igual, sesión sin revocar); al pasar 15 min vuelve a dar 200; otra sesión del mismo usuario no se ve afectada; con el cupo lleno, un reúso responde 401 y revoca | `sesionPersistente.test.ts` |
-| DB (U2) | Purga: un hermano nunca usado creado hace más de 30 días se borra al rotar; el token presentado se conserva aunque tenga más de 30 días (caso "respuesta perdida" repetido) | `sesionPersistente.test.ts` |
+| DB (U2) | Purga: un hermano nunca usado creado hace más de 30 días se borra al rotar; un token usado se borra a los 30 días de su primer uso, no de su creación; un token creado hace más de 30 días y usado hace poco se conserva y su reúso revoca; el presentado, que acaba de recibir un reemplazo, se conserva aunque se haya usado hace más de 30 días (caso "respuesta perdida" repetido) | `sesionPersistente.test.ts` |
+| DB (U2) | Purga y cupo: con un padre creado hace 31 días y usado recién, 29 reemplazos y una renovación desde uno de ellos, la siguiente responde 429 y los 29 conservan su `padreId`; los tres recorridos de D2 quedan en 30; un padre usado hace 31 días se conserva con un reemplazo de 15 min menos 1 ms y se borra con uno de 15 min, 15 min y 1 ms o una hora | `sesionPersistente.test.ts` |
 | DB (U3) | Con 10 sesiones activas, la 11 se crea y queda revocada la de actividad más vieja (una sesión vieja pero renovada hace poco sobrevive); las revocadas y vencidas no cuentan; ingreso por HTTP responde 200 | `sesionPersistente.test.ts` |
 | DB (U3) | Con 9 sesiones, 3 ingresos en paralelo dejan exactamente 10 activas; un ingreso y la renovación de la sesión más vieja en paralelo terminan sin error de bloqueo | `concurrenciaRenovacionSesion.test.ts` |
 | Regresión | Pagos, webhook, reserva de invitado y OAuth de Mercado Pago | `npm test` completo |
@@ -293,7 +323,7 @@ Amenazas propias de la sesión que cambian:
 
 | Amenaza | Respuesta |
 |---|---|
-| Crecimiento sin límite de filas por renovaciones | Cupo por sesión (D2) y purga por creación (D3) |
+| Crecimiento sin límite de filas por renovaciones | Cupo por sesión (D2) y purga a los 30 días, también de los nunca usados (D3) |
 | Crecimiento sin límite de sesiones por ingresos | Máximo de 10 activas (D4); las revocadas se borran en el próximo ingreso |
 | Pérdida de sesión legítima sin Web Locks | Anulación solo de reemplazos de más de 60 s (D1) |
 | Interbloqueos nuevos por el bloqueo del usuario | Orden fijo usuario → sesión (D5) y `lock_timeout` de 5 s |
@@ -303,7 +333,7 @@ Amenazas propias de la sesión que cambian:
 
 **No se requiere migración.**
 
-- **Conteo del cupo:** usa `tokens_refresco_sesion_id_idx` y filtra por `created_at`. Con el cupo y la purga, una sesión tiene como máximo unas 86.400 filas en el peor caso de abuso (30 cada 15 min durante 30 días), y unas 3.000 en el uso normal (una renovación cada 15 min). Esa cuenta solo la paga la sesión que abusa, bajo su propio bloqueo. Un índice compuesto `(sesion_id, created_at)` queda como mejora futura si se mide lentitud.
+- **Conteo del cupo:** usa `tokens_refresco_sesion_id_idx` y filtra por `created_at`. Con el cupo y la purga, una sesión tiene en el peor caso de abuso, en una cota holgada, los tokens creados en los últimos 60 días (unas 172.800 filas a 30 cada 15 min, porque un token puede usarse cerca del día 30 y retenerse 30 más; los padres retenidos por tener un reemplazo reciente agregan como mucho 30), y unas 3.000 en el uso normal (una renovación cada 15 min). Esa cuenta solo la paga la sesión que abusa, bajo su propio bloqueo. Un índice compuesto `(sesion_id, created_at)` queda como mejora futura si se mide lentitud.
 - **Máximo de sesiones:** usa `sesiones_usuario_usuario_id_idx`; un usuario tiene pocas filas.
 - **Datos existentes:** los tokens creados antes del cambio tienen `createdAt` de la base, que es el mismo reloj real. La primera rotación de cada sesión puede borrar muchos tokens viejos sin usar; es esperado.
 - **Usuarios con más de 10 sesiones al desplegar:** se recortan en su próximo ingreso. No hace falta un script.
@@ -315,7 +345,8 @@ Entrega en las unidades de la propuesta (U1 a U4), un commit del usuario por uni
 
 Ninguna bloquea el diseño. Hay que alinear con la delta spec, que se escribe en paralelo:
 
-- [ ] Límites exactos: el reemplazo de exactamente 60 s no se anula; la ventana del cupo cuenta los tokens con `createdAt > ahora - 15 min`; la purga borra los de `createdAt < ahora - 30 días`.
+- [ ] Límites exactos: el reemplazo de exactamente 60 s no se anula; la ventana del cupo cuenta los tokens con `createdAt > ahora - 15 min`; la purga borra los usados con `usadoEn < ahora - 30 días` y los nunca usados con `createdAt < ahora - 30 días`, salvo los que tienen un reemplazo con `createdAt > ahora - 15 min`.
+- [x] Camino residual del cupo (D2, R3-001): aprobada su corrección en este cambio (U2d, 2026-12-04), sin migración.
 - [ ] El cupo cuenta solo renovaciones (el token del ingreso no cuenta) y el 429 usa el detalle "Demasiados intentos. Probá de nuevo más tarde.".
 - [ ] Cerrar la sesión sobrante es revocarla (no borrarla), y "actividad más vieja" se ordena por `venceEn`.
 - [ ] El 429 del cupo también suma un fallo al limitador por IP de AUT-023.

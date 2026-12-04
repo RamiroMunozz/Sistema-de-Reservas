@@ -4,7 +4,7 @@
 
 | Campo | Valor |
 |-------|-------|
-| Líneas cambiadas estimadas | 530 a 760 (sumar 25 a 35 si hace falta la marca de cierre de D6) |
+| Líneas cambiadas estimadas | 720 a 955 (incluye unas 75 de la corrección de la purga, U2c, y unas 120 del cierre de R3-001, U2d; sumar 25 a 35 si hace falta la marca de cierre de D6) |
 | Riesgo frente al presupuesto de 400 líneas | Alto |
 | PR encadenados recomendados | Sí, como tramos de commits en `desarrollo` (el proyecto no usa PR) |
 | Corte sugerido | Tramo 1 (U1 y U2a), tramo 2 (U2b y U4), tramo 3 (U3) |
@@ -19,7 +19,7 @@ Chain strategy: stacked-to-main
 El pronóstico previo (310 a 495) queda corto. Contra el código real aparece lo siguiente:
 
 - Las pruebas con base son extensas: `backend/tests/sesionPersistente.test.ts` ya tiene 485 líneas y U3 sola agrega unas 130 de pruebas `db`.
-- Una prueba existente ("al rotar borra los tokens de la sesión usados hace más de 30 días") deja de ser válida con la purga por creación (D3) y hay que reescribirla.
+- Una prueba existente ("al rotar borra los tokens de la sesión usados hace más de 30 días") deja de ser válida con la purga por creación de las tareas 3.2 y 3.5 y hay que reescribirla. Esa regla se descartó: la corrección U2c (fase 3b) devuelve la prueba a la retención por uso, que es la que describe hoy D3.
 - `backend/tests/rutasSesion.test.ts` reemplaza todo `sesion.service.js` con un mock: al importar `OPCIONES_DE_TRANSACCION` desde `auth.service.ts`, el mock debe exportarla. El diseño no lo menciona.
 - `docs/producto/glosario.md` afirma que cada sesión es independiente, lo que cambia con el máximo de sesiones.
 
@@ -32,10 +32,12 @@ La estimación cuenta código, pruebas y documentación; no cuenta los artefacto
 | U1 | 1 | La respuesta perdida conserva los reemplazos recientes (AUT-019, AUT-025) | 100-140 | `cd backend && npm.cmd run test:unit -- reglaRotacion` y `npm.cmd run test:db -- sesionPersistente concurrenciaRenovacionSesion` (base descartable) | Prueba `db` en paralelo: dos renovaciones con el mismo token tras una respuesta perdida y renovación posterior con ambos reemplazos | Filtro de anulación, `createdAt` del reloj del servicio, comentario del cliente y sus pruebas | `fix(auth): conservar los reemplazos recientes ante una respuesta perdida` |
 | U2a | 1 | Cupo de 30 renovaciones cada 15 minutos por sesión (AUT-028, AUT-023) | 140-200 | `cd backend && npm.cmd run test:unit -- reglaRotacion rutasSesion` y `npm.cmd run test:db -- sesionPersistente concurrenciaRenovacionSesion` | Prueba `db` por HTTP: 30 renovaciones en 200 y la 31 en 429 sin efectos | Conteo, resultado `limitada`, 429 y sus pruebas; U1 queda intacta | `feat(auth): limitar a 30 cada 15 minutos las renovaciones por sesión` |
 | U2b | 2 | Purga de tokens por fecha de creación (AUT-029) | 70-110 | `cd backend && npm.cmd run test:unit -- reglaRotacion` y `npm.cmd run test:db -- sesionPersistente` | Prueba `db`: rotación con un hermano nunca usado de 31 días | Solo el `deleteMany` de la purga, `limitePurga` y sus pruebas | `fix(auth): purgar los tokens de refresco por fecha de creación` |
+| U2c | Corrección previa al tramo 3 | Los tokens usados se retienen 30 días desde su uso; los nunca usados, desde su creación (AUT-029, R1-001, R3-001) | 70-80 | `cd backend && npm.cmd run test:db -- sesionPersistente concurrenciaRenovacionSesion` (base descartable) | Prueba `db`: purga combinada con el cupo, con un padre creado hace 31 días y usado recién | Solo el `where` del `deleteMany`, sus comentarios y sus pruebas | `fix(auth): retener los tokens de refresco usados 30 días desde su uso` |
+| U2d | Corrección previa al tramo 3 | La purga conserva todo token con un reemplazo dentro de la ventana del cupo (AUT-028, AUT-029, R3-001) | 115-130 | `cd backend && npm.cmd run test:db -- sesionPersistente concurrenciaRenovacionSesion` (base descartable) | Prueba `db`: tres recorridos de purga y cupo con respuestas perdidas sobre padres usados hace más de 30 días | El filtro de hijos del `deleteMany`, la exclusión del presentado que reemplaza, sus comentarios y sus pruebas | `fix(auth): retener los tokens de refresco usados 30 días desde su uso sin liberar cupo` |
 | U4 | 2 | El cierre voluntario no deja la página anterior; renombre (AUT-012, AUT-026) | 12-20 (+25-35) | `cd frontend && npm.cmd run lint && npm.cmd run build` | Prueba manual en el navegador (tarea 4.4) | Solo archivos del frontend | `fix(frontend): ingresar al inicio después de cerrar sesión` |
 | U3 | 3 | Máximo de 10 sesiones activas por usuario (AUT-030, AUT-016) | 220-300 | `cd backend && npm.cmd run test:unit -- limiteSesiones authRoles rutasSesion` y `npm.cmd run test:db -- sesionPersistente concurrenciaRenovacionSesion` | Prueba `db`: ingreso por HTTP con 10 sesiones activas e ingresos simultáneos | Archivo de la regla, bloqueos de `crearSesion`, opciones de transacción, pruebas y documentación | `feat(auth): limitar a 10 las sesiones activas por usuario` |
 
-Totales por tramo: tramo 1, 240 a 340; tramo 2, 80 a 165; tramo 3, 220 a 300. Cada tramo queda por debajo de 400 líneas.
+Totales por tramo: tramo 1, 240 a 340; tramo 2, 80 a 165; correcciones U2c y U2d, 185 a 210; tramo 3, 220 a 300. Cada tramo queda por debajo de 400 líneas.
 
 ### Orden y paralelismo
 
@@ -45,6 +47,8 @@ Totales por tramo: tramo 1, 240 a 340; tramo 2, 80 a 165; tramo 3, 220 a 300. Ca
 | 1 | U1 | Fase 0 | Secuencial |
 | 2 | U2a | U1 (el conteo necesita `createdAt` del reloj del servicio; mismo método `rotar`) | Secuencial |
 | 3 | U2b | U2a (mismo método `rotar`) | Secuencial |
+| 3b | U2c | U2b (corrige su `deleteMany`) | Secuencial, antes de la fase 5 |
+| 3c | U2d | U2c (mismo `deleteMany`) | Secuencial, antes de la fase 5 |
 | 4 | U4 | U1 solo porque ambas editan `frontend/src/api/sesion.ts` | Puede ir en paralelo con las fases 2, 3 y 5 |
 | 5 | U3 | U1 (`createdAt` en `crearSesion`); comparte archivo con U2a y U2b | Secuencial después de la fase 3 si hay un solo escritor |
 | 6 | Verificación final | Todas | Secuencial, al final |
@@ -70,6 +74,10 @@ Reglas de la ejecución: TDD estricto en el backend (RED observado antes de cada
 Tramo 1 (fases 0, 1 y 2) aplicado el 2026-12-04, sin commitear. Línea base: `tsc` sin errores, `test:unit` 866 de 866 y `npm test` 1074 de 1074. Al cierre del tramo: `tsc` sin errores, `test:unit` 874 de 874 (con `DATABASE_URL` inalcanzable) y `npm test` 1097 de 1097 contra `reservas_prueba`. 372 líneas cambiadas (U1: 133; U2a: 239). El parche de U1 para separar los commits quedó en `.git/correccion-sesion-u1.patch`. El tramo 1 se commiteó en `9fa5523`, `88497f0` y `2c1f988`.
 
 Tramo 2 (fases 3 y 4) aplicado el 2026-12-04, sin commitear. El usuario hizo la verificación manual 4.4 en el navegador y los cinco casos pasaron (tras el cierre voluntario, el nuevo ingreso lleva a `/principal`, el destino de `/`); la 4.5 no aplica. Línea base: pruebas `db` de sesión 42 de 42 y `reglaRotacion` 22 de 22. RED observado: `unit` 2 fallos de 24 y `db` 6 fallos de 47. Al cierre: `tsc` sin errores, `test:unit` 876 de 876 (con `DATABASE_URL` inalcanzable), pruebas `db` de sesión 52 de 52, y lint y build del frontend correctos. No se corrió `npm.cmd test` completo (corresponde a la fase 6). 164 líneas cambiadas de código y pruebas (U2b: 146; U4: 18).
+
+Corrección U2c (fase 3b) aplicada el 2026-12-04, sin commitear, antes del tramo 3. Línea base: pruebas `db` de sesión 52 de 52 y `reglaRotacion` 24 de 24. RED observado: `db` 5 fallos de 58. Al cierre: `tsc` sin errores, `test:unit` 876 de 876 (con `DATABASE_URL` inalcanzable) y pruebas `db` de sesión 58 de 58. No se corrió `npm.cmd test` completo (fase 6). 73 líneas cambiadas de código y pruebas. Total al cierre de esa corrección: 35 de 49 tareas.
+
+Corrección U2d (fase 3c) aplicada el 2026-12-04, sin commitear, sobre U2c y antes del tramo 3, para cerrar el camino residual de R3-001. Línea base: pruebas `db` de sesión 58 de 58 y `reglaRotacion` 24 de 24. RED observado: `db` 4 fallos de 65 (59 renovaciones en lugar de 30 en los dos recorridos medidos, 40 en los padres escalonados y el borde de 15 minutos menos 1 ms). Al cierre: `tsc` sin errores, `test:unit` 876 de 876 (con `DATABASE_URL` inalcanzable) y pruebas `db` de sesión y concurrencia 65 de 65. No se corrió `npm.cmd test` completo (fase 6). Sin migración. Total: 41 de 55 tareas (quedan las 10 de la fase 5 y las 4 de la fase 6).
 
 ## Fase 0: Preparación
 
@@ -104,8 +112,30 @@ Tramo 2 (fases 3 y 4) aplicado el 2026-12-04, sin commitear. El usuario hizo la 
 - [x] 3.2 RED (`db`): en `backend/tests/sesionPersistente.test.ts`, reescribir "al rotar borra los tokens de la sesión usados hace más de 30 días": con la purga por creación, en su línea de tiempo se borran los dos primeros tokens y quedan 2, no 3.
 - [x] 3.3 RED (`db`): en `backend/tests/sesionPersistente.test.ts`, cubrir: un reemplazo nunca usado de 31 días se borra; uno de 29 días se conserva; el token presentado de 31 días se conserva; presentar un token borrado responde 401 sin revocar; los tokens de otra sesión no se borran; una renovación rechazada o con 429 no purga.
 - [x] 3.4 GREEN: agregar `RETENCION_TOKENS_MS` y `limitePurga` en `backend/src/modules/auth/reglaRotacion.ts`.
-- [x] 3.5 GREEN: en `backend/src/modules/auth/sesion.service.ts`, reemplazar el `deleteMany` por el de D3 (`createdAt` anterior a `limitePurga`, excluido el token presentado) y quitar `RETENCION_TOKENS_USADOS_MS`.
+- [x] 3.5 GREEN: en `backend/src/modules/auth/sesion.service.ts`, reemplazar el `deleteMany` por el de la versión inicial de D3, luego descartada (`createdAt` anterior a `limitePurga`, excluido el token presentado) y quitar `RETENCION_TOKENS_USADOS_MS`.
 - [x] 3.6 REFACTOR y verificación de U2b: `test:unit`, pruebas `db` de sesión y `tsc` en verde. Registrar RED y GREEN observados.
+
+## Fase 3b: U2c, corrección de la regla de purga (D3; AUT-029; hallazgos R1-001 y R3-001)
+
+Regla aprobada por el usuario (2026-12-04): reemplaza la purga por creación de las tareas 3.2 y 3.5.
+
+- [x] 3.7 RED (`db`): en `backend/tests/sesionPersistente.test.ts`, cubrir los tokens usados: creado hace 40 días y usado hace 29 o exactamente 30 se conserva; usado hace 30 días y 1 ms o hace 31 se borra; uno creado hace 35 días y usado hace 10 se conserva y su reúso revoca. Reescribir la prueba de la línea de tiempo: quedan 3 tokens, no 2. El borrado de los nunca usados de más de 30 días ya estaba cubierto.
+- [x] 3.8 RED (`db`): en el mismo archivo, purga combinada con el cupo (R3-001): padre creado hace 31 días y usado recién, 29 reemplazos y una renovación desde uno de ellos; la siguiente responde 429 y los 29 conservan su `padreId`.
+- [x] 3.9 GREEN: en `backend/src/modules/auth/sesion.service.ts`, borrar los usados con `usadoEn` anterior al límite y los nunca usados con `createdAt` anterior al límite, sin el presentado; ajustar los comentarios de la purga, del conteo del cupo y de `reglaRotacion.ts`.
+- [x] 3.10 Verificar que excluir el token presentado sigue siendo necesario: al quitar la exclusión falla "conserva el token presentado en una respuesta perdida de hace más de 30 días". Restaurada.
+- [x] 3.11 Verificar si R3-001 queda cerrado por completo. No queda: con reemplazos emitidos por "respuesta perdida" más de 30 días después (o justo antes del día 30) del primer uso del padre, se midieron 59 renovaciones exitosas en 15 minutos con una sonda temporal contra la base descartable, borrada después (detalle en D2 del diseño). En ese momento quedó pendiente de decisión; se corrigió después en la fase 3c.
+- [x] 3.12 Actualizar la delta spec (AUT-029), el diseño (D2, D3 y tablas), la propuesta y estas tareas; verificar `tsc`, `test:unit` y las pruebas `db` de sesión y concurrencia.
+
+## Fase 3c: U2d, cierre del camino residual de R3-001 (D2, D3; AUT-028, AUT-029)
+
+Corrección aprobada por el usuario (2026-12-04): la purga no borra un token mientras tenga reemplazos creados dentro de la ventana del cupo. Sin migración.
+
+- [x] 3.13 RED (`db`): en `backend/tests/sesionPersistente.test.ts`, cubrir que quedan limitados a 30 los dos recorridos medidos (padre usado los días 0 y 20 y presentado el día 40; padre presentado un minuto antes del día 30 y renovación un minuto después) y tres padres de primer uso escalonado, que además se borran al salir sus reemplazos de la ventana. Observado: 59, 59 y 40 renovaciones.
+- [x] 3.14 RED (`db`): en el mismo archivo, cubrir el borde: un padre usado hace 31 días se conserva con un reemplazo de 15 minutos menos 1 ms (fallo observado) y se borra con uno de exactamente 15 minutos, de 15 minutos y 1 ms o de una hora (de caracterización: ya pasaban).
+- [x] 3.15 GREEN: en `backend/src/modules/auth/sesion.service.ts`, excluir del `deleteMany` los tokens con un hijo creado después de `inicioVentana`, el mismo valor que usa el conteo; actualizar los comentarios del conteo (R2-001), de la purga y de `reglaRotacion.ts`.
+- [x] 3.16 REFACTOR: quitar `id: { not: token.id }`, que el filtro de hijos ya cubre (el presentado acaba de recibir un reemplazo). Comprobado: al quitar el filtro de hijos fallan 5 de 65, incluida la prueba de respuesta perdida de más de 30 días; restaurado.
+- [x] 3.17 REFACTOR: acotar el filtro de hijos por `sesionId`. Sin eso, la consulta de Prisma recorría los tokens de todas las sesiones; con eso usa el índice por sesión (comprobado con el SQL generado y `EXPLAIN` sobre 100.000 filas revertidas en la base descartable).
+- [x] 3.18 Actualizar la delta spec (AUT-029), el diseño (D2, D3, tablas y preguntas abiertas), la propuesta y estas tareas (incluida la referencia a D3 del pronóstico, R2-002); verificar `tsc`, `test:unit` y las pruebas `db` de sesión y concurrencia.
 
 ## Fase 4: U4, cierre voluntario y renombre (D6, D7; AUT-012, AUT-026)
 
