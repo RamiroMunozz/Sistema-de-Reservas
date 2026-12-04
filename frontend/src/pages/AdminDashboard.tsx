@@ -89,6 +89,18 @@ const ETIQUETAS_ESTADO: Record<BookingStatus, string> = {
   EXPIRED: "Vencida",
 };
 
+const CLASES_ESTADO: Record<BookingStatus, string> = {
+  PENDING: "bg-amber-500/20 text-amber-400 border border-amber-500/30",
+  CONFIRMED: "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30",
+  CANCELLED: "bg-red-500/20 text-red-400 border border-red-500/30",
+  COMPLETED: "bg-slate-500/20 text-slate-300 border border-slate-500/30",
+  EXPIRED: "bg-slate-500/20 text-slate-300 border border-slate-500/30",
+};
+
+// Mismas transiciones que admite el backend: una reserva terminal no se cancela (ADM-013, RES-022).
+const sePuedeCancelar = (estado: BookingStatus): boolean =>
+  estado === "PENDING" || estado === "CONFIRMED";
+
 const ETIQUETAS_SENA: Record<EstadoSena, string> = {
   PENDING: "Seña pendiente",
   PAID: "Seña pagada",
@@ -660,20 +672,27 @@ export const AdminDashboard: React.FC = () => {
     );
     if (!confirmCancel) return;
 
+    // Se mira antes del pedido: solo una confirmada descuenta de esa tarjeta (ADM-014).
+    const estabaConfirmada = allBookings.some(
+      (b) => b.id === bookingId && b.status === "CONFIRMED",
+    );
+
     try {
-      await api.patch(`/bookings/admin/${bookingId}/status`, {
-        status: "CANCELLED",
-      });
+      const res = await api.patch<AdminBooking>(
+        `/bookings/admin/${bookingId}/status`,
+        { status: "CANCELLED" },
+      );
+      // La respuesta trae el estado, la seña, el reembolso pendiente y los pagos reales.
       setAllBookings((prev) =>
-        prev.map((b) =>
-          b.id === bookingId ? { ...b, status: "CANCELLED" } : b,
-        ),
+        prev.map((b) => (b.id === bookingId ? { ...b, ...res.data } : b)),
       );
       setMetrics((prev) =>
         prev
           ? {
               ...prev,
-              confirmedCount: Math.max(0, prev.confirmedCount - 1),
+              confirmedCount: estabaConfirmada
+                ? Math.max(0, prev.confirmedCount - 1)
+                : prev.confirmedCount,
               cancelledCount: prev.cancelledCount + 1,
             }
           : null,
@@ -998,18 +1017,20 @@ export const AdminDashboard: React.FC = () => {
                                         <CheckCircle2 className="w-3.5 h-3.5" />
                                       </button>
                                     )}
-                                    <button
-                                      onClick={() =>
-                                        handleDailyStatusChange(
-                                          booking.id,
-                                          "CANCELLED",
-                                        )
-                                      }
-                                      className="p-1 hover:bg-rose-500/30 text-rose-400 rounded transition"
-                                      title="Cancelar turno"
-                                    >
-                                      <XCircle className="w-3.5 h-3.5" />
-                                    </button>
+                                    {sePuedeCancelar(booking.status) && (
+                                      <button
+                                        onClick={() =>
+                                          handleDailyStatusChange(
+                                            booking.id,
+                                            "CANCELLED",
+                                          )
+                                        }
+                                        className="p-1 hover:bg-rose-500/30 text-rose-400 rounded transition"
+                                        title="Cancelar turno"
+                                      >
+                                        <XCircle className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -1265,8 +1286,6 @@ export const AdminDashboard: React.FC = () => {
                   .getUTCMinutes()
                   .toString()
                   .padStart(2, "0");
-                const isCancelled = b.status === "CANCELLED";
-                const isExpired = b.status === "EXPIRED";
 
                 return (
                   <div
@@ -1279,15 +1298,9 @@ export const AdminDashboard: React.FC = () => {
                           {b.court?.name || "Cancha"}
                         </span>
                         <span
-                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                            isCancelled
-                              ? "bg-red-500/20 text-red-400 border border-red-500/30"
-                              : isExpired
-                                ? "bg-slate-500/20 text-slate-300 border border-slate-500/30"
-                                : "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                          }`}
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${CLASES_ESTADO[b.status]}`}
                         >
-                          {isExpired ? ETIQUETAS_ESTADO.EXPIRED : b.status}
+                          {ETIQUETAS_ESTADO[b.status]}
                         </span>
                         {esInvitado(b) && <EtiquetaInvitado />}
                         <EtiquetaSena reserva={b} />
@@ -1300,8 +1313,8 @@ export const AdminDashboard: React.FC = () => {
                             }`}
                           >
                             {b.refundDue === "REQUIRED"
-                              ? "Reembolso pendiente"
-                              : "Reembolso a criterio"}
+                              ? "Reembolso obligatorio"
+                              : "Seña sin reembolsar"}
                           </span>
                         )}
                       </div>
@@ -1360,7 +1373,7 @@ export const AdminDashboard: React.FC = () => {
 
                       <BotonWhatsApp reserva={b} />
 
-                      {!isCancelled && !isExpired && (
+                      {sePuedeCancelar(b.status) && (
                         <button
                           onClick={() => handleCancelBooking(b.id)}
                           className="px-2.5 py-1.5 bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border border-red-500/30 text-xs font-semibold rounded-lg transition flex items-center gap-1"

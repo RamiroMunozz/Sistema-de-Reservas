@@ -112,59 +112,59 @@ Orden: estrictamente secuencial (U1, U2a, U2b, U3, U4). U1 y U2 comparten `booki
 
 - [x] 2.12 Revisar comentarios y duplicaciones con las pruebas en verde; verificar `npm.cmd run test:unit` (también con `DATABASE_URL` inalcanzable) y `npx.cmd tsc --noEmit`.
 - [x] 2.13 (usuario o agente) Correr `aislamientoAdmin` y `negociosPorSlug` contra `reservas_prueba` con la semilla recargada.
-- [ ] 2.14 Contar líneas de U2b, y (usuario) commit y revisión. Mensaje: `fix(pertenencia): filtrar por negocio las escrituras del panel y limitar el detalle de cancha`.
+- [x] 2.14 Contar líneas de U2b, y (usuario) commit y revisión. Mensaje: `fix(pertenencia): filtrar por negocio las escrituras del panel y limitar el detalle de cancha`.
 
 ## Fase 3: U3, página del invitado (RES-028, RES-030, RES-034)
 
 ### RED
 
-- [ ] 3.1 [P] Crear `backend/tests/vistaPublica.test.ts`, puro y con `ahora` fijo: `PENDING` a 10 minutos da 600; a 599,5 s da 599; `PENDING` vencida informa `EXPIRED` y `null`; `CONFIRMED`, `CANCELLED`, `COMPLETED` y `EXPIRED` dan `null`; con `sobrescribir.status` `CANCELLED` da `null`; `negocio.slug` presente y sin `negocioId`. Observar el fallo.
-- [ ] 3.2 [P] En `backend/tests/limitadorPublico.test.ts`, tres casos de `limitadorLecturaPublica`: valor por defecto 120 (la 121 responde 429), lectura de `LIMITE_LECTURA_PUBLICA_MAXIMO` y cupos independientes en los dos sentidos respecto de `limitadorConsultaPublica`. Observar el fallo.
-- [ ] 3.3 En `backend/tests/rutasPublicasToken.test.ts`: agregar `negocio: { slug: "principal" }` al fixture `reserva()`; sumar `negocio` y `segundosRestantes` a `CAMPOS_PUBLICOS` (orden alfabético); `vi.stubEnv("LIMITE_LECTURA_PUBLICA_MAXIMO", "8888")`; dividir el caso "las tres rutas por token usan limitadorConsultaPublica" (el GET trae 8888; PATCH y POST traen 7777); verificar que las dos lecturas piden `negocio.slug` y que la respuesta de la cancelación trae `segundosRestantes` `null`. Observar el fallo.
+- [x] 3.1 [P] Crear `backend/tests/vistaPublica.test.ts`, puro y con `ahora` fijo: `PENDING` a 10 minutos da 600; a 599,5 s da 599; `PENDING` vencida informa `EXPIRED` y `null`; `CONFIRMED`, `CANCELLED`, `COMPLETED` y `EXPIRED` dan `null`; con `sobrescribir.status` `CANCELLED` da `null`; `negocio.slug` presente y sin `negocioId`. Observar el fallo.
+- [x] 3.2 [P] En `backend/tests/limitadorPublico.test.ts`, tres casos de `limitadorLecturaPublica`: valor por defecto 120 (la 121 responde 429), lectura de `LIMITE_LECTURA_PUBLICA_MAXIMO` y cupos independientes en los dos sentidos respecto de `limitadorConsultaPublica`. Observar el fallo.
+- [x] 3.3 En `backend/tests/rutasPublicasToken.test.ts`: agregar `negocio: { slug: "principal" }` al fixture `reserva()`; sumar `negocio` y `segundosRestantes` a `CAMPOS_PUBLICOS` (orden alfabético); `vi.stubEnv("LIMITE_LECTURA_PUBLICA_MAXIMO", "8888")`; dividir el caso "las tres rutas por token usan limitadorConsultaPublica" (el GET trae 8888; PATCH y POST traen 7777); verificar que las dos lecturas piden `negocio.slug` y que la respuesta de la cancelación trae `segundosRestantes` `null`. Observar el fallo.
 
 ### GREEN (backend)
 
-- [ ] 3.4 En `backend/src/modules/public/vistaPublica.ts`, agregar `segundosRestantes` (calculado sobre el estado final, con `Math.floor` y mínimo 0) y `negocio: { slug }` a la vista y a `ReservaParaVistaPublica` (diseño D8).
-- [ ] 3.5 En `backend/src/modules/public/reservaInvitado.service.ts`, constante `INCLUIR_PARA_VISTA_PUBLICA` usada por `buscarPorToken` y por la relectura de `cancelar` bajo el bloqueo.
-- [ ] 3.6 [P] Agregar `limitadorLecturaPublica` en `backend/src/core/middlewares/limitadorPublico.ts` y usarlo solo en el GET por token de `backend/src/modules/public/public.routes.ts`, con un comentario que aclare que "consulta" cubre cancelar y pagar (diseño D7).
-- [ ] 3.7 Verificar: `npm.cmd run test:unit` (también con `DATABASE_URL` inalcanzable) y `npx.cmd tsc --noEmit`.
+- [x] 3.4 En `backend/src/modules/public/vistaPublica.ts`, agregar `segundosRestantes` (calculado sobre el estado final, con `Math.floor` y mínimo 0) y `negocio: { slug }` a la vista y a `ReservaParaVistaPublica` (diseño D8).
+- [x] 3.5 En `backend/src/modules/public/reservaInvitado.service.ts`, constante `INCLUIR_PARA_VISTA_PUBLICA` usada por `buscarPorToken` y por la relectura de `cancelar` bajo el bloqueo.
+- [x] 3.6 [P] Agregar `limitadorLecturaPublica` en `backend/src/core/middlewares/limitadorPublico.ts` y usarlo solo en el GET por token de `backend/src/modules/public/public.routes.ts`, con un comentario que aclare que "consulta" cubre cancelar y pagar (diseño D7).
+- [x] 3.7 Verificar: `npm.cmd run test:unit` (también con `DATABASE_URL` inalcanzable) y `npx.cmd tsc --noEmit`.
 
 ### Frontend y documentación
 
-- [ ] 3.8 Agregar `segundosRestantes` y `negocio.slug` a `VistaPublicaReserva` en `frontend/src/types/index.ts`.
-- [ ] 3.9 En `frontend/src/pages/ReservaInvitadoPage.tsx`, cuenta regresiva sin el reloj absoluto (diseño D9): estado `recibidaEn`, ayudante `guardarVista` llamado solo después de un `await` (consulta y cancelación) y `expiraEn` calculado desde `segundosRestantes`.
-- [ ] 3.10 En el mismo archivo, sondeo en pausa con la pestaña oculta y consulta inmediata al volver a `visible`, quitando intervalo y listener en la limpieza (diseño D10); actualizar el comentario de `INTERVALO_DE_CONSULTA_MS` (45 consultas frente a 120).
-- [ ] 3.11 En el mismo archivo, "Reservar de nuevo" enlaza a la página del slug de `vista.negocio`; el enlace de la reserva no encontrada no cambia (diseño D11).
-- [ ] 3.12 [P] En `docs/operacion/variables-entorno.md`: agregar `LIMITE_LECTURA_PUBLICA_MAXIMO` (120), corregir la fila de `LIMITE_CONSULTA_PUBLICA_MAXIMO` (cancelación y reintento de pago) y la ruta de `LIMITE_CREACION_PUBLICA_MAXIMO` (la creación de invitado es por slug de negocio, como en RES-030).
+- [x] 3.8 Agregar `segundosRestantes` y `negocio.slug` a `VistaPublicaReserva` en `frontend/src/types/index.ts`.
+- [x] 3.9 En `frontend/src/pages/ReservaInvitadoPage.tsx`, cuenta regresiva sin el reloj absoluto (diseño D9): estado `recibidaEn`, ayudante `guardarVista` llamado solo después de un `await` (consulta y cancelación) y `expiraEn` calculado desde `segundosRestantes`.
+- [x] 3.10 En el mismo archivo, sondeo en pausa con la pestaña oculta y consulta inmediata al volver a `visible`, quitando intervalo y listener en la limpieza (diseño D10); actualizar el comentario de `INTERVALO_DE_CONSULTA_MS` (45 consultas frente a 120).
+- [x] 3.11 En el mismo archivo, "Reservar de nuevo" enlaza a la página del slug de `vista.negocio`; el enlace de la reserva no encontrada no cambia (diseño D11).
+- [x] 3.12 [P] En `docs/operacion/variables-entorno.md`: agregar `LIMITE_LECTURA_PUBLICA_MAXIMO` (120), corregir la fila de `LIMITE_CONSULTA_PUBLICA_MAXIMO` (cancelación y reintento de pago) y la ruta de `LIMITE_CREACION_PUBLICA_MAXIMO` (la creación de invitado es por slug de negocio, como en RES-030).
 - [ ] 3.13 [P] (usuario) Agregar `LIMITE_LECTURA_PUBLICA_MAXIMO=120` a `.env.example` (read-only) y a `backend/.env.example` (read-only).
 
 ### Cierre
 
-- [ ] 3.14 En `frontend/`: `npm.cmd run lint` y `npm.cmd run build`.
-- [ ] 3.15 Navegador (RES-034): cuenta regresiva correcta con el reloj adelantado y atrasado una hora; con la pestaña oculta no salen consultas y al volver sale una de inmediato; cancelar con seña pagada muestra la advertencia; "Reservar de nuevo" de un negocio distinto de `principal` lleva a su slug; código inexistente muestra "no encontrada".
+- [x] 3.14 En `frontend/`: `npm.cmd run lint` y `npm.cmd run build`.
+- [x] 3.15 Navegador (RES-034): cuenta regresiva correcta con el reloj adelantado y atrasado una hora; la cuenta llega a cero y la reserva se muestra vencida y sin botón de pago (RES-034); con la pestaña oculta no salen consultas y al volver sale una de inmediato; cancelar con seña pagada muestra la advertencia; "Reservar de nuevo" de un negocio distinto de `principal` lleva a su slug; código inexistente muestra "no encontrada".
 - [ ] 3.16 Contar líneas del tramo, y (usuario) commit y revisión. Mensaje: `fix(invitado): separar el cupo de la consulta, no depender del reloj local y volver al negocio de la reserva`.
 
 ## Fase 4: U4, panel y specs (ADM-011, ADM-013, ADM-014, ADM-017, RES-020, RES-022, CAN-014, PAG-024)
 
 Sin RED: el frontend no tiene pruebas. Todas las tareas de código tocan el mismo archivo salvo 4.5, así que son secuenciales.
 
-- [ ] 4.1 En `frontend/src/pages/AdminDashboard.tsx`, "Todas las Reservas": constante `CLASES_ESTADO` (ámbar `PENDING`, verde `CONFIRMED`, rojo `CANCELLED`, gris `COMPLETED` y `EXPIRED`) y rótulo `ETIQUETAS_ESTADO[b.status]` (ADM-013).
-- [ ] 4.2 En el mismo archivo, rótulos de reembolso de la reserva: "Reembolso obligatorio" y "Seña sin reembolsar" (ADM-017). `ETIQUETAS_REEMBOLSO` no cambia.
-- [ ] 4.3 En el mismo archivo, función `sePuedeCancelar(status)` (`PENDING` y `CONFIRMED`) para el botón del historial (ADM-013) y el de la grilla (RES-022). "Marcar como jugado" ya aparece solo en `CONFIRMED`.
-- [ ] 4.4 En el mismo archivo, `handleCancelBooking`: guardar `estabaConfirmada` antes del pedido, tipar `api.patch<AdminBooking>`, reemplazar la fila con `{ ...b, ...res.data }`, sumar siempre a `cancelledCount` y restar de `confirmedCount` solo si estaba confirmada, con mínimo 0 (ADM-014). Ante un error no cambia nada.
-- [ ] 4.5 [P] En `frontend/src/pages/BookingsPage.tsx`, corregir el comentario sobre la creación de invitado (lleva a la página de la reserva, donde se paga la seña).
-- [ ] 4.6 Contrastar con el código las deltas sin cambio de código: RES-020 (rutas por slug), ADM-011 y CAN-014 (complejos del panel) y PAG-024 (reembolso total), en `openspec/changes/correccion-pertenencia-invitado/specs/` (read-only). Si alguna no coincide, informar antes de editar.
-- [ ] 4.7 En `frontend/`: `npm.cmd run lint` y `npm.cmd run build`.
-- [ ] 4.8 Navegador: los cinco estados en español con su color; rótulos de ADM-017; sin "Cancelar" en `COMPLETED` (historial y grilla); al cancelar desde el historial una reserva con seña pagada se ven el rótulo y el pago con "Reembolsar" sin recargar; cancelar una `PENDING` no baja las confirmadas; rechazar la confirmación no envía nada.
+- [x] 4.1 En `frontend/src/pages/AdminDashboard.tsx`, "Todas las Reservas": constante `CLASES_ESTADO` (ámbar `PENDING`, verde `CONFIRMED`, rojo `CANCELLED`, gris `COMPLETED` y `EXPIRED`) y rótulo `ETIQUETAS_ESTADO[b.status]` (ADM-013).
+- [x] 4.2 En el mismo archivo, rótulos de reembolso de la reserva: "Reembolso obligatorio" y "Seña sin reembolsar" (ADM-017). `ETIQUETAS_REEMBOLSO` no cambia.
+- [x] 4.3 En el mismo archivo, función `sePuedeCancelar(status)` (`PENDING` y `CONFIRMED`) para el botón del historial (ADM-013) y el de la grilla (RES-022). "Marcar como jugado" ya aparece solo en `CONFIRMED`.
+- [x] 4.4 En el mismo archivo, `handleCancelBooking`: guardar `estabaConfirmada` antes del pedido, tipar `api.patch<AdminBooking>`, reemplazar la fila con `{ ...b, ...res.data }`, sumar siempre a `cancelledCount` y restar de `confirmedCount` solo si estaba confirmada, con mínimo 0 (ADM-014). Ante un error no cambia nada.
+- [x] 4.5 [P] En `frontend/src/pages/BookingsPage.tsx`, corregir el comentario sobre la creación de invitado (lleva a la página de la reserva, donde se paga la seña).
+- [x] 4.6 Contrastar con el código las deltas sin cambio de código: RES-020 (rutas por slug), ADM-011 y CAN-014 (complejos del panel) y PAG-024 (reembolso total), en `openspec/changes/correccion-pertenencia-invitado/specs/` (read-only). Si alguna no coincide, informar antes de editar.
+- [x] 4.7 En `frontend/`: `npm.cmd run lint` y `npm.cmd run build`.
+- [x] 4.8 Navegador: los cinco estados en español con su color; rótulos de ADM-017; sin "Cancelar" en `COMPLETED` (historial y grilla); al cancelar desde el historial una reserva con seña pagada se ven el rótulo y el pago con "Reembolsar" sin recargar; cancelar una `PENDING` no baja las confirmadas; rechazar la confirmación no envía nada; forzando un error del servidor al cancelar desde el historial se ve el aviso y no cambia nada (ni la reserva ni las tarjetas).
 - [ ] 4.9 Contar líneas del tramo, y (usuario) commit y revisión. Mensaje: `fix(panel): mostrar los estados en español y ofrecer cancelar solo cuando corresponde`.
 
 ## Fase 5: Verificación final (después de U4, secuencial)
 
-- [ ] 5.1 Backend: `npx.cmd tsc --noEmit` y `npm.cmd run test:unit` con `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`.
-- [ ] 5.2 (usuario con `!` si el agente está bloqueado) Contra `reservas_prueba` (puerto 5434), con `DATABASE_URL` y `DATABASE_URL_PRUEBA` en línea: `npx.cmd prisma migrate deploy`, `npx.cmd prisma db seed` y `npm.cmd test` completo.
-- [ ] 5.3 Frontend: `npm.cmd run lint` y `npm.cmd run build`.
-- [ ] 5.4 Búsquedas de control en `backend/src` (read-only): sin `resolverNegocioFijo`; sin `ForbiddenError` en reservas ni pagos; ninguna respuesta del jugador arma la reserva sin `armarVistaJugador`.
-- [ ] 5.5 Repasar los criterios de éxito de `openspec/changes/correccion-pertenencia-invitado/proposal.md` (read-only) y registrar lo verificado, lo omitido y lo pendiente.
+- [x] 5.1 Backend: `npx.cmd tsc --noEmit` y `npm.cmd run test:unit` con `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`.
+- [x] 5.2 (usuario con `!` si el agente está bloqueado) Contra `reservas_prueba` (puerto 5434), con `DATABASE_URL` y `DATABASE_URL_PRUEBA` en línea: `npx.cmd prisma migrate deploy`, `npx.cmd prisma db seed` y `npm.cmd test` completo.
+- [x] 5.3 Frontend: `npm.cmd run lint` y `npm.cmd run build`.
+- [x] 5.4 Búsquedas de control en `backend/src` (read-only): sin `resolverNegocioFijo`; sin `ForbiddenError` en reservas ni pagos; ninguna respuesta del jugador arma la reserva sin `armarVistaJugador`.
+- [x] 5.5 Repasar los criterios de éxito de `openspec/changes/correccion-pertenencia-invitado/proposal.md` (read-only) y registrar lo verificado, lo omitido y lo pendiente.
 - [ ] 5.6 Confirmar que cada tramo quedó por debajo de 400 líneas (o con su corte acordado) y con su revisión.
 
 ## Pruebas existentes y mocks a adaptar
@@ -236,3 +236,48 @@ Tareas hechas: 2.6 a 2.13. La 2.14 queda sin marcar: el conteo está hecho (ver 
 - Base descartable `reservas_prueba` (2.13): `migrate deploy` (sin pendientes), `db seed` y `test:db -- aislamientoAdmin negociosPorSlug` 34 de 34; semilla recargada al terminar.
 - Líneas del tramo (código y pruebas, sin artefactos SDD): 251 agregadas y 41 borradas, 292 en total, por debajo del presupuesto de 400.
 - Desvíos del diseño: ninguno.
+- Cierre de U2b (2.14): commit `8b1cecb`, publicado; revisión `review-cd798a7f350f0112` sin hallazgos. Total: 32 de 63 tareas.
+
+### U3 (apply del 2026-12-04)
+
+Tareas hechas: 3.1 a 3.12 y 3.14. Pendientes: 3.13 (usuario, `.env.example`), 3.15 (navegador) y 3.16 (commit y revisión; el conteo está hecho, ver abajo).
+
+- Red de seguridad: `test:unit` 905 de 905 en 47 archivos y `tsc` sin errores antes de editar.
+- RED unit (3.1 a 3.3): 17 pruebas en rojo y 55 en verde en `vistaPublica`, `limitadorPublico` y `rutasPublicasToken`. La vista no traía `segundosRestantes` ni `negocio`, las lecturas no pedían `negocio.slug`, `limitadorLecturaPublica` no existía y el GET usaba el cupo 7777.
+- RED con base: ninguna prueba comprobaba contra una base real la consulta por token ni la respuesta de la cancelación. Se agregó un caso en `aislamientoReservasPagos`; antes del arreglo, 1 en rojo (`negocio` indefinido) y 17 en verde.
+- GREEN (3.4 a 3.6): los tres archivos enfocados 72 de 72; `aislamientoReservasPagos` 18 de 18; `tsc` sin errores.
+- REFACTOR: el cálculo del plazo quedó en una función pura (`calcularSegundosRestantes`) y las dos lecturas comparten `INCLUIR_PARA_VISTA_PUBLICA`.
+- Cierre (3.7): `test:unit` 919 de 919 en 48 archivos, también con `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`; `tsc` sin errores.
+- Frontend (3.8 a 3.11 y 3.14): `npm run lint` y `npm run build` correctos. Sin pruebas automáticas: el comportamiento queda para el navegador (3.15).
+- Líneas del tramo (código, pruebas y docs, sin artefactos SDD): 260 agregadas (71 del archivo nuevo `vistaPublica.test.ts`) y 50 borradas, 310 en total, por debajo del presupuesto de 400.
+- Desvíos del diseño: sin cambio de comportamiento. `guardarVista` usa `useCallback` y está en las dependencias del efecto de carga, y un solo manejador sirve para el intervalo y para `visibilitychange` (D9 y D10).
+- Mensaje de commit: `fix(invitado): separar el cupo de la consulta, no depender del reloj local y volver al negocio de la reserva`.
+
+### U4 (apply del 2026-12-04)
+
+Tareas hechas: 4.1 a 4.7. Pendientes: 4.8 (navegador) y 4.9 (commit y revisión; el conteo está hecho, ver abajo).
+
+- Sin RED: el frontend no tiene pruebas.
+- Contraste de las deltas sin cambio de código (4.6): RES-020 (rutas por slug en `BookingsPage.tsx` y `negocio.routes.ts`, rótulos "Pasado" y "Cerrado", teléfono con `+54 9`), ADM-011 y CAN-014 (`GET /admin/complexes`, solo canchas activas, formulario y mensajes) y PAG-024 (reembolso total sin monto, respuesta en la vista del dueño) coinciden con el código. No se editó ninguna delta.
+- Cierre (4.7): `npm run lint` y `npm run build` correctos.
+- Líneas del tramo: 46 agregadas y 33 borradas, 79 en total (`AdminDashboard.tsx` y `BookingsPage.tsx`). No comparte archivos con U3.
+- Desvíos del diseño: ninguno.
+- Mensaje de commit: `fix(panel): mostrar los estados en español y ofrecer cancelar solo cuando corresponde`.
+
+### Verificación final (apply del 2026-12-04)
+
+Tareas hechas: 5.1 a 5.4. Pendientes: 5.5 y 5.6 (usuario u orquestador).
+
+- 5.1: `tsc` sin errores; `test:unit` 919 de 919 con `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`.
+- 5.2: contra `reservas_prueba` (5434), `migrate deploy` sin pendientes, `db seed` y `npm test` completo 1182 de 1182 en 64 archivos; semilla recargada al terminar.
+- 5.3: `npm run lint` y `npm run build` correctos en `frontend/`.
+- 5.4: sin `resolverNegocioFijo` en `backend/src` ni en `backend/tests`; sin `ForbiddenError` en reservas ni pagos; las tres respuestas del jugador (crear, listar y cancelar) pasan por `armarVistaJugador`.
+- Total: 56 de 63 tareas. Quedan 3.13, 3.15, 3.16, 4.8, 4.9, 5.5 y 5.6.
+
+### Navegador y criterios de éxito (orquestador, 2026-12-04)
+
+Backend en el puerto 3100 y vista previa compilada del frontend en el 4173, contra `reservas_prueba` con reservas de prueba insertadas; semilla recargada al terminar. No se usó la base de desarrollo.
+
+- 3.15: cuenta regresiva correcta con el reloj del navegador adelantado y atrasado una hora (simulado); con la pestaña oculta (simulada) no salió ninguna consulta en 25 s y al volver salió una de inmediato; al llegar a cero la reserva se muestra "Vencida", sin botón de pago ni de cancelación; rechazar la confirmación no envía nada; cancelar con seña pagada muestra la advertencia; "Reservar de nuevo" lleva a `/norte`; un código inexistente muestra "Reserva no encontrada".
+- 4.8: estados en español con su color; rótulos "Reembolso obligatorio" y "Seña sin reembolsar"; sin "Cancelar" en `COMPLETED` (historial y grilla); cancelar una `PENDING` no baja las confirmadas; cancelar una con seña pagada muestra el rótulo y "Reembolsar" sin recargar; con un 409 forzado se muestra "No se pudo cancelar el turno." y no cambia nada.
+- 5.5: criterios de la propuesta verificados con las pruebas automáticas y el navegador. Pendiente: commits y revisión de U3 y U4 (3.16, 4.9, 5.6) y las líneas de `.env.example` (3.13, usuario).

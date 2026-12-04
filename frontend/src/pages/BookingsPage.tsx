@@ -234,7 +234,7 @@ export const BookingsPage: React.FC = () => {
     }
   };
 
-  // Reserva sin sesión (RES-020): crea la reserva de invitado y redirige a Mercado Pago.
+  // Reserva sin sesión (RES-020): crea la reserva de invitado y lleva a su página, donde se paga la seña.
   const handleReservaInvitado = async (evento: React.FormEvent) => {
     evento.preventDefault();
     if (!selectedSlot) return;
