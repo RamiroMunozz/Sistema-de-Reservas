@@ -5,18 +5,19 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. `desarrollo`, `main` y sus remotos en `7523218` (verificado el 2026-12-03). Sin commitear al cierre: solo esta bitácora.
+- **Rama activa:** `desarrollo` y `origin/desarrollo` en `15ca14f`; `main` y `origin/main` en `7523218` (verificado el 2026-12-03). Sin commitear al cierre: esta bitácora, la hoja de ruta y `openspec/changes/correccion-sesion/`.
 - **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 27, administracion 22, canchas 15, pagos 29, negocios 23), con `sesion-persistente` fusionado.
 - **Cambios SDD:**
   - `specs-base` hecho y archivado en `openspec/changes/archive/2026-12-03-specs-base/`.
   - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `anticipacion-reserva` y `sesion-persistente` (2026-12-03).
-  - `sesion-persistente` (N.º 8) archivado el 2026-12-03, 55 de 55 tareas (ver `archive-report.md`). No hay cambios en curso.
+  - `sesion-persistente` (N.º 8) archivado el 2026-12-03, 55 de 55 tareas (ver `archive-report.md`).
+  - En curso: `correccion-sesion`, con exploración, propuesta aprobada, delta spec (`autenticacion`: AUT-028 a AUT-030 nuevos; AUT-012, 016, 019, 023, 025 y 026 modificados) y diseño (D1 a D7, sin migración). Faltan las tareas, el apply, la verificación y el archivo.
 - **Bases de datos:**
   - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): con la migración `20261203120000_sesiones_usuario` aplicada el 2026-12-03, después del respaldo `D:/USUARIO/Desktop/SistemaReserva/respaldos/antes-sesion-2026-12-03.dump` (34 KB). Sin la cuenta `SUPER_ADMIN` (no se recargó la semilla).
   - Base descartable `reservas_prueba` (puerto 5434): encendida, con la semilla recargada al cerrar el 2026-12-03.
-- **Pruebas:** 2026-12-03 al cierre, sobre `79dfeee`: `tsc` sin errores, `test:unit` 866 de 866 en 45 archivos y `npm test` 1074 de 1074 en 61 archivos contra `reservas_prueba` recién sembrada. Escenarios de sesión probados en el navegador.
-- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `7523218` (corrida 47172977948).
-- **Revisión de Gentle AI:** `anticipacion-reserva` y la sesión persistente (hasta `907f3cd`) aprobadas sin hallazgos bloqueantes. Los commits `0f3f9ca` y `79dfeee` (archivo y corte de la renovación) no tienen revisión. Un rango mayor a unas 2.100 líneas excede el límite del revisor.
+- **Pruebas:** 2026-12-03, con las dependencias actualizadas: `tsc` sin errores, `test:unit` 866 de 866 y lint y build del frontend correctos. La última corrida local de `npm test` es la de `79dfeee` (1074 de 1074); sobre `15ca14f` la cubre la CI.
+- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `15ca14f` (corrida 47231989511).
+- **Revisión de Gentle AI:** `7523218..15ca14f` aprobada y reconocida, con la advertencia no bloqueante R3-001 (probar el frontend en el navegador con las dependencias nuevas). Los commits `0f3f9ca` y `79dfeee` siguen sin revisión. Un rango mayor a unas 2.100 líneas excede el límite del revisor.
 - **Hora del negocio:** `startTime` y `endTime` son hora de reloj de Buenos Aires rotulada UTC; `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Se convierten con `core/tiempo/horaNegocio.ts` (copia parcial en `frontend/src/utils/horaNegocio.ts`).
 - **Mercado Pago:**
   - Túnel: ngrok 3.39.13 con el dominio fijo `crock-lasso-reawake.ngrok-free.dev` hacia el puerto 3000. Resuelve D7. `BACKEND_URL` ya apunta ahí.
@@ -32,16 +33,16 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Próximo paso
 
-0. Commitear esta bitácora e integrar `desarrollo` en `main` por fast-forward.
-1. `registro-jugadores` (N.º 9): página `/registro` y botón "Crear cuenta" sobre `POST /auth/register`, solo para jugadores; máximos de longitud en `auth.dto.ts`; corregir el nombre en blanco de la barra (`Navbar.tsx` usa `name`).
-2. `edicion-canchas` (N.º 10): editar todos los datos desde el panel, desactivar y reactivar; `GET /admin/complexes` debe devolver también las inactivas; incluye la advertencia S3. Los horarios y la duración del turno quedan para un cambio posterior.
-3. `politica-cobro` (N.º 11), con la reserva con cuenta que nace `CONFIRMED` sin pago. Antes de ofrecer el sistema: probar el reembolso directo con una cuenta real, verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
-4. Advertencias abiertas de la revisión de la sesión: sin `navigator.locks`, dos pestañas pueden quedarse con un token anulado; las renovaciones exitosas no tienen límite y cada una agrega una fila (corregir antes de publicar); después de un cierre voluntario el ingreso vuelve a la página anterior; `leerSesion` borra claves y su nombre no lo indica.
-5. `npm audit` de producción sin vulnerabilidades en backend y frontend (2026-12-03, solo cambian los `package-lock.json`). Quedan las de dependencias de desarrollo, sin revisar. Falta `npm test` contra la base descartable (o la CI) y probar el frontend en el navegador.
-6. Pendientes aceptados de `mercadopago-por-negocio`: carrera residual entre `desconectar` y un callback en vuelo; pagos de la cuenta anterior tras reconectar solo en `console.warn`; sin tope de `state` pendientes; el webhook responde 502 sin fin si `?negocio=` apunta a un vendedor que no ve el pago; sin rotación de la clave de cifrado.
-7. Advertencias de `multi-tenant-negocios` (W6, S3, S6 y el 403 de `createPaymentPreference`) y de `reserva-invitado` (W3, W4, W5 y `POST /bookings/admin/create` sin lista blanca).
-8. Pruebas del frontend en `calidad-ci` (N.º 14). RES-020 y ADM-011 todavía citan rutas anteriores a las de slug.
-9. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile`. Decidir qué hacer con la rama `respaldo-be522a4` (frente a `bea286a` solo difiere en versiones anteriores de la bitácora y la hoja de ruta).
+0. Commitear los artefactos de `correccion-sesion`, la hoja de ruta y esta bitácora.
+1. `correccion-sesion`: correr las tareas (`/gentle-sdd-continue correccion-sesion`). Pronóstico de 310 a 495 líneas: decidir el corte antes del apply (preflight de la sesión: interactivo, híbrido y preguntar si hay riesgo; se vuelve a preguntar en la sesión nueva). Aceptar o no que el 429 del cupo cuente como intento fallido del limitador por IP.
+2. Segundo cambio de correcciones: pertenencia, respuestas y página del invitado (multi-tenant W6, S3, S6 y el 403; reserva-invitado W3, W4 y `POST /bookings/admin/create`), más specs desactualizadas (RES-020, RES-030, ADM-011, PAG-024), detalles del panel, pruebas faltantes y dependencias de desarrollo.
+3. Tercer cambio de correcciones: Mercado Pago (carrera entre `desconectar` y el callback, tope de `state`, webhook con 502, pagos de la cuenta anterior y rotación de la clave). El inventario y las decisiones pendientes de los puntos 2 y 3 están en `openspec/changes/correccion-sesion/exploration.md`, "Segunda pasada".
+4. Antes de integrar en `main`: prueba rápida del frontend en el navegador (R3-001).
+5. `registro-jugadores` (N.º 9): página `/registro` y botón "Crear cuenta" sobre `POST /auth/register`, solo para jugadores; máximos de longitud en `auth.dto.ts`; corregir el nombre en blanco de la barra (`Navbar.tsx` usa `name`).
+6. `edicion-canchas` (N.º 10): editar todos los datos desde el panel, desactivar y reactivar; `GET /admin/complexes` debe devolver también las inactivas; decidir si S3 pasa al segundo cambio de correcciones.
+7. `politica-cobro` (N.º 11), con la reserva con cuenta que nace `CONFIRMED` sin pago. Antes de ofrecer el sistema: probar el reembolso directo con una cuenta real, verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
+8. Pruebas del frontend en `calidad-ci` (N.º 14).
+9. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile`. Decidir si se borra la rama `respaldo-be522a4` (frente a `bea286a` solo difiere en versiones anteriores de la bitácora y la hoja de ruta).
 
 ## Configuración vigente
 
@@ -53,6 +54,27 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Registro de sesiones
 
 La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se resumen en una línea al final.
+
+### 2026-12-03 (última): pendientes previos y planificación de `correccion-sesion`
+
+- **Objetivo:** corregir lo pendiente antes de `registro-jugadores`.
+- **Hecho:**
+  - `specs-base` archivado en `openspec/changes/archive/2026-12-03-specs-base/`.
+  - `npm audit` de producción en 0 en backend y frontend (solo cambian los `package-lock.json`).
+  - Revisión de Gentle AI de los dos commits, aprobada; CI en verde.
+  - Dos exploraciones con el inventario de todo lo abierto, y propuesta, delta spec y diseño de `correccion-sesion`.
+- **Decisiones:**
+  - Las correcciones se integran en tres cambios: sesión; pertenencia, respuestas y página del invitado; Mercado Pago.
+  - Cupo de 30 renovaciones cada 15 minutos por sesión, sin limitador extra por IP.
+  - Máximo de 10 sesiones activas; se cierra la de actividad más vieja.
+  - Respuesta perdida: anular solo los reemplazos de más de 60 segundos.
+  - Tras un cierre voluntario, esa pestaña ingresa a `/`; las demás quedan como hoy.
+- **Hallazgos:**
+  - Sin Web Locks, dos recuperaciones de respuesta perdida pueden dejar guardado un token anulado y revocar la sesión.
+  - Los tokens nunca usados no se purgan y los ingresos exitosos no tenían tope.
+  - La causa del regreso a la página anterior es que React Router aplica la navegación en `startTransition` y `ProtectedRoute` redirige antes.
+  - `npm install` sigue reportando vulnerabilidades de desarrollo (4 en backend, 12 en frontend).
+- **Commits:** del usuario, `8bfd8d3` y `15ca14f`, publicados en `desarrollo`.
 
 ### 2026-12-03 (noche): puesta al día y actualización de CodeGraph
 
@@ -234,41 +256,7 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - La evaluación de Gentle AI clasifica los cambios solo de documentación como pasivos: no corresponde revisión.
 - **Commits:** ninguno en la sesión.
 
-### 2026-11-25: `multi-tenant-negocios`, de UT-5 al archivo e integración
-
-- **Objetivo:** terminar todas las tareas de `multi-tenant-negocios`.
-- **Hecho:**
-  - UT-1 a UT-4 ya estaban commiteadas por el usuario (`a59a662` a `19aa893`), aunque esta bitácora todavía no lo reflejaba.
-  - UT-5: slug con formato y slugs reservados, `altaNegocioSchema` (reutiliza `contrasenaSchema` de `auth.dto.ts`), alta atómica de negocio y dueño por `SUPER_ADMIN` y guarda de la semilla contra `NODE_ENV=production`. La revisión multi-tenant agregó topes de longitud al alta (M1).
-  - UT-6: resolutor de negocio por slug (un slug inexistente, inactivo o mal formado da el mismo 404), catálogo, disponibilidad y alta de invitado por slug, y tope por teléfono por negocio (`pg_advisory_xact_lock(2, hashtext(negocio || ':' || telefono))`).
-  - UT-7: frontend `/:slug`, `/` → `/principal`, panel con selector de complejo (solo con más de uno), "Mis reservas" con el negocio. Se retiraron las rutas sin slug (`/courts/*`, `/bookings/availability`, `POST /public/bookings`) y se borró `court.routes.ts`.
-  - UT-8: renombre de roles en las specs vigentes (solo en los requisitos que las deltas no reemplazan), ADR 0002, skills, glosario, `variables-entorno.md`, hoja de ruta, `AGENTS.md`, `CLAUDE.md` y `openspec/config.yaml`.
-  - Pruebas manuales T-2.10 y T-7.6 con chrome-devtools, todas correctas.
-  - Verificación: `npm test` 650 de 650 en 45 archivos, `tsc` sin errores, y lint y build del frontend correctos.
-  - `sdd-verify`: PASA CON ADVERTENCIAS (0 críticos). W1 resuelta: NEG-007 alineada al código, con un nombre de 2 a 150 caracteres. T-8.6 cerrada con la CI en verde sobre `d1cedc8`.
-  - M1 y M2 aplicadas a la base de desarrollo (5433) sin recargar la semilla.
-  - Cambio archivado en `openspec/changes/archive/2026-11-25-multi-tenant-negocios/` con las specs fusionadas (dominio nuevo `negocios`) y la hoja de ruta N.º 5 en "hecho".
-  - Integración en `main` hecha por el usuario: `main` en `6a35114`, con CI en verde.
-- **Decisiones:**
-  - Preflight SDD de la sesión: ritmo interactivo, artefactos híbridos y estrategia "preguntar si hay riesgo". El usuario pidió después terminar todas las tareas sin frenar.
-  - T-8.1 renombra los roles solo fuera de los requisitos modificados por las deltas, para no romper la fusión al archivar.
-  - Se deja `resolverNegocioFijo` exportado sin uso (solo lo prueba `resolutorNegocio.test.ts`). Hay que decidir si se quita.
-- **Hallazgos:**
-  - Con `DATABASE_URL` y `DATABASE_URL_PRUEBA` en línea apuntando a `reservas_prueba`, los agentes pudieron correr `test:db` y levantar el backend sin leer `.env` de desarrollo.
-  - No hay ruta de alta de complejo: para probar el selector se insertó un complejo por SQL en la base descartable.
-  - La línea base T-0.2 previa a los cambios no se registró al empezar; se cerró con la corrida completa actual.
-  - Una corrida de `test:unit` en paralelo con `tsc` mostró 2 fallos que no se repitieron. Probablemente es un tiempo de espera bajo carga.
-- **Commits:** del usuario. `d1cedc8` agrupa UT-5 a UT-8 ("Prueba push y resultado CI", no sigue Conventional Commits), `6a35114` es el archivo (`docs(negocios): ...`) y `738c1b6` la bitácora. Los tres tienen CI en verde y están integrados en `main`. Los mensajes por unidad que se habían sugerido quedan como referencia:
-  1. `feat(negocios): agregar el formato del slug, los slugs reservados y el esquema de alta`
-  2. `feat(negocios): permitir al SUPER_ADMIN crear un negocio con su dueño`
-  3. `fix(semilla): abortar la semilla cuando NODE_ENV es production`
-  4. `feat(negocios): resolver el negocio por slug en el catálogo y la disponibilidad`
-  5. `feat(reservas): crear la reserva de invitado por slug y limitar el tope por teléfono a cada negocio`
-  6. `feat(frontend): servir la página de reservas por slug y redirigir la raíz a principal`
-  7. `feat(frontend): elegir el complejo en el panel y mostrar el negocio en Mis reservas`
-  8. `refactor(negocios): retirar las rutas sin slug del catálogo, la disponibilidad y la reserva de invitado`
-  9. `docs: documentar multi-tenant en specs, ADR, skills, glosario, hoja de ruta y bitácora`
-
+- 2026-11-25: `multi-tenant-negocios`, de UT-5 al archivo e integración en `main` (commits `d1cedc8`, `6a35114` y `738c1b6`).
 - 2026-11-24: specs vigentes sin `[OBJETIVO]` en lo implementado y cambio `calidad-ci-backend` completo, con CI en GitHub Actions (commits `74e6825`, `9a484b7`, `7f30b2b`, `764e21e` y `26b09d3`).
 - 2026-11-19: `reserva-invitado` de UT-6 al archivo, con las specs vigentes fusionadas (sin commits en la sesión).
 - 2026-11-18 (tarde): specs, diseño y primeras entregas de `reserva-invitado` (commits `8202f04`, `7621aad` y `8995431`).

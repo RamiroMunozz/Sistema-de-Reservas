@@ -21,4 +21,14 @@ Cambios SDD en orden de ejecución (el 2026-12-03 se intercalaron los N.º 7 a 1
 | 15 | `despliegue` | pendiente | Definir y documentar el despliegue en producción. |
 | 16 | `documentacion-tesis` | pendiente | Consolidar la documentación como material de la tesis. |
 
+## Correcciones previas al N.º 9
+
+Pendientes de revisiones y verificaciones, agrupados en tres cambios (decidido el 2026-12-03). No cambian la numeración de la tabla.
+
+| Orden | Cambio | Estado | Objetivo |
+|---|---|---|---|
+| 1 | `correccion-sesion` | en curso | Reemplazos ante una respuesta perdida, cupo de renovaciones, purga de tokens, máximo de sesiones y cierre voluntario. |
+| 2 | Pertenencia, respuestas y página del invitado (sin nombre) | pendiente | Campos expuestos, reservas ajenas, sondeo y cuenta regresiva del invitado, specs desactualizadas y detalles del panel. |
+| 3 | Mercado Pago (sin nombre) | pendiente | Conexión, webhook, pagos de la cuenta anterior y rotación de la clave. |
+
 Estado de la fundación (Fase 0): estructura `openspec/`, `docs/`, skills, comandos y agentes de proyecto.
