@@ -5,17 +5,17 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. Al preparar el segundo cierre del 2026-12-04: `desarrollo` y `origin/desarrollo` en `82092af`; `main` y `origin/main` en `14bc286`. Sin commitear en ese momento: esta bitácora y la hoja de ruta.
+- **Rama activa:** `desarrollo`. Al preparar el tercer cierre del 2026-12-04: `desarrollo` y `origin/desarrollo` en `c8fcf0d`; `main` y `origin/main` en `e8dc7ae`. Sin commitear en ese momento: esta bitácora y `tasks.md` de `correccion-pertenencia-invitado`.
 - **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 30, administracion 22, canchas 15, pagos 29, negocios 23), con `correccion-sesion` fusionado.
 - **Cambios SDD:**
-  - En curso: `correccion-pertenencia-invitado`, planificado y revisado, sin código (apply sin empezar). Cinco tramos: U1 (respuestas con lista blanca), U2a (reserva ajena responde 404), U2b (filtro por negocio, detalle de cancha y limpieza), U3 (página del invitado) y U4 (panel y specs). Estimación: 890 a 1.210 líneas. Decisiones confirmadas en `proposal.md`.
+  - En curso: `correccion-pertenencia-invitado`, 18 de 63 tareas. Cinco tramos: U1 (respuestas con lista blanca) hecho en `c8fcf0d`, probado y revisado; pendientes U2a (reserva ajena responde 404), U2b (filtro por negocio, detalle de cancha y limpieza), U3 (página del invitado) y U4 (panel y specs). Estimación original: 890 a 1.210 líneas. Decisiones confirmadas en `proposal.md`.
   - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `specs-base`, `anticipacion-reserva` y `sesion-persistente` (2026-12-03) y `correccion-sesion` (2026-12-04).
 - **Bases de datos:**
-  - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): con la migración `20261203120000_sesiones_usuario` aplicada el 2026-12-03, después del respaldo `D:/USUARIO/Desktop/SistemaReserva/respaldos/antes-sesion-2026-12-03.dump` (34 KB). El 2026-12-04 se probó en el navegador sin recargar la semilla.
+  - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): con la migración `20261203120000_sesiones_usuario` aplicada el 2026-12-03, después del respaldo `D:/USUARIO/Desktop/SistemaReserva/respaldos/antes-sesion-2026-12-03.dump` (34 KB). Sin recargar la semilla; tiene dos reservas de prueba canceladas del 19/12 (prueba de U1).
   - Base descartable `reservas_prueba` (puerto 5434): encendida el 2026-12-04, con los datos de la última corrida de `npm test` (recargar la semilla antes de usarla).
-- **Pruebas:** 2026-12-04 sobre `82092af`: `tsc` sin errores, `test:unit` 885 de 885 y `npm test` 1144 de 1144 contra `reservas_prueba`. Lint y build del frontend correctos el mismo día sobre el mismo código. Prueba en el navegador con las dependencias nuevas (página pública, formulario de invitado sin enviar, ingreso de jugador y dueño, "Mis reservas", las cuatro pestañas del panel y cierre de sesión), sin errores ni advertencias en la consola.
-- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `82092af` (corrida 47379754745).
-- **Revisión de Gentle AI:** revisados y reconocidos los tramos de `correccion-sesion`, su archivo y cierre (`cbe7303..14bc286`, con la advertencia no bloqueante de que el 429 del cupo en el limitador por IP no tiene escenario ni prueba) y la planificación `82092af`, sin hallazgos. Los acumulados desde `main` de 3.023 y 3.518 líneas fallaron con `lens_context_budget_exceeded`: un rango mayor a unas 2.100 líneas excede el límite del revisor. Los commits `0f3f9ca` y `79dfeee` siguen sin revisión.
+- **Pruebas:** 2026-12-04 sobre `c8fcf0d`: `tsc` sin errores, `test:unit` 889 de 889 y `npm test` 1148 de 1148 contra `reservas_prueba`. Prueba de U1 en el navegador (reservar y cancelar como jugador, turno manual del dueño), sin errores en la consola.
+- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `c8fcf0d` (corrida 47385892159).
+- **Revisión de Gentle AI:** revisados y reconocidos `correccion-sesion` completo, la planificación y el cierre `14bc286..e8dc7ae` (dos sugerencias sobre pruebas de navegador de U3 y U4) y U1 (`e8dc7ae..c8fcf0d`, sin hallazgos). Un rango mayor a unas 2.100 líneas excede el límite del revisor. Los commits `0f3f9ca` y `79dfeee` siguen sin revisión.
 - **Hora del negocio:** `startTime` y `endTime` son hora de reloj de Buenos Aires rotulada UTC; `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Se convierten con `core/tiempo/horaNegocio.ts` (copia parcial en `frontend/src/utils/horaNegocio.ts`).
 - **Mercado Pago:**
   - Túnel: ngrok 3.39.13 con el dominio fijo `crock-lasso-reawake.ngrok-free.dev` hacia el puerto 3000. Resuelve D7. `BACKEND_URL` ya apunta ahí.
@@ -31,7 +31,7 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Próximo paso
 
-1. `correccion-pertenencia-invitado`: implementar U1 (`/gentle-sdd-apply correccion-pertenencia-invitado`), con TDD estricto; después U2a, U2b, U3 y U4, cada uno con su commit y su revisión. El preflight SDD se vuelve a preguntar en la sesión nueva (el vigente fue interactivo, híbrido y preguntar si hay riesgo). La variable nueva `LIMITE_LECTURA_PUBLICA_MAXIMO` de U3 la agrega el usuario a los `.env.example`.
+1. `correccion-pertenencia-invitado`: implementar U2a (`/gentle-sdd-apply correccion-pertenencia-invitado`), con TDD estricto; después U2b, U3 y U4, cada uno con su commit y su revisión. U1 pesó 387 líneas contra 260 a 330 estimadas: presupuestar de más. Antes de U3 sumar a la tarea 3.15 que la cuenta regresiva llegue a cero (reserva vencida y sin botón de pago), y antes de U4 forzar en el navegador un error del servidor al cancelar desde el historial. El preflight SDD se vuelve a preguntar en la sesión nueva (el vigente fue interactivo, híbrido y preguntar si hay riesgo). La variable nueva `LIMITE_LECTURA_PUBLICA_MAXIMO` de U3 la agrega el usuario a los `.env.example`.
 2. Cambio chico posterior (sin nombre fijado): pruebas faltantes; sugerencias de `correccion-sesion` (`orderBy` duplicado en `sesion.service.ts:69`, nota de orden de bloqueos en `dominio-reservas/SKILL.md:64`, prueba con base de una espera que supere `lock_timeout`, "contadores separados" de AUT-023 con un ingreso correcto y escenario y prueba del 429 del cupo en el limitador por IP); y dependencias de desarrollo (`npm audit`, en un commit aparte).
 3. Tercer cambio de correcciones: Mercado Pago (carrera entre `desconectar` y el callback, tope de `state`, webhook con 502, pagos de la cuenta anterior y rotación de la clave). Inventario en `openspec/changes/archive/2026-12-04-correccion-sesion/exploration.md`, "Segunda pasada".
 4. `registro-jugadores` (N.º 9): página `/registro` y botón "Crear cuenta" sobre `POST /auth/register`, solo para jugadores; máximos de longitud en `auth.dto.ts`; corregir el nombre en blanco de la barra (`Navbar.tsx` usa `name`).
@@ -50,6 +50,19 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Registro de sesiones
 
 La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se resumen en una línea al final.
+
+### 2026-12-04 (siesta): U1 de `correccion-pertenencia-invitado`
+
+- **Objetivo:** implementar el primer tramo.
+- **Hecho:**
+  - Integración en `main` hasta `e8dc7ae`.
+  - U1 con TDD estricto: el jugador recibe solo los campos permitidos de su reserva, con cancha y negocio, y la carga manual del dueño responde con la vista del panel.
+  - Pruebas con base y en el navegador, y revisión aprobada sin hallazgos.
+- **Decisiones:** ninguna nueva.
+- **Hallazgos:**
+  - Las pruebas de U1 pesaron mucho más que el código: 387 líneas en total.
+  - `gentle-ai` dio `command not found` en Git Bash durante un rato, mientras en PowerShell funcionaba; volvió a responder sin cambios conocidos.
+- **Commits:** del usuario, `c8fcf0d`.
 
 ### 2026-12-04 (tarde): integración, prueba en el navegador y planificación de `correccion-pertenencia-invitado`
 
@@ -200,30 +213,7 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - No se tocó código ni se corrieron pruebas.
 - **Commits:** ninguno en la sesión.
 
-### 2026-12-01: `mercadopago-por-negocio`, del lote 5 a la verificación
-
-- **Objetivo:** terminar las tareas de `tasks.md` y avanzar con los pasos manuales.
-- **Hecho:**
-  - Apply con TDD estricto: S1 y S2 (correcciones de UT-3), UT-5 (webhook por negocio), logs con `describirError`, UT-6 (pestaña "Mercado Pago" del panel, `SeccionMercadoPago.tsx`) y UT-7 (retiro de `MERCADOPAGO_ACCESS_TOKEN` y de `crearClienteGlobalTransitorio`, aviso de arranque y documentación).
-  - Revisiones `revisor-multitenant`: T-5.6 y T-7.7 sin críticos; se marcaron también T-3.8 y T-4.10. Se corrigieron con TDD sus advertencias de error crudo del SDK: A1 (consulta del pago en el webhook), W1 (creación de la preferencia) y W2 (relectura del monto).
-  - `sdd-verify`: 0 críticos, 4 advertencias. La contradicción 500 frente a 502 se resolvió alineando la delta spec de `pagos` (PAG-007 y PAG-017).
-  - Pasos del usuario con `!`: respaldo de la base de desarrollo (T-0.3), migración en `reservas_prueba` y en 5433 con `migrate diff` vacío (T-1.9), corrida completa `npm test` (T-0.2): 960 de 960 tras corregir 2 pruebas `db`.
-  - `tasks.md`: 59 de 75. Se marcó `(read-only)` la ruta del respaldo de T-0.3, que bloqueaba el apply por `edit_authority_missing`.
-- **Decisiones:**
-  - Ritmo interactivo, artefactos híbridos y estrategia "preguntar si hay riesgo" (preflight de la sesión).
-  - Los errores de Mercado Pago responden 502 sin detalle (incluida la falta de `BACKEND_URL` al crear la preferencia); solo la falla de base de datos del webhook sigue en 500.
-  - `obtenerVariableMercadoPago` queda como función interna en vez de borrarse: la usa el 503 de PAG-007.
-  - Se actualizaron también `README.md` y `docker-compose.yml` con las tres variables nuevas.
-  - Archivar recién después de los pasos manuales y de verificar R1 y R2.
-- **Hallazgos:**
-  - Las 2 pruebas `db` que fallaron eran defectos de las pruebas: un turno repetido en `aislamientoReservasPagos` y un negocio desactivado antes de conectar en `concurrenciaRenovacionMercadoPago` (S1 ya lo rechaza). Del RED contra la base no hay evidencia, porque esas pruebas corrieron por primera vez con el código hecho.
-  - `prisma migrate diff --shadow-database-url` deja la base auxiliar con tablas y sin historial: después `migrate deploy` falla con P3005; se resuelve con `migrate reset --force` sobre la base descartable.
-  - `migrate reset` puede fallar en `generate` con EPERM si el backend está corriendo (el motor está en uso); es inocuo si el esquema no cambió.
-  - `pg_dump` dentro del contenedor y `docker cp` evitan usar la contraseña del `.env` y corromper el binario.
-  - El agente no puede leer ni editar los `.env.example`; los editó el usuario.
-  - El hook de Gentle AI exige el preflight SDD con `AskUserQuestion` antes de lanzar `sdd-apply`.
-- **Commits:** ninguno del agente; el usuario publicó todo en `6699da2` ("Empezamos a implementar la spec mecado-pago-por-negocio", no sigue Conventional Commits).
-
+- 2026-12-01: `mercadopago-por-negocio`, del lote 5 a la verificación (0 críticos; 960 de 960 pruebas; todo publicado en `6699da2`).
 - 2026-11-30: `mercadopago-por-negocio`, de la propuesta al apply de UT-4 (decisiones D9 a D13; sin commits en la sesión).
 - 2026-11-27: puesta al día y exploración de `mercadopago-por-negocio`; DP-15 (cada negocio conecta su Mercado Pago con OAuth, sin comisión); sin commits en la sesión.
 - 2026-11-25: `multi-tenant-negocios`, de UT-5 al archivo e integración en `main` (commits `d1cedc8`, `6a35114` y `738c1b6`).

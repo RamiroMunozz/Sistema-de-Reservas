@@ -87,7 +87,7 @@ Orden: estrictamente secuencial (U1, U2a, U2b, U3, U4). U1 y U2 comparten `booki
 - [x] 1.13 Verificar: `npm.cmd run test:unit` (también con una `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`) y `npx.cmd tsc --noEmit`.
 - [x] 1.14 (usuario o agente) Correr `aislamientoReservasPagos` contra `reservas_prueba` con la semilla recargada.
 - [x] 1.15 Navegador: "Mis reservas" lista y cancela con cancha y negocio visibles; el alta de turno manual del panel funciona.
-- [ ] 1.16 Contar líneas del tramo, y (usuario) commit y revisión. Mensaje: `fix(reservas): limitar las respuestas del jugador y del alta del dueño a campos permitidos`.
+- [x] 1.16 Contar líneas del tramo, y (usuario) commit y revisión. Mensaje: `fix(reservas): limitar las respuestas del jugador y del alta del dueño a campos permitidos`.
 
 ## Fase 2: U2, pertenencia (RES-011, PAG-001, PAG-003, PAG-018, CAN-004, NEG-010)
 
@@ -192,7 +192,7 @@ Archivos nuevos: `backend/tests/ayudantes/reservasDePrueba.ts` (U1), `backend/te
 
 ### U1 (apply del 2026-12-04)
 
-Tareas hechas: 0.1 (planificación commiteada en `82092af`), 0.2 y 1.1 a 1.14. Pendiente de U1: 1.16 (commit y revisión, usuario). Total: 17 de 63 tareas. Líneas del tramo (código y pruebas): 387.
+Tareas hechas: 0.1 (planificación commiteada en `82092af`), 0.2 y 1.1 a 1.14. Cierre de U1: commit `c8fcf0d`, revisión `e8dc7ae..c8fcf0d` aprobada sin hallazgos y CI en verde. Total: 18 de 63 tareas. Líneas del tramo (código y pruebas): 387.
 
 - Navegador (1.15, 2026-12-04, base de desarrollo): como jugador, reserva en efectivo del 19/12 a las 10:00, listada en "Mis reservas" con cancha y negocio, y cancelada; la respuesta real de `my-bookings` trae solo los campos de la vista. Como dueño, turno manual del 19/12 a las 18:00 creado (201), visible en la grilla y cancelado. Sin errores ni advertencias en la consola. Quedaron dos reservas de prueba canceladas en la base de desarrollo.
 
