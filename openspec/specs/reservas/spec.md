@@ -8,10 +8,12 @@ Describe el comportamiento vigente (multi-tenant) del dominio de reservas: creac
 
 ### RES-001: Creación de reserva por el jugador
 
-El sistema DEBE permitir que un usuario autenticado cree una reserva con `POST /api/v1/bookings`, a su propio nombre (el `userId` sale del token, nunca del cuerpo), en cualquier cancha activa de un negocio activo (la cuenta de jugador es global, D8), y DEBE responder 201 con la reserva creada y su cancha incluida. La reserva queda en el negocio de la cancha (RES-036).
+El sistema DEBE permitir que un usuario autenticado cree una reserva con `POST /api/v1/bookings`, a su propio nombre (el `userId` sale del token, nunca del cuerpo), en cualquier cancha activa de un negocio activo (la cuenta de jugador es global, D8), y DEBE responder 201 con la reserva creada en la vista del jugador. La reserva queda en el negocio de la cancha (RES-036).
 
-Motivo: el jugador reserva en cualquier negocio activo.
-(Previously: no existía el concepto de negocio.)
+La vista del jugador es una lista de campos permitidos: `id`, `userId`, `courtId`, `startTime`, `endTime`, `totalPrice`, `status`, `paymentMethod`, `createdAt`, `updatedAt`, `court` (solo `name` y `sport`) y `negocio` (solo `nombre` y `slug`, los del negocio de la reserva). La respuesta NO DEBE incluir ningún otro campo de la reserva, de la cancha ni del negocio; en particular, NO DEBE incluir `negocioId`, `accessTokenHash`, `mpPreferenceId` ni `depositPaidAtCancel`.
+
+Motivo: la respuesta devolvía la fila completa de la reserva, con datos internos que el jugador no usa.
+(Previously: respondía 201 con la reserva completa y su cancha completa incluida.)
 
 #### Escenario: Reserva válida
 
@@ -19,11 +21,17 @@ Motivo: el jugador reserva en cualquier negocio activo.
 - Cuando envía `courtId`, `startTime` y `endTime` válidos en el futuro
 - Entonces responde 201 y la reserva queda asociada al `userId` del token
 
+#### Escenario: Respuesta con lista blanca
+
+- Dado un usuario autenticado y una cancha activa
+- Cuando crea una reserva válida
+- Entonces la respuesta contiene solo los campos de la vista del jugador, con `court.name`, `court.sport`, `negocio.nombre` y `negocio.slug`, y no contiene `negocioId`, `accessTokenHash`, `mpPreferenceId` ni `depositPaidAtCancel`
+
 #### Escenario: Reserva en dos negocios
 
 - Dado un jugador y canchas activas de los negocios A y B
 - Cuando reserva una cancha de A y otra de B
-- Entonces ambas respuestas son 201 y cada reserva queda en el negocio de su cancha
+- Entonces ambas respuestas son 201, cada reserva queda en el negocio de su cancha y cada respuesta trae el `nombre` y el `slug` de ese negocio
 
 #### Escenario: Sin token
 
@@ -310,16 +318,22 @@ Motivo: una reserva `EXPIRED` libera el turno y no debe bloquearlo en la base (R
 
 ### RES-010: Consulta de las reservas propias
 
-El sistema DEBE devolver con `GET /bookings/my-bookings` (autenticado) solo las reservas del usuario del token, de todos los negocios, con su cancha incluida y el negocio al que pertenece cada una (`nombre` y `slug`), ordenadas por `startTime` descendente, en cualquier estado. NO DEBE incluir reservas de otras cuentas, aunque sean del mismo negocio.
+El sistema DEBE devolver con `GET /bookings/my-bookings` (autenticado) solo las reservas del usuario del token, de todos los negocios, cada una en la vista del jugador (RES-001), con su cancha (`name` y `sport`) y el negocio al que pertenece (`nombre` y `slug`), ordenadas por `startTime` descendente, en cualquier estado. NO DEBE incluir reservas de otras cuentas, aunque sean del mismo negocio. Ningún elemento de la lista DEBE incluir campos ajenos a la vista del jugador; en particular, `negocioId`, `accessTokenHash`, `mpPreferenceId` ni `depositPaidAtCancel`.
 
-Motivo: la cuenta de jugador es global y debe indicar el negocio de cada reserva (D8).
-(Previously: devolvía las reservas del usuario con su cancha, sin negocio.)
+Motivo: la lista devolvía la fila completa de cada reserva y de su cancha.
+(Previously: devolvía las reservas completas del usuario, con su cancha completa y el `nombre` y el `slug` del negocio.)
 
 #### Escenario: Usuario con reservas
 
 - Dado un usuario con reservas en varios estados
 - Cuando consulta `my-bookings`
 - Entonces recibe 200 con todas sus reservas, la más reciente primero
+
+#### Escenario: Lista con lista blanca
+
+- Dado un usuario con una reserva que tiene una preferencia de pago guardada
+- Cuando consulta `my-bookings`
+- Entonces el elemento contiene solo los campos de la vista del jugador y no contiene `negocioId`, `accessTokenHash`, `mpPreferenceId` ni `depositPaidAtCancel`
 
 #### Escenario: Reservas en varios negocios
 
@@ -341,52 +355,67 @@ Motivo: la cuenta de jugador es global y debe indicar el negocio de cada reserva
 
 ### RES-011: Cancelación de la reserva propia
 
-El sistema DEBE permitir a un usuario autenticado cancelar con `PATCH /bookings/:id/cancel` solo sus propias reservas en estado `PENDING` o `CONFIRMED`, pasándolas a `CANCELLED`. La lectura del estado y la actualización DEBEN ejecutarse dentro del bloqueo de la cancha (RES-008). Una reserva cancelada NO DEBE reactivarse nunca, ni por pago (PAG-012). Al cancelar, el sistema DEBE registrar si la seña ya estaba pagada (PAG-023) e invalidar el link de pago vigente en Mercado Pago como mejor esfuerzo, sin impedir la cancelación si falla (PAG-025). DEBE responder 404 si no existe, 403 si pertenece a otro usuario o es una reserva de invitado (sin usuario) y 409 si ya está `CANCELLED`, `EXPIRED` o `COMPLETED`.
+El sistema DEBE permitir a un usuario autenticado cancelar con `PATCH /bookings/:id/cancel` solo sus propias reservas en estado `PENDING` o `CONFIRMED`, pasándolas a `CANCELLED`. La lectura del estado y la actualización DEBEN ejecutarse dentro del bloqueo de la cancha (RES-008). Una reserva cancelada NO DEBE reactivarse nunca, ni por pago (PAG-012). Al cancelar, el sistema DEBE registrar si la seña ya estaba pagada (PAG-023) e invalidar el link de pago vigente en Mercado Pago como mejor esfuerzo, sin impedir la cancelación si falla (PAG-025). Al cancelar con éxito DEBE responder 200 con la reserva limitada a los campos de la vista del jugador (RES-001), donde `court` y `negocio` PUEDEN omitirse; la respuesta NO DEBE incluir `negocioId`, `accessTokenHash`, `mpPreferenceId` ni `depositPaidAtCancel`. DEBE responder 404 si la reserva no existe, si pertenece a otro usuario o si es una reserva de invitado (sin usuario), con la misma respuesta en los tres casos, cualquiera sea el estado de la reserva, sin modificarla ni llamar a Mercado Pago. Esto aplica también al rol `DUENO`: no hay excepción por rol en esta ruta. DEBE responder 409 si la reserva es propia y ya está `CANCELLED`, `EXPIRED` o `COMPLETED`.
 
-Motivo: resuelve la observación 2 (la cancelación no usaba el bloqueo de cancha) y define el caso de las reservas sin usuario, que no pertenecen a ninguna cuenta.
-(Previously: la cancelación no se ejecutaba bajo el bloqueo de cancha, la ruta no consideraba reservas sin usuario y no invalidaba el link de pago; una reserva cancelada podía reactivarse por un pago posterior. Ahora, quien cancela sin pagar y quiere pagar hace una reserva nueva.)
+Motivo: responder 403 revelaba que la reserva existe y contradecía la regla de que un recurso ajeno responde igual que uno inexistente.
+(Previously: una reserva de otro usuario o de invitado respondía 403.)
 
 #### Escenario: Cancelación propia
+
 - Dada una reserva `CONFIRMED` del usuario
 - Cuando la cancela
-- Entonces responde 200 y el estado pasa a `CANCELLED`
+- Entonces responde 200, el estado pasa a `CANCELLED` y la respuesta no contiene `negocioId`, `accessTokenHash`, `mpPreferenceId` ni `depositPaidAtCancel`
 
 #### Escenario: Reserva ajena
+
 - Dada una reserva de otro usuario
 - Cuando la intenta cancelar (incluso con rol `DUENO` por esta ruta)
-- Entonces responde 403 y no se modifica
+- Entonces responde 404, con la misma respuesta que para una reserva inexistente, y la reserva no se modifica
+
+#### Escenario: Reserva ajena en estado terminal
+
+- Dada una reserva `CANCELLED` de otro usuario
+- Cuando el usuario la intenta cancelar
+- Entonces responde 404, no 409
 
 #### Escenario: Reserva de invitado
+
 - Dada una reserva de invitado (sin `userId`)
 - Cuando un usuario autenticado intenta cancelarla por esta ruta
-- Entonces responde 403 y no se modifica
+- Entonces responde 404, con la misma respuesta que para una reserva inexistente, y la reserva no se modifica
 
 #### Escenario: Estado terminal
-- Dada una reserva `CANCELLED`, `EXPIRED` o `COMPLETED`
+
+- Dada una reserva propia `CANCELLED`, `EXPIRED` o `COMPLETED`
 - Cuando se intenta cancelar
 - Entonces responde 409
 
 #### Escenario: Inexistente
+
 - Dado un UUID de reserva que no existe
 - Cuando se intenta cancelar
 - Entonces responde 404
 
 #### Escenario: Cancelación invalida el link de pago
+
 - Dada una reserva con cuenta `PENDING` o `CONFIRMED` con una preferencia de pago guardada
 - Cuando su dueño la cancela
 - Entonces la reserva pasa a `CANCELLED` y se pide a Mercado Pago que la preferencia expire en ese momento (PAG-025)
 
 #### Escenario: Falla al invalidar el link
+
 - Dada una reserva con preferencia guardada y Mercado Pago que falla
 - Cuando su dueño la cancela
 - Entonces responde 200, la reserva queda `CANCELLED` y el error se registra
 
 #### Escenario: Una cancelada no se reactiva
+
 - Dada una reserva `CANCELLED` sin pago
 - Cuando llega un pago aprobado (PAG-012) o se intenta crear su preferencia (PAG-004)
 - Entonces la reserva sigue `CANCELLED`
 
 #### Escenario: Cancelación bajo el bloqueo
+
 - Dadas una cancelación y una creación simultáneas sobre la misma cancha
 - Cuando se procesan
 - Entonces se serializan por el bloqueo de esa cancha y ninguna produce un estado inconsistente
@@ -551,16 +580,24 @@ Motivo: el cambio de estado por id debe verificar la pertenencia al negocio (S5)
 
 ### RES-016: Creación de reserva por el dueño
 
-El sistema DEBE permitir a un `DUENO` crear una reserva con `POST /bookings/admin/create` (mismo cuerpo que RES-001 con `paymentMethod` obligatorio) sobre una cancha de su negocio y para cualquier turno que no haya empezado según el ahora del negocio (RES-004), sin anticipación mínima, respondiendo 201 con la reserva, su cancha y su usuario; la reserva queda a nombre del propio dueño autenticado, `CONFIRMED` y con el negocio de la cancha (RES-036). Una cancha de otro negocio DEBE rechazarse según RES-004.
+El sistema DEBE permitir a un `DUENO` crear una reserva con `POST /bookings/admin/create` (mismo cuerpo que RES-001 con `paymentMethod` obligatorio) sobre una cancha de su negocio y para cualquier turno que no haya empezado según el ahora del negocio (RES-004), sin anticipación mínima, respondiendo 201 con la reserva en la vista del dueño; la reserva queda a nombre del propio dueño autenticado, `CONFIRMED` y con el negocio de la cancha (RES-036). Una cancha de otro negocio DEBE rechazarse según RES-004.
 
-Motivo: el dueño puede cargar turnos de último momento.
-(Previously: la regla temporal del dueño era la misma que la del jugador y se evaluaba contra el instante real.)
+La vista del dueño es la misma del listado de `administracion` (ADM-008), como lista de campos permitidos: `id`, `userId`, `courtId`, `startTime`, `endTime`, `totalPrice` (número), `status`, `paymentMethod`, `guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`, `expiresAt`, `depositAmount`, `createdAt`, `updatedAt`, `court` (la cancha), `user` (solo `id`, `firstName`, `lastName` y `email`), `depositStatus`, `refundDue` (PAG-023) y `payments` (PAG-026). La respuesta NO DEBE incluir `negocioId`, `accessTokenHash`, `mpPreferenceId`, `depositPaidAtCancel` ni la contraseña del usuario.
+
+Motivo: el alta del dueño devolvía la fila completa de la reserva, a diferencia de las demás rutas del dueño.
+(Previously: respondía 201 con la reserva completa, su cancha y su usuario, sin lista de campos permitidos.)
 
 #### Escenario: Alta válida
 
 - Dado un `DUENO` y un turno libre en una cancha de su negocio
 - Cuando crea la reserva con `paymentMethod` `CASH`
 - Entonces responde 201 y el `userId` es el del dueño
+
+#### Escenario: Respuesta en la vista del dueño
+
+- Dado un `DUENO` y una cancha de su negocio con `pricePerSlot` 25000 y un turno libre
+- Cuando crea la reserva
+- Entonces `totalPrice` es el número 25000, `depositAmount`, `depositStatus` y `refundDue` son nulos, `payments` es una lista vacía, `user` tiene solo `id`, `firstName`, `lastName` y `email`, y la respuesta no contiene `negocioId`, `accessTokenHash`, `mpPreferenceId` ni `depositPaidAtCancel`
 
 #### Escenario: Turno ocupado
 
@@ -648,10 +685,10 @@ Motivo: la spec decía que eran instantes UTC, pero el sistema guarda la hora de
 
 ### RES-020: Grilla de reserva del jugador (frontend)
 
-La página `BookingsPage` DEBE mostrar, por cancha, una grilla fija de horarios de 08:00 a 22:00 en intervalos de una hora, deshabilitando los horarios devueltos por `GET /bookings/availability` para la fecha elegida. La fecha inicial DEBE ser el día actual del negocio (`America/Argentina/Buenos_Aires`), sin depender de la zona horaria del navegador. DEBE deshabilitar además todo horario cuyo inicio menos el ahora del negocio (RES-004) sea menor que 60 minutos, con la misma regla para visitantes con y sin sesión, y DEBE habilitar el que está a 60 minutos o más si no está ocupado. Un horario no ocupado y ya iniciado DEBE rotularse "Pasado"; un horario no ocupado, aún no iniciado y a menos de 60 minutos DEBE rotularse "Cerrado"; un horario ocupado se rotula "Ocupado". El ahora del negocio usado por la grilla PUEDE renovarse solo al cargar la disponibilidad; si el turno se cerró entretanto, la página DEBE mostrar el rechazo del servidor. Con sesión DEBE enviar reservas de una hora (`startTime` y `endTime` en UTC) con `CASH` (pago en el club) o con `TRANSFER` seguido de `POST /payments/create-preference` (Mercado Pago). Sin sesión DEBE mostrar un formulario de invitado con nombre, apellido, teléfono y correo opcional; el teléfono DEBE pedirse con el prefijo fijo `+54 9` a la vista y 10 dígitos (código de área sin 0 y número sin 15), y DEBE enviarse en formato internacional (`549` seguido de esos dígitos) para que el enlace `wa.me` de ADM-016 funcione; enviar `POST /public/bookings` con esos datos y el turno elegido (una hora, en UTC) y llevar al invitado a `/reserva/<token>` con el `initPoint` recibido, sin redirigir directo a Mercado Pago, para que vea y guarde su enlace antes de pagar. DEBE mostrar el `detail` o `message` de error del servidor.
+La página `BookingsPage` DEBE mostrar, por cancha, una grilla fija de horarios de 08:00 a 22:00 en intervalos de una hora, deshabilitando los horarios devueltos por `GET /api/v1/negocios/:slug/bookings/availability` (RES-012) para el negocio de la página y la fecha elegida. La fecha inicial DEBE ser el día actual del negocio (`America/Argentina/Buenos_Aires`), sin depender de la zona horaria del navegador. DEBE deshabilitar además todo horario cuyo inicio menos el ahora del negocio (RES-004) sea menor que 60 minutos, con la misma regla para visitantes con y sin sesión, y DEBE habilitar el que está a 60 minutos o más si no está ocupado. Un horario no ocupado y ya iniciado DEBE rotularse "Pasado"; un horario no ocupado, aún no iniciado y a menos de 60 minutos DEBE rotularse "Cerrado"; un horario ocupado se rotula "Ocupado". El ahora del negocio usado por la grilla PUEDE renovarse solo al cargar la disponibilidad; si el turno se cerró entretanto, la página DEBE mostrar el rechazo del servidor. Con sesión DEBE enviar reservas de una hora (`startTime` y `endTime` en UTC) con `CASH` (pago en el club) o con `TRANSFER` seguido de `POST /payments/create-preference` (Mercado Pago). Sin sesión DEBE mostrar un formulario de invitado con nombre, apellido, teléfono y correo opcional; el teléfono DEBE pedirse con el prefijo fijo `+54 9` a la vista y 10 dígitos (código de área sin 0 y número sin 15), y DEBE enviarse en formato internacional (`549` seguido de esos dígitos) para que el enlace `wa.me` de ADM-016 funcione; enviar `POST /api/v1/negocios/:slug/bookings` con esos datos y el turno elegido (una hora, en UTC) y llevar al invitado a `/reserva/<token>` con el `initPoint` recibido, sin redirigir directo a Mercado Pago, para que vea y guarde su enlace antes de pagar. DEBE mostrar el `detail` o `message` de error del servidor.
 
-Motivo: la grilla marcaba como pasados turnos que no habían empezado, mostraba el día siguiente desde las 21:00 y debe reflejar la anticipación de 1 hora.
-(Previously: solo se describían los horarios ocupados como deshabilitados, sin regla de fecha inicial ni de anticipación.)
+Motivo: la disponibilidad y la creación de invitado se resuelven por el slug del negocio y el requisito citaba las rutas anteriores.
+(Previously: citaba `GET /bookings/availability` y `POST /public/bookings`.)
 
 #### Escenario: Reserva en efectivo
 
@@ -667,9 +704,9 @@ Motivo: la grilla marcaba como pasados turnos que no habían empezado, mostraba 
 
 #### Escenario: Invitado sin sesión
 
-- Dado un visitante sin sesión que elige un horario libre y completa nombre, apellido y teléfono
+- Dado un visitante sin sesión en `/<slug>` que elige un horario libre y completa nombre, apellido y teléfono
 - Cuando confirma
-- Entonces se envía `POST /public/bookings` y el navegador va a `/reserva/<token>` de la respuesta, con su `initPoint`
+- Entonces se envía `POST /api/v1/negocios/<slug>/bookings` y el navegador va a `/reserva/<token>` de la respuesta, con su `initPoint`
 
 #### Escenario: Datos de invitado inválidos
 
@@ -740,26 +777,51 @@ Motivo: el botón se ocultaba 3 horas antes del turno por comparar con el instan
 
 ### RES-022: Operación de reservas en el panel de administración (frontend)
 
-El panel `AdminDashboard` DEBE mostrar la grilla diaria desde `GET /bookings/admin/daily`, permitir marcar una reserva como `COMPLETED` o `CANCELLED` mediante `PATCH /bookings/admin/:id/status` y registrar un turno manual de una hora con `POST /bookings/admin/create`. DEBE funcionar con reservas sin usuario (de invitado), mostrándolas según ADM-016 y sin fallar por la ausencia de `user`.
+El panel `AdminDashboard` DEBE mostrar la grilla diaria desde `GET /bookings/admin/daily`, permitir marcar una reserva como `COMPLETED` o `CANCELLED` mediante `PATCH /bookings/admin/:id/status` y registrar un turno manual de una hora con `POST /bookings/admin/create`. En la grilla DEBE ofrecer "Marcar como jugado" solo en las reservas `CONFIRMED` y "Cancelar turno" solo en las reservas `PENDING` o `CONFIRMED` (RES-014): una reserva `COMPLETED` NO DEBE ofrecer ninguna de las dos acciones. DEBE funcionar con reservas sin usuario (de invitado), mostrándolas según ADM-016 y sin fallar por la ausencia de `user`.
 
-Motivo: la agenda y los listados incluyen reservas de invitado.
-(Previously: asumía que toda reserva tenía usuario.)
+Motivo: la grilla ofrecía cancelar reservas `COMPLETED`, que el servidor rechaza con 409.
+(Previously: no se indicaba en qué estados la grilla ofrecía cada acción.)
 
 #### Escenario: Marcar como jugado
-- Dada una reserva no completada en la grilla
+
+- Dada una reserva `CONFIRMED` en la grilla
 - Cuando el administrador pulsa "Marcar como jugado"
 - Entonces se envía `status: "COMPLETED"` y se recarga la grilla
 
+#### Escenario: Reserva completada en la grilla
+
+- Dada una reserva `COMPLETED` en la grilla
+- Cuando se muestra la grilla
+- Entonces la celda muestra la reserva sin "Cancelar turno" ni "Marcar como jugado"
+
+#### Escenario: Reserva pendiente en la grilla
+
+- Dada una reserva de invitado `PENDING` vigente en la grilla
+- Cuando se muestra la grilla
+- Entonces la celda ofrece "Cancelar turno" y no "Marcar como jugado"
+
 #### Escenario: Turno manual rechazado
+
 - Dado un turno manual que el backend rechaza
 - Cuando se envía el formulario
 - Entonces se muestra el `detail` del error
 
 #### Escenario: Reserva de invitado en la grilla
+
 - Dada una reserva de invitado `CONFIRMED` en la grilla del día
 - Cuando se muestra la grilla
 - Entonces la celda se renderiza con los datos del invitado y sin errores
 
+## Indicaciones para el archivo
+
+Ediciones manuales en `openspec/specs/reservas/spec.md`, además de la fusión de los requisitos:
+
+- "Fuera de alcance": reemplazar el punto "Reserva de invitado, seña, política de cobro y aislamiento por negocio (objetivo, no implementado)." por uno que deje fuera solo la política de cobro por negocio; la reserva de invitado y el aislamiento ya están implementados.
+- Observación 2: marcar como resuelta (la cancelación se ejecuta bajo el bloqueo de cancha, RES-011).
+- Observación 3: marcar como resuelta (la transición se valida dentro del bloqueo de cancha).
+- Observación 4: marcar como resuelta u obsoleta, verificando contra `pagos` (los cambios de estado por pago se rigen por PAG-012 a PAG-016).
+- Observación 11: marcar como resuelta (la pestaña "Todas las Reservas" usa `GET /bookings/admin/all`, ADM-013).
+- Observación 13: quitar lo relativo a "Marcar como jugado" en reservas `PENDING` y al rótulo "MP" (ya no ocurre; RES-022); conservar que `BookingsPage` usa `TRANSFER` para pagar con Mercado Pago y que este módulo no acepta `MERCADOPAGO`.
 ### RES-023: Creación de reserva de invitado
 
 El sistema DEBE permitir, sin autenticación y dentro del negocio indicado por su slug (NEG-005), crear una reserva de invitado con cuerpo `courtId`, `startTime`, `endTime`, `guestFirstName`, `guestLastName`, `guestPhone` y `guestEmail` (opcional). La cancha DEBE pertenecer al negocio del slug (RES-004). DEBE aplicar `validarTurnoReservable` (RES-004 y RES-005), con la anticipación mínima de 60 minutos, y el no solapamiento (RES-007), crear la reserva sin usuario (`userId` nulo) con estado `PENDING`, el negocio de la cancha (RES-036), `totalPrice` igual al `pricePerSlot` de la cancha, `depositAmount` calculado según PAG-022 y `expiresAt` igual al instante de creación más 15 minutos, y DEBE responder 201 con `{ token, initPoint }`. El `courtId` y las fechas siguen las reglas de RES-002 y RES-019 (UTC). El `initPoint` es el de la preferencia de seña (PAG-020). Si el negocio no tiene una conexión de Mercado Pago vigente (desconectado, revocado, nunca conectado, o inactivo con el token por renovar; NEG-013, NEG-022 y NEG-023), DEBE responder 503 con el mensaje de negocio sin conexión de PAG-007 ("Este negocio todavía no tiene Mercado Pago conectado. No se pueden realizar pagos online.") antes de escribir la reserva: NO DEBE crear la reserva, ni ocupar el turno, ni contar para el tope por teléfono (RES-031), ni llamar a Mercado Pago. Si falta una variable de la aplicación (PAG-007), responde igualmente 503, también antes de escribir la reserva. Estas verificaciones ocurren después de resolver el negocio por el slug (un slug inexistente o de un negocio inactivo sigue respondiendo 404, NEG-005), de validar el cuerpo y de validar el turno (`validarTurnoReservable`, RES-004 y RES-005), y antes del chequeo de solapamiento (RES-007): un turno ya ocupado en un negocio sin conexión responde 503, no 409.
@@ -934,29 +996,55 @@ El servidor DEBE ejecutar, cada 60 segundos, el paso a `EXPIRED` de todas las re
 
 ### RES-028: Consulta de la reserva de invitado por token
 
-El sistema DEBE devolver con `GET /api/v1/public/bookings/:token` (sin autenticación) la reserva cuyo `accessTokenHash` coincide con el SHA-256 del token, con solo los campos públicos: `status`, `startTime`, `endTime`, `expiresAt`, `totalPrice`, `depositAmount`, `depositStatus` (PAG-023), `guestFirstName`, `refundAtOwnerDiscretion` y `court` con `name` y `sport`. `refundAtOwnerDiscretion` es `true` cuando la reserva está `PENDING` o `CONFIRMED` y su seña está pagada (`depositStatus` `PAID`), es decir, cuando cancelarla dejaría la devolución a criterio del canchero (RES-029); en cualquier otro caso es `false`. NO DEBE exponer el teléfono, el correo, `userId`, los pagos registrados (ni sus ids de Mercado Pago), `accessTokenHash` ni datos de reembolso. Una reserva `PENDING` vencida (aunque el barrido aún no la haya pasado a `EXPIRED`) DEBE informarse con `status` `EXPIRED`. Si el token no corresponde a ninguna reserva o no tiene un formato válido DEBE responder 404 con el mismo mensaje genérico en ambos casos.
+El sistema DEBE devolver con `GET /api/v1/public/bookings/:token` (sin autenticación) la reserva cuyo `accessTokenHash` coincide con el SHA-256 del token, con solo los campos públicos: `status`, `startTime`, `endTime`, `expiresAt`, `segundosRestantes`, `totalPrice`, `depositAmount`, `depositStatus` (PAG-023), `guestFirstName`, `refundAtOwnerDiscretion`, `court` con `name` y `sport`, y `negocio` con `slug` (el del negocio de la reserva). `segundosRestantes` DEBE calcularse en el servidor como la cantidad entera de segundos completos que faltan desde el instante actual hasta `expiresAt` (ambos instantes reales), redondeada hacia abajo y nunca negativa, cuando el `status` informado es `PENDING` y la reserva tiene `expiresAt`; en cualquier otro caso es `null`. `refundAtOwnerDiscretion` es `true` cuando la reserva está `PENDING` o `CONFIRMED` y su seña está pagada (`depositStatus` `PAID`), es decir, cuando cancelarla dejaría la devolución a criterio del canchero (RES-029); en cualquier otro caso es `false`. NO DEBE exponer el teléfono, el correo, `userId`, ids internos del negocio, los pagos registrados (ni sus ids de Mercado Pago), `accessTokenHash` ni datos de reembolso. Una reserva `PENDING` vencida (aunque el barrido aún no la haya pasado a `EXPIRED`) DEBE informarse con `status` `EXPIRED`. Si el token no corresponde a ninguna reserva o no tiene un formato válido DEBE responder 404 con el mismo mensaje genérico en ambos casos.
+
+Motivo: la cuenta regresiva no debe depender del reloj del navegador y la página necesita el slug para volver al negocio de la reserva.
+(Previously: la vista pública no incluía `segundosRestantes` ni el slug del negocio.)
 
 #### Escenario: Token válido
+
 - Dada una reserva de invitado `PENDING` vigente
 - Cuando se consulta con su token
 - Entonces responde 200 con los campos públicos y sin teléfono, correo, pagos registrados ni hash
 
+#### Escenario: Segundos restantes
+
+- Dada una reserva `PENDING` cuyo `expiresAt` es 10 minutos posterior al instante de la consulta
+- Cuando se consulta con su token
+- Entonces `segundosRestantes` es 600
+
+#### Escenario: Reserva sin plazo en curso
+
+- Dada una reserva `CONFIRMED`, `CANCELLED`, `COMPLETED` o `EXPIRED`
+- Cuando se consulta con su token
+- Entonces `segundosRestantes` es `null`
+
+#### Escenario: Slug del negocio
+
+- Dada una reserva de invitado de un negocio con slug `canchas-norte`
+- Cuando se consulta con su token
+- Entonces `negocio.slug` es `canchas-norte` y la respuesta no contiene `negocioId`
+
 #### Escenario: Token inexistente
+
 - Dado un token con formato válido que no corresponde a ninguna reserva
 - Cuando se consulta
 - Entonces responde 404 con un mensaje genérico
 
 #### Escenario: Token con formato inválido
+
 - Dado un token con caracteres fuera del alfabeto base64url o de longitud distinta de 43
 - Cuando se consulta
 - Entonces responde 404 con el mismo mensaje genérico que en el caso anterior
 
 #### Escenario: Reserva vencida no barrida
+
 - Dada una reserva `PENDING` con `expiresAt` en el pasado que sigue `PENDING` en la base
 - Cuando se consulta con su token
-- Entonces `status` es `EXPIRED`
+- Entonces `status` es `EXPIRED` y `segundosRestantes` es `null`
 
 #### Escenario: Indicador de devolución a criterio del canchero
+
 - Dada una reserva de invitado `CONFIRMED` con seña pagada
 - Cuando se consulta con su token
 - Entonces `refundAtOwnerDiscretion` es `true`; con una reserva `PENDING` sin pago es `false`
@@ -1017,27 +1105,52 @@ El sistema DEBE permitir con `PATCH /api/v1/public/bookings/:token/cancel` (sin 
 
 ### RES-030: Límite de solicitudes por IP en la creación pública
 
-El sistema DEBE limitar por dirección IP las solicitudes a `POST /api/v1/public/bookings`, contando todas (las exitosas y las rechazadas) dentro de una ventana de tiempo configurable, y DEBE responder 429 sin crear la reserva cuando una IP supera el máximo configurado. El servidor DEBE tomar la IP del cliente según una configuración explícita de `trust proxy`, de modo que un cliente no pueda eludir el límite con cabeceras falsificadas. Las consultas y cancelaciones por token (RES-028 y RES-029) DEBERÍAN tener un límite propio, más permisivo.
+El sistema DEBE limitar por dirección IP las solicitudes a `POST /api/v1/negocios/:slug/bookings`, contando todas (las exitosas y las rechazadas, incluidas las de un slug inexistente) dentro de una ventana de tiempo configurable (15 minutos por defecto), y DEBE responder 429 sin crear la reserva cuando una IP supera el máximo configurado. El servidor DEBE tomar la IP del cliente según una configuración explícita de `trust proxy`, de modo que un cliente no pueda eludir el límite con cabeceras falsificadas. La consulta por token (`GET /api/v1/public/bookings/:token`, RES-028) DEBE tener un límite propio por IP, con un contador independiente del de la creación y del de la cancelación y el reintento de pago, con un máximo por defecto de 120 solicitudes por ventana. La cancelación por token (RES-029) y el reintento de pago (PAG-021) DEBEN compartir otro límite por IP, con un máximo por defecto de 60 solicitudes por ventana. Al superarse cualquiera de estos límites DEBE responder 429 sin ejecutar la operación.
+
+Motivo: el sondeo de la página del invitado consumía el mismo cupo que pagar y cancelar; además, la ruta de creación citada no era la real.
+(Previously: citaba `POST /api/v1/public/bookings` y solo decía que las consultas y cancelaciones por token deberían tener un límite propio, más permisivo.)
 
 #### Escenario: Exceso de solicitudes
-- Dada una IP que ya alcanzó el máximo de solicitudes en la ventana
-- Cuando envía otro `POST /public/bookings`
+
+- Dada una IP que ya alcanzó el máximo de solicitudes de creación en la ventana
+- Cuando envía otro `POST /api/v1/negocios/:slug/bookings`
 - Entonces responde 429 y no crea la reserva
 
 #### Escenario: Cuentan también las solicitudes inválidas
+
 - Dada una IP que agotó el máximo con solicitudes rechazadas por validación (400)
 - Cuando envía una solicitud válida dentro de la misma ventana
 - Entonces responde 429
 
 #### Escenario: Otra IP
+
 - Dada una IP que superó el límite
 - Cuando otra IP envía una solicitud válida
 - Entonces la segunda se procesa con normalidad
 
 #### Escenario: Cabecera falsificada
+
 - Dada una IP que superó el límite
 - Cuando cambia la cabecera `X-Forwarded-For` en cada solicitud sin que el proxy configurado la haya escrito
 - Entonces el límite se sigue aplicando a su IP real
+
+#### Escenario: La consulta agotada no bloquea pagar ni cancelar
+
+- Dada una IP que agotó el límite de la consulta por token
+- Cuando envía la cancelación o el reintento de pago de una reserva
+- Entonces la solicitud se procesa con normalidad, y otra consulta responde 429
+
+#### Escenario: Pagar y cancelar agotados no bloquean la consulta
+
+- Dada una IP que agotó el límite compartido de cancelación y reintento
+- Cuando consulta la reserva por su token
+- Entonces la consulta se procesa con normalidad, y otra cancelación o reintento responde 429
+
+#### Escenario: Máximo por defecto de la consulta
+
+- Dada la configuración por defecto
+- Cuando una IP envía 121 consultas por token dentro de la ventana
+- Entonces las primeras 120 se procesan y la siguiente responde 429
 
 ### RES-031: Tope de reservas PENDING por teléfono
 
@@ -1114,59 +1227,91 @@ La base de datos DEBE rechazar toda reserva que no tenga titular, es decir, sin 
 
 ### RES-034: Página de la reserva de invitado (frontend)
 
-El frontend DEBE exponer, sin exigir sesión, la ruta `/reserva/:codigo`, que consulta `GET /public/bookings/:codigo` y muestra el estado de la reserva, la cancha, la fecha y la hora del turno en UTC (`getUTCHours()`, `getUTCMinutes()`), la seña y su estado. Mientras la reserva está `PENDING` vigente DEBE mostrar una cuenta regresiva hasta `expiresAt` y un botón de pago: si la página recibió el `initPoint` de la creación (RES-020), el botón lleva a ese link; si no (por ejemplo, al recargar), usa el reintento (PAG-021). Al llegar desde la creación DEBE destacar que el enlace es la única forma de volver a la reserva; al llegar a cero DEBE mostrar la reserva como vencida y retirar el botón de pago. Una reserva `EXPIRED` DEBE mostrarse como "Vencida", sin botón de pago ni de cancelación. Una reserva `CANCELLED` DEBE mostrarse como "Cancelada", sin botón de pago ni de cancelación, y DEBE ofrecer "Reservar de nuevo", un enlace a la página de reservas, con una indicación de que para pagar hay que hacer una reserva nueva. DEBE ofrecer un botón de cancelación con confirmación mientras la reserva esté `PENDING` o `CONFIRMED`. Cuando `refundAtOwnerDiscretion` es `true`, la confirmación de la cancelación DEBE mostrar, antes de enviar el pedido, una advertencia explícita de que la devolución de la seña queda a criterio del canchero o dueño y no es automática; tras cancelar DEBE volver a mostrar ese aviso si la respuesta trae `refundAtOwnerDiscretion` `true`. Con un código inexistente DEBE mostrar un mensaje de reserva no encontrada. DEBE mostrar el `detail` o `message` de error del servidor.
+El frontend DEBE exponer, sin exigir sesión, la ruta `/reserva/:codigo`, que consulta `GET /public/bookings/:codigo` y muestra el estado de la reserva, la cancha, la fecha y la hora del turno en UTC (`getUTCHours()`, `getUTCMinutes()`), la seña y su estado. Mientras la reserva está `PENDING` vigente DEBE mostrar una cuenta regresiva y un botón de pago: si la página recibió el `initPoint` de la creación (RES-020), el botón lleva a ese link; si no (por ejemplo, al recargar), usa el reintento (PAG-021). El plazo de la cuenta regresiva DEBE contarse desde el momento en que la página recibe la respuesta, usando `segundosRestantes` (RES-028), y NO DEBE depender de comparar `expiresAt` con el reloj del navegador. Mientras la reserva está pendiente, la página DEBE volver a consultarla periódicamente, con una frecuencia que con una sola pestaña abierta no agote el límite de la consulta (RES-030); mientras la pestaña está oculta NO DEBE hacer esas consultas periódicas, y al volver a estar visible DEBE consultar de nuevo y reanudarlas. Al llegar desde la creación DEBE destacar que el enlace es la única forma de volver a la reserva; al llegar a cero DEBE mostrar la reserva como vencida y retirar el botón de pago. Una reserva `EXPIRED` DEBE mostrarse como "Vencida", sin botón de pago ni de cancelación. Una reserva `CANCELLED` DEBE mostrarse como "Cancelada", sin botón de pago ni de cancelación, y DEBE ofrecer "Reservar de nuevo", un enlace a `/<slug>` del negocio de la reserva (RES-028), con una indicación de que para pagar hay que hacer una reserva nueva. DEBE ofrecer un botón de cancelación con confirmación mientras la reserva esté `PENDING` o `CONFIRMED`. Cuando `refundAtOwnerDiscretion` es `true`, la confirmación de la cancelación DEBE mostrar, antes de enviar el pedido, una advertencia explícita de que la devolución de la seña queda a criterio del canchero o dueño y no es automática; tras cancelar DEBE volver a mostrar ese aviso si la respuesta trae `refundAtOwnerDiscretion` `true`. Con un código inexistente DEBE mostrar un mensaje de reserva no encontrada. DEBE mostrar el `detail` o `message` de error del servidor.
+
+Motivo: la cuenta regresiva fallaba con el reloj del navegador desfasado, el sondeo seguía con la pestaña oculta y "Reservar de nuevo" llevaba siempre al mismo negocio.
+(Previously: la cuenta regresiva iba hasta `expiresAt` según el reloj del navegador, no se describía el sondeo y "Reservar de nuevo" enlazaba a la página de reservas sin distinguir el negocio.)
 
 #### Escenario: Reserva pendiente
+
 - Dada una reserva de invitado `PENDING` a la que le restan 10 minutos
 - Cuando el invitado abre `/reserva/<token>`
 - Entonces ve el estado "pendiente de pago", la cuenta regresiva y el botón de pago
 
+#### Escenario: Reloj del navegador desfasado
+
+- Dado un navegador con el reloj adelantado o atrasado una hora y una respuesta con `segundosRestantes` 600
+- Cuando se muestra la página
+- Entonces la cuenta regresiva parte de 10:00 y la reserva se muestra pendiente
+
 #### Escenario: Vencimiento en pantalla
+
 - Dada la página abierta con la cuenta regresiva en cero
 - Cuando se agota el tiempo
 - Entonces la reserva se muestra vencida y el botón de pago desaparece
 
+#### Escenario: Pestaña oculta
+
+- Dada la página de una reserva pendiente con la pestaña oculta
+- Cuando pasa el intervalo de consulta
+- Entonces no se envía ninguna consulta
+
+#### Escenario: La pestaña vuelve a estar visible
+
+- Dada la página de una reserva pendiente cuya pestaña estuvo oculta
+- Cuando la pestaña vuelve a estar visible
+- Entonces la página consulta la reserva y reanuda las consultas periódicas
+
 #### Escenario: Cancelación con confirmación
+
 - Dada una reserva `CONFIRMED`
 - Cuando el invitado pulsa "Cancelar" y acepta la confirmación
 - Entonces se llama a `PATCH /public/bookings/<token>/cancel` y la pantalla muestra la reserva cancelada
 
 #### Escenario: Advertencia al cancelar con seña pagada
+
 - Dada una reserva de invitado `CONFIRMED` con `refundAtOwnerDiscretion` `true`
 - Cuando el invitado pulsa "Cancelar"
 - Entonces la confirmación muestra que la devolución de la seña queda a criterio del canchero o dueño y no se envía el pedido hasta que el invitado acepta
 
 #### Escenario: Cancelación sin seña pagada
+
 - Dada una reserva `PENDING` sin pago, con `refundAtOwnerDiscretion` `false`
 - Cuando el invitado pulsa "Cancelar"
 - Entonces la confirmación no muestra la advertencia de devolución
 
 #### Escenario: Rechazar la advertencia
+
 - Dada la advertencia de devolución visible
 - Cuando el invitado rechaza la confirmación
 - Entonces no se envía ningún pedido y la reserva sigue sin cambios
 
 #### Escenario: Reserva cancelada
+
 - Dada una reserva con `status` `CANCELLED`, aunque el invitado todavía tenga abierta una pestaña con el botón de pago
 - Cuando abre o recarga `/reserva/<token>`
-- Entonces se muestra "Cancelada", no hay botón de pago ni de cancelación y se ofrece "Reservar de nuevo" hacia la página de reservas
+- Entonces se muestra "Cancelada", no hay botón de pago ni de cancelación y se ofrece "Reservar de nuevo" hacia `/<slug>` del negocio de la reserva
 
 #### Escenario: Reservar de nuevo
-- Dada una reserva `CANCELLED` mostrada en la página
+
+- Dada una reserva `CANCELLED` de un negocio con slug `canchas-norte` mostrada en la página
 - Cuando el invitado pulsa "Reservar de nuevo"
-- Entonces se lo lleva a la página de reservas, sin reutilizar la reserva cancelada
+- Entonces se lo lleva a `/canchas-norte`, sin reutilizar la reserva cancelada
 
 #### Escenario: Reserva vencida
+
 - Dada una reserva con `status` `EXPIRED`
 - Cuando el invitado abre `/reserva/<token>`
 - Entonces se muestra "Vencida" sin botón de pago ni de cancelación
 
 #### Escenario: Código inexistente
+
 - Dado un código que el servidor responde con 404
 - Cuando se abre la página
 - Entonces se muestra un mensaje de reserva no encontrada y ningún dato de reserva
 
 #### Escenario: Retorno desde Mercado Pago
+
 - Dado un invitado que vuelve de Mercado Pago a `/reserva/<token>` tras un pago aprobado
 - Cuando la página consulta la reserva
 - Entonces muestra el estado vigente devuelto por el servidor (`CONFIRMED` o, si la notificación aún no llegó, `PENDING`)
@@ -1219,13 +1364,13 @@ El sistema DEBE asignar a cada reserva, al crearla, el negocio de la cancha rese
 - Creación de preferencia de pago y webhook de Mercado Pago (dominio `pagos`), salvo mención en Observaciones.
 - Disponibilidad por cancha `GET /courts/:id/availability` y administración de canchas y métricas (dominios `canchas` y `administracion`).
 - Autenticación y emisión de tokens (dominio `autenticacion`).
-- Reserva de invitado, seña, política de cobro y aislamiento por negocio (objetivo, no implementado).
+- Política de cobro por negocio (objetivo, no implementado).
 
 ## Observaciones
 
 1. Las reservas nacen `CONFIRMED` antes de cualquier pago, aun con `TRANSFER` (punto A3 de la auditoría). El estado `PENDING` no lo produce este módulo; el valor por defecto del esquema también es `CONFIRMED`.
-2. `cancelBooking` actualiza sin `conBloqueoDeCancha`, a diferencia de crear y cambiar estado; en cambio, la verificación de estado queda fuera de toda transacción.
-3. En `updateBookingStatus` la transición se valida con una lectura previa fuera del bloqueo; dos cambios concurrentes sobre la misma reserva podrían evaluarse contra un estado desactualizado. No hay prueba que lo cubra.
+2. **Resuelta por `correccion-pertenencia-invitado`**: la cancelación se ejecuta bajo el bloqueo de cancha (RES-011). Antes, `cancelBooking` actualizaba sin `conBloqueoDeCancha`.
+3. **Resuelta por `correccion-pertenencia-invitado`**: la transición se valida dentro del bloqueo de cancha. Antes, la lectura previa estaba fuera del bloqueo.
 4. El módulo de pagos modifica el estado de reservas (a `CANCELLED` ante pago rechazado y a `CONFIRMED` al aprobarse) sin pasar por `TRANSICIONES_PERMITIDAS` ni por el bloqueo de cancha (`payment.service.ts:190`, `:219`).
 5. Disponibilidad duplicada: `GET /bookings/availability` (lista de `HH:MM`, sin horarios de cancha, no valida que la cancha exista ni esté activa) y `GET /courts/:id/availability` (slots con `CourtSchedule`, 404 si la cancha está inactiva, 422 por fecha inválida). El frontend de jugador usa la primera.
 6. `getOccupiedSlots` informa solo la hora de inicio: una reserva de más de una hora, o no alineada a la hora, no marca ocupados los demás horarios que cubre; una reserva iniciada el día anterior que cruza la medianoche no aparece.
@@ -1233,9 +1378,9 @@ El sistema DEBE asignar a cada reserva, al crearla, el negocio de la cancha rese
 8. Cancha inexistente o inactiva responde 400 (no 404) al reservar.
 9. La reserva del administrador queda a nombre del propio administrador; no hay forma de indicar el cliente, y la agenda mostrará al admin como titular.
 10. Si el bloqueo de cancha agota `lock_timeout` la respuesta es 500 (confirmado por prueba), no un 409 ni 503. La detección del solapamiento depende de buscar el nombre de la restricción en el mensaje del error (`reservaSolapada.ts:7`), técnica frágil (Prisma 5 no entrega código).
-11. `GET /bookings` no existe en el backend, pero la pestaña "Todas las Reservas" de `AdminDashboard` lo llama (`AdminDashboard.tsx:204`); no se pudo confirmar qué muestra en ese caso más allá de que la ruta no está declarada.
+11. **Resuelta por `correccion-pertenencia-invitado`**: la pestaña "Todas las Reservas" usa `GET /bookings/admin/all` (ADM-013). Antes llamaba a `GET /bookings`, que no existía.
 12. `MyBookingsPage` usa un rótulo propio por estado ("Pendiente", "Confirmada", "Cancelada" y "Jugada"), muestra la hora y los minutos con `getUTCHours()` y `getUTCMinutes()`, formatea la fecha con `timeZone: "UTC"` y ofrece "Cancelar" solo en las reservas `PENDING` o `CONFIRMED` no iniciadas, comparando con la hora del negocio (RES-021). El tipo de estado declarado en la página no incluye `EXPIRED`, por lo que no tiene rótulo ni estilo para ese estado.
-13. `AdminDashboard` muestra el botón "Marcar como jugado" también en reservas `PENDING`, transición que el backend rechaza (409), y rotula como "MP" el medio `TRANSFER`. `BookingsPage` usa `TRANSFER` para pagar con Mercado Pago; `MERCADOPAGO` existe en el enum pero este módulo no lo acepta.
+13. `BookingsPage` usa `TRANSFER` para pagar con Mercado Pago; `MERCADOPAGO` existe en el enum pero este módulo no lo acepta.
 14. Respuestas 401 de `authenticate` y de los controladores usan `{ message }`, mientras que el resto de errores usa el formato `detail`; el frontend contempla ambos.
 15. La grilla de `BookingsPage` es fija (08:00 a 22:00) e ignora el horario de cada cancha. Los horarios iniciados o a menos de 60 minutos se deshabilitan (RES-020); el ahora del negocio solo se renueva al cargar la disponibilidad, y el backend rechaza con 400 lo que se cerró entretanto.
 16. No se ejecutaron las pruebas para esta spec. `concurrenciaReservas.test.ts` solo corre con `DATABASE_URL_PRUEBA` y `integration.test.ts` requiere PostgreSQL con datos de seed; `validacionReservas.test.ts` y `rutasAdminReservas.test.ts` simulan Prisma (la segunda usa el Prisma real para cancha inexistente y listas vacías).

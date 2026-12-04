@@ -78,22 +78,31 @@ El sistema DEBE responder 400 con el cuerpo de error de validación (`detail`: "
 
 ### CAN-004: Detalle de una cancha
 
-El sistema DEBE devolver, sin autenticación y dentro del negocio indicado por su slug, la cancha con su complejo completo y sus horarios (`schedules`) ordenados por `dayOfWeek` ascendente. DEBE responder 404 con "La cancha solicitada no existe o se encuentra inactiva" si la cancha no existe, tiene `isActive = false` o pertenece a otro negocio, con la misma respuesta en los tres casos (NEG-010).
+El sistema DEBE devolver con `GET /api/v1/negocios/:slug/courts/:id`, sin autenticación y dentro del negocio indicado por su slug, la cancha con su complejo (`complex`) limitado a `id`, `name`, `address` y `phone`, como en el listado (CAN-001), y sus horarios (`schedules`) ordenados por `dayOfWeek` ascendente. NO DEBE exponer ningún otro dato del complejo; en particular, `negocioId` ni `depositPercent`. DEBE responder 404 con "La cancha solicitada no existe o se encuentra inactiva" si la cancha no existe, tiene `isActive = false` o pertenece a otro negocio, con la misma respuesta en los tres casos (NEG-010).
 
-Motivo: aislamiento por negocio.
-(Previously: el detalle se obtenía por id de cancha sin considerar el negocio.)
+Motivo: el detalle público exponía el complejo completo, con datos internos del negocio.
+(Previously: devolvía la cancha con su complejo completo.)
 
 #### Escenario: Cancha activa
+
 - Dada una cancha activa del negocio con horarios cargados
 - Cuando se consulta su detalle en ese negocio
 - Entonces responde 200 con la cancha, su `complex` y sus `schedules` ordenados por día de la semana
 
+#### Escenario: Complejo limitado
+
+- Dada una cancha activa de un complejo con `depositPercent` 30
+- Cuando se consulta su detalle
+- Entonces `complex` contiene solo `id`, `name`, `address` y `phone`, sin `negocioId` ni `depositPercent`
+
 #### Escenario: Cancha inactiva o inexistente
+
 - Dado un `id` de una cancha inactiva o que no existe
 - Cuando se consulta su detalle
 - Entonces responde 404 con "La cancha solicitada no existe o se encuentra inactiva"
 
 #### Escenario: Cancha de otro negocio
+
 - Dada una cancha activa del negocio B
 - Cuando se consulta su detalle con el slug del negocio A
 - Entonces responde 404 con "La cancha solicitada no existe o se encuentra inactiva", igual que para una cancha inexistente
@@ -327,18 +336,29 @@ Motivo: el catálogo se consulta por negocio y la página vive en `/:slug` (D2).
 
 ### CAN-014: Gestión de canchas en el panel de administración (frontend)
 
-La pestaña "Canchas" de `AdminDashboard` DEBE listar las canchas obtenidas con `GET /courts` (título "Canchas Activas (n)", con nombre, deporte, superficie y precio) y ofrecer un formulario que envía `POST /admin/courts` con `name`, `sport`, `surface`, `pricePerSlot`, `isIndoor`, `isActive: true` y, si está disponible, `complexId`. Tras un alta correcta DEBE agregar la cancha a la lista, mostrar "¡Cancha creada correctamente en el sistema!" y limpiar `name`, `pricePerSlot` e `isIndoor`; ante un error DEBE mostrar el `detail` o `message` del servidor.
+La pestaña "Canchas" de `AdminDashboard` DEBE listar las canchas activas de los complejos del negocio del dueño obtenidos con `GET /admin/complexes` (título "Canchas Activas (n)", con nombre, deporte, superficie y precio) y ofrecer un formulario que envía `POST /admin/courts` con `name`, `sport`, `surface`, `pricePerSlot`, `isIndoor`, `isActive: true` y, si está disponible, el `complexId` del complejo elegido en el panel (por defecto, el primero recibido). Tras un alta correcta DEBE agregar la cancha a la lista, mostrar "¡Cancha creada correctamente en el sistema!" y limpiar `name`, `pricePerSlot` e `isIndoor`; ante un error DEBE mostrar el `detail` o `message` del servidor.
+
+Motivo: el panel obtiene las canchas de los complejos de su negocio y el requisito citaba una ruta que no usa.
+(Previously: indicaba que las canchas se obtenían con `GET /courts` y que el `complexId` se tomaba de la primera cancha cargada.)
 
 #### Escenario: Alta desde el panel
-- Dado un administrador en la pestaña "Canchas" con un `complexId` tomado de la primera cancha cargada
+
+- Dado un administrador en la pestaña "Canchas" con un complejo de su negocio elegido
 - Cuando completa el formulario y lo envía
-- Entonces se envía `POST /admin/courts`, la cancha nueva aparece en la lista y se muestra el mensaje de éxito
+- Entonces se envía `POST /admin/courts` con ese `complexId`, la cancha nueva aparece en la lista y se muestra el mensaje de éxito
 
 #### Escenario: Error del servidor
+
 - Dado un alta que el backend rechaza
 - Cuando se envía el formulario
 - Entonces se muestra el `detail` (o `message`) de la respuesta, o "Error al crear la cancha." si no hay ninguno
 
+## Indicaciones para el archivo
+
+Ediciones manuales en `openspec/specs/canchas/spec.md`, además de la fusión de los requisitos:
+
+- "Fuera de alcance": eliminar el punto "Aislamiento por negocio (objetivo multi-tenant, no implementado)."; ya está implementado.
+- Observación 10: quitar la afirmación de que el `complexId` se toma de la primera cancha cargada y de que no hay selector de complejo; conservar lo relativo a los deportes ofrecidos y al precio mínimo del formulario.
 ### CAN-015: Validación del identificador de cancha en las rutas con `:id`
 
 El sistema DEBE validar que el parámetro `id` sea un UUID antes de consultar la base de datos en `GET /api/v1/courts/:id`, `GET /api/v1/courts/:id/availability` y `PATCH /api/v1/admin/courts/:id`. Si `id` no es un UUID, DEBE responder 400 con el cuerpo de error de validación (CAN-003): `detail` "Los datos enviados no cumplen con el formato requerido." y la lista `errors` con un elemento cuyo `field` es `id`. NO DEBE responder 500 ni consultar la base de datos en ese caso. En `PATCH /admin/courts/:id` la verificación de token y rol (CAN-011) se evalúa antes que la validación del `id`. Un `id` con formato UUID válido que no corresponde a ninguna cancha mantiene las respuestas 404 de CAN-004, CAN-007 y CAN-010.
@@ -375,7 +395,6 @@ El sistema DEBE validar que el parámetro `id` sea un UUID antes de consultar la
 - Gestión de complejos (`Complex`): solo existe lectura embebida y verificación de existencia en el alta de cancha; no hay endpoints de complejos.
 - Alta, edición o baja de `CourtSchedule`: no hay endpoints ni pantallas (solo el seed los crea).
 - Eliminación de canchas: no existe endpoint.
-- Aislamiento por negocio (objetivo multi-tenant, no implementado).
 
 ## Observaciones
 
@@ -388,7 +407,7 @@ El sistema DEBE validar que el parámetro `id` sea un UUID antes de consultar la
 7. **Resuelta por `deuda-auditoria` (2026-11-18), ver CAN-015.** `getById` y `getAvailability` pasan el `id` directamente a Prisma sin validar el formato UUID. No hay prueba que muestre la respuesta con un `id` mal formado.
 8. **Resuelta por `deuda-auditoria` (2026-11-18), ver CAN-010, salvo la verificación de `complexId`, que sigue pendiente.** `updateCourt` (`PATCH`) usa `createCourtSchema.partial()`, que conserva los valores por defecto de `isIndoor` (`false`) e `isActive` (`true`). Con Zod 4.4.3, `partial()` aplica igual esos valores por defecto: se verificó que `z.object({ isActive: z.boolean().default(true) }).partial().parse({})` devuelve `{ isActive: true }`. Por lo tanto, un `PATCH` sin esos campos los restablece silenciosamente (por ejemplo, reactiva una cancha desactivada). No hay prueba que lo cubra. Además, un `complexId` nuevo no se verifica (a diferencia del alta), por lo que un complejo inexistente fallaría en la base.
 9. `getAllCourts` y la pestaña "Canchas Activas" del panel solo ven canchas activas: una cancha desactivada con `PATCH` desaparece del panel de administración y no hay forma de reactivarla desde la interfaz. Tampoco hay edición ni desactivación en el frontend; solo alta.
-10. `AdminDashboard` ofrece solo `FUTBOL_5`, `PADEL` y `TENIS` al crear (falta `FUTBOL_7`, que sí acepta el backend y filtra `BookingsPage`), con precio mínimo 1000 y paso 500 del formulario que el backend no exige (solo positivo). El `complexId` se toma de la primera cancha cargada; si no hay canchas, el alta se envía sin `complexId` y el backend responde 400 (no hay selector de complejo).
+10. `AdminDashboard` ofrece solo `FUTBOL_5`, `PADEL` y `TENIS` al crear (falta `FUTBOL_7`, que sí acepta el backend y filtra `BookingsPage`), con precio mínimo 1000 y paso 500 del formulario que el backend no exige (solo positivo)..
 11. `pricePerSlot` es `Decimal`; el tipo del frontend lo declara `string | number` y lo convierte con `Number(...)` al mostrarlo y al reservar.
 12. Algunos mensajes del dominio difieren en cancha inexistente según la ruta: "La cancha solicitada no existe o se encuentra inactiva" (detalle), "Cancha no encontrada" (disponibilidad y `PATCH`) y 400 "La cancha no existe." al reservar (`reservas`).
 13. Los errores de `authenticate` (401) responden `{ message }`, sin el formato del manejador global (`detail`, `type`), a diferencia del 403 de `requireRole`.

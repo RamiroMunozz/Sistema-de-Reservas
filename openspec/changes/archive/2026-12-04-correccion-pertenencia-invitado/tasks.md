@@ -136,7 +136,7 @@ Orden: estrictamente secuencial (U1, U2a, U2b, U3, U4). U1 y U2 comparten `booki
 - [x] 3.10 En el mismo archivo, sondeo en pausa con la pestaña oculta y consulta inmediata al volver a `visible`, quitando intervalo y listener en la limpieza (diseño D10); actualizar el comentario de `INTERVALO_DE_CONSULTA_MS` (45 consultas frente a 120).
 - [x] 3.11 En el mismo archivo, "Reservar de nuevo" enlaza a la página del slug de `vista.negocio`; el enlace de la reserva no encontrada no cambia (diseño D11).
 - [x] 3.12 [P] En `docs/operacion/variables-entorno.md`: agregar `LIMITE_LECTURA_PUBLICA_MAXIMO` (120), corregir la fila de `LIMITE_CONSULTA_PUBLICA_MAXIMO` (cancelación y reintento de pago) y la ruta de `LIMITE_CREACION_PUBLICA_MAXIMO` (la creación de invitado es por slug de negocio, como en RES-030).
-- [ ] 3.13 [P] (usuario) Agregar `LIMITE_LECTURA_PUBLICA_MAXIMO=120` a `.env.example` (read-only) y a `backend/.env.example` (read-only).
+- [x] 3.13 [P] (usuario) Agregar `LIMITE_LECTURA_PUBLICA_MAXIMO=120` a `.env.example` (read-only) y a `backend/.env.example` (read-only). Nota de cierre: hecho por el usuario en el `.env.example` raíz, commit `51166b5` (1 línea agregada, según `git show --stat`); su contenido no fue leído ni revisado por ningún agente. `backend/.env.example` no existe ni estuvo versionado (la ruta de la tarea era incorrecta); el código usa 120 por defecto.
 
 ### Cierre
 
