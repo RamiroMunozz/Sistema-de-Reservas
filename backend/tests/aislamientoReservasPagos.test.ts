@@ -372,6 +372,22 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de reservas y pagos entre nego
       expect(expirarPreferencia.mock.calls[0][0].accessToken).toBe(tokenDe(negocioB.id));
     });
 
+    it("la consulta y la cancelación por token informan el slug de su negocio y el plazo (RES-028)", async () => {
+      const enB = await reservarComoInvitado(negocioB.slug, idCanchaB, "+54 9 11 5555-0004", 12);
+      expect(enB.status).toBe(201);
+      const ruta = `/api/v1/public/bookings/${enB.body.token}`;
+
+      const consultada = await request(app).get(ruta);
+      const cancelada = await request(app).patch(`${ruta}/cancel`);
+
+      expect(consultada.body.negocio).toEqual({ slug: negocioB.slug });
+      // La reserva nace con 15 minutos de plazo.
+      expect(consultada.body.segundosRestantes).toBeGreaterThan(14 * 60);
+      expect(consultada.body.segundosRestantes).toBeLessThanOrEqual(15 * 60);
+      expect(cancelada.body.negocio).toEqual({ slug: negocioB.slug });
+      expect(cancelada.body.segundosRestantes).toBeNull();
+    });
+
     it("el reembolso del dueño de A usa el token de A", async () => {
       const idReservaNueva = await crearReserva(idCanchaA, negocioA.id, idJugador, 16);
       const idPagoNuevo = await crearPago(idReservaNueva);

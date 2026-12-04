@@ -16,6 +16,7 @@ export interface ReservaParaVistaPublica {
   depositAmount: Prisma.Decimal | null;
   guestFirstName: string | null;
   court: { name: string; sport: string };
+  negocio: { slug: string };
   payments: PagoDeReserva[];
 }
 
@@ -25,13 +26,30 @@ export interface VistaPublicaReserva {
   startTime: string;
   endTime: string;
   expiresAt: string | null;
+  /** Segundos enteros hasta el vencimiento; nulo salvo una PENDING vigente. */
+  segundosRestantes: number | null;
   totalPrice: number;
   depositAmount: number | null;
   depositStatus: EstadoSena | null;
   guestFirstName: string | null;
   refundAtOwnerDiscretion: boolean;
   court: { name: string; sport: string };
+  negocio: { slug: string };
 }
+
+/**
+ * Plazo que le queda a la reserva según el estado que se informa. `expiresAt` y
+ * `ahora` son instantes reales del servidor: el cliente no depende de su reloj.
+ */
+const calcularSegundosRestantes = (
+  estado: BookingStatus,
+  expiresAt: Date | null,
+  ahora: Date,
+): number | null => {
+  if (estado !== "PENDING" || expiresAt === null) return null;
+
+  return Math.max(0, Math.floor((expiresAt.getTime() - ahora.getTime()) / 1000));
+};
 
 /**
  * Arma la vista con un mapeo explícito (lista blanca): no expone teléfono,
@@ -42,18 +60,24 @@ export const armarVistaPublica = (
   reserva: ReservaParaVistaPublica,
   ahora: Date,
   sobrescribir: { status?: BookingStatus; refundAtOwnerDiscretion?: boolean } = {},
-): VistaPublicaReserva => ({
-  status: sobrescribir.status ?? estadoEfectivo(reserva, ahora),
-  startTime: reserva.startTime.toISOString(),
-  endTime: reserva.endTime.toISOString(),
-  expiresAt: reserva.expiresAt ? reserva.expiresAt.toISOString() : null,
-  totalPrice: Number(reserva.totalPrice),
-  depositAmount:
-    reserva.depositAmount === null ? null : Number(reserva.depositAmount),
-  depositStatus: derivarEstadoSena(reserva, reserva.payments),
-  guestFirstName: reserva.guestFirstName,
-  refundAtOwnerDiscretion:
-    sobrescribir.refundAtOwnerDiscretion ??
-    devolucionACriterioDelCanchero(reserva, reserva.payments, ahora),
-  court: { name: reserva.court.name, sport: reserva.court.sport },
-});
+): VistaPublicaReserva => {
+  const status = sobrescribir.status ?? estadoEfectivo(reserva, ahora);
+
+  return {
+    status,
+    startTime: reserva.startTime.toISOString(),
+    endTime: reserva.endTime.toISOString(),
+    expiresAt: reserva.expiresAt ? reserva.expiresAt.toISOString() : null,
+    segundosRestantes: calcularSegundosRestantes(status, reserva.expiresAt, ahora),
+    totalPrice: Number(reserva.totalPrice),
+    depositAmount:
+      reserva.depositAmount === null ? null : Number(reserva.depositAmount),
+    depositStatus: derivarEstadoSena(reserva, reserva.payments),
+    guestFirstName: reserva.guestFirstName,
+    refundAtOwnerDiscretion:
+      sobrescribir.refundAtOwnerDiscretion ??
+      devolucionACriterioDelCanchero(reserva, reserva.payments, ahora),
+    court: { name: reserva.court.name, sport: reserva.court.sport },
+    negocio: { slug: reserva.negocio.slug },
+  };
+};

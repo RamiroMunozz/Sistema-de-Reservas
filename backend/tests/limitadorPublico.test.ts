@@ -157,6 +157,46 @@ describe("limitadores públicos (RES-030)", () => {
     expect((await request(consulta).post("/ruta")).status).toBe(200);
   });
 
+  it("limitadorLecturaPublica: con el máximo por defecto la consulta 121 responde 429", async () => {
+    const { limitadorLecturaPublica, errorHandler } = await cargarLimitadores({});
+    const estados = await repetir(montar(limitadorLecturaPublica, errorHandler), 121);
+
+    expect(estados.slice(0, 120)).toEqual(Array(120).fill(200));
+    expect(estados[120]).toBe(429);
+  });
+
+  it("limitadorLecturaPublica: lee el máximo de LIMITE_LECTURA_PUBLICA_MAXIMO", async () => {
+    const { limitadorLecturaPublica, errorHandler } = await cargarLimitadores({
+      LIMITE_LECTURA_PUBLICA_MAXIMO: "2",
+    });
+    const estados = await repetir(montar(limitadorLecturaPublica, errorHandler), 3);
+
+    expect(estados).toEqual([200, 200, 429]);
+  });
+
+  it("agotar la lectura no consume el cupo de pagar y cancelar, ni al revés", async () => {
+    const { limitadorLecturaPublica, limitadorConsultaPublica, errorHandler } =
+      await cargarLimitadores({
+        LIMITE_LECTURA_PUBLICA_MAXIMO: "1",
+        LIMITE_CONSULTA_PUBLICA_MAXIMO: "2",
+      });
+    const lectura = montar(limitadorLecturaPublica, errorHandler);
+    const acciones = montar(limitadorConsultaPublica, errorHandler);
+
+    expect(await repetir(lectura, 2)).toEqual([200, 429]);
+    expect(await repetir(acciones, 3)).toEqual([200, 200, 429]);
+
+    const nuevos = await cargarLimitadores({
+      LIMITE_LECTURA_PUBLICA_MAXIMO: "2",
+      LIMITE_CONSULTA_PUBLICA_MAXIMO: "1",
+    });
+    const otraLectura = montar(nuevos.limitadorLecturaPublica, nuevos.errorHandler);
+    const otrasAcciones = montar(nuevos.limitadorConsultaPublica, nuevos.errorHandler);
+
+    expect(await repetir(otrasAcciones, 2)).toEqual([200, 429]);
+    expect(await repetir(otraLectura, 3)).toEqual([200, 200, 429]);
+  });
+
   it("una cabecera X-Forwarded-For falsificada no elude el límite sin proxy de confianza", async () => {
     const { limitadorCreacionPublica, errorHandler } = await cargarLimitadores({
       LIMITE_CREACION_PUBLICA_MAXIMO: "2",

@@ -28,7 +28,15 @@ export const limitadorCreacionPublica = crearLimitador(
   leerEnteroPositivo("LIMITE_CREACION_PUBLICA_MAXIMO", 10),
 );
 
-/** Límite propio, más permisivo, de las consultas y acciones por token. */
+/** Límite propio de GET /public/bookings/:token: el sondeo no consume el cupo de pagar y cancelar. */
+export const limitadorLecturaPublica = crearLimitador(
+  leerEnteroPositivo("LIMITE_LECTURA_PUBLICA_MAXIMO", 120),
+);
+
+/**
+ * Límite de las acciones por token. El nombre "consulta" es histórico: cubre
+ * cancelar y reintentar el pago, no la lectura (RES-030).
+ */
 export const limitadorConsultaPublica = crearLimitador(
   leerEnteroPositivo("LIMITE_CONSULTA_PUBLICA_MAXIMO", 60),
 );

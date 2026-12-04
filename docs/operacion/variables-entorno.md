@@ -20,9 +20,10 @@ Nota: `.env.example` no pudo leerse al redactar este documento; compare esta lis
 | `NODE_ENV` | No | Lo lee `backend/src/core/config/prisma.ts`. |
 | `DATABASE_URL_PRUEBA` | Solo para pruebas de base | Base descartable, **distinta** de `DATABASE_URL`. Las pruebas del proyecto `db` (`test:db` y `npm test`) borran reservas: nunca debe apuntar a la base de desarrollo ni a una con datos reales. `test:unit` no la necesita. Ver "Base descartable para pruebas". |
 | `TRUST_PROXY` | No | Saltos de proxy de confianza para obtener la IP real del cliente (límite por IP de la API pública). Sin definir vale `false`; un número indica la cantidad de saltos. Nunca se acepta `true`. Mal configurada anula el límite por IP. |
-| `LIMITE_CREACION_PUBLICA_MAXIMO` | No | Máximo de solicitudes a `POST /api/v1/public/bookings` por IP y ventana. Por defecto `10`. Cuenta todas las solicitudes. |
+| `LIMITE_CREACION_PUBLICA_MAXIMO` | No | Máximo de solicitudes a `POST /api/v1/negocios/:slug/bookings` (reserva de invitado) por IP y ventana. Por defecto `10`. Cuenta todas las solicitudes. |
 | `LIMITE_CREACION_PUBLICA_VENTANA_MS` | No | Ventana, en milisegundos, de los limitadores públicos. Por defecto `900000` (15 minutos). |
-| `LIMITE_CONSULTA_PUBLICA_MAXIMO` | No | Máximo de solicitudes por IP y ventana a las rutas públicas por token (consulta, cancelación y reintento de pago). Por defecto `60`. |
+| `LIMITE_LECTURA_PUBLICA_MAXIMO` | No | Máximo de consultas por token (`GET /api/v1/public/bookings/:token`) por IP y ventana. Por defecto `120`. Tiene su propio contador: el sondeo de la página del invitado no consume el cupo de cancelar y pagar. |
+| `LIMITE_CONSULTA_PUBLICA_MAXIMO` | No | Máximo de solicitudes por IP y ventana a la cancelación y el reintento de pago por token, que comparten contador. No cubre la consulta, a pesar del nombre. Por defecto `60`. |
 | `TOPE_PENDIENTES_POR_TELEFONO` | No | Máximo de reservas `PENDING` vigentes por teléfono de invitado; el exceso responde 429. Por defecto `2`. |
 
 ## Frontend (`frontend/.env`)

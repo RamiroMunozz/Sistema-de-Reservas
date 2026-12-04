@@ -1,4 +1,5 @@
 import { BookingStatus } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import {
   AppError,
@@ -38,6 +39,13 @@ const MENSAJE_NO_ENCONTRADA = "Reserva no encontrada.";
 const SELECCION_DE_PAGOS = {
   select: { isValid: true, refundReason: true, refundedAt: true, amount: true },
 } as const;
+
+// Relaciones que necesita la vista pública, en la consulta y en la relectura de la cancelación.
+const INCLUIR_PARA_VISTA_PUBLICA = {
+  court: { select: { name: true, sport: true } },
+  negocio: { select: { slug: true } },
+  payments: SELECCION_DE_PAGOS,
+} satisfies Prisma.BookingInclude;
 
 export interface ReservaInvitadoCreada {
   token: string;
@@ -128,10 +136,7 @@ export class ReservaInvitadoService {
 
         const reserva = await transaccion.booking.findUnique({
           where: { id },
-          include: {
-            court: { select: { name: true, sport: true } },
-            payments: SELECCION_DE_PAGOS,
-          },
+          include: INCLUIR_PARA_VISTA_PUBLICA,
         });
 
         if (!reserva) {
@@ -246,10 +251,7 @@ export class ReservaInvitadoService {
 
     const reserva = await prisma.booking.findUnique({
       where: { accessTokenHash: hashearToken(token) },
-      include: {
-        court: { select: { name: true, sport: true } },
-        payments: SELECCION_DE_PAGOS,
-      },
+      include: INCLUIR_PARA_VISTA_PUBLICA,
     });
 
     if (!reserva) {

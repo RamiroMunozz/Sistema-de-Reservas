@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { isAxiosError } from "axios";
 import {
@@ -30,8 +30,8 @@ const esEstadoNavegacionReserva = (
   typeof valor.initPoint === "string" &&
   valor.initPoint !== "";
 
-// Cada cuánto se vuelve a consultar mientras la reserva está pendiente (el límite
-// de consultas por token es de 60 cada 15 minutos).
+// Cada cuánto se vuelve a consultar mientras la reserva está pendiente: con la pestaña
+// visible son 45 consultas cada 15 minutos, frente a un límite de 120 (RES-030).
 const INTERVALO_DE_CONSULTA_MS = 20_000;
 
 const ETIQUETAS_ESTADO: Record<BookingStatus, string> = {
@@ -99,6 +99,17 @@ export const ReservaInvitadoPage: React.FC = () => {
   const [recarga, setRecarga] = useState(0);
   // Instante de referencia de la cuenta regresiva; lo renueva un intervalo.
   const [ahora, setAhora] = useState<number>(() => Date.now());
+  // Momento en que llegó la vista: desde ahí se cuenta el plazo que informa el servidor.
+  const [recibidaEn, setRecibidaEn] = useState(0);
+
+  // Solo se llama con una respuesta ya recibida (después de un `await`).
+  const guardarVista = useCallback((datos: VistaPublicaReserva) => {
+    const instante = Date.now();
+
+    setVista(datos);
+    setRecibidaEn(instante);
+    setAhora(instante);
+  }, []);
 
   useEffect(() => {
     let montado = true;
@@ -110,8 +121,7 @@ export const ReservaInvitadoPage: React.FC = () => {
         );
 
         if (!montado) return;
-        setVista(res.data);
-        setAhora(Date.now());
+        guardarVista(res.data);
         setNoEncontrada(false);
         setErrorCarga(null);
       } catch (err: unknown) {
@@ -136,11 +146,13 @@ export const ReservaInvitadoPage: React.FC = () => {
     return () => {
       montado = false;
     };
-  }, [codigo, recarga]);
+  }, [codigo, recarga, guardarVista]);
 
+  // Las dos puntas de la cuenta salen del mismo reloj local, así un reloj adelantado o
+  // atrasado no la altera: `expiresAt` no se compara con la hora del navegador (RES-034).
   const expiraEn =
-    vista?.status === "PENDING" && vista.expiresAt
-      ? new Date(vista.expiresAt).getTime()
+    vista?.status === "PENDING" && vista.segundosRestantes !== null
+      ? recibidaEn + vista.segundosRestantes * 1000
       : null;
   const estaPendiente = vista?.status === "PENDING";
 
@@ -154,15 +166,23 @@ export const ReservaInvitadoPage: React.FC = () => {
   }, [expiraEn]);
 
   // Mientras está pendiente se vuelve a consultar, para ver la confirmación del pago.
+  // Con la pestaña oculta no se consulta; al volver a verse se consulta de inmediato.
   useEffect(() => {
     if (!estaPendiente) return;
 
-    const intervalo = setInterval(
-      () => setRecarga((anterior) => anterior + 1),
-      INTERVALO_DE_CONSULTA_MS,
-    );
+    const consultarSiEstaVisible = () => {
+      if (document.visibilityState === "hidden") return;
 
-    return () => clearInterval(intervalo);
+      setRecarga((anterior) => anterior + 1);
+    };
+
+    const intervalo = setInterval(consultarSiEstaVisible, INTERVALO_DE_CONSULTA_MS);
+    document.addEventListener("visibilitychange", consultarSiEstaVisible);
+
+    return () => {
+      clearInterval(intervalo);
+      document.removeEventListener("visibilitychange", consultarSiEstaVisible);
+    };
   }, [estaPendiente]);
 
   const vencidaEnPantalla = expiraEn !== null && ahora >= expiraEn;
@@ -189,8 +209,7 @@ export const ReservaInvitadoPage: React.FC = () => {
         `/public/bookings/${encodeURIComponent(codigo)}/cancel`,
       );
 
-      setVista(res.data);
-      setAhora(Date.now());
+      guardarVista(res.data);
     } catch (err: unknown) {
       setErrorAccion(mensajeDeError(err, "No se pudo cancelar la reserva."));
     } finally {
@@ -432,7 +451,7 @@ export const ReservaInvitadoPage: React.FC = () => {
 
           {estado === "CANCELLED" && (
             <Link
-              to="/"
+              to={`/${vista.negocio.slug}`}
               className="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl transition text-sm flex items-center justify-center"
             >
               Reservar de nuevo

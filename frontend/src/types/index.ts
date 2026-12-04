@@ -120,12 +120,16 @@ export interface VistaPublicaReserva {
   startTime: string;
   endTime: string;
   expiresAt: string | null;
+  /** Segundos enteros hasta el vencimiento; nulo salvo una PENDING vigente. */
+  segundosRestantes: number | null;
   totalPrice: number;
   depositAmount: number | null;
   depositStatus: EstadoSena | null;
   guestFirstName: string | null;
   refundAtOwnerDiscretion: boolean;
   court: { name: string; sport: string };
+  /** Negocio de la reserva: "Reservar de nuevo" lleva a su página. */
+  negocio: { slug: string };
 }
 
 export type Rol = "SUPER_ADMIN" | "DUENO" | "JUGADOR";

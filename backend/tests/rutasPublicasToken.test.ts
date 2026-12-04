@@ -83,8 +83,9 @@ vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () =>
   return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
 });
 
-// Los límites se leen al cargar la app: el de consulta lleva un valor reconocible
-// y el de creación otro distinto, para comprobar cuál usa cada ruta.
+// Los límites se leen al cargar la app: el de lectura y el de consulta llevan valores
+// reconocibles y el de creación otro distinto, para comprobar cuál usa cada ruta.
+vi.stubEnv("LIMITE_LECTURA_PUBLICA_MAXIMO", "8888");
 vi.stubEnv("LIMITE_CONSULTA_PUBLICA_MAXIMO", "7777");
 vi.stubEnv("LIMITE_CREACION_PUBLICA_MAXIMO", "1000");
 
@@ -144,6 +145,7 @@ const reserva = (cambios: Record<string, unknown> = {}) => ({
   accessTokenHash: hashearToken(TOKEN),
   mpPreferenceId: "preferencia-vieja",
   court: { name: "Cancha 1", sport: "PADEL" },
+  negocio: { slug: "principal" },
   payments: [] as unknown[],
   ...cambios,
 });
@@ -155,7 +157,9 @@ const CAMPOS_PUBLICOS = [
   "endTime",
   "expiresAt",
   "guestFirstName",
+  "negocio",
   "refundAtOwnerDiscretion",
+  "segundosRestantes",
   "startTime",
   "status",
   "totalPrice",
@@ -230,6 +234,7 @@ describe("rutas públicas por token (RES-028, RES-029, PAG-021, PAG-023)", () =>
       expect(respuesta.body.totalPrice).toBe(1000);
       expect(respuesta.body.depositAmount).toBe(300);
       expect(respuesta.body.startTime).toBe("2031-03-10T18:00:00.000Z");
+      expect(respuesta.body.negocio).toEqual({ slug: "principal" });
 
       const texto = JSON.stringify(respuesta.body);
       for (const privado of [
@@ -252,6 +257,15 @@ describe("rutas públicas por token (RES-028, RES-029, PAG-021, PAG-023)", () =>
       expect(buscarPorToken.mock.calls[0][0].where).toEqual({
         accessTokenHash: hashearToken(TOKEN),
       });
+    });
+
+    it("la consulta y la relectura bajo el bloqueo piden el slug del negocio", async () => {
+      await request(app).get(`${BASE}/${TOKEN}`);
+      await request(app).patch(`${BASE}/${TOKEN}/cancel`);
+
+      for (const lectura of [buscarPorToken, releerEnTransaccion]) {
+        expect(lectura.mock.calls[0][0].include.negocio).toEqual({ select: { slug: true } });
+      }
     });
 
     it("informa EXPIRED para una PENDING vencida que el barrido no pasó", async () => {
@@ -329,6 +343,8 @@ describe("rutas públicas por token (RES-028, RES-029, PAG-021, PAG-023)", () =>
 
       expect(respuesta.status).toBe(200);
       expect(respuesta.body.status).toBe("CANCELLED");
+      expect(respuesta.body.segundosRestantes).toBeNull();
+      expect(respuesta.body.negocio).toEqual({ slug: "principal" });
       expect(eventos.slice(0, 5)).toEqual([
         "bloqueo-cancha",
         "liberar",
@@ -660,10 +676,15 @@ describe("rutas públicas por token (RES-028, RES-029, PAG-021, PAG-023)", () =>
     });
   });
 
-  describe("limitador de consulta (PAG-023)", () => {
-    it("las tres rutas por token usan limitadorConsultaPublica y no el de creación", async () => {
+  describe("limitadores de las rutas por token (RES-030)", () => {
+    it("la consulta usa limitadorLecturaPublica, con su propio cupo", async () => {
+      const respuesta = await request(app).get(`${BASE}/${TOKEN}`);
+
+      expect(String(respuesta.headers["ratelimit-policy"])).toContain("8888");
+    });
+
+    it("cancelar y pagar usan limitadorConsultaPublica y no el de creación", async () => {
       const respuestas = [
-        await request(app).get(`${BASE}/${TOKEN}`),
         await request(app).patch(`${BASE}/${TOKEN}/cancel`),
         await request(app).post(`${BASE}/${TOKEN}/payment`),
       ];
