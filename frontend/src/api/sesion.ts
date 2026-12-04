@@ -156,7 +156,9 @@ async function pedirRenovacion(
   }
 }
 
-// El candado ordena las renovaciones entre pestañas; sin él cubre la gracia del servidor.
+// El candado ordena las renovaciones entre pestañas. Sin Web Locks (fuera de HTTPS y de
+// localhost), dos pestañas pueden renovar con el mismo token: el servidor lo tolera con la
+// gracia de 60 s y, tras una respuesta perdida, sin anular los reemplazos recientes (AUT-019).
 const conCandado = (
   tarea: () => Promise<ResultadoRenovacion>,
 ): Promise<ResultadoRenovacion> =>

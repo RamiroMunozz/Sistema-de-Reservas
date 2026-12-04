@@ -3,7 +3,11 @@ import { prisma } from "../../core/config/prisma.js";
 import { armarPayloadJwt, generateAccessToken, type Rol } from "../../core/config/security.js";
 import { UnauthorizedError } from "../../core/errors/AppError.js";
 import { generarToken, hashearToken } from "../public/tokenAcceso.js";
-import { VIGENCIA_SESION_MS, decidirRotacion } from "./reglaRotacion.js";
+import {
+  VIGENCIA_SESION_MS,
+  decidirRotacion,
+  limiteAnulacionRespuestaPerdida,
+} from "./reglaRotacion.js";
 
 const MENSAJE_SESION_INVALIDA = "La sesión no es válida. Iniciá sesión de nuevo.";
 
@@ -47,8 +51,9 @@ export class SesionService {
     await tx.sesionUsuario.create({
       data: {
         usuarioId,
+        createdAt: ahora,
         venceEn: this.vencimientoDesde(ahora),
-        tokens: { create: { hashToken: hashearToken(token) } },
+        tokens: { create: { hashToken: hashearToken(token), createdAt: ahora } },
       },
     });
 
@@ -163,7 +168,12 @@ export class SesionService {
 
     if (decision.motivo === "respuesta_perdida") {
       await tx.tokenRefresco.updateMany({
-        where: { padreId: token.id, usadoEn: null, invalidadoEn: null },
+        where: {
+          padreId: token.id,
+          usadoEn: null,
+          invalidadoEn: null,
+          createdAt: { lt: limiteAnulacionRespuestaPerdida(ahora) },
+        },
         data: { invalidadoEn: ahora },
       });
     }
@@ -175,7 +185,12 @@ export class SesionService {
 
     const refreshToken = generarToken();
     await tx.tokenRefresco.create({
-      data: { sesionId: token.sesionId, padreId: token.id, hashToken: hashearToken(refreshToken) },
+      data: {
+        sesionId: token.sesionId,
+        padreId: token.id,
+        hashToken: hashearToken(refreshToken),
+        createdAt: ahora,
+      },
     });
     await tx.sesionUsuario.update({
       where: { id: token.sesionId },

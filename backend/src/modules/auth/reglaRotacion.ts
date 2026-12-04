@@ -4,6 +4,13 @@ export const GRACIA_ROTACION_MS = 60_000;
 /** Inactividad máxima de una sesión: cada renovación aceptada vuelve a contarla (AUT-021). */
 export const VIGENCIA_SESION_MS = 30 * 24 * 60 * 60 * 1000;
 
+/**
+ * En "respuesta perdida" solo se anulan los reemplazos sin usar creados antes de este instante:
+ * los más recientes pueden estar en manos de una renovación simultánea (AUT-019).
+ */
+export const limiteAnulacionRespuestaPerdida = (ahora: Date): Date =>
+  new Date(ahora.getTime() - GRACIA_ROTACION_MS);
+
 export interface EntradaRotacion {
   ahora: Date;
   sesion: { venceEn: Date; revocadaEn: Date | null };

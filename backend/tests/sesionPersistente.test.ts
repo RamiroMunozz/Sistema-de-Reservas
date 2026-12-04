@@ -7,7 +7,7 @@ import { hashPassword, verifyAccessToken } from "../src/core/config/security.js"
 import { prisma } from "../src/core/config/prisma.js";
 import { UnauthorizedError } from "../src/core/errors/AppError.js";
 import { SesionService } from "../src/modules/auth/sesion.service.js";
-import { TOKEN_VALIDO, hashearToken } from "../src/modules/public/tokenAcceso.js";
+import { TOKEN_VALIDO, generarToken, hashearToken } from "../src/modules/public/tokenAcceso.js";
 import { borrarNegocioDePrueba, crearNegocioDePrueba } from "./ayudantes/negociosDePrueba.js";
 
 // Solo corre contra una base descartable con la migración 20261203120000_sesiones_usuario aplicada:
@@ -98,6 +98,19 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
       expect(sesiones[0].revocadaEn).toBeNull();
       expect(sesiones[0].tokens.map((fila) => fila.hashToken)).toEqual([hashearToken(token)]);
       expect(JSON.stringify(sesiones)).not.toContain(token);
+    });
+
+    it("fecha la sesión y sus tokens con el reloj del servicio (AUT-019)", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      avanzarHasta(MINUTO);
+
+      const renovada = await servicio.renovar(inicial);
+
+      const primero = await leerToken(inicial);
+      expect(primero?.sesion.createdAt).toEqual(INICIO);
+      expect(primero?.createdAt).toEqual(INICIO);
+      expect((await leerToken(renovada.refreshToken))?.createdAt).toEqual(ahora);
     });
 
     it("las sesiones de un mismo usuario son independientes", async () => {
@@ -266,6 +279,64 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
       await expect(servicio.renovar(recuperado.refreshToken)).resolves.toMatchObject({
         user: { id: usuario.id },
       });
+    });
+  });
+
+  describe("reemplazos recientes ante una respuesta perdida (AUT-019)", () => {
+    // Deja un token usado al inicio cuyo reemplazo se perdió, con el reloj 5 minutos después.
+    const perderRespuesta = async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const perdido = (await servicio.renovar(inicial)).refreshToken;
+      avanzarHasta(5 * MINUTO);
+      return { usuario, inicial, perdido };
+    };
+
+    it("dos renovaciones tras una respuesta perdida dejan utilizables los dos reemplazos", async () => {
+      const { usuario, inicial, perdido } = await perderRespuesta();
+
+      const primero = (await servicio.renovar(inicial)).refreshToken;
+      const segundo = (await servicio.renovar(inicial)).refreshToken;
+
+      expect((await leerToken(perdido))?.invalidadoEn).toEqual(ahora);
+      await expect(servicio.renovar(primero)).resolves.toMatchObject({ user: { id: usuario.id } });
+      await expect(servicio.renovar(segundo)).resolves.toMatchObject({ user: { id: usuario.id } });
+      expect((await leerToken(inicial))?.sesion.revocadaEn).toBeNull();
+    });
+
+    it.each([
+      ["conserva un reemplazo emitido hace exactamente 60 segundos", 60 * SEGUNDO, false],
+      ["anula un reemplazo emitido hace 60 segundos y 1 milisegundo", 60 * SEGUNDO + 1, true],
+    ])("%s", async (_caso, antiguedad, seAnula) => {
+      const { inicial } = await perderRespuesta();
+      const reemplazo = (await servicio.renovar(inicial)).refreshToken;
+      avanzarHasta(5 * MINUTO + antiguedad);
+
+      await servicio.renovar(inicial);
+
+      expect((await leerToken(reemplazo))?.invalidadoEn).toEqual(seAnula ? ahora : null);
+    });
+
+    it("anula el reemplazo antiguo y conserva el emitido hace 30 segundos", async () => {
+      const { usuario, inicial, perdido } = await perderRespuesta();
+      const padre = await prisma.tokenRefresco.findUniqueOrThrow({
+        where: { hashToken: hashearToken(inicial) },
+      });
+      const reciente = generarToken();
+      await prisma.tokenRefresco.create({
+        data: {
+          sesionId: padre.sesionId,
+          padreId: padre.id,
+          hashToken: hashearToken(reciente),
+          createdAt: new Date(ahora.getTime() - 30 * SEGUNDO),
+        },
+      });
+
+      await servicio.renovar(inicial);
+
+      expect((await leerToken(perdido))?.invalidadoEn).toEqual(ahora);
+      expect((await leerToken(reciente))?.invalidadoEn).toBeNull();
+      await expect(servicio.renovar(reciente)).resolves.toMatchObject({ user: { id: usuario.id } });
     });
   });
 

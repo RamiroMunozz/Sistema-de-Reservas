@@ -12,6 +12,7 @@ const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 const RENOVACIONES_SIMULTANEAS = 5;
 const REPETICIONES = 5;
 const DEMORA_CON_EL_BLOQUEO_TOMADO_MS = 300;
+const ATRASO_DE_LA_RESPUESTA_PERDIDA_MS = 5 * 60_000;
 
 const esperar = (ms: number) => new Promise<void>((resolver) => setTimeout(resolver, ms));
 
@@ -68,6 +69,24 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Renovación concurrente de la sesión (bas
       Array.from({ length: RENOVACIONES_SIMULTANEAS }, () => null),
     );
     await expect(servicio.renovar(tokens[0])).resolves.toHaveProperty("refreshToken");
+  });
+
+  it("dos renovaciones simultáneas tras una respuesta perdida conservan la sesión de ambas (AUT-019, AUT-025)", async () => {
+    const atrasado = new SesionService(() => new Date(Date.now() - ATRASO_DE_LA_RESPUESTA_PERDIDA_MS));
+
+    for (let repeticion = 0; repeticion < REPETICIONES; repeticion += 1) {
+      const inicial = await abrirSesion();
+      const perdido = (await atrasado.renovar(inicial)).refreshToken;
+
+      const renovadas = await Promise.all([servicio.renovar(inicial), servicio.renovar(inicial)]);
+
+      expect((await leerToken(perdido)).invalidadoEn).not.toBeNull();
+      // Cualquiera de los dos puede ser el que quedó guardado en el navegador.
+      for (const { refreshToken } of renovadas) {
+        await expect(servicio.renovar(refreshToken)).resolves.toHaveProperty("refreshToken");
+      }
+      expect((await leerToken(inicial)).sesion.revocadaEn).toBeNull();
+    }
   });
 
   it("una renovación y un cierre en paralelo dejan la sesión revocada (AUT-022)", async () => {

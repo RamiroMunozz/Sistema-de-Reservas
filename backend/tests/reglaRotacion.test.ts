@@ -3,6 +3,7 @@ import {
   GRACIA_ROTACION_MS,
   VIGENCIA_SESION_MS,
   decidirRotacion,
+  limiteAnulacionRespuestaPerdida,
   type EntradaRotacion,
 } from "../src/modules/auth/reglaRotacion.js";
 
@@ -31,6 +32,12 @@ describe("Constantes de la sesión", () => {
   it("la gracia es de 60 segundos y la vigencia de 30 días (AUT-018, AUT-021)", () => {
     expect(GRACIA_ROTACION_MS).toBe(60_000);
     expect(VIGENCIA_SESION_MS).toBe(2_592_000_000);
+  });
+});
+
+describe("limiteAnulacionRespuestaPerdida", () => {
+  it("el límite para anular reemplazos es 60 segundos antes de ahora (AUT-019)", () => {
+    expect(limiteAnulacionRespuestaPerdida(AHORA)).toEqual(new Date("2026-12-03T11:59:00.000Z"));
   });
 });
 
