@@ -530,6 +530,108 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
       expect(antes.tokens).toHaveLength(31);
     });
 
+    it("la purga conserva el padre usado hace poco y sus reemplazos siguen contando", async () => {
+      const usuario = await crearUsuario();
+      // El padre se creó hace 31 días y recién ahora se usa: 29 reemplazos dentro de la gracia.
+      const padre = await agregarReemplazo(await abrirSesion(usuario.id), 31 * DIA);
+      const reemplazos: string[] = [];
+      for (let vez = 0; vez < 29; vez += 1) {
+        reemplazos.push((await servicio.renovar(padre)).refreshToken);
+      }
+
+      // La renovación 30 presenta un reemplazo: el padre ya no está excluido de la purga.
+      const ultimo = (await servicio.renovar(reemplazos[0])).refreshToken;
+
+      await esperarCupoAgotado(ultimo);
+      const fila = await leerToken(padre);
+      expect(await prisma.tokenRefresco.count({ where: { padreId: fila?.id } })).toBe(29);
+    });
+
+    // Presenta el mismo token `veces` veces, sin usar sus reemplazos, y los devuelve.
+    const presentarVarias = async (token: string, veces: number): Promise<string[]> => {
+      const reemplazos: string[] = [];
+      for (let vez = 0; vez < veces; vez += 1) {
+        reemplazos.push((await servicio.renovar(token)).refreshToken);
+      }
+      return reemplazos;
+    };
+
+    // Renueva en cadena hasta recibir el 429 y devuelve cuántas renovaciones respondieron 200.
+    const contarExitosEnCadena = async (token: string): Promise<number> => {
+      let actual = token;
+      for (let exitos = 0; exitos <= 60; exitos += 1) {
+        try {
+          actual = (await servicio.renovar(actual)).refreshToken;
+        } catch (error: unknown) {
+          expect(error).toMatchObject({ statusCode: 429 });
+          return exitos;
+        }
+      }
+      throw new Error("El cupo no cortó la cadena de renovaciones.");
+    };
+
+    it.each([
+      ["con respuestas perdidas los días 20 y 40", [0, 20 * DIA], 40 * DIA, 40 * DIA],
+      ["con el padre cruzando los 30 días", [0], 30 * DIA - MINUTO, 30 * DIA + MINUTO],
+    ])(
+      "la purga no libera cupo de un padre usado hace mucho %s",
+      async (_caso, usosPrevios, presentacion, cadena) => {
+        const usuario = await crearUsuario();
+        const padre = await abrirSesion(usuario.id);
+        for (const instante of usosPrevios) {
+          avanzarHasta(instante);
+          await servicio.renovar(padre);
+        }
+        avanzarHasta(presentacion);
+        const reemplazos = await presentarVarias(padre, 29);
+        avanzarHasta(cadena);
+
+        const exitos = await contarExitosEnCadena(reemplazos[0]);
+
+        expect(reemplazos.length + exitos).toBe(30);
+        const fila = await leerToken(padre);
+        expect(
+          await prisma.tokenRefresco.count({
+            where: { padreId: fila?.id, createdAt: new Date(INICIO.getTime() + presentacion) },
+          }),
+        ).toBe(29);
+      },
+    );
+
+    it("varios padres de primer uso escalonado no suman más de 30 y se purgan al salir de la ventana", async () => {
+      const usuario = await crearUsuario();
+      // Tres hermanos entregados dentro de la gracia, usados por primera vez cada 5 minutos.
+      const padres = await presentarVarias(await abrirSesion(usuario.id), 3);
+      for (const [indice, padre] of padres.entries()) {
+        avanzarHasta(indice * 5 * MINUTO);
+        await servicio.renovar(padre);
+      }
+      avanzarHasta(30 * DIA - MINUTO);
+      const [delPrimero] = await presentarVarias(padres[0], 10);
+      const [delSegundo] = await presentarVarias(padres[1], 10);
+      const [delTercero] = await presentarVarias(padres[2], 9);
+
+      // Cada renovación en cadena llega cuando otro padre acaba de cumplir 30 días de usado.
+      const exitos: number[] = [];
+      for (const [minuto, token] of [
+        [1, delPrimero],
+        [6, delSegundo],
+        [11, delTercero],
+      ] as const) {
+        avanzarHasta(30 * DIA + minuto * MINUTO);
+        exitos.push(await contarExitosEnCadena(token));
+      }
+
+      expect(exitos).toEqual([1, 0, 0]);
+
+      avanzarHasta(30 * DIA + 14 * MINUTO);
+      await servicio.renovar(delSegundo);
+
+      for (const padre of padres) {
+        expect(await leerToken(padre)).toBeNull();
+      }
+    });
+
     it("una renovación con el cupo agotado no purga (AUT-029)", async () => {
       const usuario = await crearUsuario();
       const inicial = await abrirSesion(usuario.id);
@@ -556,6 +658,55 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
       await servicio.renovar(inicial);
 
       expect((await leerToken(hermano)) !== null).toBe(seConserva);
+    });
+
+    it.each([
+      ["conserva un token usado hace 29 días", 29 * DIA, true],
+      ["conserva un token usado hace exactamente 30 días", 30 * DIA, true],
+      ["borra un token usado hace 30 días y 1 milisegundo", 30 * DIA + 1, false],
+      ["borra un token usado hace 31 días", 31 * DIA, false],
+    ])("al rotar %s, aunque se haya creado hace 40", async (_caso, usadoHace, seConserva) => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const usado = await agregarReemplazo(inicial, 40 * DIA, new Date(ahora.getTime() - usadoHace));
+
+      await servicio.renovar(inicial);
+
+      expect((await leerToken(usado)) !== null).toBe(seConserva);
+    });
+
+    it.each([
+      ["conserva", "15 minutos menos 1 milisegundo", 15 * MINUTO - 1, true],
+      ["borra", "exactamente 15 minutos", 15 * MINUTO, false],
+      ["borra", "15 minutos y 1 milisegundo", 15 * MINUTO + 1, false],
+      ["borra", "una hora", 60 * MINUTO, false],
+    ])(
+      "al rotar %s un token usado hace 31 días con un reemplazo emitido hace %s",
+      async (_verbo, _plazo, antiguedad, seConserva) => {
+        const usuario = await crearUsuario();
+        const inicial = await abrirSesion(usuario.id);
+        const padre = await agregarReemplazo(inicial, 40 * DIA, new Date(ahora.getTime() - 31 * DIA));
+        const reemplazo = await agregarReemplazo(padre, antiguedad);
+        const idPadre = (await leerToken(padre))?.id;
+
+        await servicio.renovar(inicial);
+
+        expect((await leerToken(padre)) !== null).toBe(seConserva);
+        expect((await leerToken(reemplazo))?.padreId).toBe(seConserva ? idPadre : null);
+      },
+    );
+
+    it("un token creado hace más de 30 días y usado hace poco sigue delatando el reúso", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      avanzarHasta(25 * DIA);
+      const segundo = (await servicio.renovar(inicial)).refreshToken;
+      avanzarHasta(35 * DIA);
+      const tercero = (await servicio.renovar(segundo)).refreshToken;
+
+      await esperarRechazo(inicial);
+
+      expect((await leerToken(tercero))?.sesion.revocadaEn).toEqual(ahora);
     });
 
     it("conserva el token presentado aunque tenga más de 30 días", async () => {
@@ -649,7 +800,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
       expect(fila?.sesion.revocadaEn).toBeNull();
     });
 
-    it("al rotar borra los tokens de la sesión creados hace más de 30 días (AUT-029)", async () => {
+    it("al rotar borra los tokens de la sesión usados hace más de 30 días (AUT-029)", async () => {
       const usuario = await crearUsuario();
       const inicial = await abrirSesion(usuario.id);
       avanzarHasta(1 * DIA);
@@ -661,10 +812,10 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
       await servicio.renovar(tercero.refreshToken);
 
       expect(await leerToken(inicial)).toBeNull();
-      expect(await leerToken(segundo.refreshToken)).toBeNull();
-      const presentado = await leerToken(tercero.refreshToken);
-      expect(presentado?.padreId).toBeNull();
-      expect((await leerSesiones(usuario.id))[0].tokens).toHaveLength(2);
+      const usadoHace20Dias = await leerToken(segundo.refreshToken);
+      expect(usadoHace20Dias?.padreId).toBeNull();
+      expect((await leerToken(tercero.refreshToken))?.padreId).toBe(usadoHace20Dias?.id);
+      expect((await leerSesiones(usuario.id))[0].tokens).toHaveLength(3);
     });
   });
 

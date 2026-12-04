@@ -175,13 +175,15 @@ export class SesionService {
       return { tipo: "revocada", idSesion: token.sesionId };
     }
 
-    // Se cuenta antes de escribir: el 429 no deja efectos. El token del ingreso no tiene padre
-    // y no es una renovación.
+    // Se cuenta antes de escribir: el 429 no deja efectos. El filtro de `padreId` solo deja afuera el
+    // token del ingreso, que no es una renovación, y reemplazos ya fuera de la ventana: la purga no
+    // borra un token con un reemplazo creado dentro de ella.
+    const inicioVentana = inicioVentanaCupo(ahora);
     const renovacionesEnVentana = await tx.tokenRefresco.count({
       where: {
         sesionId: token.sesionId,
         padreId: { not: null },
-        createdAt: { gt: inicioVentanaCupo(ahora) },
+        createdAt: { gt: inicioVentana },
       },
     });
 
@@ -219,12 +221,18 @@ export class SesionService {
       where: { id: token.sesionId },
       data: { venceEn: this.vencimientoDesde(ahora) },
     });
-    // El presentado se conserva aunque sea viejo: es el padre del reemplazo recién creado.
+    // Un token usado se retiene desde su primer uso, para detectar su reúso; uno nunca usado, desde
+    // su creación. En ambos casos se conserva mientras tenga un reemplazo creado dentro de la ventana
+    // del cupo: borrarlo dejaría nulo su `padreId` y ese reemplazo dejaría de contar (AUT-028). Eso
+    // conserva siempre al presentado, que acaba de recibir uno, aunque se haya usado hace mucho
+    // (respuesta perdida). El `sesionId` del filtro de hijos no cambia el resultado: acota la
+    // subconsulta al índice por sesión, para no recorrer los tokens de todas las sesiones.
+    const limite = limitePurga(ahora);
     await tx.tokenRefresco.deleteMany({
       where: {
         sesionId: token.sesionId,
-        createdAt: { lt: limitePurga(ahora) },
-        id: { not: token.id },
+        hijos: { none: { sesionId: token.sesionId, createdAt: { gt: inicioVentana } } },
+        OR: [{ usadoEn: { lt: limite } }, { usadoEn: null, createdAt: { lt: limite } }],
       },
     });
 
