@@ -1,15 +1,19 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { armarPayloadJwt, generateAccessToken, type Rol } from "../../core/config/security.js";
-import { UnauthorizedError } from "../../core/errors/AppError.js";
+import { AppError, UnauthorizedError } from "../../core/errors/AppError.js";
 import { generarToken, hashearToken } from "../public/tokenAcceso.js";
 import {
   VIGENCIA_SESION_MS,
   decidirRotacion,
+  inicioVentanaCupo,
   limiteAnulacionRespuestaPerdida,
+  superaCupo,
 } from "./reglaRotacion.js";
 
 const MENSAJE_SESION_INVALIDA = "La sesión no es válida. Iniciá sesión de nuevo.";
+// El mismo texto que responde el limitador por IP.
+const MENSAJE_CUPO_AGOTADO = "Demasiados intentos. Probá de nuevo más tarde.";
 
 /** Un token usado hace más de este plazo se borra al rotar su sesión. */
 const RETENCION_TOKENS_USADOS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -35,6 +39,7 @@ export interface SesionEmitida {
 type ResultadoRenovacion =
   | { tipo: "emitida"; sesion: SesionEmitida }
   | { tipo: "revocada"; idSesion: string }
+  | { tipo: "limitada"; idSesion: string }
   | { tipo: "rechazada" };
 
 export class SesionService {
@@ -62,7 +67,8 @@ export class SesionService {
 
   /**
    * Rota el token de refresco. Lanza UnauthorizedError, con un único mensaje, ante cualquier
-   * rechazo; si hubo que revocar la sesión, la revocación ya quedó guardada.
+   * rechazo; si hubo que revocar la sesión, la revocación ya quedó guardada. Si la sesión agotó
+   * su cupo de renovaciones, lanza un AppError 429 sin haber escrito nada (AUT-028).
    */
   async renovar(refreshToken: string): Promise<SesionEmitida> {
     const resultado = await prisma.$transaction(
@@ -72,6 +78,11 @@ export class SesionService {
 
     if (resultado.tipo === "emitida") {
       return resultado.sesion;
+    }
+
+    if (resultado.tipo === "limitada") {
+      console.warn(`[sesion] Cupo de renovaciones agotado en la sesión: ${resultado.idSesion}`);
+      throw new AppError(MENSAJE_CUPO_AGOTADO, 429);
     }
 
     if (resultado.tipo === "revocada") {
@@ -164,6 +175,20 @@ export class SesionService {
     if (decision.tipo === "revocar") {
       await tx.sesionUsuario.update({ where: { id: token.sesionId }, data: { revocadaEn: ahora } });
       return { tipo: "revocada", idSesion: token.sesionId };
+    }
+
+    // Se cuenta antes de escribir: el 429 no deja efectos. El token del ingreso no tiene padre
+    // y no es una renovación.
+    const renovacionesEnVentana = await tx.tokenRefresco.count({
+      where: {
+        sesionId: token.sesionId,
+        padreId: { not: null },
+        createdAt: { gt: inicioVentanaCupo(ahora) },
+      },
+    });
+
+    if (superaCupo(renovacionesEnVentana)) {
+      return { tipo: "limitada", idSesion: token.sesionId };
     }
 
     if (decision.motivo === "respuesta_perdida") {

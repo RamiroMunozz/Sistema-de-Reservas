@@ -11,6 +11,20 @@ export const VIGENCIA_SESION_MS = 30 * 24 * 60 * 60 * 1000;
 export const limiteAnulacionRespuestaPerdida = (ahora: Date): Date =>
   new Date(ahora.getTime() - GRACIA_ROTACION_MS);
 
+/** Ventana deslizante del cupo de renovaciones de una sesión (AUT-028). */
+export const VENTANA_CUPO_MS = 15 * 60 * 1000;
+
+/** Renovaciones exitosas que admite una sesión dentro de la ventana (AUT-028). */
+export const CUPO_RENOVACIONES = 30;
+
+/** Cuentan para el cupo las renovaciones creadas después de este instante. */
+export const inicioVentanaCupo = (ahora: Date): Date =>
+  new Date(ahora.getTime() - VENTANA_CUPO_MS);
+
+/** Indica si ya no entra otra renovación, dadas las que hay en la ventana. */
+export const superaCupo = (renovacionesEnVentana: number): boolean =>
+  renovacionesEnVentana >= CUPO_RENOVACIONES;
+
 export interface EntradaRotacion {
   ahora: Date;
   sesion: { venceEn: Date; revocadaEn: Date | null };

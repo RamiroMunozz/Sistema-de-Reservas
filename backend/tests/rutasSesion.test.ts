@@ -113,6 +113,19 @@ describe("Rutas de renovación y cierre de la sesión", () => {
     );
   });
 
+  describe("cupo de renovaciones de la sesión (AUT-028)", () => {
+    it("responde 429 con el detalle cuando el servicio rechaza por el cupo", async () => {
+      const { AppError } = await import("../src/core/errors/AppError.js");
+      renovar.mockRejectedValue(new AppError("Demasiados intentos. Probá de nuevo más tarde.", 429));
+
+      const respuesta = await request(app).post(RUTA_RENOVACION).send({ refreshToken: TOKEN });
+
+      expect(respuesta.status).toBe(429);
+      expect(respuesta.body.detail).toBe("Demasiados intentos. Probá de nuevo más tarde.");
+      expect(renovar).toHaveBeenCalledWith(TOKEN);
+    });
+  });
+
   describe("POST /auth/logout (AUT-022)", () => {
     it("responde 204 sin cuerpo y cierra la sesión del token, sin exigir Authorization", async () => {
       const respuesta = await request(app).post(RUTA_CIERRE).send({ refreshToken: TOKEN });

@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  CUPO_RENOVACIONES,
   GRACIA_ROTACION_MS,
+  VENTANA_CUPO_MS,
   VIGENCIA_SESION_MS,
   decidirRotacion,
+  inicioVentanaCupo,
   limiteAnulacionRespuestaPerdida,
+  superaCupo,
   type EntradaRotacion,
 } from "../src/modules/auth/reglaRotacion.js";
 
@@ -38,6 +42,26 @@ describe("Constantes de la sesión", () => {
 describe("limiteAnulacionRespuestaPerdida", () => {
   it("el límite para anular reemplazos es 60 segundos antes de ahora (AUT-019)", () => {
     expect(limiteAnulacionRespuestaPerdida(AHORA)).toEqual(new Date("2026-12-03T11:59:00.000Z"));
+  });
+});
+
+describe("cupo de renovaciones por sesión (AUT-028)", () => {
+  it("admite 30 renovaciones cada 15 minutos", () => {
+    expect(CUPO_RENOVACIONES).toBe(30);
+    expect(VENTANA_CUPO_MS).toBe(900_000);
+  });
+
+  it("la ventana empieza 15 minutos antes de ahora", () => {
+    expect(inicioVentanaCupo(AHORA)).toEqual(new Date("2026-12-03T11:45:00.000Z"));
+  });
+
+  it.each([
+    [0, false],
+    [29, false],
+    [30, true],
+    [31, true],
+  ])("con %i renovaciones en la ventana, el cupo superado es %s", (renovaciones, superado) => {
+    expect(superaCupo(renovaciones)).toBe(superado);
   });
 });
 

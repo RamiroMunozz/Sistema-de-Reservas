@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import app from "../src/app.js";
 import { hashPassword, verifyAccessToken } from "../src/core/config/security.js";
 import { prisma } from "../src/core/config/prisma.js";
-import { UnauthorizedError } from "../src/core/errors/AppError.js";
+import { AppError, UnauthorizedError } from "../src/core/errors/AppError.js";
 import { SesionService } from "../src/modules/auth/sesion.service.js";
 import { TOKEN_VALIDO, generarToken, hashearToken } from "../src/modules/public/tokenAcceso.js";
 import { borrarNegocioDePrueba, crearNegocioDePrueba } from "./ayudantes/negociosDePrueba.js";
@@ -16,6 +16,7 @@ const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const MENSAJE_DE_RECHAZO = "La sesión no es válida. Iniciá sesión de nuevo.";
+const MENSAJE_DE_CUPO = "Demasiados intentos. Probá de nuevo más tarde.";
 const INICIO = new Date("2026-12-03T12:00:00.000Z");
 const SEGUNDO = 1000;
 const MINUTO = 60 * SEGUNDO;
@@ -389,6 +390,125 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
     });
   });
 
+  describe("cupo de renovaciones por sesión (AUT-028)", () => {
+    // Renueva en cadena y devuelve el último token, todavía sin usar.
+    const renovarEnCadena = async (token: string, veces: number): Promise<string> => {
+      let actual = token;
+      for (let vez = 0; vez < veces; vez += 1) {
+        actual = (await servicio.renovar(actual)).refreshToken;
+      }
+      return actual;
+    };
+
+    const esperarCupoAgotado = async (token: string): Promise<void> => {
+      const error: unknown = await servicio.renovar(token).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(AppError);
+      expect(error).toMatchObject({ statusCode: 429, message: MENSAJE_DE_CUPO });
+    };
+
+    const leerSesionDe = async (token: string) => {
+      const fila = await prisma.tokenRefresco.findUniqueOrThrow({
+        where: { hashToken: hashearToken(token) },
+      });
+      return prisma.sesionUsuario.findUniqueOrThrow({
+        where: { id: fila.sesionId },
+        include: { tokens: { orderBy: { id: "asc" } } },
+      });
+    };
+
+    it("admite 30 renovaciones sin contar el token del ingreso y rechaza la 31 sin efectos", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const ultimo = await renovarEnCadena(inicial, 30);
+      const antes = await leerSesionDe(ultimo);
+      expect(antes.tokens).toHaveLength(31);
+      avanzarHasta(MINUTO);
+
+      await esperarCupoAgotado(ultimo);
+
+      expect(await leerSesionDe(ultimo)).toEqual(antes);
+      expect((await leerToken(ultimo))?.usadoEn).toBeNull();
+      expect(antes.revocadaEn).toBeNull();
+    });
+
+    it("la advertencia del cupo nombra la sesión y nunca el token", async () => {
+      const usuario = await crearUsuario();
+      const ultimo = await renovarEnCadena(await abrirSesion(usuario.id), 30);
+      const { id } = await leerSesionDe(ultimo);
+
+      await esperarCupoAgotado(ultimo);
+
+      expect(console.warn).toHaveBeenCalledTimes(1);
+      const advertencia = vi.mocked(console.warn).mock.calls[0].join(" ");
+      expect(advertencia).toContain(id);
+      expect(advertencia).not.toContain(ultimo);
+      expect(advertencia).not.toContain(hashearToken(ultimo));
+    });
+
+    it("el mismo token sirve cuando se libera el cupo, a los 15 minutos", async () => {
+      const usuario = await crearUsuario();
+      const ultimo = await renovarEnCadena(await abrirSesion(usuario.id), 30);
+      avanzarHasta(15 * MINUTO - 1);
+      await esperarCupoAgotado(ultimo);
+      avanzarHasta(15 * MINUTO);
+
+      await expect(servicio.renovar(ultimo)).resolves.toMatchObject({ user: { id: usuario.id } });
+    });
+
+    it("el cupo agotado de una sesión no afecta a otra del mismo usuario", async () => {
+      const usuario = await crearUsuario();
+      const agotada = await abrirSesion(usuario.id);
+      const otra = await abrirSesion(usuario.id);
+      const ultimo = await renovarEnCadena(agotada, 30);
+
+      await esperarCupoAgotado(ultimo);
+
+      await expect(servicio.renovar(otra)).resolves.toMatchObject({ user: { id: usuario.id } });
+    });
+
+    it("con el cupo agotado, un reúso responde 401 y revoca la sesión (AUT-020)", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      await renovarEnCadena(inicial, 30);
+      avanzarHasta(5 * MINUTO);
+
+      await esperarRechazo(inicial);
+
+      expect((await leerToken(inicial))?.sesion.revocadaEn).toEqual(ahora);
+    });
+
+    it("con el cupo agotado, un token invalidado responde 401 y revoca la sesión (AUT-020)", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const invalidado = (await servicio.renovar(inicial)).refreshToken;
+      avanzarHasta(5 * MINUTO);
+      const recuperado = (await servicio.renovar(inicial)).refreshToken;
+      await renovarEnCadena(recuperado, 28);
+
+      await esperarRechazo(invalidado);
+
+      expect((await leerToken(inicial))?.sesion.revocadaEn).toEqual(ahora);
+    });
+
+    it("una respuesta perdida con el cupo agotado no anula ningún reemplazo (AUT-019)", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      // Dentro de la gracia, el mismo token entrega 30 reemplazos sin usar.
+      for (let vez = 0; vez < 30; vez += 1) {
+        await servicio.renovar(inicial);
+      }
+      const antes = await leerSesionDe(inicial);
+      avanzarHasta(5 * MINUTO);
+
+      await esperarCupoAgotado(inicial);
+
+      expect(await leerSesionDe(inicial)).toEqual(antes);
+      expect(antes.tokens.filter((fila) => fila.invalidadoEn !== null)).toEqual([]);
+      expect(antes.tokens).toHaveLength(31);
+    });
+  });
+
   describe("vencimiento y limpieza (AUT-021, D6)", () => {
     it("con uso continuado la sesión sigue viva y el plazo vuelve a contar 30 días", async () => {
       const usuario = await crearUsuario();
@@ -476,6 +596,21 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
       const rechazada = await renovarPorHttp(segunda.body.refreshToken);
       expect(rechazada.status).toBe(401);
       expect(rechazada.body.detail).toBe(MENSAJE_DE_RECHAZO);
+    });
+
+    it("la renovación 31 de una sesión responde 429 con el detalle del cupo (AUT-028)", async () => {
+      const usuario = await crearUsuarioConContrasena();
+      let token = await ingresar(usuario.email);
+      for (let vez = 0; vez < 30; vez += 1) {
+        const respuesta = await renovarPorHttp(token);
+        expect(respuesta.status).toBe(200);
+        token = respuesta.body.refreshToken;
+      }
+
+      const rechazada = await renovarPorHttp(token);
+
+      expect(rechazada.status).toBe(429);
+      expect(rechazada.body.detail).toBe(MENSAJE_DE_CUPO);
     });
 
     it("el registro abre una sesión que se puede renovar", async () => {

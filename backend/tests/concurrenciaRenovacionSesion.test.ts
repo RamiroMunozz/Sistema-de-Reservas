@@ -13,6 +13,7 @@ const RENOVACIONES_SIMULTANEAS = 5;
 const REPETICIONES = 5;
 const DEMORA_CON_EL_BLOQUEO_TOMADO_MS = 300;
 const ATRASO_DE_LA_RESPUESTA_PERDIDA_MS = 5 * 60_000;
+const RENOVACIONES_ANTES_DEL_BORDE_DEL_CUPO = 29;
 
 const esperar = (ms: number) => new Promise<void>((resolver) => setTimeout(resolver, ms));
 
@@ -44,12 +45,14 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Renovación concurrente de la sesión (bas
 
   beforeAll(() => {
     vi.stubEnv("JWT_SECRET", "secreto_de_prueba");
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
   });
 
   afterAll(async () => {
     await prisma.user.deleteMany({ where: { id: { in: idsUsuarios } } });
     await prisma.$disconnect();
     vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   it("varias renovaciones simultáneas del mismo token terminan bien y la sesión sigue vigente (AUT-018, AUT-025)", async () => {
@@ -87,6 +90,25 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Renovación concurrente de la sesión (bas
       }
       expect((await leerToken(inicial)).sesion.revocadaEn).toBeNull();
     }
+  });
+
+  it("en el borde del cupo, dos renovaciones simultáneas dan una 200 y otra 429 (AUT-028)", async () => {
+    let token = await abrirSesion();
+    for (let vez = 0; vez < RENOVACIONES_ANTES_DEL_BORDE_DEL_CUPO; vez += 1) {
+      token = (await servicio.renovar(token)).refreshToken;
+    }
+
+    const resultados = await Promise.allSettled([servicio.renovar(token), servicio.renovar(token)]);
+
+    expect(resultados.map((resultado) => resultado.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(resultados.find((resultado) => resultado.status === "rejected")).toMatchObject({
+      reason: { statusCode: 429 },
+    });
+    const { sesionId, sesion } = await leerToken(token);
+    expect(sesion.revocadaEn).toBeNull();
+    expect(await prisma.tokenRefresco.count({ where: { sesionId, padreId: { not: null } } })).toBe(
+      RENOVACIONES_ANTES_DEL_BORDE_DEL_CUPO + 1,
+    );
   });
 
   it("una renovación y un cierre en paralelo dejan la sesión revocada (AUT-022)", async () => {
