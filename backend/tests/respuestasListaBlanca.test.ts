@@ -2,14 +2,19 @@ import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { conectarCualquierNegocioFalso } from "./ayudantes/conexionMercadoPagoFalsa.js";
+import { type FilaDeReservaDePrueba, filaDeReservaDePrueba } from "./ayudantes/reservasDePrueba.js";
 import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { buscarCanchaFuera, leerDentro, leerFinal } = vi.hoisted(() => ({
-  buscarCanchaFuera: vi.fn(),
-  leerDentro: vi.fn(),
-  leerFinal: vi.fn(),
-}));
+const { buscarCanchaFuera, leerDentro, leerFinal, buscarCancha, crearReserva, listarReservas } =
+  vi.hoisted(() => ({
+    buscarCanchaFuera: vi.fn(),
+    leerDentro: vi.fn(),
+    leerFinal: vi.fn(),
+    buscarCancha: vi.fn(),
+    crearReserva: vi.fn(),
+    listarReservas: vi.fn(),
+  }));
 
 vi.mock("../src/core/config/prisma.js", () => {
   const transaccion = {
@@ -20,13 +25,19 @@ vi.mock("../src/core/config/prisma.js", () => {
       findFirst: leerDentro,
       findUniqueOrThrow: leerFinal,
       update: async () => ({}),
+      create: crearReserva,
     },
     bookingPayment: { updateMany: async () => ({ count: 0 }) },
   };
 
   return {
     prisma: {
-      booking: { findUnique: buscarCanchaFuera, findFirst: buscarCanchaFuera },
+      booking: {
+        findUnique: buscarCanchaFuera,
+        findFirst: buscarCanchaFuera,
+        findMany: listarReservas,
+      },
+      court: { findFirst: buscarCancha },
       $transaction: (operacion: (tx: typeof transaccion) => Promise<unknown>) =>
         operacion(transaccion),
     },
@@ -59,12 +70,79 @@ const ID_CANCHA = randomUUID();
 const ID_RESERVA = randomUUID();
 const HASH = "a".repeat(64);
 const PREFERENCIA = "preferencia-interna";
+const ID_NEGOCIO = randomUUID();
+const NEGOCIO = { nombre: "Negocio principal", slug: "principal" };
 
 const conToken = (rol: RolDePrueba) => ({
   Authorization: `Bearer ${jwt.sign(payloadDePrueba(rol, ID_USUARIO), SECRETO_DE_PRUEBA)}`,
 });
 
 const fecha = (iso: string) => new Date(iso);
+
+const CLAVES_VISTA_JUGADOR = [
+  "court",
+  "courtId",
+  "createdAt",
+  "endTime",
+  "id",
+  "negocio",
+  "paymentMethod",
+  "startTime",
+  "status",
+  "totalPrice",
+  "updatedAt",
+  "userId",
+];
+
+const CLAVES_VISTA_DUENO = [
+  "court",
+  "courtId",
+  "createdAt",
+  "depositAmount",
+  "depositStatus",
+  "endTime",
+  "expiresAt",
+  "guestEmail",
+  "guestFirstName",
+  "guestLastName",
+  "guestPhone",
+  "id",
+  "paymentMethod",
+  "payments",
+  "refundDue",
+  "startTime",
+  "status",
+  "totalPrice",
+  "updatedAt",
+  "user",
+  "userId",
+];
+
+const INCLUDE_VISTA_JUGADOR = {
+  court: { select: { name: true, sport: true } },
+  negocio: { select: { nombre: true, slug: true } },
+};
+
+const claves = (objeto: object) => Object.keys(objeto).sort();
+
+/** Fila con los datos privados cargados, para comprobar que no salen en la respuesta. */
+const filaConDatosPrivados = (cambios: Partial<FilaDeReservaDePrueba> = {}) =>
+  filaDeReservaDePrueba({
+    userId: ID_USUARIO,
+    courtId: ID_CANCHA,
+    negocioId: ID_NEGOCIO,
+    accessTokenHash: HASH,
+    mpPreferenceId: PREFERENCIA,
+    negocio: NEGOCIO,
+    ...cambios,
+  });
+
+const turnoPedido = {
+  courtId: ID_CANCHA,
+  startTime: "2031-03-10T18:00:00.000Z",
+  endTime: "2031-03-10T19:00:00.000Z",
+  paymentMethod: "CASH",
+};
 
 /** Reserva tal como la devuelve Prisma, con los campos internos incluidos. */
 const reservaCompleta = (cambios: Record<string, unknown> = {}) => ({
@@ -87,7 +165,9 @@ const reservaCompleta = (cambios: Record<string, unknown> = {}) => ({
   depositPaidAtCancel: false,
   createdAt: fecha("2031-03-01T10:00:00.000Z"),
   updatedAt: fecha("2031-03-01T10:00:00.000Z"),
-  court: { id: ID_CANCHA, name: "Cancha 1" },
+  negocioId: ID_NEGOCIO,
+  court: { id: ID_CANCHA, name: "Cancha 1", sport: "FUTBOL_5" },
+  negocio: NEGOCIO,
   user: null,
   payments: [],
   ...cambios,
@@ -105,10 +185,121 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
   });
 
   beforeEach(() => {
-    for (const simulado of [buscarCanchaFuera, leerDentro, leerFinal]) {
+    for (const simulado of [
+      buscarCanchaFuera,
+      leerDentro,
+      leerFinal,
+      buscarCancha,
+      crearReserva,
+      listarReservas,
+    ]) {
       simulado.mockReset();
     }
     buscarCanchaFuera.mockResolvedValue({ courtId: ID_CANCHA });
+    buscarCancha.mockResolvedValue({
+      id: ID_CANCHA,
+      isActive: true,
+      pricePerSlot: 25000,
+      complex: { negocioId: ID_NEGOCIO, depositPercent: 30 },
+    });
+  });
+
+  describe("POST /bookings (RES-001)", () => {
+    it("responde 201 con la vista del jugador, sin datos privados de la reserva", async () => {
+      crearReserva.mockResolvedValue(filaConDatosPrivados());
+
+      const respuesta = await request(app)
+        .post("/api/v1/bookings")
+        .set(conToken("JUGADOR"))
+        .send(turnoPedido);
+
+      expect(respuesta.status).toBe(201);
+      expect(claves(respuesta.body)).toEqual(CLAVES_VISTA_JUGADOR);
+      expect(respuesta.body.court).toEqual({ name: "Cancha 1", sport: "FUTBOL_5" });
+      expect(respuesta.body.negocio).toEqual(NEGOCIO);
+      expect(respuesta.body.userId).toBe(ID_USUARIO);
+      expect(JSON.stringify(respuesta.body)).not.toContain(HASH);
+      expect(JSON.stringify(respuesta.body)).not.toContain(PREFERENCIA);
+      expect(crearReserva.mock.calls[0][0].include).toEqual(INCLUDE_VISTA_JUGADOR);
+    });
+  });
+
+  describe("GET /bookings/my-bookings (RES-010)", () => {
+    const pedirLista = () =>
+      request(app).get("/api/v1/bookings/my-bookings").set(conToken("JUGADOR"));
+
+    it("devuelve cada reserva en la vista del jugador, con su cancha y su negocio", async () => {
+      const otroNegocio = { nombre: "Canchas Norte", slug: "canchas-norte" };
+      listarReservas.mockResolvedValue([
+        filaConDatosPrivados(),
+        filaConDatosPrivados({ negocio: otroNegocio, status: "CANCELLED" }),
+      ]);
+
+      const respuesta = await pedirLista();
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body).toHaveLength(2);
+      expect(claves(respuesta.body[0])).toEqual(CLAVES_VISTA_JUGADOR);
+      expect(claves(respuesta.body[1])).toEqual(CLAVES_VISTA_JUGADOR);
+      expect(respuesta.body[0].court).toEqual({ name: "Cancha 1", sport: "FUTBOL_5" });
+      expect(respuesta.body[0].negocio).toEqual(NEGOCIO);
+      expect(respuesta.body[1].negocio).toEqual(otroNegocio);
+      expect(JSON.stringify(respuesta.body)).not.toContain(HASH);
+      expect(JSON.stringify(respuesta.body)).not.toContain(PREFERENCIA);
+    });
+
+    it("consulta solo las reservas del usuario, la más reciente primero, con cancha y negocio", async () => {
+      listarReservas.mockResolvedValue([]);
+
+      const respuesta = await pedirLista();
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body).toEqual([]);
+      expect(listarReservas).toHaveBeenCalledWith({
+        where: { userId: ID_USUARIO },
+        include: INCLUDE_VISTA_JUGADOR,
+        orderBy: { startTime: "desc" },
+      });
+    });
+  });
+
+  describe("POST /bookings/admin/create (RES-016)", () => {
+    it("responde 201 en la vista del dueño, con los importes como número y sin datos privados", async () => {
+      crearReserva.mockResolvedValue(
+        filaConDatosPrivados({
+          user: {
+            id: ID_USUARIO,
+            firstName: "Bruno",
+            lastName: "Dueño",
+            email: "bruno@ejemplo.test",
+          },
+        }),
+      );
+
+      const respuesta = await request(app)
+        .post("/api/v1/bookings/admin/create")
+        .set(conToken("DUENO"))
+        .send(turnoPedido);
+
+      expect(respuesta.status).toBe(201);
+      expect(claves(respuesta.body)).toEqual(CLAVES_VISTA_DUENO);
+      expect(respuesta.body).toMatchObject({
+        totalPrice: 25000,
+        depositAmount: null,
+        depositStatus: null,
+        refundDue: null,
+        payments: [],
+      });
+      expect(claves(respuesta.body.user)).toEqual(["email", "firstName", "id", "lastName"]);
+      expect(JSON.stringify(respuesta.body)).not.toContain(HASH);
+      expect(JSON.stringify(respuesta.body)).not.toContain(PREFERENCIA);
+      expect(crearReserva.mock.calls[0][0].include.user).toEqual({
+        select: { id: true, firstName: true, lastName: true, email: true },
+      });
+      expect(crearReserva.mock.calls[0][0].include.payments).toEqual({
+        orderBy: { createdAt: "asc" },
+      });
+    });
   });
 
   describe("PATCH /bookings/admin/:id/status", () => {
@@ -159,7 +350,7 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
   });
 
   describe("PATCH /bookings/:id/cancel", () => {
-    it("no devuelve el hash del token ni la preferencia de pago", async () => {
+    it("responde con la vista del jugador, sin el hash del token ni la preferencia de pago", async () => {
       leerDentro.mockResolvedValue(
         reservaCompleta({ userId: ID_USUARIO, status: "CONFIRMED" }),
       );
@@ -170,15 +361,17 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
         .set(conToken("JUGADOR"));
 
       expect(respuesta.status).toBe(200);
-      expect(respuesta.body).not.toHaveProperty("accessTokenHash");
-      expect(respuesta.body).not.toHaveProperty("mpPreferenceId");
-      expect(respuesta.body).not.toHaveProperty("depositPaidAtCancel");
+      expect(claves(respuesta.body)).toEqual(CLAVES_VISTA_JUGADOR);
+      expect(respuesta.body.court).toEqual({ name: "Cancha 1", sport: "FUTBOL_5" });
+      expect(respuesta.body.negocio).toEqual(NEGOCIO);
       expect(JSON.stringify(respuesta.body)).not.toContain(HASH);
+      expect(JSON.stringify(respuesta.body)).not.toContain(PREFERENCIA);
       expect(respuesta.body).toMatchObject({
         id: ID_RESERVA,
         status: "CANCELLED",
         userId: ID_USUARIO,
       });
+      expect(leerFinal.mock.calls[0][0].include).toEqual(INCLUDE_VISTA_JUGADOR);
     });
   });
 });

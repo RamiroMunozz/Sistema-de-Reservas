@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import request from "supertest";
+import { filaDeReservaDePrueba } from "./ayudantes/reservasDePrueba.js";
 import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -21,17 +22,8 @@ vi.mock("../src/core/config/prisma.js", () => {
     create: crearReserva,
     update: actualizarReserva,
     updateMany: async () => ({ count: 0 }),
-    // Reserva completa: la vista de administrador lee pagos, cancha y titular.
-    findUniqueOrThrow: async () => ({
-      id: "reserva",
-      status: "CANCELLED",
-      totalPrice: 1000,
-      depositAmount: null,
-      expiresAt: null,
-      court: { id: "cancha" },
-      user: null,
-      payments: [],
-    }),
+    // Reserva completa: las vistas leen pagos, cancha, negocio y titular.
+    findUniqueOrThrow: async () => filaDeReservaDePrueba({ status: "CANCELLED" }),
   };
 
   return {
@@ -115,7 +107,7 @@ describe("Validación de reservas", () => {
       simulado.mockReset();
     }
     buscarCancha.mockResolvedValue(canchaActiva);
-    crearReserva.mockResolvedValue({ id: ID_RESERVA, status: "CONFIRMED" });
+    crearReserva.mockResolvedValue(filaDeReservaDePrueba({ id: ID_RESERVA }));
   });
 
   describe("POST /bookings", () => {

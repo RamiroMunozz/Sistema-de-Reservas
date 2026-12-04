@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import request from "supertest";
+import { filaDeReservaDePrueba } from "./ayudantes/reservasDePrueba.js";
 import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -87,7 +88,7 @@ describe("Creación de reservas con cuenta: libera las vencidas bajo el bloqueo 
     });
     crearReserva.mockImplementation(async () => {
       eventos.push("crear");
-      return { id: randomUUID(), status: "CONFIRMED" };
+      return filaDeReservaDePrueba();
     });
   });
 

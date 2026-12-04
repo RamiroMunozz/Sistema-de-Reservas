@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import request from "supertest";
+import { filaDeReservaDePrueba } from "./ayudantes/reservasDePrueba.js";
 import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -148,17 +149,8 @@ describe("Cancelación y cambio de estado bajo el bloqueo de la cancha", () => {
       eventos.push("leer");
       return reserva();
     });
-    // Reserva completa: la vista de administrador lee pagos, cancha y titular.
-    leerFinal.mockResolvedValue({
-      id: ID_RESERVA,
-      status: "CANCELLED",
-      totalPrice: 1000,
-      depositAmount: null,
-      expiresAt: null,
-      court: { id: ID_CANCHA },
-      user: null,
-      payments: [],
-    });
+    // Reserva completa: las vistas leen pagos, cancha, negocio y titular.
+    leerFinal.mockResolvedValue(filaDeReservaDePrueba({ id: ID_RESERVA, status: "CANCELLED" }));
     marcarPagos.mockResolvedValue({ count: 0 });
     actualizarReserva.mockImplementation(async () => {
       eventos.push("actualizar");

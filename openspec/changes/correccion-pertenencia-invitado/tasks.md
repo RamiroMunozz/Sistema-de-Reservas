@@ -56,37 +56,37 @@ Orden: estrictamente secuencial (U1, U2a, U2b, U3, U4). U1 y U2 comparten `booki
 
 ## Fase 0: Preparación
 
-- [ ] 0.1 (usuario) Commitear los artefactos de planificación del cambio por separado, para que no cuenten en la revisión de U1. Mensaje: `docs(openspec): planificar correccion-pertenencia-invitado`.
-- [ ] 0.2 Línea base: `npm.cmd run test:unit` y `npx.cmd tsc --noEmit` en el backend. Registrar los totales.
+- [x] 0.1 (usuario) Commitear los artefactos de planificación del cambio por separado, para que no cuenten en la revisión de U1. Mensaje: `docs(openspec): planificar correccion-pertenencia-invitado`.
+- [x] 0.2 Línea base: `npm.cmd run test:unit` y `npx.cmd tsc --noEmit` en el backend. Registrar los totales.
 
 ## Fase 1: U1, respuestas con lista blanca (RES-001, RES-010, RES-011, RES-016)
 
 ### Soporte de pruebas (en verde antes de tocar producción)
 
-- [ ] 1.1 Crear `backend/tests/ayudantes/reservasDePrueba.ts` con `filaDeReservaDePrueba(cambios)`: fila completa, con los campos privados (`negocioId`, `accessTokenHash`, `mpPreferenceId`, `depositPaidAtCancel`), `court` (`name`, `sport`), `negocio` (`nombre`, `slug`), `user` y `payments: []`.
-- [ ] 1.2 [P] Adaptar los mocks de creación para que `booking.create` devuelva la fila del ayudante: `backend/tests/validacionReservas.test.ts` (valor por defecto de `crearReserva`), `backend/tests/anticipacionReserva.test.ts` (`crearReserva`) y `backend/tests/liberarAlCrearReserva.test.ts` (`crearReserva`, conservando el registro de eventos).
-- [ ] 1.3 [P] Adaptar las relecturas simuladas de la cancelación para que traigan `court` con `name` y `sport` y `negocio` con `nombre` y `slug`: `findUniqueOrThrow` en `backend/tests/validacionReservas.test.ts`, `leerFinal` en `backend/tests/cancelacionBajoBloqueo.test.ts` y `reservaCompleta` en `backend/tests/respuestasListaBlanca.test.ts`. Confirmar que la suite sigue en verde.
+- [x] 1.1 Crear `backend/tests/ayudantes/reservasDePrueba.ts` con `filaDeReservaDePrueba(cambios)`: fila completa, con los campos privados (`negocioId`, `accessTokenHash`, `mpPreferenceId`, `depositPaidAtCancel`), `court` (`name`, `sport`), `negocio` (`nombre`, `slug`), `user` y `payments: []`.
+- [x] 1.2 [P] Adaptar los mocks de creación para que `booking.create` devuelva la fila del ayudante: `backend/tests/validacionReservas.test.ts` (valor por defecto de `crearReserva`), `backend/tests/anticipacionReserva.test.ts` (`crearReserva`) y `backend/tests/liberarAlCrearReserva.test.ts` (`crearReserva`, conservando el registro de eventos).
+- [x] 1.3 [P] Adaptar las relecturas simuladas de la cancelación para que traigan `court` con `name` y `sport` y `negocio` con `nombre` y `slug`: `findUniqueOrThrow` en `backend/tests/validacionReservas.test.ts`, `leerFinal` en `backend/tests/cancelacionBajoBloqueo.test.ts` y `reservaCompleta` en `backend/tests/respuestasListaBlanca.test.ts`. Confirmar que la suite sigue en verde.
 
 ### RED
 
-- [ ] 1.4 En `backend/tests/respuestasListaBlanca.test.ts`, ampliar el mock de Prisma (`court.findFirst`, `booking.create`, `booking.findMany`) y agregar "Respuesta con lista blanca" de la creación (RES-001): claves exactas de la vista del jugador, con `court.name`, `court.sport`, `negocio.nombre` y `negocio.slug`, sin ningún campo privado. Observar el fallo.
-- [ ] 1.5 En el mismo archivo, agregar "Lista con lista blanca" de my-bookings (RES-010): una reserva con preferencia guardada no expone campos privados; la consulta filtra por `userId`, ordena por `startTime` descendente y pide `court` y `negocio`. Observar el fallo.
-- [ ] 1.6 En el mismo archivo, endurecer la cancelación del jugador (RES-011, "Cancelación propia"): claves exactas de la vista del jugador y relectura con el `include` de la vista. Observar el fallo.
-- [ ] 1.7 En el mismo archivo, agregar "Respuesta en la vista del dueño" de admin/create (RES-016): `totalPrice` es el número 25000, `depositAmount`, `depositStatus` y `refundDue` nulos, `payments` vacío, `user` solo con `id`, `firstName`, `lastName` y `email`, sin campos privados. Observar el fallo.
+- [x] 1.4 En `backend/tests/respuestasListaBlanca.test.ts`, ampliar el mock de Prisma (`court.findFirst`, `booking.create`, `booking.findMany`) y agregar "Respuesta con lista blanca" de la creación (RES-001): claves exactas de la vista del jugador, con `court.name`, `court.sport`, `negocio.nombre` y `negocio.slug`, sin ningún campo privado. Observar el fallo.
+- [x] 1.5 En el mismo archivo, agregar "Lista con lista blanca" de my-bookings (RES-010): una reserva con preferencia guardada no expone campos privados; la consulta filtra por `userId`, ordena por `startTime` descendente y pide `court` y `negocio`. Observar el fallo.
+- [x] 1.6 En el mismo archivo, endurecer la cancelación del jugador (RES-011, "Cancelación propia"): claves exactas de la vista del jugador y relectura con el `include` de la vista. Observar el fallo.
+- [x] 1.7 En el mismo archivo, agregar "Respuesta en la vista del dueño" de admin/create (RES-016): `totalPrice` es el número 25000, `depositAmount`, `depositStatus` y `refundDue` nulos, `payments` vacío, `user` solo con `id`, `firstName`, `lastName` y `email`, sin campos privados. Observar el fallo.
 
 ### GREEN
 
-- [ ] 1.8 En `backend/src/modules/bookings/vistaJugador.ts`, agregar `incluirParaVistaJugador`, el tipo `ReservaParaVistaJugador` y ampliar `VistaReservaJugador` y `armarVistaJugador` con `court` y `negocio` copiados campo por campo (diseño D1). `totalPrice` no cambia de tipo.
-- [ ] 1.9 En `backend/src/modules/bookings/booking.service.ts`, usar `incluirParaVistaJugador` y `armarVistaJugador` en `createBooking`, `getUserBookings` y la relectura de `cancelBooking`. No cambiar todavía la búsqueda ni el 403 (es de U2).
-- [ ] 1.10 En el mismo archivo, `createAdminBooking` crea con `incluirParaVistaAdmin` (`backend/src/modules/bookings/vistaAdmin.ts` (read-only)) y devuelve `armarVistaAdmin(reserva, new Date())` (diseño D2).
+- [x] 1.8 En `backend/src/modules/bookings/vistaJugador.ts`, agregar `incluirParaVistaJugador`, el tipo `ReservaParaVistaJugador` y ampliar `VistaReservaJugador` y `armarVistaJugador` con `court` y `negocio` copiados campo por campo (diseño D1). `totalPrice` no cambia de tipo.
+- [x] 1.9 En `backend/src/modules/bookings/booking.service.ts`, usar `incluirParaVistaJugador` y `armarVistaJugador` en `createBooking`, `getUserBookings` y la relectura de `cancelBooking`. No cambiar todavía la búsqueda ni el 403 (es de U2).
+- [x] 1.10 En el mismo archivo, `createAdminBooking` crea con `incluirParaVistaAdmin` (`backend/src/modules/bookings/vistaAdmin.ts` (read-only)) y devuelve `armarVistaAdmin(reserva, new Date())` (diseño D2).
 
 ### REFACTOR y cierre
 
-- [ ] 1.11 [P] En `backend/tests/aislamientoReservasPagos.test.ts` (db), cambiar las dos aserciones de `body.negocioId` del caso "cuenta global" por `body.negocio.slug`.
-- [ ] 1.12 Actualizar el comentario de `armarVistaJugador` (ya no es solo la cancelación) y revisar duplicaciones con las pruebas en verde.
-- [ ] 1.13 Verificar: `npm.cmd run test:unit` (también con una `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`) y `npx.cmd tsc --noEmit`.
-- [ ] 1.14 (usuario o agente) Correr `aislamientoReservasPagos` contra `reservas_prueba` con la semilla recargada.
-- [ ] 1.15 Navegador: "Mis reservas" lista y cancela con cancha y negocio visibles; el alta de turno manual del panel funciona.
+- [x] 1.11 [P] En `backend/tests/aislamientoReservasPagos.test.ts` (db), cambiar las dos aserciones de `body.negocioId` del caso "cuenta global" por `body.negocio.slug`.
+- [x] 1.12 Actualizar el comentario de `armarVistaJugador` (ya no es solo la cancelación) y revisar duplicaciones con las pruebas en verde.
+- [x] 1.13 Verificar: `npm.cmd run test:unit` (también con una `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`) y `npx.cmd tsc --noEmit`.
+- [x] 1.14 (usuario o agente) Correr `aislamientoReservasPagos` contra `reservas_prueba` con la semilla recargada.
+- [x] 1.15 Navegador: "Mis reservas" lista y cancela con cancha y negocio visibles; el alta de turno manual del panel funciona.
 - [ ] 1.16 Contar líneas del tramo, y (usuario) commit y revisión. Mensaje: `fix(reservas): limitar las respuestas del jugador y del alta del dueño a campos permitidos`.
 
 ## Fase 2: U2, pertenencia (RES-011, PAG-001, PAG-003, PAG-018, CAN-004, NEG-010)
@@ -187,3 +187,20 @@ Archivos nuevos: `backend/tests/ayudantes/reservasDePrueba.ts` (U1), `backend/te
 
 - Fusionar las cuatro delta specs y aplicar a mano las "Indicaciones para el archivo" de cada una.
 - Commit sugerido: `docs(openspec): verificar y archivar correccion-pertenencia-invitado`.
+
+## Avance
+
+### U1 (apply del 2026-12-04)
+
+Tareas hechas: 0.1 (planificación commiteada en `82092af`), 0.2 y 1.1 a 1.14. Pendiente de U1: 1.16 (commit y revisión, usuario). Total: 17 de 63 tareas. Líneas del tramo (código y pruebas): 387.
+
+- Navegador (1.15, 2026-12-04, base de desarrollo): como jugador, reserva en efectivo del 19/12 a las 10:00, listada en "Mis reservas" con cancha y negocio, y cancelada; la respuesta real de `my-bookings` trae solo los campos de la vista. Como dueño, turno manual del 19/12 a las 18:00 creado (201), visible en la grilla y cancelado. Sin errores ni advertencias en la consola. Quedaron dos reservas de prueba canceladas en la base de desarrollo.
+
+- Línea base (0.2): `npm.cmd run test:unit` 885 de 885 en 46 archivos; `npx.cmd tsc --noEmit` sin errores.
+- Soporte de pruebas (1.1 a 1.3): los cinco archivos enfocados en verde, 104 de 104, antes de tocar producción.
+- RED (1.4 a 1.7): `respuestasListaBlanca` con 5 pruebas en rojo y 2 en verde; la creación, `my-bookings` y `admin/create` devolvían `accessTokenHash`, `mpPreferenceId`, `negocioId` y `depositPaidAtCancel`, y la cancelación no traía `court` ni `negocio`.
+- GREEN (1.8 a 1.10): tras 1.9 quedaba solo la prueba de `admin/create` en rojo; con 1.10, los cinco archivos enfocados 108 de 108.
+- Cierre (1.13): `test:unit` 889 de 889 en 46 archivos, también con `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`; `tsc` sin errores.
+- Base descartable `reservas_prueba` (1.14): `aislamientoReservasPagos` 16 de 16; además, el proyecto `db` completo 259 de 259 en 16 archivos. La semilla quedó recargada. La aserción cambiada en 1.11 no tuvo RED observado.
+- Líneas del tramo (código y pruebas, sin artefactos SDD): 320 agregadas y 67 borradas, 387 en total, por encima de la estimación de 260-330 y por debajo del presupuesto de 400.
+- Desvíos del diseño: ninguno.

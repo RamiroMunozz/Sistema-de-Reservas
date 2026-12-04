@@ -15,7 +15,7 @@ import { filtroOcupaTurno } from "./filtrosReserva.js";
 import { invalidarLinkDePago } from "./linkDePago.js";
 import { liberarReservasVencidas } from "./vencimiento.js";
 import { armarVistaAdmin, incluirParaVistaAdmin } from "./vistaAdmin.js";
-import { armarVistaJugador } from "./vistaJugador.js";
+import { armarVistaJugador, incluirParaVistaJugador } from "./vistaJugador.js";
 
 export interface CreateBookingInput {
   courtId: string;
@@ -113,7 +113,7 @@ export class BookingService {
       // Una PENDING vencida no debe ocupar el turno aunque el barrido no corrió (RES-026).
       await liberarReservasVencidas(transaccion, data.courtId);
 
-      return transaccion.booking.create({
+      const reserva = await transaccion.booking.create({
         data: {
           courtId: data.courtId,
           negocioId: idNegocio,
@@ -124,24 +124,23 @@ export class BookingService {
           paymentMethod: data.paymentMethod || PaymentMethod.CASH,
           status: BookingStatus.CONFIRMED,
         },
-        include: {
-          court: true,
-        },
+        include: incluirParaVistaJugador,
       });
+
+      return armarVistaJugador(reserva);
     });
   }
 
   async getUserBookings(userId: string) {
-    return prisma.booking.findMany({
+    const reservas = await prisma.booking.findMany({
       where: { userId },
-      include: {
-        court: true,
-        negocio: { select: { nombre: true, slug: true } },
-      },
+      include: incluirParaVistaJugador,
       orderBy: {
         startTime: "desc",
       },
     });
+
+    return reservas.map(armarVistaJugador);
   }
 
   async cancelBooking(bookingId: string, userId: string) {
@@ -197,6 +196,7 @@ export class BookingService {
           cancelada: armarVistaJugador(
             await transaccion.booking.findUniqueOrThrow({
               where: { id: bookingId },
+              include: incluirParaVistaJugador,
             }),
           ),
           idPreferencia: booking.mpPreferenceId,
@@ -346,7 +346,7 @@ export class BookingService {
       "DUENO",
     );
 
-    return conBloqueoDeCancha(data.courtId, async (transaccion) => {
+    const creada = await conBloqueoDeCancha(data.courtId, async (transaccion) => {
       // Una PENDING vencida no debe ocupar el turno aunque el barrido no corrió (RES-026).
       await liberarReservasVencidas(transaccion, data.courtId);
 
@@ -361,18 +361,10 @@ export class BookingService {
           status: BookingStatus.CONFIRMED,
           paymentMethod: data.paymentMethod,
         },
-        include: {
-          court: true,
-          user: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              email: true,
-            },
-          },
-        },
+        include: incluirParaVistaAdmin,
       });
     });
+
+    return armarVistaAdmin(creada, new Date());
   }
 }

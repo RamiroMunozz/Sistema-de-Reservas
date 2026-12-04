@@ -508,8 +508,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de reservas y pagos entre nego
 
       expect(enA.status).toBe(201);
       expect(enB.status).toBe(201);
-      expect(enA.body.negocioId).toBe(negocioA.id);
-      expect(enB.body.negocioId).toBe(negocioB.id);
+      expect(enA.body.negocio.slug).toBe(negocioA.slug);
+      expect(enB.body.negocio.slug).toBe(negocioB.slug);
     });
   });
 

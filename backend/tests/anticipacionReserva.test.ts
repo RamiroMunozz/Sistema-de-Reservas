@@ -4,6 +4,7 @@ import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppError } from "../src/core/errors/AppError.js";
 import { validarAnticipacion } from "../src/modules/bookings/anticipacion.js";
+import { filaDeReservaDePrueba } from "./ayudantes/reservasDePrueba.js";
 import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 
 const { buscarCancha, crearReserva } = vi.hoisted(() => ({
@@ -137,7 +138,7 @@ describe("regla de anticipación por vía (RES-004, RES-005, RES-016, RES-019)",
       pricePerSlot: 1000,
       complex: { negocioId: randomUUID(), depositPercent: 30 },
     });
-    crearReserva.mockReset().mockResolvedValue({ id: randomUUID(), status: "CONFIRMED" });
+    crearReserva.mockReset().mockResolvedValue(filaDeReservaDePrueba());
   });
 
   afterEach(() => {
