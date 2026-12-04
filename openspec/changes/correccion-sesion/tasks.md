@@ -67,7 +67,9 @@ Reglas de la ejecución: TDD estricto en el backend (RED observado antes de cada
 
 ## Avance
 
-Tramo 1 (fases 0, 1 y 2) aplicado el 2026-12-04, sin commitear. Línea base: `tsc` sin errores, `test:unit` 866 de 866 y `npm test` 1074 de 1074. Al cierre del tramo: `tsc` sin errores, `test:unit` 874 de 874 (con `DATABASE_URL` inalcanzable) y `npm test` 1097 de 1097 contra `reservas_prueba`. 372 líneas cambiadas (U1: 133; U2a: 239). El parche de U1 para separar los commits quedó en `.git/correccion-sesion-u1.patch`.
+Tramo 1 (fases 0, 1 y 2) aplicado el 2026-12-04, sin commitear. Línea base: `tsc` sin errores, `test:unit` 866 de 866 y `npm test` 1074 de 1074. Al cierre del tramo: `tsc` sin errores, `test:unit` 874 de 874 (con `DATABASE_URL` inalcanzable) y `npm test` 1097 de 1097 contra `reservas_prueba`. 372 líneas cambiadas (U1: 133; U2a: 239). El parche de U1 para separar los commits quedó en `.git/correccion-sesion-u1.patch`. El tramo 1 se commiteó en `9fa5523`, `88497f0` y `2c1f988`.
+
+Tramo 2 (fases 3 y 4) aplicado el 2026-12-04, sin commitear. El usuario hizo la verificación manual 4.4 en el navegador y los cinco casos pasaron (tras el cierre voluntario, el nuevo ingreso lleva a `/principal`, el destino de `/`); la 4.5 no aplica. Línea base: pruebas `db` de sesión 42 de 42 y `reglaRotacion` 22 de 22. RED observado: `unit` 2 fallos de 24 y `db` 6 fallos de 47. Al cierre: `tsc` sin errores, `test:unit` 876 de 876 (con `DATABASE_URL` inalcanzable), pruebas `db` de sesión 52 de 52, y lint y build del frontend correctos. No se corrió `npm.cmd test` completo (corresponde a la fase 6). 164 líneas cambiadas de código y pruebas (U2b: 146; U4: 18).
 
 ## Fase 0: Preparación
 
@@ -98,20 +100,20 @@ Tramo 1 (fases 0, 1 y 2) aplicado el 2026-12-04, sin commitear. Línea base: `ts
 
 ## Fase 3: U2b, purga por fecha de creación (D3; AUT-029)
 
-- [ ] 3.1 RED (`unit`): en `backend/tests/reglaRotacion.test.ts`, probar `RETENCION_TOKENS_MS` (30 días) y `limitePurga(ahora)` con el valor exacto.
-- [ ] 3.2 RED (`db`): en `backend/tests/sesionPersistente.test.ts`, reescribir "al rotar borra los tokens de la sesión usados hace más de 30 días": con la purga por creación, en su línea de tiempo se borran los dos primeros tokens y quedan 2, no 3.
-- [ ] 3.3 RED (`db`): en `backend/tests/sesionPersistente.test.ts`, cubrir: un reemplazo nunca usado de 31 días se borra; uno de 29 días se conserva; el token presentado de 31 días se conserva; presentar un token borrado responde 401 sin revocar; los tokens de otra sesión no se borran; una renovación rechazada o con 429 no purga.
-- [ ] 3.4 GREEN: agregar `RETENCION_TOKENS_MS` y `limitePurga` en `backend/src/modules/auth/reglaRotacion.ts`.
-- [ ] 3.5 GREEN: en `backend/src/modules/auth/sesion.service.ts`, reemplazar el `deleteMany` por el de D3 (`createdAt` anterior a `limitePurga`, excluido el token presentado) y quitar `RETENCION_TOKENS_USADOS_MS`.
-- [ ] 3.6 REFACTOR y verificación de U2b: `test:unit`, pruebas `db` de sesión y `tsc` en verde. Registrar RED y GREEN observados.
+- [x] 3.1 RED (`unit`): en `backend/tests/reglaRotacion.test.ts`, probar `RETENCION_TOKENS_MS` (30 días) y `limitePurga(ahora)` con el valor exacto.
+- [x] 3.2 RED (`db`): en `backend/tests/sesionPersistente.test.ts`, reescribir "al rotar borra los tokens de la sesión usados hace más de 30 días": con la purga por creación, en su línea de tiempo se borran los dos primeros tokens y quedan 2, no 3.
+- [x] 3.3 RED (`db`): en `backend/tests/sesionPersistente.test.ts`, cubrir: un reemplazo nunca usado de 31 días se borra; uno de 29 días se conserva; el token presentado de 31 días se conserva; presentar un token borrado responde 401 sin revocar; los tokens de otra sesión no se borran; una renovación rechazada o con 429 no purga.
+- [x] 3.4 GREEN: agregar `RETENCION_TOKENS_MS` y `limitePurga` en `backend/src/modules/auth/reglaRotacion.ts`.
+- [x] 3.5 GREEN: en `backend/src/modules/auth/sesion.service.ts`, reemplazar el `deleteMany` por el de D3 (`createdAt` anterior a `limitePurga`, excluido el token presentado) y quitar `RETENCION_TOKENS_USADOS_MS`.
+- [x] 3.6 REFACTOR y verificación de U2b: `test:unit`, pruebas `db` de sesión y `tsc` en verde. Registrar RED y GREEN observados.
 
 ## Fase 4: U4, cierre voluntario y renombre (D6, D7; AUT-012, AUT-026)
 
-- [ ] 4.1 En `frontend/src/components/Navbar.tsx`, ejecutar `logout()` y la navegación al ingreso dentro de un mismo `startTransition`.
-- [ ] 4.2 Renombrar `leerSesion` a `restaurarSesionODescartar` en `frontend/src/api/sesion.ts` y en `frontend/src/context/AuthContext.tsx`; comprobar que no queda ninguna referencia al nombre anterior en el código del frontend.
-- [ ] 4.3 Verificar `npm.cmd run lint` y `npm.cmd run build` en el frontend, en verde.
-- [ ] 4.4 Verificación manual en el navegador, registrando el resultado de cada caso: cerrar sesión en la página de mis reservas y en el panel y volver a ingresar (mismo usuario y otro) lleva al inicio; abrir después mis reservas sin sesión y entrar vuelve a mis reservas; otra pestaña en una ruta protegida conserva su origen; sin servidor, el cierre borra las tres claves.
-- [ ] 4.5 Solo si 4.4 falla en el destino tras el cierre: agregar la marca de cierre voluntario de D6 en `frontend/src/context/AuthContext.tsx` y leerla en `frontend/src/components/ProtectedRoute.tsx`, sin `setState` síncrono en un `useEffect`; repetir 4.3 y 4.4. Si 4.4 pasa, marcar como no aplica.
+- [x] 4.1 En `frontend/src/components/Navbar.tsx`, ejecutar `logout()` y la navegación al ingreso dentro de un mismo `startTransition`.
+- [x] 4.2 Renombrar `leerSesion` a `restaurarSesionODescartar` en `frontend/src/api/sesion.ts` y en `frontend/src/context/AuthContext.tsx`; comprobar que no queda ninguna referencia al nombre anterior en el código del frontend.
+- [x] 4.3 Verificar `npm.cmd run lint` y `npm.cmd run build` en el frontend, en verde.
+- [x] 4.4 Verificación manual en el navegador, registrando el resultado de cada caso: cerrar sesión en la página de mis reservas y en el panel y volver a ingresar (mismo usuario y otro) lleva al inicio; abrir después mis reservas sin sesión y entrar vuelve a mis reservas; otra pestaña en una ruta protegida conserva su origen; sin servidor, el cierre borra las tres claves.
+- [x] 4.5 (No aplica: 4.4 pasó.) Solo si 4.4 falla en el destino tras el cierre: agregar la marca de cierre voluntario de D6 en `frontend/src/context/AuthContext.tsx` y leerla en `frontend/src/components/ProtectedRoute.tsx`, sin `setState` síncrono en un `useEffect`; repetir 4.3 y 4.4. Si 4.4 pasa, marcar como no aplica.
 
 ## Fase 5: U3, máximo de 10 sesiones activas (D4, D5; AUT-030, AUT-016)
 
