@@ -5,17 +5,17 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. Al preparar el tercer cierre del 2026-12-04: `desarrollo` y `origin/desarrollo` en `c8fcf0d`; `main` y `origin/main` en `e8dc7ae`. Sin commitear en ese momento: esta bitácora y `tasks.md` de `correccion-pertenencia-invitado`.
-- **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 30, administracion 22, canchas 15, pagos 29, negocios 23), con `correccion-sesion` fusionado.
+- **Rama activa:** `desarrollo`. Al preparar el cuarto cierre del 2026-12-04: `desarrollo`, `main` y sus remotos en `99ca62d`. Sin commitear en ese momento: esta bitácora, la hoja de ruta y `openspec/changes/correccion-pruebas-sesion/`.
+- **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 30, administracion 22, canchas 15, pagos 29, negocios 23), con `correccion-pertenencia-invitado` fusionado.
 - **Cambios SDD:**
-  - En curso: `correccion-pertenencia-invitado`, 18 de 63 tareas. Cinco tramos: U1 (respuestas con lista blanca) hecho en `c8fcf0d`, probado y revisado; pendientes U2a (reserva ajena responde 404), U2b (filtro por negocio, detalle de cancha y limpieza), U3 (página del invitado) y U4 (panel y specs). Estimación original: 890 a 1.210 líneas. Decisiones confirmadas en `proposal.md`.
-  - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `specs-base`, `anticipacion-reserva` y `sesion-persistente` (2026-12-03) y `correccion-sesion` (2026-12-04).
+  - En curso: `correccion-pruebas-sesion`, con exploración, propuesta, delta specs (`autenticacion` AUT-023, `negocios` NEG-002 y NEG-003, `reservas` RES-034) y diseño. Faltan las tareas. Cuatro tramos: T1 sesión (130-185 líneas), T2 pruebas faltantes (210-305), T3 página del invitado (30-50) y T4 `npm audit fix` en commit aparte.
+  - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `specs-base`, `anticipacion-reserva` y `sesion-persistente` (2026-12-03), `correccion-sesion` y `correccion-pertenencia-invitado` (2026-12-04).
 - **Bases de datos:**
-  - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): con la migración `20261203120000_sesiones_usuario` aplicada el 2026-12-03, después del respaldo `D:/USUARIO/Desktop/SistemaReserva/respaldos/antes-sesion-2026-12-03.dump` (34 KB). Sin recargar la semilla; tiene dos reservas de prueba canceladas del 19/12 (prueba de U1).
-  - Base descartable `reservas_prueba` (puerto 5434): encendida el 2026-12-04, con los datos de la última corrida de `npm test` (recargar la semilla antes de usarla).
-- **Pruebas:** 2026-12-04 sobre `c8fcf0d`: `tsc` sin errores, `test:unit` 889 de 889 y `npm test` 1148 de 1148 contra `reservas_prueba`. Prueba de U1 en el navegador (reservar y cancelar como jugador, turno manual del dueño), sin errores en la consola.
-- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `c8fcf0d` (corrida 47385892159).
-- **Revisión de Gentle AI:** revisados y reconocidos `correccion-sesion` completo, la planificación y el cierre `14bc286..e8dc7ae` (dos sugerencias sobre pruebas de navegador de U3 y U4) y U1 (`e8dc7ae..c8fcf0d`, sin hallazgos). Un rango mayor a unas 2.100 líneas excede el límite del revisor. Los commits `0f3f9ca` y `79dfeee` siguen sin revisión.
+  - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): sin cambios en esta sesión.
+  - Base descartable `reservas_prueba` (puerto 5434): encendida, con la semilla recargada después de las pruebas de navegador.
+- **Pruebas:** 2026-12-04, con el código de U3 y U4: `tsc` sin errores, `test:unit` 919 de 919, `npm test` 1182 de 1182 contra `reservas_prueba`, y lint y build del frontend correctos. Navegador de U3 y U4 correcto (reloj desfasado y pestaña oculta simulados). No se repitieron al cerrar.
+- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `99ca62d` (corrida 47420910264).
+- **Revisión de Gentle AI:** revisados y aprobados U2a, U2b, U3 y U4 (una sugerencia, R3-001, tomada en `correccion-pruebas-sesion`). Sin revisión: `51166b5` (`.env.example`, los agentes no pueden leerlo) y el archivo `99ca62d` (omitida por el usuario). Un rango mayor a unas 2.100 líneas excede el límite del revisor. Los commits `0f3f9ca` y `79dfeee` siguen sin revisión.
 - **Hora del negocio:** `startTime` y `endTime` son hora de reloj de Buenos Aires rotulada UTC; `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Se convierten con `core/tiempo/horaNegocio.ts` (copia parcial en `frontend/src/utils/horaNegocio.ts`).
 - **Mercado Pago:**
   - Túnel: ngrok 3.39.13 con el dominio fijo `crock-lasso-reawake.ngrok-free.dev` hacia el puerto 3000. Resuelve D7. `BACKEND_URL` ya apunta ahí.
@@ -24,21 +24,20 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
   - Pagos 191815764021 (dinero en cuenta) y 191822663631 (tarjeta `APRO`) confirmados por webhook y devueltos desde Mercado Pago. El reembolso directo por API da 401 (`unauthorized`, causa 7): pendiente aceptado, se prueba con una cuenta real.
   - Secretos expuestos en el chat y `JWT_SECRET`: el usuario confirmó que los renovó. La clave de cifrado tiene respaldo fuera del repositorio, según el usuario.
   - Una `MERCADOPAGO_CLAVE_CIFRADO=` vacía (cadena vacía, no ausente) impide el arranque: la validación solo omite la variable si no está definida.
-  - `MERCADOPAGO_ACCESS_TOKEN` se retiró del código; `.env.example` y `backend/.env.example` los actualizó el usuario a mano.
+  - `MERCADOPAGO_ACCESS_TOKEN` se retiró del código; el `.env.example` de la raíz lo actualiza el usuario a mano (`backend/.env.example` no existe ni estuvo versionado).
 - **Entorno local:** a Git for Windows (`D:\Git`, 2.56.0) le falta `usr/bin/env.exe`, así que en Git Bash fallan los scripts con `#!/usr/bin/env` (`npm`, `npx`, `docker`, `code`, `docker-compose`, `gga`). Arreglo provisorio en `~/.bashrc` y `~/.bash_profile` (funciones para `npm`, `npx`, `docker` y `code`); desde los agentes, usar `npm.cmd`, `npx.cmd` y `docker.exe`. El definitivo es reinstalar Git y borrar esos dos archivos. CodeGraph actualizado a v1.6.7; este repositorio no tiene índice (`.codegraph/`).
 - **Flujo de trabajo:** solo SDD, con los comandos globales `/gentle-sdd-*` y sus agentes. No se crean comandos ni agentes SDD propios del proyecto.
 - **Código:** multi-tenant (ADR 0002). Cada negocio conecta su Mercado Pago por OAuth (módulo `backend/src/modules/mercadopago/`: conexión cifrada AES-256-GCM, renovación bajo `pg_advisory_xact_lock(3, hashtext(idNegocio))`, flujo OAuth del dueño); cobros, vencimiento del link, reembolso y webhook (`?negocio=`, `collector_id`) usan el token del negocio. Pestaña "Mercado Pago" en el panel del dueño. Los errores del SDK se registran con `describirError` y responden 502 sin detalle.
 
 ## Próximo paso
 
-1. `correccion-pertenencia-invitado`: implementar U2a (`/gentle-sdd-apply correccion-pertenencia-invitado`), con TDD estricto; después U2b, U3 y U4, cada uno con su commit y su revisión. U1 pesó 387 líneas contra 260 a 330 estimadas: presupuestar de más. Antes de U3 sumar a la tarea 3.15 que la cuenta regresiva llegue a cero (reserva vencida y sin botón de pago), y antes de U4 forzar en el navegador un error del servidor al cancelar desde el historial. El preflight SDD se vuelve a preguntar en la sesión nueva (el vigente fue interactivo, híbrido y preguntar si hay riesgo). La variable nueva `LIMITE_LECTURA_PUBLICA_MAXIMO` de U3 la agrega el usuario a los `.env.example`.
-2. Cambio chico posterior (sin nombre fijado): pruebas faltantes; sugerencias de `correccion-sesion` (`orderBy` duplicado en `sesion.service.ts:69`, nota de orden de bloqueos en `dominio-reservas/SKILL.md:64`, prueba con base de una espera que supere `lock_timeout`, "contadores separados" de AUT-023 con un ingreso correcto y escenario y prueba del 429 del cupo en el limitador por IP); y dependencias de desarrollo (`npm audit`, en un commit aparte).
-3. Tercer cambio de correcciones: Mercado Pago (carrera entre `desconectar` y el callback, tope de `state`, webhook con 502, pagos de la cuenta anterior y rotación de la clave). Inventario en `openspec/changes/archive/2026-12-04-correccion-sesion/exploration.md`, "Segunda pasada".
-4. `registro-jugadores` (N.º 9): página `/registro` y botón "Crear cuenta" sobre `POST /auth/register`, solo para jugadores; máximos de longitud en `auth.dto.ts`; corregir el nombre en blanco de la barra (`Navbar.tsx` usa `name`).
-5. `edicion-canchas` (N.º 10): editar todos los datos desde el panel, desactivar y reactivar; `GET /admin/complexes` debe devolver también las inactivas.
-6. `politica-cobro` (N.º 11), con la reserva con cuenta que nace `CONFIRMED` sin pago. Antes de ofrecer el sistema: probar el reembolso directo con una cuenta real, verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
-7. Pruebas del frontend en `calidad-ci` (N.º 14). Para `panel-super-admin`: el dueño de un negocio inactivo sigue operando (W7).
-8. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile`. Decidir si se borra la rama `respaldo-be522a4` (frente a `bea286a` solo difiere en versiones anteriores de la bitácora y la hoja de ruta).
+1. `correccion-pruebas-sesion`: generar las tareas (`/gentle-sdd-continue correccion-pruebas-sesion`) y aplicar T1 a T4, cada uno con su commit y su revisión. El preflight SDD se vuelve a preguntar (el vigente fue interactivo, híbrido y preguntar si hay riesgo). Pendiente de confirmar: el diseño y las specs dejan los botones "Actualizar estado" y "Reintentar" sin el límite de 10 segundos; limitarlos suma unas 15 a 25 líneas.
+2. Cambio de Mercado Pago (aprobado hacerlo después del anterior): carrera entre `desconectar` y el callback, tope de `state`, webhook con 502, pagos de la cuenta anterior y rotación de la clave. Inventario en `openspec/changes/archive/2026-12-04-correccion-sesion/exploration.md`, "Segunda pasada".
+3. `registro-jugadores` (N.º 9): página `/registro` y botón "Crear cuenta" sobre `POST /auth/register`, solo para jugadores; máximos de longitud en `auth.dto.ts`; corregir el nombre en blanco de la barra (`Navbar.tsx` usa `name`).
+4. `edicion-canchas` (N.º 10): editar todos los datos desde el panel, desactivar y reactivar; `GET /admin/complexes` debe devolver también las inactivas.
+5. `politica-cobro` (N.º 11), con la reserva con cuenta que nace `CONFIRMED` sin pago. Antes de ofrecer el sistema: probar el reembolso directo con una cuenta real, verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
+6. Pruebas del frontend en `calidad-ci` (N.º 14). Para `panel-super-admin`: el dueño de un negocio inactivo sigue operando (W7).
+7. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile`. Decidir si se borra la rama `respaldo-be522a4`.
 
 ## Configuración vigente
 
@@ -50,6 +49,21 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Registro de sesiones
 
 La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se resumen en una línea al final.
+
+### 2026-12-04 (noche): cierre de `correccion-pertenencia-invitado` y planificación de `correccion-pruebas-sesion`
+
+- **Objetivo:** terminar el segundo cambio de correcciones y arrancar el siguiente.
+- **Hecho:**
+  - U2a, U2b, U3 y U4 con TDD estricto en el backend, probados, revisados y commiteados; cambio archivado con las specs fusionadas.
+  - Integración en `main` hasta `99ca62d`.
+  - Exploración, propuesta, delta specs y diseño de `correccion-pruebas-sesion`.
+- **Decisiones:** aprobadas las siete recomendaciones de la exploración (10 s entre consultas del invitado, pendientes viejos incluidos, rótulos NEG corregidos, semilla solo observada, `negocio.slug` en NEG-002 y NEG-003, limpiar solo las observaciones de transiciones y documentar `lock_timeout` sin cambiar la respuesta); hacer ese cambio y después el de Mercado Pago.
+- **Hallazgos:**
+  - `backend/.env.example` no existe.
+  - Con archivos nuevos sin seguimiento, la revisión pide `--intended-untracked-selection` con JSON `{schema, untracked_scope, expected_untracked_inventory, intended_untracked}`.
+  - El navegador se puede probar sin tocar los servidores abiertos: backend en 3100 contra `reservas_prueba` y `vite preview` en 4173.
+  - Importar `backend/prisma/seed.ts` ejecuta la semilla y borra los datos.
+- **Commits:** del usuario, `79194a8`, `8b1cecb`, `cb932e7`, `026a691`, `90a2757`, `51166b5` y `99ca62d`.
 
 ### 2026-12-04 (siesta): U1 de `correccion-pertenencia-invitado`
 
@@ -200,19 +214,7 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - No se tocó código ni se corrieron pruebas.
 - **Commits:** ninguno en la sesión.
 
-### 2026-12-02: Puesta al día y arreglo de la terminal
-
-- **Objetivo:** retomar el contexto y levantar el sistema.
-- **Hecho:**
-  - Puesta al día: código de `mercadopago-por-negocio` publicado en `6699da2`, con CI en verde.
-  - Sistema levantado contra la base de desarrollo: backend (3000) y frontend (5173). La página `/principal` carga canchas y horarios sin errores de consola. El backend avisa que faltan `MERCADOPAGO_CLIENT_ID` y `MERCADOPAGO_CLIENT_SECRET` (los pagos responden 503).
-  - Arreglo provisorio de Git Bash en `~/.bashrc` y `~/.bash_profile`, fuera del repositorio.
-- **Decisiones:** ninguna. Sigue pendiente elegir el túnel con dominio fijo.
-- **Hallazgos:**
-  - Falta `env.exe` en `D:\Git\usr\bin`; la causa no se determinó.
-  - No se tocó código ni se corrieron pruebas.
-- **Commits:** ninguno en la sesión.
-
+- 2026-12-02: puesta al día, sistema levantado y arreglo provisorio de Git Bash (sin commits en la sesión).
 - 2026-12-01: `mercadopago-por-negocio`, del lote 5 a la verificación (0 críticos; 960 de 960 pruebas; todo publicado en `6699da2`).
 - 2026-11-30: `mercadopago-por-negocio`, de la propuesta al apply de UT-4 (decisiones D9 a D13; sin commits en la sesión).
 - 2026-11-27: puesta al día y exploración de `mercadopago-por-negocio`; DP-15 (cada negocio conecta su Mercado Pago con OAuth, sin comisión); sin commits en la sesión.

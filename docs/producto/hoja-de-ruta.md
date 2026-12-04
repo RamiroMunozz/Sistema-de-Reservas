@@ -28,8 +28,8 @@ Pendientes de revisiones y verificaciones, agrupados en tres cambios (decidido e
 | Orden | Cambio | Estado | Objetivo |
 |---|---|---|---|
 | 1 | `correccion-sesion` | hecho | Reemplazos ante una respuesta perdida, cupo de renovaciones, purga de tokens, máximo de sesiones y cierre voluntario. |
-| 2 | `correccion-pertenencia-invitado` | en curso | Campos expuestos, reservas ajenas, sondeo y cuenta regresiva del invitado, specs desactualizadas y detalles del panel. |
-| 3 | Mercado Pago (sin nombre) | pendiente | Conexión, webhook, pagos de la cuenta anterior y rotación de la clave. |
-| 4 | Pruebas faltantes, pendientes de sesión y dependencias (sin nombre) | pendiente | Separado del N.º 2 el 2026-12-04. |
+| 2 | `correccion-pertenencia-invitado` | hecho | Campos expuestos, reservas ajenas, sondeo y cuenta regresiva del invitado, specs desactualizadas y detalles del panel. |
+| 3 | `correccion-pruebas-sesion` | en curso | Pruebas faltantes, pendientes de sesión, consulta del invitado y dependencias de desarrollo. Separado del N.º 2 el 2026-12-04; adelantado al de Mercado Pago. |
+| 4 | Mercado Pago (sin nombre) | pendiente | Conexión, webhook, pagos de la cuenta anterior y rotación de la clave. |
 
 Estado de la fundación (Fase 0): estructura `openspec/`, `docs/`, skills, comandos y agentes de proyecto.
