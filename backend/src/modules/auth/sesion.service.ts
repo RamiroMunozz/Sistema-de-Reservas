@@ -8,15 +8,13 @@ import {
   decidirRotacion,
   inicioVentanaCupo,
   limiteAnulacionRespuestaPerdida,
+  limitePurga,
   superaCupo,
 } from "./reglaRotacion.js";
 
 const MENSAJE_SESION_INVALIDA = "La sesión no es válida. Iniciá sesión de nuevo.";
 // El mismo texto que responde el limitador por IP.
 const MENSAJE_CUPO_AGOTADO = "Demasiados intentos. Probá de nuevo más tarde.";
-
-/** Un token usado hace más de este plazo se borra al rotar su sesión. */
-const RETENCION_TOKENS_USADOS_MS = 30 * 24 * 60 * 60 * 1000;
 
 // El mismo margen que el bloqueo de cancha: las renovaciones simultáneas de una sesión hacen cola.
 const OPCIONES_DE_TRANSACCION = { maxWait: 5000, timeout: 10000 };
@@ -221,10 +219,12 @@ export class SesionService {
       where: { id: token.sesionId },
       data: { venceEn: this.vencimientoDesde(ahora) },
     });
+    // El presentado se conserva aunque sea viejo: es el padre del reemplazo recién creado.
     await tx.tokenRefresco.deleteMany({
       where: {
         sesionId: token.sesionId,
-        usadoEn: { lt: new Date(ahora.getTime() - RETENCION_TOKENS_USADOS_MS) },
+        createdAt: { lt: limitePurga(ahora) },
+        id: { not: token.id },
       },
     });
 

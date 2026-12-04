@@ -59,6 +59,28 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
   const leerSesiones = (usuarioId: string) =>
     prisma.sesionUsuario.findMany({ where: { usuarioId }, include: { tokens: true } });
 
+  // Agrega a la sesión un reemplazo de `padre` creado hace `antiguedad` milisegundos.
+  const agregarReemplazo = async (
+    padre: string,
+    antiguedad: number,
+    usadoEn: Date | null = null,
+  ): Promise<string> => {
+    const fila = await prisma.tokenRefresco.findUniqueOrThrow({
+      where: { hashToken: hashearToken(padre) },
+    });
+    const token = generarToken();
+    await prisma.tokenRefresco.create({
+      data: {
+        sesionId: fila.sesionId,
+        padreId: fila.id,
+        hashToken: hashearToken(token),
+        createdAt: new Date(ahora.getTime() - antiguedad),
+        usadoEn,
+      },
+    });
+    return token;
+  };
+
   const esperarRechazo = async (token: string): Promise<void> => {
     const error: unknown = await servicio.renovar(token).catch((e: unknown) => e);
 
@@ -507,6 +529,95 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
       expect(antes.tokens.filter((fila) => fila.invalidadoEn !== null)).toEqual([]);
       expect(antes.tokens).toHaveLength(31);
     });
+
+    it("una renovación con el cupo agotado no purga (AUT-029)", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const ultimo = await renovarEnCadena(inicial, 30);
+      const viejo = await agregarReemplazo(inicial, 31 * DIA);
+
+      await esperarCupoAgotado(ultimo);
+
+      expect(await leerToken(viejo)).not.toBeNull();
+    });
+  });
+
+  describe("purga de tokens viejos (AUT-029)", () => {
+    it.each([
+      ["conserva un reemplazo sin usar de 29 días", 29 * DIA, true],
+      ["conserva un reemplazo sin usar de exactamente 30 días", 30 * DIA, true],
+      ["borra un reemplazo sin usar de 30 días y 1 milisegundo", 30 * DIA + 1, false],
+      ["borra un reemplazo sin usar de 31 días", 31 * DIA, false],
+    ])("al rotar %s", async (_caso, antiguedad, seConserva) => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const hermano = await agregarReemplazo(inicial, antiguedad);
+
+      await servicio.renovar(inicial);
+
+      expect((await leerToken(hermano)) !== null).toBe(seConserva);
+    });
+
+    it("conserva el token presentado aunque tenga más de 30 días", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const viejo = await agregarReemplazo(inicial, 31 * DIA);
+
+      const renovada = await servicio.renovar(viejo);
+
+      const presentado = await leerToken(viejo);
+      expect(presentado?.usadoEn).toEqual(INICIO);
+      expect((await leerToken(renovada.refreshToken))?.padreId).toBe(presentado?.id);
+    });
+
+    it("conserva el token presentado en una respuesta perdida de hace más de 30 días", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const usadoHaceMucho = new Date(ahora.getTime() - 31 * DIA);
+      const viejo = await agregarReemplazo(inicial, 31 * DIA, usadoHaceMucho);
+
+      const renovada = await servicio.renovar(viejo);
+
+      const presentado = await leerToken(viejo);
+      expect(presentado?.usadoEn).toEqual(usadoHaceMucho);
+      expect((await leerToken(renovada.refreshToken))?.padreId).toBe(presentado?.id);
+    });
+
+    it("presentar un token borrado responde 401 sin revocar la sesión", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const viejo = await agregarReemplazo(inicial, 31 * DIA);
+      const vigente = (await servicio.renovar(inicial)).refreshToken;
+
+      await esperarRechazo(viejo);
+
+      expect((await leerToken(vigente))?.sesion.revocadaEn).toBeNull();
+      await expect(servicio.renovar(vigente)).resolves.toMatchObject({ user: { id: usuario.id } });
+    });
+
+    it("no borra los tokens viejos de otra sesión del mismo usuario", async () => {
+      const usuario = await crearUsuario();
+      const renovada = await abrirSesion(usuario.id);
+      const otra = await abrirSesion(usuario.id);
+      const propio = await agregarReemplazo(renovada, 31 * DIA);
+      const ajeno = await agregarReemplazo(otra, 31 * DIA);
+
+      await servicio.renovar(renovada);
+
+      expect(await leerToken(propio)).toBeNull();
+      expect(await leerToken(ajeno)).not.toBeNull();
+    });
+
+    it("una renovación rechazada no purga", async () => {
+      const usuario = await crearUsuario();
+      const inicial = await abrirSesion(usuario.id);
+      const viejo = await agregarReemplazo(inicial, 31 * DIA);
+      await servicio.cerrar(inicial);
+
+      await esperarRechazo(inicial);
+
+      expect(await leerToken(viejo)).not.toBeNull();
+    });
   });
 
   describe("vencimiento y limpieza (AUT-021, D6)", () => {
@@ -538,7 +649,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
       expect(fila?.sesion.revocadaEn).toBeNull();
     });
 
-    it("al rotar borra los tokens de la sesión usados hace más de 30 días", async () => {
+    it("al rotar borra los tokens de la sesión creados hace más de 30 días (AUT-029)", async () => {
       const usuario = await crearUsuario();
       const inicial = await abrirSesion(usuario.id);
       avanzarHasta(1 * DIA);
@@ -550,9 +661,10 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
       await servicio.renovar(tercero.refreshToken);
 
       expect(await leerToken(inicial)).toBeNull();
-      const sobreviviente = await leerToken(segundo.refreshToken);
-      expect(sobreviviente?.padreId).toBeNull();
-      expect((await leerSesiones(usuario.id))[0].tokens).toHaveLength(3);
+      expect(await leerToken(segundo.refreshToken)).toBeNull();
+      const presentado = await leerToken(tercero.refreshToken);
+      expect(presentado?.padreId).toBeNull();
+      expect((await leerSesiones(usuario.id))[0].tokens).toHaveLength(2);
     });
   });
 

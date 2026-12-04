@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   CUPO_RENOVACIONES,
   GRACIA_ROTACION_MS,
+  RETENCION_TOKENS_MS,
   VENTANA_CUPO_MS,
   VIGENCIA_SESION_MS,
   decidirRotacion,
   inicioVentanaCupo,
   limiteAnulacionRespuestaPerdida,
+  limitePurga,
   superaCupo,
   type EntradaRotacion,
 } from "../src/modules/auth/reglaRotacion.js";
@@ -62,6 +64,16 @@ describe("cupo de renovaciones por sesión (AUT-028)", () => {
     [31, true],
   ])("con %i renovaciones en la ventana, el cupo superado es %s", (renovaciones, superado) => {
     expect(superaCupo(renovaciones)).toBe(superado);
+  });
+});
+
+describe("purga de tokens de refresco (AUT-029)", () => {
+  it("conserva los tokens durante 30 días", () => {
+    expect(RETENCION_TOKENS_MS).toBe(2_592_000_000);
+  });
+
+  it("el límite de la purga es 30 días antes de ahora", () => {
+    expect(limitePurga(AHORA)).toEqual(new Date("2026-11-03T12:00:00.000Z"));
   });
 });
 

@@ -25,6 +25,12 @@ export const inicioVentanaCupo = (ahora: Date): Date =>
 export const superaCupo = (renovacionesEnVentana: number): boolean =>
   renovacionesEnVentana >= CUPO_RENOVACIONES;
 
+/** Antigüedad máxima, desde su creación, de un token de refresco conservado (AUT-029). */
+export const RETENCION_TOKENS_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Se purgan los tokens creados antes de este instante. */
+export const limitePurga = (ahora: Date): Date => new Date(ahora.getTime() - RETENCION_TOKENS_MS);
+
 export interface EntradaRotacion {
   ahora: Date;
   sesion: { venceEn: Date; revocadaEn: Date | null };
