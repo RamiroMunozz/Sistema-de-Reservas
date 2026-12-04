@@ -7,6 +7,14 @@ import {
 import { filtroOcupaTurno } from "../bookings/filtrosReserva.js";
 import { GetCourtsQueryDTO } from "./court.dto.js";
 
+// Lo único que el público ve de un complejo, en el listado y en el detalle (CAN-001, CAN-004).
+const SELECCION_COMPLEJO_PUBLICO = {
+  id: true,
+  name: true,
+  address: true,
+  phone: true,
+} satisfies Prisma.ComplexSelect;
+
 export class CourtService {
   async getAllCourts(idNegocio: string, filters: GetCourtsQueryDTO) {
     const whereClause: Prisma.CourtWhereInput = {
@@ -25,14 +33,7 @@ export class CourtService {
     return prisma.court.findMany({
       where: whereClause,
       include: {
-        complex: {
-          select: {
-            id: true,
-            name: true,
-            address: true,
-            phone: true,
-          },
-        },
+        complex: { select: SELECCION_COMPLEJO_PUBLICO },
       },
       orderBy: { pricePerSlot: "asc" },
     });
@@ -43,7 +44,7 @@ export class CourtService {
     const court = await prisma.court.findFirst({
       where: { id, complex: { negocioId: idNegocio } },
       include: {
-        complex: true,
+        complex: { select: SELECCION_COMPLEJO_PUBLICO },
         schedules: {
           orderBy: { dayOfWeek: "asc" },
         },

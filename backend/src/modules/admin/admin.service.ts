@@ -2,7 +2,11 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { instanteDesdeHoraDelNegocio } from "../../core/tiempo/horaNegocio.js";
 import { filtroNoVencida } from "../bookings/filtrosReserva.js";
-import { buscarCanchaPropia, buscarComplejoPropio } from "../negocios/pertenencia.js";
+import {
+  buscarCanchaPropia,
+  buscarComplejoPropio,
+  traducirNoEncontrado,
+} from "../negocios/pertenencia.js";
 import {
   CreateCourtDTO,
   UpdateCourtDTO,
@@ -37,10 +41,11 @@ export class AdminService {
       await buscarComplejoPropio(idNegocio, dto.complexId, "El complejo especificado no existe");
     }
 
-    return prisma.court.update({
-      where: { id },
-      data: dto,
-    });
+    // La escritura también filtra por negocio, por si la cancha cambia después de la lectura (NEG-010).
+    return traducirNoEncontrado(
+      () => prisma.court.update({ where: { id, complex: { negocioId: idNegocio } }, data: dto }),
+      "Cancha no encontrada",
+    );
   }
 
   async listarComplejos(idNegocio: string) {
@@ -70,11 +75,15 @@ export class AdminService {
     await buscarComplejoPropio(idNegocio, id);
 
     // El valor nuevo solo afecta a las reservas que se creen después (PAG-022).
-    return prisma.complex.update({
-      where: { id },
-      data: { depositPercent: dto.depositPercent },
-      select: { id: true, depositPercent: true },
-    });
+    return traducirNoEncontrado(
+      () =>
+        prisma.complex.update({
+          where: { id, negocioId: idNegocio },
+          data: { depositPercent: dto.depositPercent },
+          select: { id: true, depositPercent: true },
+        }),
+      "Complejo no encontrado",
+    );
   }
 
   async getMetrics(idNegocio: string, dto: MetricsQueryDTO) {

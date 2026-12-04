@@ -158,6 +158,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Rutas por slug: resolutor, catálogo y dis
       );
 
       expect(propia.status).toBe(200);
+      expect(Object.keys(propia.body.complex).sort()).toEqual(["address", "id", "name", "phone"]);
       expect(ajena.status).toBe(404);
       expect(sinInstancia(ajena.body)).toEqual(sinInstancia(inexistente.body));
     });

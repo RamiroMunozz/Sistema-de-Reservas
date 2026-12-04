@@ -3,6 +3,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
+import * as pertenencia from "../src/modules/negocios/pertenencia.js";
 import {
   borrarNegocioDePrueba,
   crearNegocioDePrueba,
@@ -18,6 +19,16 @@ const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 
 const FECHA_RESERVA = "2032-05-10";
+
+// Las lecturas de pertenencia son las reales; solo la carrera simulada las da por superadas una vez.
+vi.mock("../src/modules/negocios/pertenencia.js", async (importarOriginal) => {
+  const original = await importarOriginal<typeof pertenencia>();
+  return {
+    ...original,
+    buscarCanchaPropia: vi.fn(original.buscarCanchaPropia),
+    buscarComplejoPropio: vi.fn(original.buscarComplejoPropio),
+  };
+});
 
 interface DatosCancha {
   complexId: string;
@@ -259,6 +270,36 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
         .send({ depositPercent: 45 });
       expect(escritura.status).toBe(200);
       expect(escritura.body.depositPercent).toBe(45);
+    });
+  });
+
+  describe("escritura filtrada por negocio, aunque la lectura previa pase (NEG-010)", () => {
+    it("PATCH de una cancha de B responde 404 y no la modifica", async () => {
+      const canchaB = await prisma.court.findUniqueOrThrow({ where: { id: idCanchaB } });
+      vi.mocked(pertenencia.buscarCanchaPropia).mockResolvedValueOnce(canchaB);
+
+      const respuesta = await request(app)
+        .patch(`/api/v1/admin/courts/${idCanchaB}`)
+        .set(tokenDuenoA)
+        .send({ name: "Cancha robada" });
+
+      expect(respuesta.status).toBe(404);
+      expect(respuesta.body.detail).toBe("Cancha no encontrada");
+      expect(await prisma.court.findUniqueOrThrow({ where: { id: idCanchaB } })).toEqual(canchaB);
+    });
+
+    it("PATCH de la seña de un complejo de B responde 404 y no la cambia", async () => {
+      const complejoB = await prisma.complex.findUniqueOrThrow({ where: { id: idComplejoB } });
+      vi.mocked(pertenencia.buscarComplejoPropio).mockResolvedValueOnce(complejoB);
+
+      const respuesta = await request(app)
+        .patch(`/api/v1/admin/complexes/${idComplejoB}/deposit-percent`)
+        .set(tokenDuenoA)
+        .send({ depositPercent: 99 });
+
+      expect(respuesta.status).toBe(404);
+      expect(respuesta.body.detail).toBe("Complejo no encontrado");
+      expect(await prisma.complex.findUniqueOrThrow({ where: { id: idComplejoB } })).toEqual(complejoB);
     });
   });
 

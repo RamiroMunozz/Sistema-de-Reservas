@@ -38,7 +38,7 @@ export const obtenerIdNegocio = (req: Request): string => {
 const MENSAJE_NEGOCIO_NO_ENCONTRADO = "Negocio no encontrado.";
 const negocioService = new NegocioService();
 
-// Fábrica común de los resolutores por slug. Un slug mal formado o reservado responde 404 sin consultar
+// Fábrica del resolutor por slug. Un slug mal formado o reservado responde 404 sin consultar
 // la base; un slug inexistente o de un negocio inactivo responde el mismo 404 (NEG-005, NEG-006).
 const crearResolverNegocio =
   (obtenerSlug: (req: Request) => string) =>
@@ -66,6 +66,3 @@ const crearResolverNegocio =
 
 // Negocio del slug de la ruta (`/negocios/:slug/...`).
 export const resolverNegocio = crearResolverNegocio((req) => String(req.params.slug));
-
-// Negocio fijo para las rutas viejas sin slug (compatibilidad con `principal`, hasta el frontend por slug).
-export const resolverNegocioFijo = (slug: string) => crearResolverNegocio(() => slug);

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
@@ -120,7 +121,7 @@ describe("Porcentaje de seña del complejo (ADM-015)", () => {
         expect(respuesta.body).toEqual({ id: ID_COMPLEJO, depositPercent: valor });
         expect(actualizarComplejo).toHaveBeenCalledWith(
           expect.objectContaining({
-            where: { id: ID_COMPLEJO },
+            where: { id: ID_COMPLEJO, negocioId: ID_NEGOCIO_DE_PRUEBA },
             data: { depositPercent: valor },
           }),
         );
@@ -181,6 +182,41 @@ describe("Porcentaje de seña del complejo (ADM-015)", () => {
 
       expect(respuesta.status).toBe(404);
       expect(actualizarComplejo).not.toHaveBeenCalled();
+    });
+
+    const errorDePrisma = (codigo: string) =>
+      new Prisma.PrismaClientKnownRequestError("error simulado", {
+        code: codigo,
+        clientVersion: "5",
+      });
+
+    it("responde 404 si el complejo deja de ser del negocio entre la lectura y la escritura (NEG-010)", async () => {
+      // La fila ya no es del negocio: solo una escritura filtrada por negocio deja de encontrarla.
+      actualizarComplejo.mockImplementation(async ({ where }: { where: { negocioId?: string } }) => {
+        if (where.negocioId === ID_NEGOCIO_DE_PRUEBA) throw errorDePrisma("P2025");
+        return { id: ID_COMPLEJO, depositPercent: 50 };
+      });
+
+      const respuesta = await request(app)
+        .patch(ruta())
+        .set(conToken("DUENO"))
+        .send({ depositPercent: 50 });
+
+      expect(respuesta.status).toBe(404);
+      expect(respuesta.body.detail).toBe("Complejo no encontrado");
+    });
+
+    it("otro error de Prisma en la escritura sigue respondiendo 500", async () => {
+      const registro = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      actualizarComplejo.mockRejectedValue(errorDePrisma("P2003"));
+
+      const respuesta = await request(app)
+        .patch(ruta())
+        .set(conToken("DUENO"))
+        .send({ depositPercent: 50 });
+      registro.mockRestore();
+
+      expect(respuesta.status).toBe(500);
     });
   });
 });

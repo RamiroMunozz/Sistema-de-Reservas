@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { NotFoundError } from "../../core/errors/AppError.js";
 
@@ -56,6 +56,23 @@ export async function buscarReservaPropia(
   }
 
   return reserva;
+}
+
+// Para las escrituras que filtran por negocio en su propio `where`: si ninguna fila cumple, Prisma
+// lanza P2025 y se responde el mismo NotFoundError de la lectura. Cualquier otro error se propaga.
+export async function traducirNoEncontrado<T>(
+  escritura: () => Promise<T>,
+  mensaje: string,
+): Promise<T> {
+  try {
+    return await escritura();
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      throw new NotFoundError(mensaje);
+    }
+
+    throw error;
+  }
 }
 
 export async function buscarPagoPropio(

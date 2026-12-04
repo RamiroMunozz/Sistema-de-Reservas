@@ -8,9 +8,7 @@ vi.mock("../src/core/config/prisma.js", () => ({
   prisma: { negocio: { findFirst: buscarNegocio } },
 }));
 
-const { resolverNegocio, resolverNegocioFijo } = await import(
-  "../src/core/middlewares/negocio.js"
-);
+const { resolverNegocio } = await import("../src/core/middlewares/negocio.js");
 
 const ID_NEGOCIO = "5c0a1f0e-7d1b-4a3e-9b52-0c2f6a1d8e47";
 
@@ -62,15 +60,5 @@ describe("resolutor de negocio por slug (NEG-005, NEG-006)", () => {
 
     expect(llamadas[0]).toBeInstanceOf(NotFoundError);
     expect((llamadas[0] as NotFoundError).message).toBe("Negocio no encontrado.");
-  });
-
-  it("resolverNegocioFijo usa el slug indicado y no el de la ruta", async () => {
-    buscarNegocio.mockResolvedValue({ id: ID_NEGOCIO, nombre: "Negocio principal", slug: "principal" });
-    const req = solicitud("otro-slug");
-
-    await ejecutar(resolverNegocioFijo("principal"), req);
-
-    expect(buscarNegocio.mock.calls[0]?.[0].where).toEqual({ slug: "principal", activo: true });
-    expect(req.idNegocio).toBe(ID_NEGOCIO);
   });
 });

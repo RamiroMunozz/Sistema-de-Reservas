@@ -97,21 +97,21 @@ Orden: estrictamente secuencial (U1, U2a, U2b, U3, U4). U1 y U2 comparten `booki
 - [x] 2.2 RED en `backend/tests/preferenciaPago.test.ts`: el mock de Prisma agrega `findFirst` sobre la misma función que `findUnique` (la relectura de `linkDePago` sigue usando `findUnique`) y respeta `where.userId`. Reemplazar "rechaza con 403" y "el 403 y el 404 van antes que el 503" por: 404 con `detail` "Reserva no encontrada" y el formato de error estándar (PAG-018), igual para ajena, invitado, inexistente, ajena `CANCELLED` y rol `DUENO`; sin llamar a Mercado Pago, sin pedir conexión y sin cambiar la reserva. Observar el fallo.
 - [x] 2.3 GREEN en `backend/src/modules/bookings/booking.service.ts`: las dos lecturas de `cancelBooking` pasan a `findFirst` con `{ id: bookingId, userId }`; `NotFoundError("Reserva no encontrada.")`; quitar la rama y la importación de `ForbiddenError` (diseño D3).
 - [x] 2.4 [P] GREEN en `backend/src/modules/payments/payment.service.ts`: `createPaymentPreference` usa `findFirst` con `{ id: bookingId, userId: idUsuario }`; `NotFoundError("Reserva no encontrada")` sin punto final; quitar `ForbiddenError` y actualizar los comentarios que citan el 403 y el `userId` "validado arriba".
-- [ ] 2.5 Cierre de U2a: `npm.cmd run test:unit` y `npx.cmd tsc --noEmit`; (usuario o agente) `aislamientoReservasPagos` contra `reservas_prueba` con la semilla recargada; contar líneas, y (usuario) commit y revisión. Mensaje: `fix(pertenencia): responder 404 ante una reserva ajena al cancelar y al pagar`.
+- [x] 2.5 Cierre de U2a: `npm.cmd run test:unit` y `npx.cmd tsc --noEmit`; (usuario o agente) `aislamientoReservasPagos` contra `reservas_prueba` con la semilla recargada; contar líneas, y (usuario) commit y revisión. Mensaje: `fix(pertenencia): responder 404 ante una reserva ajena al cancelar y al pagar`.
 
 ### U2b: panel, detalle público y limpieza
 
-- [ ] 2.6 RED en `backend/tests/validacionCanchas.test.ts`: el `where` esperado de las tres aserciones de `actualizarCancha` suma `complex: { negocioId }`; caso nuevo: `update` rechaza con `Prisma.PrismaClientKnownRequestError` (`P2025`) y responde 404 "Cancha no encontrada"; otro error sigue siendo 500. Observar el fallo.
-- [ ] 2.7 [P] RED en `backend/tests/depositPercent.test.ts`: el `where` esperado suma `negocioId`; caso nuevo de P2025 con 404 "Complejo no encontrado". Observar el fallo.
-- [ ] 2.8 GREEN: agregar `traducirNoEncontrado` en `backend/src/modules/negocios/pertenencia.ts` y usarlo en las dos `update` de `backend/src/modules/admin/admin.service.ts`, con el negocio en el mismo `where` y conservando las lecturas previas (diseño D4). Textos: "Cancha no encontrada" y "Complejo no encontrado", los mismos que ya usan las lecturas previas.
-- [ ] 2.9 [P] RED: crear `backend/tests/detalleCanchaPublico.test.ts` (CAN-004, "Complejo limitado"): el mock de `court.findFirst` devuelve el complejo completo solo si no hay `select`; verificar el `include` pedido y que `complex` tenga solo `id`, `name`, `address` y `phone`. Observar el fallo.
-- [ ] 2.10 GREEN en `backend/src/modules/courts/court.service.ts`: constante `SELECCION_COMPLEJO_PUBLICO` usada por `getAllCourts` y `getCourtById` (diseño D5).
-- [ ] 2.11 [P] Borrar `resolverNegocioFijo` de `backend/src/core/middlewares/negocio.ts` y su caso e importación en `backend/tests/resolutorNegocio.test.ts` (diseño D6; sin RED por ser una eliminación). Confirmar con una búsqueda que no queda ningún uso.
+- [x] 2.6 RED en `backend/tests/validacionCanchas.test.ts`: el `where` esperado de las tres aserciones de `actualizarCancha` suma `complex: { negocioId }`; caso nuevo: `update` rechaza con `Prisma.PrismaClientKnownRequestError` (`P2025`) y responde 404 "Cancha no encontrada"; otro error sigue siendo 500. Observar el fallo.
+- [x] 2.7 [P] RED en `backend/tests/depositPercent.test.ts`: el `where` esperado suma `negocioId`; caso nuevo de P2025 con 404 "Complejo no encontrado". Observar el fallo.
+- [x] 2.8 GREEN: agregar `traducirNoEncontrado` en `backend/src/modules/negocios/pertenencia.ts` y usarlo en las dos `update` de `backend/src/modules/admin/admin.service.ts`, con el negocio en el mismo `where` y conservando las lecturas previas (diseño D4). Textos: "Cancha no encontrada" y "Complejo no encontrado", los mismos que ya usan las lecturas previas.
+- [x] 2.9 [P] RED: crear `backend/tests/detalleCanchaPublico.test.ts` (CAN-004, "Complejo limitado"): el mock de `court.findFirst` devuelve el complejo completo solo si no hay `select`; verificar el `include` pedido y que `complex` tenga solo `id`, `name`, `address` y `phone`. Observar el fallo.
+- [x] 2.10 GREEN en `backend/src/modules/courts/court.service.ts`: constante `SELECCION_COMPLEJO_PUBLICO` usada por `getAllCourts` y `getCourtById` (diseño D5).
+- [x] 2.11 [P] Borrar `resolverNegocioFijo` de `backend/src/core/middlewares/negocio.ts` y su caso e importación en `backend/tests/resolutorNegocio.test.ts` (diseño D6; sin RED por ser una eliminación). Confirmar con una búsqueda que no queda ningún uso.
 
 ### REFACTOR y cierre
 
-- [ ] 2.12 Revisar comentarios y duplicaciones con las pruebas en verde; verificar `npm.cmd run test:unit` (también con `DATABASE_URL` inalcanzable) y `npx.cmd tsc --noEmit`.
-- [ ] 2.13 (usuario o agente) Correr `aislamientoAdmin` y `negociosPorSlug` contra `reservas_prueba` con la semilla recargada.
+- [x] 2.12 Revisar comentarios y duplicaciones con las pruebas en verde; verificar `npm.cmd run test:unit` (también con `DATABASE_URL` inalcanzable) y `npx.cmd tsc --noEmit`.
+- [x] 2.13 (usuario o agente) Correr `aislamientoAdmin` y `negociosPorSlug` contra `reservas_prueba` con la semilla recargada.
 - [ ] 2.14 Contar líneas de U2b, y (usuario) commit y revisión. Mensaje: `fix(pertenencia): filtrar por negocio las escrituras del panel y limitar el detalle de cancha`.
 
 ## Fase 3: U3, página del invitado (RES-028, RES-030, RES-034)
@@ -219,4 +219,20 @@ Tareas hechas: 2.1 a 2.4. La 2.5 queda sin marcar: la verificación y el conteo 
 - Caso con base agregado después: cancelación de una reserva de otra cuenta y de invitado en `aislamientoReservasPagos`. RED contra los dos servicios anteriores (403 en lugar de 404; 1 en rojo y 16 en verde) y GREEN con el arreglo, 17 de 17; `tsc` sin errores y semilla recargada.
 - Líneas del tramo (código y pruebas, sin artefactos SDD): 192 agregadas y 86 borradas, 278 en total, por debajo del presupuesto de 400.
 - Desvíos del diseño: ninguno.
-- Mensaje sugerido para el commit: `fix(pertenencia): responder 404 ante una reserva ajena al cancelar y al pagar`.
+- Cierre (2.5): commit `79194a8`; revisión `review-f33671c4c1123e99` (`401e355..79194a8`, cuatro revisores) aprobada sin hallazgos y reconocida. Total: 23 de 63 tareas.
+
+### U2b (apply del 2026-12-04)
+
+Tareas hechas: 2.6 a 2.13. La 2.14 queda sin marcar: el conteo está hecho (ver abajo) y faltan el commit y la revisión, que son del usuario. Total: 31 de 63 tareas.
+
+- Red de seguridad: `validacionCanchas`, `depositPercent` y `resolutorNegocio` 46 de 46; `aislamientoAdmin` y `negociosPorSlug` contra `reservas_prueba` 32 de 32, antes de editar.
+- RED unit (2.6, 2.7 y 2.9): 13 pruebas en rojo y 30 en verde. Las `update` no filtraban por negocio, la fila que ya no era del negocio respondía 200 en lugar de 404 y el detalle público devolvía `negocioId`, `depositPercent` y `createdAt`. Nacieron en verde los dos casos "otro error de Prisma sigue respondiendo 500" y el del listado en `detalleCanchaPublico` (comportamiento existente).
+- RED de la traducción (2.8): con el `where` filtrado y sin el ayudante, los dos casos de P2025 respondían 500 en lugar de 404 (2 en rojo, 39 en verde).
+- RED con base: las pruebas existentes no cubrían el filtro de las escrituras (la lectura previa ataja el recurso ajeno) ni las claves del complejo. Se agregaron dos casos de carrera simulada en `aislamientoAdmin` (la lectura previa se da por superada una vez) y una aserción de claves en `negociosPorSlug`. Contra los servicios anteriores: 3 en rojo (200 en lugar de 404, con la fila de B modificada; complejo completo en el detalle) y 31 en verde.
+- GREEN: los cuatro archivos unit enfocados 51 de 51; `aislamientoAdmin` y `negociosPorSlug` 34 de 34, lo que confirma que Prisma 5.22 lanza P2025 ante el filtro por negocio en `update`.
+- Eliminación (2.11): borrados `resolverNegocioFijo` y su caso; sin usos en `backend/`.
+- REFACTOR: ajustado el comentario de `crearResolverNegocio` (queda un solo resolutor).
+- Cierre (2.12): `test:unit` 905 de 905 en 47 archivos, también con `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`; `tsc` sin errores.
+- Base descartable `reservas_prueba` (2.13): `migrate deploy` (sin pendientes), `db seed` y `test:db -- aislamientoAdmin negociosPorSlug` 34 de 34; semilla recargada al terminar.
+- Líneas del tramo (código y pruebas, sin artefactos SDD): 251 agregadas y 41 borradas, 292 en total, por debajo del presupuesto de 400.
+- Desvíos del diseño: ninguno.

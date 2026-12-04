@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
@@ -157,7 +158,7 @@ describe("Validación de canchas", () => {
 
         expect(respuesta.status).toBe(200);
         expect(actualizarCancha).toHaveBeenCalledWith({
-          where: { id: ID_CANCHA },
+          where: { id: ID_CANCHA, complex: { negocioId: ID_NEGOCIO_DE_PRUEBA } },
           data: cuerpo,
         });
       },
@@ -177,7 +178,7 @@ describe("Validación de canchas", () => {
 
       expect(respuesta.status).toBe(200);
       expect(actualizarCancha).toHaveBeenCalledWith({
-        where: { id: ID_CANCHA },
+        where: { id: ID_CANCHA, complex: { negocioId: ID_NEGOCIO_DE_PRUEBA } },
         data: { isActive: false },
       });
       expect(respuesta.body).toEqual(
@@ -219,7 +220,7 @@ describe("Validación de canchas", () => {
         where: { id: idComplejo, negocioId: ID_NEGOCIO_DE_PRUEBA },
       });
       expect(actualizarCancha).toHaveBeenCalledWith({
-        where: { id: ID_CANCHA },
+        where: { id: ID_CANCHA, complex: { negocioId: ID_NEGOCIO_DE_PRUEBA } },
         data: { complexId: idComplejo },
       });
     });
@@ -244,6 +245,35 @@ describe("Validación de canchas", () => {
 
       expect(respuesta.status).toBe(404);
       expect(JSON.stringify(respuesta.body)).toContain("Cancha no encontrada");
+    });
+
+    const errorDePrisma = (codigo: string) =>
+      new Prisma.PrismaClientKnownRequestError("error simulado", {
+        code: codigo,
+        clientVersion: "5",
+      });
+
+    it("responde 404 si la cancha deja de ser del negocio entre la lectura y la escritura (NEG-010)", async () => {
+      // La fila ya no es del negocio: solo una escritura filtrada por negocio deja de encontrarla.
+      actualizarCancha.mockImplementation(
+        async ({ where }: { where: { complex?: { negocioId?: string } } }) => {
+          if (where.complex?.negocioId === ID_NEGOCIO_DE_PRUEBA) throw errorDePrisma("P2025");
+          return canchaInactiva;
+        },
+      );
+
+      const respuesta = await modificar({ name: "Cancha Central" });
+
+      expect(respuesta.status).toBe(404);
+      expect(respuesta.body.detail).toBe("Cancha no encontrada");
+    });
+
+    it("otro error de Prisma en la escritura sigue respondiendo 500", async () => {
+      actualizarCancha.mockRejectedValue(errorDePrisma("P2003"));
+
+      const respuesta = await modificar({ name: "Cancha Central" });
+
+      expect(respuesta.status).toBe(500);
     });
   });
 });
