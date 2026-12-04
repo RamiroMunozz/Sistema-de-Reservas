@@ -59,6 +59,7 @@ Reglas de la ejecución: TDD estricto en el backend (RED observado antes de cada
 
 - Entrega en los tres tramos sugeridos, cada uno con sus commits en `desarrollo`, sin PR.
 - El 429 del cupo sí cuenta como intento fallido del limitador por IP (como dice D2). Las tareas se ejecutan como están y `limitadorRenovacion.ts` no se toca.
+- El tramo 3 (497 líneas, sobre un presupuesto de 400) se entrega completo con `size:exception`, aceptada por el usuario el 2026-12-04: la mayor parte son pruebas.
 
 ### Contexto de la decisión sobre el 429
 
@@ -78,6 +79,12 @@ Tramo 2 (fases 3 y 4) aplicado el 2026-12-04, sin commitear. El usuario hizo la 
 Corrección U2c (fase 3b) aplicada el 2026-12-04, sin commitear, antes del tramo 3. Línea base: pruebas `db` de sesión 52 de 52 y `reglaRotacion` 24 de 24. RED observado: `db` 5 fallos de 58. Al cierre: `tsc` sin errores, `test:unit` 876 de 876 (con `DATABASE_URL` inalcanzable) y pruebas `db` de sesión 58 de 58. No se corrió `npm.cmd test` completo (fase 6). 73 líneas cambiadas de código y pruebas. Total al cierre de esa corrección: 35 de 49 tareas.
 
 Corrección U2d (fase 3c) aplicada el 2026-12-04, sin commitear, sobre U2c y antes del tramo 3, para cerrar el camino residual de R3-001. Línea base: pruebas `db` de sesión 58 de 58 y `reglaRotacion` 24 de 24. RED observado: `db` 4 fallos de 65 (59 renovaciones en lugar de 30 en los dos recorridos medidos, 40 en los padres escalonados y el borde de 15 minutos menos 1 ms). Al cierre: `tsc` sin errores, `test:unit` 876 de 876 (con `DATABASE_URL` inalcanzable) y pruebas `db` de sesión y concurrencia 65 de 65. No se corrió `npm.cmd test` completo (fase 6). Sin migración. Total: 41 de 55 tareas (quedan las 10 de la fase 5 y las 4 de la fase 6).
+
+Tramo 3 (fase 5, U3) aplicado el 2026-12-04, sin commitear. Línea base: `tsc` sin errores, `test:unit` 876 de 876 y pruebas `db` de sesión y concurrencia 65 de 65. RED observado: `limiteSesiones.test.ts` sin el módulo, `db` 10 fallos de 78 y `authRoles` 2 fallos (opciones de transacción). En el primer GREEN quedó 1 fallo de 78 por una expectativa errónea de la prueba (el segundo ingreso borra la sesión que cerró el primero); se corrigió la prueba. El caso de trece ingresos sin sesiones previas pasaba también sin el bloqueo del usuario: se reemplazó por una prueba determinista, escrita después del código y comprobada por mutación (sin ese bloqueo quedan 11 activas). Sin el bloqueo de las sesiones fallan 2 pruebas. Al cierre: `tsc` sin errores, `test:unit` 885 de 885 (con `DATABASE_URL` inalcanzable) y pruebas `db` 78 de 78. Se aclaró además el comentario de la prueba de purga (R2-001). No se corrió `npm.cmd test` completo (fase 6). Sin migración. 497 líneas cambiadas (código 75, pruebas 401, documentación 21), por encima de las 400 del presupuesto. Total: 51 de 55 tareas (quedan las 4 de la fase 6).
+
+Fase 6, avance parcial (2026-12-04): 6.1 y 6.3 en verde (`tsc` sin errores, `test:unit` 885 de 885 en 46 archivos con `DATABASE_URL` inalcanzable, lint y build del frontend correctos). 6.2 y 6.4 quedaron en espera porque Docker no respondía.
+
+Fase 6 completa (2026-12-04): `npm test` 1144 de 1144 en 62 archivos contra `reservas_prueba`, sin migraciones pendientes y con la semilla recién cargada. Repaso: los siete criterios de éxito de la propuesta tienen evidencia (pruebas `db` y `unit` para el servidor, verificación manual 4.4 del usuario para el cierre voluntario, búsqueda sin referencias a `leerSesion`). No hay migración nueva desde `15ca14f`. Limitación: el frontend no tiene pruebas automatizadas; "Cierre durante una renovación" (AUT-026) y los escenarios de cliente de AUT-025 no figuran entre los casos verificados a mano en 4.4. El repaso de los escenarios del servidor se hizo por nombre de prueba, no leyendo cada cuerpo. Total: 55 de 55 tareas.
 
 ## Fase 0: Preparación
 
@@ -147,20 +154,20 @@ Corrección aprobada por el usuario (2026-12-04): la purga no borra un token mie
 
 ## Fase 5: U3, máximo de 10 sesiones activas (D4, D5; AUT-030, AUT-016)
 
-- [ ] 5.1 RED (`unit`): crear `backend/tests/limiteSesiones.test.ts` para `elegirSesionesACerrar`: 9 activas no cierra ninguna; 10 cierra la de menor `venceEn`; 12 cierra las 3 más viejas; empates por `createdAt` y después por `id`; entrada desordenada; `MAXIMO_SESIONES_ACTIVAS` vale 10.
-- [ ] 5.2 RED (`db`): en `backend/tests/sesionPersistente.test.ts`, cubrir los escenarios de AUT-030: 9 activas no cierra; el ingreso 11 responde 200 por HTTP, revoca la de actividad más vieja y renovar con su token da 401; una sesión vieja renovada hace poco sobrevive; revocadas y vencidas no cuentan; un exceso previo queda en 10; las sesiones de otro usuario no cambian.
-- [ ] 5.3 RED (`db`): en `backend/tests/concurrenciaRenovacionSesion.test.ts`, cubrir: con 10 activas, dos ingresos simultáneos dejan exactamente 10 con las dos nuevas; con 9, tres en paralelo dejan 10; un ingreso y la renovación de la sesión más vieja en paralelo terminan sin error de bloqueo. Abrir las sesiones de la prueba con las mismas opciones de transacción que el servicio.
-- [ ] 5.4 GREEN: crear `backend/src/modules/auth/limiteSesiones.ts` con `MAXIMO_SESIONES_ACTIVAS`, `SesionActiva` y `elegirSesionesACerrar`.
-- [ ] 5.5 Adaptar los mocks antes de tocar el servicio: en `backend/tests/authRoles.test.ts` agregar `$executeRaw`, `$queryRaw` y, en `sesionUsuario`, `findMany` y `updateMany`; en `backend/tests/rutasSesion.test.ts` hacer que el mock del servicio de sesión exporte también `OPCIONES_DE_TRANSACCION` (sin eso, el registro y el ingreso fallan al importarla).
-- [ ] 5.6 GREEN: en `backend/src/modules/auth/sesion.service.ts`, aplicar en `crearSesion` el orden de D4 (`lock_timeout`, usuario `FOR NO KEY UPDATE`, borrado de revocadas y vencidas, sesiones `FOR UPDATE`, relectura de activas, revocación de las sobrantes y alta), anotar que el orden por `venceEn` supone la vigencia fija, y exportar `OPCIONES_DE_TRANSACCION`.
-- [ ] 5.7 GREEN: en `backend/src/modules/auth/auth.service.ts`, pasar `OPCIONES_DE_TRANSACCION` a las dos transacciones (`register` y `login`).
-- [ ] 5.8 Documentar en `.claude/skills/dominio-reservas/SKILL.md` el máximo de sesiones, el archivo de la regla y la tabla de orden de bloqueos de D5.
-- [ ] 5.9 Actualizar en `docs/producto/glosario.md` las filas de sesión y token de refresco: máximo de 10 activas, cupo de renovaciones y purga.
-- [ ] 5.10 REFACTOR y verificación de U3: `test:unit`, pruebas `db` de sesión y `tsc` en verde. Registrar RED y GREEN observados.
+- [x] 5.1 RED (`unit`): crear `backend/tests/limiteSesiones.test.ts` para `elegirSesionesACerrar`: 9 activas no cierra ninguna; 10 cierra la de menor `venceEn`; 12 cierra las 3 más viejas; empates por `createdAt` y después por `id`; entrada desordenada; `MAXIMO_SESIONES_ACTIVAS` vale 10.
+- [x] 5.2 RED (`db`): en `backend/tests/sesionPersistente.test.ts`, cubrir los escenarios de AUT-030: 9 activas no cierra; el ingreso 11 responde 200 por HTTP, revoca la de actividad más vieja y renovar con su token da 401; una sesión vieja renovada hace poco sobrevive; revocadas y vencidas no cuentan; un exceso previo queda en 10; las sesiones de otro usuario no cambian.
+- [x] 5.3 RED (`db`): en `backend/tests/concurrenciaRenovacionSesion.test.ts`, cubrir: con 10 activas, dos ingresos simultáneos dejan exactamente 10 con las dos nuevas; con 9, tres en paralelo dejan 10; un ingreso y la renovación de la sesión más vieja en paralelo terminan sin error de bloqueo. Abrir las sesiones de la prueba con las mismas opciones de transacción que el servicio.
+- [x] 5.4 GREEN: crear `backend/src/modules/auth/limiteSesiones.ts` con `MAXIMO_SESIONES_ACTIVAS`, `SesionActiva` y `elegirSesionesACerrar`.
+- [x] 5.5 Adaptar los mocks antes de tocar el servicio: en `backend/tests/authRoles.test.ts` agregar `$executeRaw`, `$queryRaw` y, en `sesionUsuario`, `findMany` y `updateMany`; en `backend/tests/rutasSesion.test.ts` hacer que el mock del servicio de sesión exporte también `OPCIONES_DE_TRANSACCION` (sin eso, el registro y el ingreso fallan al importarla).
+- [x] 5.6 GREEN: en `backend/src/modules/auth/sesion.service.ts`, aplicar en `crearSesion` el orden de D4 (`lock_timeout`, usuario `FOR NO KEY UPDATE`, borrado de revocadas y vencidas, sesiones `FOR UPDATE`, relectura de activas, revocación de las sobrantes y alta), anotar que el orden por `venceEn` supone la vigencia fija, y exportar `OPCIONES_DE_TRANSACCION`.
+- [x] 5.7 GREEN: en `backend/src/modules/auth/auth.service.ts`, pasar `OPCIONES_DE_TRANSACCION` a las dos transacciones (`register` y `login`).
+- [x] 5.8 Documentar en `.claude/skills/dominio-reservas/SKILL.md` el máximo de sesiones, el archivo de la regla y la tabla de orden de bloqueos de D5.
+- [x] 5.9 Actualizar en `docs/producto/glosario.md` las filas de sesión y token de refresco: máximo de 10 activas, cupo de renovaciones y purga.
+- [x] 5.10 REFACTOR y verificación de U3: `test:unit`, pruebas `db` de sesión y `tsc` en verde. Registrar RED y GREEN observados.
 
 ## Fase 6: Verificación final
 
-- [ ] 6.1 En el backend: `npx.cmd tsc --noEmit` y `npm.cmd run test:unit` con una `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`.
-- [ ] 6.2 Con la semilla recargada en la base descartable: `npm.cmd test` completo, incluida la regresión de pagos, webhook, reserva de invitado y OAuth de Mercado Pago.
-- [ ] 6.3 En el frontend: `npm.cmd run lint` y `npm.cmd run build`.
-- [ ] 6.4 Repasar los criterios de éxito de la propuesta y los escenarios de la delta spec, y registrar lo fallido, omitido o pendiente. Confirmar que no se creó ninguna migración.
+- [x] 6.1 En el backend: `npx.cmd tsc --noEmit` y `npm.cmd run test:unit` con una `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`.
+- [x] 6.2 Con la semilla recargada en la base descartable: `npm.cmd test` completo, incluida la regresión de pagos, webhook, reserva de invitado y OAuth de Mercado Pago.
+- [x] 6.3 En el frontend: `npm.cmd run lint` y `npm.cmd run build`.
+- [x] 6.4 Repasar los criterios de éxito de la propuesta y los escenarios de la delta spec, y registrar lo fallido, omitido o pendiente. Confirmar que no se creó ninguna migración.
