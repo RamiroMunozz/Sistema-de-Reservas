@@ -142,7 +142,7 @@ Orden: estrictamente secuencial (U1, U2a, U2b, U3, U4). U1 y U2 comparten `booki
 
 - [x] 3.14 En `frontend/`: `npm.cmd run lint` y `npm.cmd run build`.
 - [x] 3.15 Navegador (RES-034): cuenta regresiva correcta con el reloj adelantado y atrasado una hora; la cuenta llega a cero y la reserva se muestra vencida y sin botón de pago (RES-034); con la pestaña oculta no salen consultas y al volver sale una de inmediato; cancelar con seña pagada muestra la advertencia; "Reservar de nuevo" de un negocio distinto de `principal` lleva a su slug; código inexistente muestra "no encontrada".
-- [ ] 3.16 Contar líneas del tramo, y (usuario) commit y revisión. Mensaje: `fix(invitado): separar el cupo de la consulta, no depender del reloj local y volver al negocio de la reserva`.
+- [x] 3.16 Contar líneas del tramo, y (usuario) commit y revisión. Mensaje: `fix(invitado): separar el cupo de la consulta, no depender del reloj local y volver al negocio de la reserva`.
 
 ## Fase 4: U4, panel y specs (ADM-011, ADM-013, ADM-014, ADM-017, RES-020, RES-022, CAN-014, PAG-024)
 
@@ -156,7 +156,7 @@ Sin RED: el frontend no tiene pruebas. Todas las tareas de código tocan el mism
 - [x] 4.6 Contrastar con el código las deltas sin cambio de código: RES-020 (rutas por slug), ADM-011 y CAN-014 (complejos del panel) y PAG-024 (reembolso total), en `openspec/changes/correccion-pertenencia-invitado/specs/` (read-only). Si alguna no coincide, informar antes de editar.
 - [x] 4.7 En `frontend/`: `npm.cmd run lint` y `npm.cmd run build`.
 - [x] 4.8 Navegador: los cinco estados en español con su color; rótulos de ADM-017; sin "Cancelar" en `COMPLETED` (historial y grilla); al cancelar desde el historial una reserva con seña pagada se ven el rótulo y el pago con "Reembolsar" sin recargar; cancelar una `PENDING` no baja las confirmadas; rechazar la confirmación no envía nada; forzando un error del servidor al cancelar desde el historial se ve el aviso y no cambia nada (ni la reserva ni las tarjetas).
-- [ ] 4.9 Contar líneas del tramo, y (usuario) commit y revisión. Mensaje: `fix(panel): mostrar los estados en español y ofrecer cancelar solo cuando corresponde`.
+- [x] 4.9 Contar líneas del tramo, y (usuario) commit y revisión. Mensaje: `fix(panel): mostrar los estados en español y ofrecer cancelar solo cuando corresponde`.
 
 ## Fase 5: Verificación final (después de U4, secuencial)
 
@@ -165,7 +165,7 @@ Sin RED: el frontend no tiene pruebas. Todas las tareas de código tocan el mism
 - [x] 5.3 Frontend: `npm.cmd run lint` y `npm.cmd run build`.
 - [x] 5.4 Búsquedas de control en `backend/src` (read-only): sin `resolverNegocioFijo`; sin `ForbiddenError` en reservas ni pagos; ninguna respuesta del jugador arma la reserva sin `armarVistaJugador`.
 - [x] 5.5 Repasar los criterios de éxito de `openspec/changes/correccion-pertenencia-invitado/proposal.md` (read-only) y registrar lo verificado, lo omitido y lo pendiente.
-- [ ] 5.6 Confirmar que cada tramo quedó por debajo de 400 líneas (o con su corte acordado) y con su revisión.
+- [x] 5.6 Confirmar que cada tramo quedó por debajo de 400 líneas (o con su corte acordado) y con su revisión.
 
 ## Pruebas existentes y mocks a adaptar
 
@@ -281,3 +281,10 @@ Backend en el puerto 3100 y vista previa compilada del frontend en el 4173, cont
 - 3.15: cuenta regresiva correcta con el reloj del navegador adelantado y atrasado una hora (simulado); con la pestaña oculta (simulada) no salió ninguna consulta en 25 s y al volver salió una de inmediato; al llegar a cero la reserva se muestra "Vencida", sin botón de pago ni de cancelación; rechazar la confirmación no envía nada; cancelar con seña pagada muestra la advertencia; "Reservar de nuevo" lleva a `/norte`; un código inexistente muestra "Reserva no encontrada".
 - 4.8: estados en español con su color; rótulos "Reembolso obligatorio" y "Seña sin reembolsar"; sin "Cancelar" en `COMPLETED` (historial y grilla); cancelar una `PENDING` no baja las confirmadas; cancelar una con seña pagada muestra el rótulo y "Reembolsar" sin recargar; con un 409 forzado se muestra "No se pudo cancelar el turno." y no cambia nada.
 - 5.5: criterios de la propuesta verificados con las pruebas automáticas y el navegador. Pendiente: commits y revisión de U3 y U4 (3.16, 4.9, 5.6) y las líneas de `.env.example` (3.13, usuario).
+
+### Cierre de U3 y U4 (2026-12-04)
+
+- Commits: `cb932e7` (U3, 310 líneas) y `026a691` (U4, 79 líneas).
+- Revisión conjunta de U3 y U4 antes de los commits: `review-d4cbc485db01f360`, aprobada y reconocida. Una sugerencia no bloqueante (R3-001, `ReservaInvitadoPage.tsx:179`): la consulta al volver a la pestaña visible no tiene separación mínima respecto de la anterior.
+- 5.6: tramos de 387 (U1), 278 (U2a), 292 (U2b), 310 (U3) y 79 (U4) líneas, todos revisados.
+- Pendiente: 3.13 (usuario), las líneas de los `.env.example`.
