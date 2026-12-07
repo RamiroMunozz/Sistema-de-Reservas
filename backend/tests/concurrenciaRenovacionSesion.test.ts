@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "../src/core/config/prisma.js";
-import { UnauthorizedError } from "../src/core/errors/AppError.js";
+import type { Prisma } from "@prisma/client";
+import { AppError, UnauthorizedError } from "../src/core/errors/AppError.js";
 import { OPCIONES_DE_TRANSACCION, SesionService } from "../src/modules/auth/sesion.service.js";
 import { hashearToken } from "../src/modules/public/tokenAcceso.js";
 
@@ -15,6 +16,9 @@ const DEMORA_CON_EL_BLOQUEO_TOMADO_MS = 300;
 const ATRASO_DE_LA_RESPUESTA_PERDIDA_MS = 5 * 60_000;
 const RENOVACIONES_ANTES_DEL_BORDE_DEL_CUPO = 29;
 const MAXIMO_DE_SESIONES = 10;
+// El lock_timeout es de 5 s; se asevera solo una cota inferior holgada.
+const ESPERA_MINIMA_POR_LOCK_TIMEOUT_MS = 4_000;
+const PLAZO_DE_LA_PRUEBA_MS = 20_000;
 
 const esperar = (ms: number) => new Promise<void>((resolver) => setTimeout(resolver, ms));
 
@@ -256,6 +260,122 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Renovación concurrente de la sesión (bas
         expect(renovacion.reason).toBeInstanceOf(UnauthorizedError);
       }
     }
+  });
+
+  describe("espera mayor a lock_timeout (AUT-030)", () => {
+    interface Retencion {
+      soltar: () => Promise<void>;
+    }
+
+    // Toma el bloqueo en otra transacción y lo conserva hasta que la prueba lo suelte.
+    const retenerFila = async (
+      bloquear: (transaccion: Prisma.TransactionClient) => Promise<unknown>,
+    ): Promise<Retencion> => {
+      let avisarTomado: () => void = () => undefined;
+      let avisarFalla: (error: unknown) => void = () => undefined;
+      let liberar: () => void = () => undefined;
+      const tomado = new Promise<void>((resolver, rechazar) => {
+        avisarTomado = resolver;
+        avisarFalla = rechazar;
+      });
+      const liberada = new Promise<void>((resolver) => {
+        liberar = resolver;
+      });
+      const transaccion = prisma
+        .$transaction(
+          async (cliente) => {
+            await bloquear(cliente);
+            avisarTomado();
+            await liberada;
+          },
+          { maxWait: 5000, timeout: PLAZO_DE_LA_PRUEBA_MS },
+        )
+        // Solo informa una falla anterior al bloqueo; una posterior se ignora a propósito:
+        // la prueba ya tiene el bloqueo y lo suelta en `soltar`.
+        .catch((error: unknown) => avisarFalla(error));
+      await tomado;
+      return {
+        soltar: async () => {
+          liberar();
+          await transaccion;
+        },
+      };
+    };
+
+    const rechazoDe = async (operacion: () => Promise<unknown>): Promise<{ error: unknown; ms: number }> => {
+      const inicio = Date.now();
+      try {
+        await operacion();
+      } catch (error: unknown) {
+        return { error, ms: Date.now() - inicio };
+      }
+      throw new Error("La operación debía rechazarse por lock_timeout");
+    };
+
+    const bloquearSesion = (sesionId: string) => (transaccion: Prisma.TransactionClient) =>
+      transaccion.$queryRaw`SELECT id FROM sesiones_usuario WHERE id = ${sesionId}::uuid FOR UPDATE`;
+
+    it(
+      "un ingreso que espera más que lock_timeout se rechaza sin efectos y funciona al soltar la fila",
+      { timeout: PLAZO_DE_LA_PRUEBA_MS },
+      async () => {
+        const usuarioId = await crearUsuario();
+        const activa = await abrirSesionDe(usuarioId);
+        const revocada = await abrirSesionDe(usuarioId);
+        const { sesionId: idRevocada } = await leerToken(revocada);
+        await prisma.sesionUsuario.update({ where: { id: idRevocada }, data: { revocadaEn: new Date() } });
+        const { sesionId: idActiva } = await leerToken(activa);
+        const retencion = await retenerFila(bloquearSesion(idActiva));
+
+        let rechazo: { error: unknown; ms: number };
+        try {
+          rechazo = await rechazoDe(() => abrirSesionDe(usuarioId));
+        } finally {
+          await retencion.soltar();
+        }
+
+        expect(rechazo.error).toBeInstanceOf(Error);
+        expect(rechazo.error).not.toBeInstanceOf(AppError);
+        expect((rechazo.error as Error).message).toContain("55P03");
+        expect(rechazo.ms).toBeGreaterThanOrEqual(ESPERA_MINIMA_POR_LOCK_TIMEOUT_MS);
+        expect(await prisma.sesionUsuario.count({ where: { id: idRevocada } })).toBe(1);
+        expect(await prisma.sesionUsuario.count({ where: { usuarioId } })).toBe(2);
+
+        await expect(abrirSesionDe(usuarioId)).resolves.toEqual(expect.any(String));
+        expect(await prisma.sesionUsuario.count({ where: { id: idRevocada } })).toBe(0);
+        expect(await contarActivas(usuarioId)).toBe(2);
+      },
+    );
+
+    it(
+      "una renovación que espera más que lock_timeout se rechaza sin efectos y funciona al soltar la fila",
+      { timeout: PLAZO_DE_LA_PRUEBA_MS },
+      async () => {
+        const inicial = await abrirSesion();
+        const { id: tokenId, sesionId, sesion } = await leerToken(inicial);
+        const retencion = await retenerFila(bloquearSesion(sesionId));
+
+        let rechazo: { error: unknown; ms: number };
+        try {
+          rechazo = await rechazoDe(() => servicio.renovar(inicial));
+        } finally {
+          await retencion.soltar();
+        }
+
+        expect(rechazo.error).toBeInstanceOf(Error);
+        expect(rechazo.error).not.toBeInstanceOf(AppError);
+        expect(rechazo.error).not.toBeInstanceOf(UnauthorizedError);
+        expect((rechazo.error as Error).message).toContain("55P03");
+        expect(rechazo.ms).toBeGreaterThanOrEqual(ESPERA_MINIMA_POR_LOCK_TIMEOUT_MS);
+        const despues = await leerToken(inicial);
+        expect(despues.usadoEn).toBeNull();
+        expect(await prisma.tokenRefresco.count({ where: { padreId: tokenId } })).toBe(0);
+        expect(despues.sesion.revocadaEn).toBeNull();
+        expect(despues.sesion.venceEn).toEqual(sesion.venceEn);
+
+        await expect(servicio.renovar(inicial)).resolves.toHaveProperty("refreshToken");
+      },
+    );
   });
 
   it("una renovación que espera el bloqueo de la sesión decide con el estado posterior", async () => {

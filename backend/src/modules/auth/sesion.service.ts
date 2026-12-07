@@ -64,9 +64,9 @@ export class SesionService {
 
     // Se espera a las renovaciones y cierres en curso: se elige con la actividad que dejen.
     await tx.$queryRaw`SELECT id FROM sesiones_usuario WHERE usuario_id = ${usuarioId}::uuid FOR UPDATE`;
+    // Sin orden: `elegirSesionesACerrar` ordena por actividad por su cuenta.
     const activas = await tx.sesionUsuario.findMany({
       where: { usuarioId, revocadaEn: null, venceEn: { gt: ahora } },
-      orderBy: [{ venceEn: "asc" }, { createdAt: "asc" }, { id: "asc" }],
       select: { id: true, venceEn: true, createdAt: true },
     });
     const sobrantes = elegirSesionesACerrar(activas, MAXIMO_SESIONES_ACTIVAS);

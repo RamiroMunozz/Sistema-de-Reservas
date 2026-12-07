@@ -61,7 +61,7 @@ Un usuario tiene a lo sumo 10 sesiones activas (AUT-030; regla pura en `auth/lim
 | Borrar un usuario | fila de `users` → sus sesiones (cascada) |
 | Reserva con cuenta | `KEY SHARE` sobre `users` al insertar (compatible con `NO KEY UPDATE`) |
 
-- Ninguna operación toma una sesión y después el usuario; solo el ingreso toma varias sesiones, con el usuario ya bloqueado.
+- Ninguna operación toma una sesión y después el usuario. Dos operaciones toman varias sesiones: el ingreso (las del usuario, con `FOR UPDATE`) y el borrado de un usuario (todas las suyas, por la cascada); las dos bloquean antes la fila del usuario.
 - Las transacciones que crean o rotan sesiones usan `lock_timeout` de 5 s y `OPCIONES_DE_TRANSACCION` (`sesion.service.ts`).
 
 ## Reglas inmutables

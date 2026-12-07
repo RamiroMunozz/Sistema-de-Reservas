@@ -264,6 +264,10 @@ describe("Rutas de renovación y cierre de la sesión", () => {
   describe("límite de renovaciones fallidas (AUT-023, AUT-010)", () => {
     const renovarConToken = () => request(app).post(RUTA_RENOVACION).send({ refreshToken: TOKEN });
 
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
     const agotarLimite = async (): Promise<void> => {
       renovar.mockRejectedValue(rechazo());
       for (let intento = 0; intento < 30; intento += 1) {
@@ -290,13 +294,41 @@ describe("Rutas de renovación y cierre de la sesión", () => {
       expect((await renovarConToken()).status).toBe(200);
     });
 
-    it("con el límite agotado el inicio de sesión sigue disponible", async () => {
+    it("las respuestas 429 del cupo por sesión cuentan como fallos y la siguiente la corta el limitador", async () => {
+      const { AppError } = await import("../src/core/errors/AppError.js");
+      const mensaje = "Demasiados intentos. Probá de nuevo más tarde.";
+      renovar.mockRejectedValue(new AppError(mensaje, 429));
+      for (let intento = 0; intento < 30; intento += 1) {
+        const respuesta = await renovarConToken();
+        expect(respuesta.status).toBe(429);
+        expect(respuesta.body.detail).toBe(mensaje);
+      }
+
+      const respuesta = await renovarConToken();
+
+      expect(respuesta.status).toBe(429);
+      expect(respuesta.body.detail).toBe(mensaje);
+      // Los dos textos son idénticos: solo la cantidad de llamadas dice quién cortó la 31.
+      expect(renovar).toHaveBeenCalledTimes(30);
+    });
+
+    it("con el límite agotado el ingreso correcto sigue disponible (contadores separados)", async () => {
+      vi.stubEnv("JWT_SECRET", "secreto_de_prueba");
+      const { hashPassword } = await import("../src/core/config/security.js");
+      const contrasena = "ClaveSegura123";
+      const usuario = { ...emitida.user, negocioId: null };
+      buscarUsuario.mockReset();
+      buscarUsuario.mockResolvedValue({ ...usuario, passwordHash: await hashPassword(contrasena) });
+      crearSesion.mockReset();
+      crearSesion.mockResolvedValue(emitida.refreshToken);
       await agotarLimite();
 
-      // Un cuerpo inválido basta: llega a la validación (400) sin tocar la base.
-      const ingreso = await request(app).post(RUTA_INGRESO).send({});
+      const ingreso = await request(app)
+        .post(RUTA_INGRESO)
+        .send({ email: usuario.email, password: contrasena });
 
-      expect(ingreso.status).toBe(400);
+      expect(ingreso.status).toBe(200);
+      expect(crearSesion).toHaveBeenCalledTimes(1);
     });
 
     it("el cierre de sesión no tiene límite", async () => {
