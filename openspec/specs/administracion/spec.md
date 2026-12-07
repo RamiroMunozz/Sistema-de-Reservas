@@ -258,15 +258,25 @@ El sistema DEBE devolver en `details` una entrada por cada reserva del período,
 
 ### ADM-008: Listado completo de reservas del dueño
 
-El sistema DEBE devolver con `GET /api/v1/bookings/admin/all` (solo `DUENO`) todas las reservas del negocio del dueño, de cualquier estado (incluidas las `EXPIRED`, necesarias para gestionar su reembolso), de usuario o de invitado, ordenadas por `startTime` descendente (la más reciente primero), cada una con su cancha completa, su usuario limitado a `id`, `firstName`, `lastName` y `email` (o `null` si es una reserva de invitado) y, para las de invitado, `guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`, `depositAmount`, `depositStatus` y `refundDue` (PAG-023) y la lista de sus pagos registrados, cada uno con su `id`, `amount`, `isValid`, `refundReason` y `refundedAt` (PAG-026); las reservas con cuenta también incluyen `refundDue` y sus pagos. NO DEBE incluir reservas de otros negocios. NO DEBE exponer la contraseña del usuario, el hash del token de acceso ni el token. Una reserva `PENDING` vencida que el barrido aún no pasó a `EXPIRED` DEBE listarse con estado `EXPIRED`. La ruta pertenece al módulo de reservas y el control de acceso se rige por `reservas` (RES-017).
+El sistema DEBE devolver con `GET /api/v1/bookings/admin/all` (solo `DUENO`) todas las reservas del negocio del dueño, de cualquier estado (incluidas las `EXPIRED`, necesarias para gestionar su reembolso), de usuario o de invitado, ordenadas por `startTime` descendente (la más reciente primero), cada una con su cancha completa, su usuario limitado a `id`, `firstName`, `lastName`, `email` y `phone` (`phone` es `null` si la cuenta no tiene teléfono; el usuario es `null` si es una reserva de invitado) y, para las de invitado, `guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`, `depositAmount`, `depositStatus` y `refundDue` (PAG-023) y la lista de sus pagos registrados, cada uno con su `id`, `amount`, `isValid`, `refundReason` y `refundedAt` (PAG-026); las reservas con cuenta también incluyen `refundDue` y sus pagos. NO DEBE incluir reservas de otros negocios. NO DEBE exponer la contraseña del usuario, el hash del token de acceso ni el token. Una reserva `PENDING` vencida que el barrido aún no pasó a `EXPIRED` DEBE listarse con estado `EXPIRED`. La ruta pertenece al módulo de reservas y el control de acceso se rige por `reservas` (RES-017).
 
-Motivo: aislamiento por negocio (S5, ADM-008 sin filtro).
-(Previously: devolvía todas las reservas del sistema.)
+Motivo: el dueño no tenía cómo contactar a un jugador con cuenta.
+(Previously: el usuario de cada reserva se limitaba a `id`, `firstName`, `lastName` y `email`.)
 
 #### Escenario: Listado ordenado
 - Dado un `DUENO` autenticado
 - Cuando llama a `GET /api/v1/bookings/admin/all`
 - Entonces responde 200 con una lista cuyos `startTime` están en orden descendente, cada reserva con `court.name` y, si tiene cuenta, `user.email`, y sin `user.password`
+
+#### Escenario: Reserva con cuenta y teléfono
+- Dado un `DUENO` y una reserva de su negocio de un jugador con teléfono "5491155551234"
+- Cuando llama a `GET /api/v1/bookings/admin/all`
+- Entonces `user` tiene solo `id`, `firstName`, `lastName`, `email` y `phone`, con `phone` "5491155551234"
+
+#### Escenario: Cuenta sin teléfono
+- Dado un `DUENO` y una reserva de su negocio de una cuenta sin teléfono
+- Cuando llama a `GET /api/v1/bookings/admin/all`
+- Entonces `user.phone` es `null`
 
 #### Escenario: Reserva de invitado en el listado
 - Dado un `DUENO` y una reserva de invitado confirmada de su negocio
@@ -396,6 +406,7 @@ Motivo: desde las 21:00 locales la grilla se abría en el día siguiente.
 - Dado el instante real `2030-01-16T01:00:00.000Z` (22:00 del 15 en el negocio)
 - Cuando se abre el panel
 - Entonces la fecha de la grilla y la del turno manual es `2030-01-15`
+
 ### ADM-013: Historial de reservas del panel
 
 La pestaña "Todas las Reservas" DEBE pedir `GET /bookings/admin/all` al activarse y listar cada reserva con el nombre de la cancha, el estado, la fecha y la hora de inicio en UTC, el deporte, el usuario (nombre completo o correo) y el precio formateado `es-AR`. El estado DEBE mostrarse con su etiqueta en español: `PENDING` "Pendiente", `CONFIRMED` "Confirmada", `CANCELLED` "Cancelada", `COMPLETED` "Completada" y `EXPIRED` "Vencida", con un color propio por estado (ámbar para `PENDING`, verde para `CONFIRMED`, rojo para `CANCELLED` y gris para `COMPLETED` y `EXPIRED`). Los rótulos de reembolso de la reserva se rigen por ADM-017. Si no hay reservas DEBE mostrar "No hay reservas registradas en el sistema.". DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED`.
@@ -519,7 +530,10 @@ Motivo: la operación por id de complejo no verificaba a quién pertenece (S5).
 
 ### ADM-016: Reservas de invitado en el panel
 
-El panel `AdminDashboard` DEBE mostrar, en la "Grilla del Día" y en "Todas las Reservas", las reservas de invitado con una marca de invitado, el nombre y el apellido del invitado (en lugar del usuario), su teléfono, el estado de la seña (`depositStatus`: pendiente, pagada o reembolsada) y el monto de la seña. DEBE ofrecer un botón de contacto que abra un enlace `https://wa.me/<guestPhone>?text=<mensaje>`, con el teléfono normalizado de solo dígitos y un mensaje armado y codificado en URL que incluya al menos el nombre del invitado, la cancha, y la fecha y la hora del turno en UTC. NO DEBE usar la API de WhatsApp Business (DP-13). Las reservas con cuenta se muestran como hasta ahora (ADM-012 y ADM-013). Una reserva `PENDING` vencida o `EXPIRED` NO DEBE aparecer en la grilla (RES-013). En "Todas las Reservas" una reserva `EXPIRED` DEBE mostrarse con el estado "Vencida" y sin el botón "Cancelar" (ADM-013).
+El panel `AdminDashboard` DEBE mostrar, en la "Grilla del Día" y en "Todas las Reservas", las reservas de invitado con una marca de invitado, el nombre y el apellido del invitado (en lugar del usuario), su teléfono, el estado de la seña (`depositStatus`: pendiente, pagada o reembolsada) y el monto de la seña. DEBE ofrecer un botón de contacto que abra un enlace `https://wa.me/<teléfono>?text=<mensaje>`, con el teléfono reducido a solo dígitos y un mensaje armado y codificado en URL que incluya al menos el nombre del titular, la cancha, y la fecha y la hora del turno en UTC. NO DEBE usar la API de WhatsApp Business (DP-13). Las reservas con cuenta se muestran según ADM-012 y ADM-013, sin marca de invitado y, cuando el usuario tiene teléfono, DEBEN mostrar además ese teléfono y el mismo botón de contacto; sin teléfono NO DEBEN mostrar teléfono ni botón. En una reserva cuyo titular es el propio dueño autenticado (RES-016), el panel NO DEBE mostrar teléfono ni botón de contacto. Una reserva `PENDING` vencida o `EXPIRED` NO DEBE aparecer en la grilla (RES-013). En "Todas las Reservas" una reserva `EXPIRED` DEBE mostrarse con el estado "Vencida" y sin el botón "Cancelar" (ADM-013).
+
+Motivo: las reservas con cuenta no ofrecían ninguna forma de contacto.
+(Previously: solo las reservas de invitado mostraban teléfono y botón de contacto.)
 
 #### Escenario: Reserva de invitado en la grilla
 - Dada una reserva de invitado `CONFIRMED` con seña pagada a las 18:00 UTC
@@ -532,9 +546,24 @@ El panel `AdminDashboard` DEBE mostrar, en la "Grilla del Día" y en "Todas las 
 - Entonces se abre un enlace que empieza con `https://wa.me/5491155551234?text=` y contiene el mensaje codificado
 
 #### Escenario: Reserva con cuenta
-- Dada una reserva con cuenta
+- Dada una reserva de un jugador con teléfono "5491155551234"
+- Cuando se muestra en la grilla y en el historial
+- Entonces figura sin marca de invitado, con su nombre, su teléfono y un botón de contacto cuyo enlace empieza con `https://wa.me/5491155551234?text=`
+
+#### Escenario: Teléfono guardado con símbolos
+- Dada una reserva con cuenta cuyo usuario tiene un teléfono anterior guardado como "+54 9 11 5555-1234"
+- Cuando el administrador pulsa el botón de contacto
+- Entonces el enlace empieza con `https://wa.me/5491155551234?text=`
+
+#### Escenario: Cuenta sin teléfono
+- Dada una reserva con cuenta cuyo `user.phone` es `null`
 - Cuando se muestra el panel
-- Entonces se muestra como en ADM-012 y ADM-013, sin marca de invitado ni botón de contacto de invitado
+- Entonces se muestra como en ADM-012 y ADM-013, sin teléfono ni botón de contacto
+
+#### Escenario: Carga manual del propio dueño
+- Dada una reserva cuyo usuario es el dueño autenticado y ese dueño tiene teléfono
+- Cuando se muestra en la grilla y en el historial
+- Entonces no se muestran teléfono ni botón de contacto
 
 #### Escenario: Reserva pendiente vigente
 - Dada una reserva de invitado `PENDING` vigente
@@ -636,6 +665,7 @@ Ediciones manuales en `openspec/specs/administracion/spec.md`, además de la fus
 - Observación 14: reemplazar `GET /courts` por `GET /admin/complexes`.
 - Observación 15: marcar como obsoleta la referencia al rol `ADMIN`; el rol del panel es `DUENO` (ADM-001 y ADM-009).
 - Observación 16: marcar como resuelta; métricas, listado y agenda se limitan al negocio del dueño (ADM-002, ADM-008 y RES-013).
+
 ### ADM-018: Ajuste del porcentaje de seña en el panel
 
 El panel DEBE mostrar el `depositPercent` vigente y permitir al administrador modificarlo mediante ADM-015, validando en pantalla que sea un entero de 1 a 100 antes de enviarlo. Ante un error del servidor DEBE mostrar el `detail` o `message` recibido y conservar el valor anterior.

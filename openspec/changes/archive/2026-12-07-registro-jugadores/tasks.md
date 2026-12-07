@@ -95,7 +95,7 @@ T3 se divide porque su pronóstico conjunto (360-440) puede superar las 400 lín
 - [x] 4.5 Verificación: `npm.cmd run lint` y `npm.cmd run build` en `frontend`.
 - [x] 4.6 Prueba manual de AUT-031: registro válido con "11 5555 1234" (se envía 5491155551234, queda con sesión); contraseñas distintas y teléfono de 8 dígitos sin pedido; 409; 400 con mensajes por campo; 429 al agotar los intentos (reiniciar después el backend de 3100); usuario con sesión que abre el registro sin ser redirigido; barra en ancho de móvil. **Resultado (2026-12-07):** correcto, incluido 429; barra sin desborde a 360 px, con y sin sesión.
 - [x] 4.7 Prueba manual de AUT-012: registro desde la página de un negocio vuelve a ella; registro abierto directamente va a la raíz; el origen se conserva entre ingreso y registro por enlaces y barra; tras cerrar sesión en el panel, "Crear cuenta" desde el login y registrarse lleva a la raíz; una redirección posterior fija un origen nuevo. **Resultado (2026-12-07):** correcto.
-- [ ] 4.8 (usuario) Commit de T3b.
+- [x] 4.8 (usuario) Commit de T3b. **Resultado:** commiteado en `8d6cd91`.
 
 ## Fase 5: Cierre del cambio
 

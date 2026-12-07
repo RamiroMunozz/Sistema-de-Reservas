@@ -75,3 +75,7 @@ RED conjunto de 1.5 y 1.6: 25 fallan y 6 pasan (resguardos).
 - T2: ninguna en el código de producción. Además de lo previsto, `tests/ayudantes/reservasDePrueba.ts` suma `phone` al tipo del usuario para que las pruebas compilen. En "Todas las Reservas", el teléfono de una reserva con cuenta va en una línea propia, porque el bloque de datos del titular es exclusivo del invitado.
 - T3a: ninguna. El mensaje de error del teléfono sigue en `BookingsPage.tsx`; T3b debe mostrar el mismo texto en el registro (D8).
 - T3b: el mensaje de error del teléfono pasó a la constante `MENSAJE_TELEFONO_INVALIDO` de `utils/telefono.ts`, usada por `BookingsPage.tsx` y `RegistroPage.tsx` (el texto no cambia). La barra pasa a varias líneas en pantallas angostas; falta confirmarlo en el navegador (4.6).
+
+## Estado final al archivar (2026-12-07)
+
+Esto reemplaza lo que este registro dice arriba sobre pendientes: T3b quedó commiteado en `8d6cd91`, las pruebas manuales 2.6, 3.6, 4.6 y 4.7 pasaron y la fase 5 está hecha.

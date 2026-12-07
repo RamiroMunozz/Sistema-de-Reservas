@@ -8,10 +8,10 @@ Describe el comportamiento vigente (multi-tenant) de la identidad de los usuario
 
 ### AUT-001: Registro de usuario
 
-El sistema DEBE permitir registrar un usuario con `POST /api/v1/auth/register` y cuerpo `{ email, password, firstName, lastName, phone? }`, y DEBE responder 201 con `{ user: { id, email, firstName, lastName, role, createdAt }, accessToken, refreshToken }`. El usuario creado recibe siempre el rol `JUGADOR`: el registro NO DEBE crear cuentas `DUENO` ni `SUPER_ADMIN`, y el cuerpo NO DEBE poder fijar el rol ni el negocio.
+El sistema DEBE permitir registrar un usuario con `POST /api/v1/auth/register` y cuerpo `{ email, password, firstName, lastName, phone }`, y DEBE responder 201 con `{ user: { id, email, firstName, lastName, role, createdAt }, accessToken, refreshToken }`. El usuario creado recibe siempre el rol `JUGADOR`: el registro NO DEBE crear cuentas `DUENO` ni `SUPER_ADMIN`, y el cuerpo NO DEBE poder fijar el rol ni el negocio. Un correo ya registrado DEBE responder 409 con detalle "El correo electrónico ya se encuentra en uso", también cuando los registros con ese correo llegan a la vez: queda una sola cuenta.
 
-Motivo: el registro abre una sesión persistente y entrega su token de refresco (AUT-016).
-(Previously: la respuesta no incluía `refreshToken`.)
+Motivo: el teléfono pasa a ser obligatorio y dos registros simultáneos con el mismo correo respondían 500 al segundo.
+(Previously: `phone` era opcional en el cuerpo y no se definía el resultado de registros simultáneos.)
 
 #### Escenario: Registro exitoso
 
@@ -25,6 +25,13 @@ Motivo: el registro abre una sesión persistente y entrega su token de refresco 
 - Cuando se envía el registro con ese correo
 - Entonces responde 409 con detalle "El correo electrónico ya se encuentra en uso" y no se crea otro usuario
 
+#### Escenario: Registros simultáneos con el mismo correo
+
+- Dado un correo que no está registrado
+- Cuando llegan a la vez dos registros válidos con ese correo
+- Entonces uno responde 201 y el otro 409 con detalle "El correo electrónico ya se encuentra en uso"
+- Y queda una sola cuenta con ese correo
+
 #### Escenario: Intento de fijar el rol
 
 - Dado un cuerpo de registro válido con un campo `role` igual a `DUENO` o `SUPER_ADMIN`
@@ -33,7 +40,10 @@ Motivo: el registro abre una sesión persistente y entrega su token de refresco 
 
 ### AUT-002: Validación de los datos de registro
 
-El sistema DEBE rechazar con 400 los registros que incumplan estas reglas: `email` con formato válido; `password` de al menos 8 caracteres, con al menos una mayúscula y al menos un número; `firstName` y `lastName` de al menos 2 caracteres. El sistema DEBE normalizar `email` a minúsculas y sin espacios en los extremos, y recortar los espacios de `firstName` y `lastName`. `phone` es opcional y no tiene otra validación.
+El sistema DEBE recortar los espacios de los extremos de `email`, `firstName` y `lastName` antes de validarlos, y normalizar `email` a minúsculas. DEBE rechazar con 400 los registros que incumplan estas reglas: `email` con formato válido y de como máximo 255 caracteres; `password` de al menos 8 caracteres, con al menos una mayúscula y al menos un número, y de como máximo 72 bytes en UTF-8; `firstName` y `lastName` de 2 a 100 caracteres; `phone` obligatorio, con el formato del teléfono de invitado (RES-024): tras quitar espacios, guiones, paréntesis y un `+` inicial, solo dígitos y entre 8 y 15 de ellos. DEBE guardar `phone` normalizado (solo dígitos). Un rechazo DEBE incluir la lista `errors` (`field` y `message`) y NO DEBE crear el usuario; los errores del teléfono DEBEN nombrar el campo `phone`, no `guestPhone`. Las reglas de la contraseña se aplican al crearla; el inicio de sesión (AUT-004) NO DEBE limitar su longitud.
+
+Motivo: un valor largo respondía 500, un nombre formado por espacios se guardaba vacío, el teléfono no tenía validación y la contraseña no tenía máximo, aunque el hash solo usa los primeros 72 bytes.
+(Previously: sin máximos de longitud; el recorte no precedía a la validación; `phone` era opcional y sin validación.)
 
 #### Escenario: Contraseña débil
 
@@ -46,6 +56,54 @@ El sistema DEBE rechazar con 400 los registros que incumplan estas reglas: `emai
 - Dado un cuerpo con `email: "  Juan@Example.COM "` y el resto válido
 - Cuando se envía el registro
 - Entonces el correo se busca y se guarda como `juan@example.com`
+
+#### Escenario: Nombre formado por espacios
+
+- Dado un cuerpo con `firstName` o `lastName` igual a "  " o a " a "
+- Cuando se envía el registro
+- Entonces responde 400 con `errors` que indica el campo y no se crea el usuario
+
+#### Escenario: Longitudes máximas
+
+- Dado un cuerpo con `firstName` o `lastName` de 101 caracteres, o un `email` de más de 255
+- Cuando se envía el registro
+- Entonces responde 400, no 500, con `errors` que indica el campo
+
+#### Escenario: Nombre en el límite
+
+- Dado un cuerpo con `firstName` y `lastName` de 100 caracteres y el resto válido
+- Cuando se envía el registro
+- Entonces responde 201
+
+#### Escenario: Teléfono con formato libre
+
+- Dado un cuerpo con `phone` igual a "+54 9 11 5555-1234"
+- Cuando se envía el registro
+- Entonces responde 201 y se guarda "5491155551234"
+
+#### Escenario: Teléfono ausente o inválido
+
+- Dado un cuerpo sin `phone`, o con `phone` igual a "abc", con 5 dígitos o con 16 dígitos
+- Cuando se envía el registro
+- Entonces responde 400 con `errors` que indica `phone` y no se crea el usuario
+
+#### Escenario: Contraseña en el límite de bytes
+
+- Dada una contraseña válida de exactamente 72 bytes
+- Cuando se envía el registro
+- Entonces responde 201
+
+#### Escenario: Contraseña demasiado larga
+
+- Dada una contraseña de 73 bytes, o una de 38 caracteres que ocupa 74 bytes por sus caracteres de varios bytes
+- Cuando se envía el registro
+- Entonces responde 400 con `errors` que indica `password` y no se crea el usuario
+
+#### Escenario: Ingreso con una contraseña larga ya guardada
+
+- Dada una cuenta existente cuya contraseña supera los 72 bytes
+- Cuando inicia sesión con esa contraseña
+- Entonces responde 200
 
 ### AUT-003: Almacenamiento seguro de la contraseña
 
@@ -214,10 +272,12 @@ El sistema DEBE responder los errores de validación (400) y los de negocio (401
 
 ### AUT-012: Sesión en el cliente
 
-El frontend DEBE guardar el `accessToken`, el `refreshToken` y el `user` en `localStorage` (`token`, `refreshToken` y `user`) al iniciar sesión, restaurarlos al cargar la aplicación y borrarlos al cerrar sesión. Si la restauración falla, falta el `refreshToken`, o el rol guardado no es uno de los vigentes (`SUPER_ADMIN`, `DUENO` o `JUGADOR`), DEBE limpiar las tres claves y quedar sin sesión. El estado `isAuthenticated` depende de que haya una sesión guardada con `refreshToken` y un `user` válido, y NO DEBE depender solo del token de acceso: un token de acceso vencido no la termina. Tras iniciar sesión, DEBE volver a la ubicación de origen si fue redirigido a `/login` desde ella, y a `/` en caso contrario. Un cierre voluntario NO DEBE dejar la página donde se cerró como ubicación de origen en esa pestaña: el siguiente ingreso en ella DEBE navegar a `/` (AUT-026).
+El frontend DEBE guardar el `accessToken`, el `refreshToken` y el `user` en `localStorage` (`token`, `refreshToken` y `user`) al iniciar sesión o registrarse, restaurarlos al cargar la aplicación y borrarlos al cerrar sesión. Si la restauración falla, falta el `refreshToken`, o el rol guardado no es uno de los vigentes (`SUPER_ADMIN`, `DUENO` o `JUGADOR`), DEBE limpiar las tres claves y quedar sin sesión. El estado `isAuthenticated` depende de que haya una sesión guardada con `refreshToken` y un `user` válido, y NO DEBE depender solo del token de acceso: un token de acceso vencido no la termina.
 
-Motivo: tras cerrar sesión, el siguiente ingreso volvía a la página anterior.
-(Previously: no se distinguía el cierre voluntario de otras redirecciones a `/login`.)
+Tras iniciar sesión o registrarse, DEBE volver a la ubicación de origen y, si no la hay, a `/`. Es ubicación de origen la ruta protegida desde la que fue redirigido a `/login`, o la página donde estaba al pulsar "Iniciar Sesión" o "Crear cuenta" en la barra de navegación (por ejemplo, `/<slug>`). Al pasar entre `/login` y `/registro`, por los enlaces cruzados o por los botones de la barra, DEBE conservarse la ubicación de origen recibida. `/login` y `/registro` NO DEBEN ser destino. Un cierre voluntario NO DEBE dejar la página donde se cerró como ubicación de origen en esa pestaña (AUT-026): el ingreso o registro hecho desde la pantalla a la que lleva el cierre DEBE navegar a `/`; una redirección o un clic en la barra posteriores, hechos desde otra página, fijan un origen nuevo.
+
+Motivo: al ingresar desde la barra estando en `/<slug>`, el jugador volvía a `/` y perdía el negocio, y existe una segunda forma de obtener sesión (el registro, AUT-031).
+(Previously: solo se volvía al origen tras una redirección a `/login`; no se contemplaban el registro ni los botones de la barra.)
 
 #### Escenario: Inicio de sesión
 
@@ -231,10 +291,34 @@ Motivo: tras cerrar sesión, el siguiente ingreso volvía a la página anterior.
 - Cuando inicia sesión
 - Entonces navega a `/mis-reservas`
 
+#### Escenario: Ingreso desde la barra en la página de un negocio
+
+- Dado un visitante sin sesión en `/<slug>`
+- Cuando pulsa "Iniciar Sesión" en la barra e inicia sesión
+- Entonces navega a `/<slug>`
+
+#### Escenario: Registro desde la barra en la página de un negocio
+
+- Dado un visitante sin sesión en `/<slug>`
+- Cuando pulsa "Crear cuenta" en la barra y se registra
+- Entonces navega a `/<slug>` con sesión
+
+#### Escenario: Registro abierto directamente
+
+- Dado un visitante que abre `/registro` directamente
+- Cuando se registra
+- Entonces navega a `/`
+
+#### Escenario: El origen se conserva entre ingreso y registro
+
+- Dado un visitante que llegó a `/login` con `/mis-reservas` o `/<slug>` como origen
+- Cuando pasa a `/registro` (y, si quiere, vuelve a `/login`) por los enlaces o la barra, y se registra o inicia sesión
+- Entonces navega a ese origen y no a `/login` ni a `/registro`
+
 #### Escenario: Ingreso después de un cierre voluntario
 
 - Dado un usuario que cerró sesión estando en `/mis-reservas` o en `/admin`
-- Cuando el siguiente ingreso se hace en esa misma pestaña, con el mismo usuario o con otro
+- Cuando ingresa o se registra en esa misma pestaña desde la pantalla a la que lo llevó el cierre, con el mismo usuario o con otro
 - Entonces navega a `/`
 
 #### Escenario: Nueva redirección después de un cierre voluntario
@@ -546,6 +630,7 @@ Motivo: la regla de que los 429 del cupo por sesión cuentan como intentos falli
 - Dada una sesión con el cupo agotado (AUT-028) y una dirección IP sin intentos fallidos en la ventana
 - Cuando desde esa dirección se envían 30 renovaciones de la sesión rechazadas con 429 por el cupo y después una renovación válida de otra sesión con cupo disponible
 - Entonces esta última responde 429 con ese detalle, rechazada por el límite por dirección IP, sin renovar su sesión
+
 ### AUT-024: Resultado de la renovación en el cliente
 
 Cuando la renovación responde 200, el frontend DEBE reemplazar el `accessToken`, el `refreshToken` y el `user` guardados por los recibidos, y reflejar el rol nuevo sin recargar la página. Solo una respuesta 400 o 401 de la renovación DEBE terminar la sesión local: borrar los datos guardados y quedar sin sesión. Un error de red, un 5xx o un 429 NO DEBEN terminar la sesión: se conservan los datos, la petición original falla con su error y un pedido posterior puede intentar renovar de nuevo. El frontend NO DEBE esperar la respuesta de la renovación más de 10 segundos: pasado ese plazo la trata como un error de red.
@@ -628,6 +713,7 @@ Motivo: la redirección de la ruta protegida dejaba la página anterior como des
 - Dada una renovación en curso
 - Cuando el usuario cierra sesión y la renovación responde 200 después
 - Entonces el usuario sigue sin sesión y no queda ningún token guardado
+
 ### AUT-027: Sincronía entre pestañas
 
 El frontend DEBE reflejar en las demás pestañas abiertas el cierre de sesión (voluntario o por rechazo de la renovación) y la renovación de tokens y del `user` ocurridos en una, sin recargar la página.
@@ -788,25 +874,96 @@ Motivo: cada ingreso exitoso creaba una sesión sin tope por usuario.
 - Cuando un inicio de sesión falla con 401
 - Entonces no se cierra ninguna sesión
 
+### AUT-031: Página de registro (frontend)
+
+El frontend DEBE exponer, sin exigir sesión, la ruta `/registro` con un formulario de campos obligatorios: nombre, apellido, correo, teléfono, contraseña y "Confirmar contraseña". El teléfono DEBE pedirse con el prefijo fijo `+54 9` a la vista y 10 dígitos (código de área sin 0 y número sin 15), como en el formulario de invitado (RES-020), y DEBE enviarse en formato internacional (`549` seguido de esos dígitos). Bajo el campo del teléfono DEBE mostrarse el aviso "El negocio verá este número".
+
+Al enviar, si la contraseña y su confirmación no coinciden, o el teléfono no tiene 10 dígitos, la página DEBE mostrar un mensaje que indique el problema y NO DEBE enviar el pedido. En caso contrario DEBE enviar `POST /api/v1/auth/register` (AUT-001). Ante un 201 DEBE dejar al usuario con sesión, guardada como en el ingreso, y navegar según AUT-012. Ante un error DEBE mostrar el `detail` o `message` del servidor (en un 400, además los mensajes de cada campo de `errors`), o un mensaje genérico si no hay respuesta del servidor, conservando lo escrito en el formulario.
+
+La barra de navegación sin sesión DEBE ofrecer "Iniciar Sesión" y "Crear cuenta", que llevan a `/login` y a `/registro`; la página de ingreso DEBE ofrecer un enlace a `/registro` y la de registro un enlace a `/login`. La ubicación de origen que reciben esos accesos se rige por AUT-012. Con sesión, la barra NO DEBE ofrecer "Crear cuenta" y DEBE mostrar el `firstName` y el `lastName` del usuario. La página de registro NO DEBE redirigir automáticamente a quien ya tiene sesión.
+
+Motivo: el registro solo era accesible por API y la barra mostraba el nombre del usuario en blanco.
+
+#### Escenario: Registro desde la página
+
+- Dado un visitante sin sesión en `/registro` con datos válidos, el teléfono "11 5555 1234" y las dos contraseñas iguales
+- Cuando envía el formulario
+- Entonces se envía el registro con `phone` "5491155551234", queda con sesión de rol `JUGADOR` y la barra muestra su nombre y su apellido
+
+#### Escenario: Aviso del teléfono
+
+- Dado un visitante en `/registro`
+- Cuando ve el formulario
+- Entonces bajo el campo del teléfono figura "El negocio verá este número" y el prefijo `+54 9` está a la vista
+
+#### Escenario: Las contraseñas no coinciden
+
+- Dado un formulario completo cuya confirmación difiere de la contraseña
+- Cuando se envía
+- Entonces se indica que las contraseñas no coinciden y no se envía ningún pedido
+
+#### Escenario: Teléfono incompleto
+
+- Dado un formulario con un teléfono de 8 dígitos
+- Cuando se envía
+- Entonces se indica cómo escribir el teléfono y no se envía ningún pedido
+
+#### Escenario: Correo ya registrado
+
+- Dado un correo que ya tiene cuenta
+- Cuando se envía el formulario y el servidor responde 409
+- Entonces se muestra "El correo electrónico ya se encuentra en uso", sin sesión y con los datos todavía en el formulario
+
+#### Escenario: Datos rechazados por el servidor
+
+- Dada una contraseña sin mayúsculas
+- Cuando el servidor responde 400 con la lista `errors`
+- Entonces se muestran el detalle y el mensaje de cada campo
+
+#### Escenario: Límite de intentos
+
+- Dado el límite de intentos fallidos agotado (AUT-010)
+- Cuando se envía el formulario
+- Entonces se muestra "Demasiados intentos. Probá de nuevo más tarde."
+
+#### Escenario: Barra sin sesión
+
+- Dado un visitante sin sesión
+- Cuando mira la barra de navegación
+- Entonces ve "Iniciar Sesión" y "Crear cuenta"
+
+#### Escenario: Barra con sesión
+
+- Dado un usuario con sesión, también después de recargar la página
+- Cuando mira la barra de navegación
+- Entonces ve su nombre y su apellido y no ve "Crear cuenta"
+
+#### Escenario: Usuario que ya tiene sesión
+
+- Dado un usuario con sesión
+- Cuando abre `/registro`
+- Entonces la página se muestra sin redirigirlo
+
 ## Fuera de alcance
 
 - Reglas de titularidad de reservas y pagos (ver `reservas` y `pagos`).
 - Multi-tenant, rol `SUPER_ADMIN` y cuenta global de jugador (objetivo, ADR 0002).
 - Recuperación de contraseña y verificación de correo (no implementadas).
 - Pantalla de sesiones abiertas, "cerrar todas las sesiones" y cookie `httpOnly` (cambio `despliegue`).
+- CAPTCHA y tope de registros exitosos en el registro (cambio `despliegue`).
 
 ## Observaciones
 
-1. No existe página de registro en el frontend: `AUT-001` solo es accesible por API.
+1. Resuelta por `registro-jugadores`: existe la página `/registro` (AUT-031). `AUT-001` también sigue accesible por API.
 2. Resuelta por `sesion-persistente`: hay cierre de sesión y revocación en el servidor.
 3. Resuelta por `sesion-persistente`: el cliente renueva la sesión ante un 401.
 4. Inconsistencia de formato: `authenticate` responde `{ message }` en 401, mientras el resto usa `{ detail }`. `LoginPage` solo lee `detail`.
 5. `authenticate` confía en el rol del token sin consultar la base; un cambio de rol o la baja del usuario no surten efecto hasta que el token vence. Queda acotada a los 15 minutos del token de acceso; la renovación relee rol, negocio y existencia del usuario.
 6. `requireRole` recibe `string[]` sin tipado del rol, y `ProtectedRoute` compara roles ignorando mayúsculas, mientras el backend lo hace de forma exacta.
 7. El interceptor de `axios.ts` busca el token en varias claves (`token`, `accessToken`, `auth`, `user`) más allá de la usada por `AuthContext`; comportamiento heredado.
-8. `phone` no tiene validación de formato ni longitud, y la contraseña no tiene longitud máxima.
+8. Resuelta para el registro por `registro-jugadores` (AUT-002): el teléfono es obligatorio y se valida, y la contraseña tiene un máximo de 72 bytes. Sigue sin validación de formato el teléfono del alta de dueño (NEG-007), y el inicio de sesión no limita la longitud de la contraseña.
 9. El límite de intentos usa el almacenamiento en memoria por defecto de `express-rate-limit` y cuenta por IP; no hay prueba que lo verifique para `register`.
-10. Cobertura: hay pruebas de login (límite 429), JWT y roles, pero ninguna del registro, de la validación de `registerSchema` ni del frontend (sin tests). La suite `integration.test.ts` depende de PostgreSQL con usuarios sembrados.
+10. Cobertura: hay pruebas de login (límite 429), JWT, roles y registro (`registroJugador.test.ts`, incluida la validación de `registerSchema`, y `registroConcurrente.test.ts`), pero ninguna del frontend (sin tests). La suite `integration.test.ts` depende de PostgreSQL con usuarios sembrados.
 11. `AuthContext` define `loading: false` fijo, por lo que la rama de carga de `ProtectedRoute` no se usa.
 
 ## Evidencia

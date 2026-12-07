@@ -469,10 +469,10 @@ Motivo: la consulta pública se resuelve dentro del negocio del slug.
 
 ### RES-013: Agenda diaria del dueño
 
-El sistema DEBE devolver con `GET /bookings/admin/daily?date` (solo `DUENO`) las reservas del negocio del dueño no canceladas y no vencidas (estado distinto de `CANCELLED` y `EXPIRED`) cuyo `startTime` cae en el día UTC indicado, ordenadas por `startTime` ascendente, con la cancha incluida y, según el titular, el usuario (`id`, `firstName`, `lastName`, `email`) o `null` si es una reserva de invitado. Cada reserva DEBE incluir `depositAmount`, `depositStatus` y `refundDue` (PAG-023), sus pagos registrados con motivo y reembolso (PAG-026) y los datos del invitado (`guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`). NO DEBE incluir las reservas `PENDING` vencidas, las `EXPIRED` ni las de otros negocios.
+El sistema DEBE devolver con `GET /bookings/admin/daily?date` (solo `DUENO`) las reservas del negocio del dueño no canceladas y no vencidas (estado distinto de `CANCELLED` y `EXPIRED`) cuyo `startTime` cae en el día UTC indicado, ordenadas por `startTime` ascendente, con la cancha incluida y, según el titular, el usuario (`id`, `firstName`, `lastName`, `email` y `phone`, con `phone` `null` si la cuenta no tiene teléfono) o `null` si es una reserva de invitado. Cada reserva DEBE incluir `depositAmount`, `depositStatus` y `refundDue` (PAG-023), sus pagos registrados con motivo y reembolso (PAG-026) y los datos del invitado (`guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`). NO DEBE incluir las reservas `PENDING` vencidas, las `EXPIRED` ni las de otros negocios.
 
-Motivo: aislamiento por negocio.
-(Previously: devolvía las reservas de todo el sistema.)
+Motivo: el dueño necesita el teléfono del jugador con cuenta para contactarlo (ADM-016).
+(Previously: el usuario se limitaba a `id`, `firstName`, `lastName` y `email`.)
 
 #### Escenario: Día con reservas
 - Dado un `DUENO` y reservas no canceladas de su negocio en la fecha
@@ -483,6 +483,11 @@ Motivo: aislamiento por negocio.
 - Dado un `DUENO` y una fecha sin reservas
 - Cuando consulta la agenda
 - Entonces recibe 200 con lista vacía
+
+#### Escenario: Reserva con cuenta
+- Dado un `DUENO` y una reserva de su negocio en la fecha, de un jugador con teléfono "5491155551234"
+- Cuando consulta la agenda
+- Entonces la reserva figura con `user.phone` "5491155551234"
 
 #### Escenario: Reserva de invitado
 - Dado un `DUENO` y una reserva de invitado `PENDING` vigente de su negocio en la fecha
@@ -582,10 +587,10 @@ Motivo: el cambio de estado por id debe verificar la pertenencia al negocio (S5)
 
 El sistema DEBE permitir a un `DUENO` crear una reserva con `POST /bookings/admin/create` (mismo cuerpo que RES-001 con `paymentMethod` obligatorio) sobre una cancha de su negocio y para cualquier turno que no haya empezado según el ahora del negocio (RES-004), sin anticipación mínima, respondiendo 201 con la reserva en la vista del dueño; la reserva queda a nombre del propio dueño autenticado, `CONFIRMED` y con el negocio de la cancha (RES-036). Una cancha de otro negocio DEBE rechazarse según RES-004.
 
-La vista del dueño es la misma del listado de `administracion` (ADM-008), como lista de campos permitidos: `id`, `userId`, `courtId`, `startTime`, `endTime`, `totalPrice` (número), `status`, `paymentMethod`, `guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`, `expiresAt`, `depositAmount`, `createdAt`, `updatedAt`, `court` (la cancha), `user` (solo `id`, `firstName`, `lastName` y `email`), `depositStatus`, `refundDue` (PAG-023) y `payments` (PAG-026). La respuesta NO DEBE incluir `negocioId`, `accessTokenHash`, `mpPreferenceId`, `depositPaidAtCancel` ni la contraseña del usuario.
+La vista del dueño es la misma del listado de `administracion` (ADM-008), como lista de campos permitidos: `id`, `userId`, `courtId`, `startTime`, `endTime`, `totalPrice` (número), `status`, `paymentMethod`, `guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`, `expiresAt`, `depositAmount`, `createdAt`, `updatedAt`, `court` (la cancha), `user` (solo `id`, `firstName`, `lastName`, `email` y `phone`, con `phone` `null` si la cuenta no tiene teléfono), `depositStatus`, `refundDue` (PAG-023) y `payments` (PAG-026). La respuesta NO DEBE incluir `negocioId`, `accessTokenHash`, `mpPreferenceId`, `depositPaidAtCancel` ni la contraseña del usuario.
 
-Motivo: el alta del dueño devolvía la fila completa de la reserva, a diferencia de las demás rutas del dueño.
-(Previously: respondía 201 con la reserva completa, su cancha y su usuario, sin lista de campos permitidos.)
+Motivo: la vista del dueño pasa a incluir el teléfono del usuario (ADM-008).
+(Previously: `user` tenía solo `id`, `firstName`, `lastName` y `email`.)
 
 #### Escenario: Alta válida
 
@@ -597,7 +602,13 @@ Motivo: el alta del dueño devolvía la fila completa de la reserva, a diferenci
 
 - Dado un `DUENO` y una cancha de su negocio con `pricePerSlot` 25000 y un turno libre
 - Cuando crea la reserva
-- Entonces `totalPrice` es el número 25000, `depositAmount`, `depositStatus` y `refundDue` son nulos, `payments` es una lista vacía, `user` tiene solo `id`, `firstName`, `lastName` y `email`, y la respuesta no contiene `negocioId`, `accessTokenHash`, `mpPreferenceId` ni `depositPaidAtCancel`
+- Entonces `totalPrice` es el número 25000, `depositAmount`, `depositStatus` y `refundDue` son nulos, `payments` es una lista vacía, `user` tiene solo `id`, `firstName`, `lastName`, `email` y `phone`, y la respuesta no contiene `negocioId`, `accessTokenHash`, `mpPreferenceId` ni `depositPaidAtCancel`
+
+#### Escenario: Dueño sin teléfono
+
+- Dado un `DUENO` cuya cuenta no tiene teléfono
+- Cuando crea la reserva
+- Entonces responde 201 y `user.phone` es `null`
 
 #### Escenario: Turno ocupado
 
@@ -822,6 +833,7 @@ Ediciones manuales en `openspec/specs/reservas/spec.md`, además de la fusión d
 - Observación 4: marcar como resuelta u obsoleta, verificando contra `pagos` (los cambios de estado por pago se rigen por PAG-012 a PAG-016).
 - Observación 11: marcar como resuelta (la pestaña "Todas las Reservas" usa `GET /bookings/admin/all`, ADM-013).
 - Observación 13: quitar lo relativo a "Marcar como jugado" en reservas `PENDING` y al rótulo "MP" (ya no ocurre; RES-022); conservar que `BookingsPage` usa `TRANSFER` para pagar con Mercado Pago y que este módulo no acepta `MERCADOPAGO`.
+
 ### RES-023: Creación de reserva de invitado
 
 El sistema DEBE permitir, sin autenticación y dentro del negocio indicado por su slug (NEG-005), crear una reserva de invitado con cuerpo `courtId`, `startTime`, `endTime`, `guestFirstName`, `guestLastName`, `guestPhone` y `guestEmail` (opcional). La cancha DEBE pertenecer al negocio del slug (RES-004). DEBE aplicar `validarTurnoReservable` (RES-004 y RES-005), con la anticipación mínima de 60 minutos, y el no solapamiento (RES-007), crear la reserva sin usuario (`userId` nulo) con estado `PENDING`, el negocio de la cancha (RES-036), `totalPrice` igual al `pricePerSlot` de la cancha, `depositAmount` calculado según PAG-022 y `expiresAt` igual al instante de creación más 15 minutos, y DEBE responder 201 con `{ token, initPoint }`. El `courtId` y las fechas siguen las reglas de RES-002 y RES-019 (UTC). El `initPoint` es el de la preferencia de seña (PAG-020). Si el negocio no tiene una conexión de Mercado Pago vigente (desconectado, revocado, nunca conectado, o inactivo con el token por renovar; NEG-013, NEG-022 y NEG-023), DEBE responder 503 con el mensaje de negocio sin conexión de PAG-007 ("Este negocio todavía no tiene Mercado Pago conectado. No se pueden realizar pagos online.") antes de escribir la reserva: NO DEBE crear la reserva, ni ocupar el turno, ni contar para el tope por teléfono (RES-031), ni llamar a Mercado Pago. Si falta una variable de la aplicación (PAG-007), responde igualmente 503, también antes de escribir la reserva. Estas verificaciones ocurren después de resolver el negocio por el slug (un slug inexistente o de un negocio inactivo sigue respondiendo 404, NEG-005), de validar el cuerpo y de validar el turno (`validarTurnoReservable`, RES-004 y RES-005), y antes del chequeo de solapamiento (RES-007): un turno ya ocupado en un negocio sin conexión responde 503, no 409.
@@ -1381,6 +1393,7 @@ Ediciones documentales que se hacen a mano al fusionar. No son deltas de requisi
 
 - Observación 2: marcar como resuelta. El webhook ya no reconfirma reservas `CANCELLED` ni cancela por un pago rechazado, y los cambios de estado por un pago aprobado se hacen bajo el bloqueo de cancha (PAG-012, PAG-015 y PAG-016; RES-014).
 - Observación 3: marcar como resuelta. Un pago `rejected` o `cancelled` ya no cancela ninguna reserva (PAG-016).
+
 ### RES-035: Estado EXPIRED
 
 El sistema DEBE incorporar el estado de reserva `EXPIRED` (vencida), que se usa únicamente para una reserva `PENDING` cuyo `expiresAt` venció sin que se aprobara el pago (RES-026). `EXPIRED` NO DEBE ocupar el turno: se excluye del solapamiento (RES-007 y RES-009), de la disponibilidad (RES-012 y CAN-006) y de la agenda (RES-013), igual que `CANCELLED`. `EXPIRED` NO DEBE usarse para una cancelación del invitado, del jugador o del canchero (esas producen `CANCELLED`). Ningún pedido de cambio de estado del administrador (RES-015) NI de usuario DEBE poder fijar `EXPIRED`: se rechaza con 400. `EXPIRED` es terminal, con la única excepción de la reactivación por pago aprobado tardío con el turno libre (PAG-012). Glosario: `EXPIRED` = reserva `PENDING` que liberó su turno por no pagarse a tiempo.
