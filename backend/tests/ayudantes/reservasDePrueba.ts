@@ -9,7 +9,7 @@ import type { Booking, BookingPayment, Court, Negocio, User } from "@prisma/clie
 export type FilaDeReservaDePrueba = Booking & {
   court: Court;
   negocio: Pick<Negocio, "nombre" | "slug">;
-  user: Pick<User, "id" | "firstName" | "lastName" | "email"> | null;
+  user: Pick<User, "id" | "firstName" | "lastName" | "email" | "phone"> | null;
   payments: BookingPayment[];
 };
 
@@ -56,7 +56,13 @@ export const filaDeReservaDePrueba = (
     user:
       userId === null
         ? null
-        : { id: userId, firstName: "Ana", lastName: "Pérez", email: "ana@ejemplo.test" },
+        : {
+            id: userId,
+            firstName: "Ana",
+            lastName: "Pérez",
+            email: "ana@ejemplo.test",
+            phone: null,
+          },
     payments: [],
     ...cambios,
   };

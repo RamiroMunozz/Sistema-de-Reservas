@@ -8,12 +8,13 @@ import type { EstadoSena, ReembolsoPendiente } from "./estadoSena.js";
 
 /**
  * Datos que lee la vista de administrador: la cancha completa, el titular
- * limitado a cuatro campos y los pagos registrados (decisión 11).
+ * limitado a cinco campos y los pagos registrados (decisión 11). El teléfono
+ * permite al dueño contactar al jugador con cuenta (ADM-016).
  */
 export const incluirParaVistaAdmin = {
   court: true,
   user: {
-    select: { id: true, firstName: true, lastName: true, email: true },
+    select: { id: true, firstName: true, lastName: true, email: true, phone: true },
   },
   payments: { orderBy: { createdAt: "asc" } },
 } satisfies Prisma.BookingInclude;

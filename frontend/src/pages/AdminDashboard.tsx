@@ -27,6 +27,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
+import { useAuth } from "../context/useAuth";
 import type {
   Sport,
   Surface,
@@ -66,7 +67,7 @@ interface AdminBooking {
     firstName?: string;
     lastName?: string;
     email: string;
-    phone?: string;
+    phone?: string | null;
   } | null;
   // Reserva de invitado (ADM-016): `userId` y `user` vienen nulos.
   userId?: string | null;
@@ -119,6 +120,32 @@ const nombreDelInvitado = (reserva: AdminBooking): string =>
   `${reserva.guestFirstName ?? ""} ${reserva.guestLastName ?? ""}`.trim() ||
   "Invitado";
 
+interface ContactoReserva {
+  telefono: string;
+  nombre: string;
+}
+
+// Único punto que decide quién es contactable (ADM-016). La reserva cargada por el
+// propio dueño queda a su nombre (RES-016), así que no se ofrece contactarse a sí mismo.
+const contactoDeReserva = (
+  reserva: AdminBooking,
+  idUsuarioActual: string | undefined,
+): ContactoReserva | null => {
+  if (esInvitado(reserva)) {
+    return reserva.guestPhone
+      ? {
+          telefono: reserva.guestPhone,
+          nombre: reserva.guestFirstName?.trim() || nombreDelInvitado(reserva),
+        }
+      : null;
+  }
+  if (!reserva.user?.phone || reserva.userId === idUsuarioActual) return null;
+  return {
+    telefono: reserva.user.phone,
+    nombre: reserva.user.firstName?.trim() || "jugador",
+  };
+};
+
 const formatearMonto = (monto: number): string =>
   `$${monto.toLocaleString("es-AR")}`;
 
@@ -144,11 +171,14 @@ const EtiquetaSena: React.FC<{ reserva: AdminBooking }> = ({ reserva }) => {
   );
 };
 
-const BotonWhatsApp: React.FC<{ reserva: AdminBooking }> = ({ reserva }) => {
-  if (!reserva.guestPhone) return null;
+const BotonWhatsApp: React.FC<{
+  contacto: ContactoReserva | null;
+  reserva: AdminBooking;
+}> = ({ contacto, reserva }) => {
+  if (!contacto) return null;
   const enlace = armarEnlaceWhatsApp({
-    telefono: reserva.guestPhone,
-    nombreInvitado: reserva.guestFirstName?.trim() || nombreDelInvitado(reserva),
+    telefono: contacto.telefono,
+    nombreInvitado: contacto.nombre,
     nombreCancha: reserva.court?.name || "la cancha",
     inicio: reserva.startTime,
   });
@@ -241,6 +271,8 @@ const ListaPagos: React.FC<ListaPagosProps> = ({
 };
 
 export const AdminDashboard: React.FC = () => {
+  const { user: usuarioActual } = useAuth();
+
   // Al volver de Mercado Pago (`?mercadopago=conectado|error`) abre esa pestaña (ADM-022).
   const [activeTab, setActiveTab] = useState<
     "grid" | "courts" | "bookings" | "mercadopago"
@@ -941,6 +973,9 @@ export const AdminDashboard: React.FC = () => {
                       </td>
                       {courts.map((court) => {
                         const booking = getBookingForSlot(court.id, time);
+                        const contacto = booking
+                          ? contactoDeReserva(booking, usuarioActual?.id)
+                          : null;
 
                         return (
                           <td key={court.id} className="py-2.5 px-3">
@@ -979,16 +1014,18 @@ export const AdminDashboard: React.FC = () => {
                                   )}
                                 </div>
 
-                                {esInvitado(booking) && (
+                                {(esInvitado(booking) || contacto) && (
                                   <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                                    {booking.guestPhone && (
-                                      <span>{booking.guestPhone}</span>
-                                    )}
-                                    <EtiquetaSena reserva={booking} />
-                                    {booking.status === "PENDING" && (
-                                      <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-amber-500/20 text-amber-400">
-                                        {ETIQUETAS_ESTADO.PENDING}
-                                      </span>
+                                    {contacto && <span>{contacto.telefono}</span>}
+                                    {esInvitado(booking) && (
+                                      <>
+                                        <EtiquetaSena reserva={booking} />
+                                        {booking.status === "PENDING" && (
+                                          <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-amber-500/20 text-amber-400">
+                                            {ETIQUETAS_ESTADO.PENDING}
+                                          </span>
+                                        )}
+                                      </>
                                     )}
                                   </div>
                                 )}
@@ -1002,7 +1039,10 @@ export const AdminDashboard: React.FC = () => {
                                   </span>
 
                                   <div className="flex items-center gap-1">
-                                    <BotonWhatsApp reserva={booking} />
+                                    <BotonWhatsApp
+                                      contacto={contacto}
+                                      reserva={booking}
+                                    />
                                     {booking.status === "CONFIRMED" && (
                                       <button
                                         onClick={() =>
@@ -1286,6 +1326,7 @@ export const AdminDashboard: React.FC = () => {
                   .getUTCMinutes()
                   .toString()
                   .padStart(2, "0");
+                const contacto = contactoDeReserva(b, usuarioActual?.id);
 
                 return (
                   <div
@@ -1346,7 +1387,7 @@ export const AdminDashboard: React.FC = () => {
                             <User className="w-3.5 h-3.5 text-slate-500" />
                             {nombreDelInvitado(b)}
                           </span>
-                          {b.guestPhone && <span>{b.guestPhone}</span>}
+                          {contacto && <span>{contacto.telefono}</span>}
                           {b.guestEmail && (
                             <span className="text-slate-500">
                               {b.guestEmail}
@@ -1355,6 +1396,11 @@ export const AdminDashboard: React.FC = () => {
                           <span className="text-slate-500">
                             Turno: {formatearTurnoUTC(b.startTime)}
                           </span>
+                        </div>
+                      )}
+                      {!esInvitado(b) && contacto && (
+                        <div className="text-xs text-slate-300 mt-1">
+                          {contacto.telefono}
                         </div>
                       )}
                       <ListaPagos
@@ -1371,7 +1417,7 @@ export const AdminDashboard: React.FC = () => {
                         ${Number(b.totalPrice).toLocaleString("es-AR")}
                       </span>
 
-                      <BotonWhatsApp reserva={b} />
+                      <BotonWhatsApp contacto={contacto} reserva={b} />
 
                       {sePuedeCancelar(b.status) && (
                         <button

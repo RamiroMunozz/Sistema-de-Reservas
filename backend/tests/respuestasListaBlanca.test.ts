@@ -264,22 +264,33 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
   });
 
   describe("POST /bookings/admin/create (RES-016)", () => {
-    it("responde 201 en la vista del dueño, con los importes como número y sin datos privados", async () => {
-      crearReserva.mockResolvedValue(
-        filaConDatosPrivados({
-          user: {
-            id: ID_USUARIO,
-            firstName: "Bruno",
-            lastName: "Dueño",
-            email: "bruno@ejemplo.test",
-          },
-        }),
+    /** El alta devuelve del titular solo los campos del `select` pedido, como Prisma. */
+    const crearConTitular = (phone: string | null) => {
+      const titular = {
+        id: ID_USUARIO,
+        firstName: "Bruno",
+        lastName: "Dueño",
+        email: "bruno@ejemplo.test",
+        phone,
+        password: "hash-de-la-contrasena",
+      };
+      crearReserva.mockImplementation(
+        async ({ include }: { include: { user: { select: Record<string, boolean> } } }) =>
+          filaConDatosPrivados({
+            user: Object.fromEntries(
+              Object.entries(titular).filter(([campo]) => include.user.select[campo]),
+            ) as FilaDeReservaDePrueba["user"],
+          }),
       );
+    };
 
-      const respuesta = await request(app)
-        .post("/api/v1/bookings/admin/create")
-        .set(conToken("DUENO"))
-        .send(turnoPedido);
+    const crearComoDueno = () =>
+      request(app).post("/api/v1/bookings/admin/create").set(conToken("DUENO")).send(turnoPedido);
+
+    it("responde 201 en la vista del dueño, con los importes como número y sin datos privados", async () => {
+      crearConTitular("5491155551234");
+
+      const respuesta = await crearComoDueno();
 
       expect(respuesta.status).toBe(201);
       expect(claves(respuesta.body)).toEqual(CLAVES_VISTA_DUENO);
@@ -290,14 +301,36 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
         refundDue: null,
         payments: [],
       });
-      expect(claves(respuesta.body.user)).toEqual(["email", "firstName", "id", "lastName"]);
+      expect(claves(respuesta.body.user)).toEqual([
+        "email",
+        "firstName",
+        "id",
+        "lastName",
+        "phone",
+      ]);
+      expect(respuesta.body.user.phone).toBe("5491155551234");
       expect(JSON.stringify(respuesta.body)).not.toContain(HASH);
       expect(JSON.stringify(respuesta.body)).not.toContain(PREFERENCIA);
       expect(crearReserva.mock.calls[0][0].include.user).toEqual({
-        select: { id: true, firstName: true, lastName: true, email: true },
+        select: { id: true, firstName: true, lastName: true, email: true, phone: true },
       });
       expect(crearReserva.mock.calls[0][0].include.payments).toEqual({
         orderBy: { createdAt: "asc" },
+      });
+    });
+
+    it("informa phone nulo cuando el dueño no tiene teléfono", async () => {
+      crearConTitular(null);
+
+      const respuesta = await crearComoDueno();
+
+      expect(respuesta.status).toBe(201);
+      expect(respuesta.body.user).toEqual({
+        id: ID_USUARIO,
+        firstName: "Bruno",
+        lastName: "Dueño",
+        email: "bruno@ejemplo.test",
+        phone: null,
       });
     });
   });
