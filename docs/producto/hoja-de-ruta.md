@@ -13,7 +13,7 @@ Cambios SDD en orden de ejecución (el 2026-12-03 se intercalaron los N.º 7 a 1
 | 7 | `anticipacion-reserva` | hecho | Los horarios se comparan contra la hora local del negocio (antes los turnos se cerraban 3 horas antes); jugadores e invitados reservan hasta 1 hora antes y el dueño carga cualquier turno no iniciado; las métricas usan el mes local. Verificado sin hallazgos críticos y archivado en `openspec/changes/archive/2026-12-03-anticipacion-reserva/`. |
 | 8 | `sesion-persistente` | hecho | Sesión con token de refresco: renovación automática, vigencia de 30 días desde el último uso y cierre de sesión revocable. Probado en el navegador, revisado y archivado en `openspec/changes/archive/2026-12-03-sesion-persistente/`. |
 | 9 | `registro-jugadores` | hecho | Página y botón para crear una cuenta de jugador desde la web. El registro no se ofrece a negocios reales hasta `politica-cobro` (N.º 11). Archivado en `openspec/changes/archive/2026-12-07-registro-jugadores/`. |
-| 10 | `edicion-canchas` | pendiente | Editar todos los datos de una cancha desde el panel, desactivarla y reactivarla. Los horarios y la duración del turno quedan para un cambio posterior. |
+| 10 | `edicion-canchas` | en curso | Editar todos los datos de una cancha desde el panel, desactivarla y reactivarla. Los horarios y la duración del turno quedan para un cambio posterior. |
 | 11 | `politica-cobro` | pendiente | Política de cobro por negocio: total online, seña o pago en el lugar. Parte de la seña que ya implementa `reserva-invitado`. |
 | 12 | `pagina-publica-negocio` | pendiente | Página pública por slug con la marca del negocio. |
 | 13 | `panel-super-admin` | pendiente | Panel de la plataforma para gestionar negocios. |

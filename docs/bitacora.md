@@ -5,17 +5,17 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. Al preparar el cierre del 2026-12-07 (`correccion-mercadopago` archivado): `desarrollo` y `origin/desarrollo` en `491b8e7`; `main` y `origin/main` en `24dc9c2`. Sin commitear en ese momento: esta bitácora.
-- **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 30, administracion 22, canchas 15, pagos 29, negocios 23), con `correccion-mercadopago` fusionado (NEG-015, NEG-017, NEG-019, NEG-020, PAG-017 y PAG-028).
+- **Rama activa:** `desarrollo`. Al preparar el último cierre del 2026-12-07: `desarrollo`, `main` y sus remotos en `799acb1` (`registro-jugadores` ya integrado). Sin commitear en ese momento: esta bitácora y `openspec/changes/edicion-canchas/`.
+- **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 31, administracion 22, canchas 15, pagos 29, negocios 23), con `registro-jugadores` fusionado (AUT-001, AUT-002, AUT-012, AUT-031, NEG-007, ADM-008, ADM-016, RES-013 y RES-016).
 - **Cambios SDD:**
-  - En curso: ninguno.
-  - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `specs-base`, `anticipacion-reserva` y `sesion-persistente` (2026-12-03), `correccion-sesion` y `correccion-pertenencia-invitado` (2026-12-04), `correccion-pruebas-sesion` y `correccion-mercadopago` (2026-12-07).
+  - En curso: `edicion-canchas` (N.º 10), solo con `exploration.md`, que incluye las decisiones confirmadas. Falta propuesta, specs, diseño y tareas.
+  - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `specs-base`, `anticipacion-reserva` y `sesion-persistente` (2026-12-03), `correccion-sesion` y `correccion-pertenencia-invitado` (2026-12-04), `correccion-pruebas-sesion`, `correccion-mercadopago` y `registro-jugadores` (2026-12-07).
 - **Bases de datos:**
-  - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): sin cambios en esta sesión.
-  - Base descartable `reservas_prueba` (puerto 5434): encendida, migrada y sembrada.
-- **Pruebas:** 2026-12-07, al cerrar, sobre `491b8e7`: `tsc` sin errores, `test:unit` 938 de 938 y `npm test` 1217 de 1217 contra `reservas_prueba`. El frontend no cambió.
-- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `491b8e7` (corrida 47870254465).
-- **Revisión de Gentle AI:** aprobados `b677de8`, el rango hasta `2baf754`, la regla del 404 (cuatro revisores) y el rango acumulado `24dc9c2..6d80298` (cuatro revisores), sin correcciones. Sin revisión: `054d2a9` y `491b8e7` (solo documentos). De antes siguen sin revisión T2b, T3 y T4 de `correccion-pruebas-sesion`, `51166b5`, `99ca62d`, `0f3f9ca` y `79dfeee`. Un rango mayor a unas 2.100 líneas excede el límite del revisor.
+  - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): `principal` reconectado a Mercado Pago el 2026-12-07; sin migraciones nuevas.
+  - Base descartable `reservas_prueba` (puerto 5434): encendida y sembrada (`sdd-verify` la recargó).
+- **Pruebas:** 2026-12-07, sobre `8d6cd91` (los commits posteriores son documentos): `tsc` sin errores, `test:unit` 970 de 970, `npm test` 1251 de 1251, lint y build del frontend correctos, y prueba manual del registro y del panel en el navegador.
+- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `799acb1` (corrida 47887584461).
+- **Revisión de Gentle AI:** aprobados T1 de `registro-jugadores` y todo el rango `29b5eba..8d6cd91`, además de las cuatro revisiones de `correccion-mercadopago`, sin correcciones. Sin revisión: los commits solo de documentos y, de antes, T2b, T3 y T4 de `correccion-pruebas-sesion`, `51166b5`, `99ca62d`, `0f3f9ca` y `79dfeee`. Un rango de 3.300 líneas ya excede el límite del revisor; integrar en `main` reinicia el punto de medida.
 - **Hora del negocio:** `startTime` y `endTime` son hora de reloj de Buenos Aires rotulada UTC; `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Se convierten con `core/tiempo/horaNegocio.ts` (copia parcial en `frontend/src/utils/horaNegocio.ts`).
 - **Mercado Pago:**
   - Túnel: ngrok 3.39.13 con el dominio fijo `crock-lasso-reawake.ngrok-free.dev` hacia el puerto 3000; `BACKEND_URL` ya apunta ahí. No está en el `PATH`: `& "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\Ngrok.Ngrok_Microsoft.Winget.Source_8wekyb3d8bbwe\ngrok.exe" http --url=crock-lasso-reawake.ngrok-free.dev 3000`.
@@ -28,15 +28,15 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
   - `MERCADOPAGO_ACCESS_TOKEN` se retiró del código; el `.env.example` de la raíz lo actualiza el usuario a mano (`backend/.env.example` no existe ni estuvo versionado).
 - **Entorno local:** a Git for Windows (`D:\Git`, 2.56.0) le falta `usr/bin/env.exe`, así que en Git Bash fallan los scripts con `#!/usr/bin/env` (`npm`, `npx`, `docker`, `code`, `docker-compose`, `gga`). Arreglo provisorio en `~/.bashrc` y `~/.bash_profile` (funciones para `npm`, `npx`, `docker` y `code`); desde los agentes, usar `npm.cmd`, `npx.cmd` y `docker.exe`. El definitivo es reinstalar Git y borrar esos dos archivos. CodeGraph actualizado a v1.6.7; este repositorio no tiene índice (`.codegraph/`).
 - **Flujo de trabajo:** solo SDD, con los comandos globales `/gentle-sdd-*` y sus agentes. No se crean comandos ni agentes SDD propios del proyecto.
-- **Código:** multi-tenant (ADR 0002). Cada negocio conecta su Mercado Pago por OAuth (módulo `backend/src/modules/mercadopago/`: conexión cifrada AES-256-GCM y flujo OAuth del dueño). Renovación, guardado de la conexión y desconexión comparten `pg_advisory_xact_lock(3, hashtext(idNegocio))`; el `state` se consume al guardar y cada negocio conserva como máximo 5. Cobros, vencimiento del link, reembolso y webhook (`?negocio=`, `collector_id`) usan el token del negocio. Pestaña "Mercado Pago" en el panel del dueño. Los errores del SDK se registran con `describirError` y responden 502 sin detalle, salvo el 404 de la consulta del pago.
+- **Código:** multi-tenant (ADR 0002). Los jugadores crean su cuenta en `/registro` (teléfono obligatorio, que el dueño ve con enlace a WhatsApp salvo en sus propias cargas). Cada negocio conecta su Mercado Pago por OAuth (módulo `backend/src/modules/mercadopago/`: conexión cifrada AES-256-GCM y flujo OAuth del dueño). Renovación, guardado de la conexión y desconexión comparten `pg_advisory_xact_lock(3, hashtext(idNegocio))`; el `state` se consume al guardar y cada negocio conserva como máximo 5. Cobros, vencimiento del link, reembolso y webhook (`?negocio=`, `collector_id`) usan el token del negocio. Pestaña "Mercado Pago" en el panel del dueño. Los errores del SDK se registran con `describirError` y responden 502 sin detalle, salvo el 404 de la consulta del pago.
 
 ## Próximo paso
 
-1. `registro-jugadores` (N.º 9): página `/registro` y botón "Crear cuenta" sobre `POST /auth/register`, solo para jugadores; máximos de longitud en `auth.dto.ts`; corregir el nombre en blanco de la barra (`Navbar.tsx` usa `name`). Empezar con `/gentle-sdd-new registro-jugadores`.
-2. `edicion-canchas` (N.º 10): editar todos los datos desde el panel, desactivar y reactivar; `GET /admin/complexes` debe devolver también las inactivas.
-3. `politica-cobro` (N.º 11), con la reserva con cuenta que nace `CONFIRMED` sin pago. Antes de ofrecer el sistema, con una cuenta real: probar el reembolso directo y comprobar que un pago recién creado nunca responda 404 de forma pasajera (con la regla nueva no se reintenta y quedaría sin registrar); verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
-4. Pendientes menores de la revisión de `correccion-mercadopago`: el aviso de `StateNoDisponibleError` no nombra la purga ni el tope como causas; documentar qué hacer ante los avisos de "revisión manual" del webhook.
-5. Pruebas del frontend en `calidad-ci` (N.º 14), con la página del invitado como primer caso. Para `panel-super-admin`: el dueño de un negocio inactivo sigue operando (W7). Para `despliegue`: rotación de `MERCADOPAGO_CLAVE_CIFRADO`.
+1. `edicion-canchas` (N.º 10): retomar con `/gentle-sdd-continue edicion-canchas`, desde la propuesta. Decisiones ya cerradas en `openspec/changes/edicion-canchas/exploration.md`: no volver a preguntarlas. La exploración estima 460 a 710 líneas en tres tramos, sobre el presupuesto de 400. El preflight SDD se vuelve a preguntar (el vigente fue automático, híbrido y preguntar si hay riesgo).
+2. Antes de empezar, publicar `desarrollo` con la bitácora y la exploración.
+3. `politica-cobro` (N.º 11): la reserva con cuenta nace `CONFIRMED` sin pago y el registro ya es público, así que no se ofrece a negocios reales sin este cambio. Antes de ofrecer el sistema, con una cuenta real: probar el reembolso directo y comprobar que un pago recién creado nunca responda 404 de forma pasajera; verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
+4. Pendientes menores de `registro-jugadores`: prueba de `user.phone` en los listados del dueño; alta de negocio (nombres medidos antes de recortar y correo sin máximo); mensaje de correo en uso duplicado; teléfonos antiguos sin normalizar. De `correccion-mercadopago`: el aviso de `StateNoDisponibleError` no nombra la purga ni el tope.
+5. Pruebas del frontend en `calidad-ci` (N.º 14). Para `panel-super-admin`: el dueño de un negocio inactivo sigue operando (W7). Para `despliegue`: rotación de `MERCADOPAGO_CLAVE_CIFRADO`, verificación de correo y CAPTCHA.
 6. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile`. Decidir si se borra la rama `respaldo-be522a4`.
 
 ## Configuración vigente
@@ -49,6 +49,23 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Registro de sesiones
 
 La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se resumen en una línea al final.
+
+### 2026-12-07 (tarde): `registro-jugadores` completo
+
+- **Objetivo:** que un jugador pueda crear su cuenta desde la web.
+- **Hecho:**
+  - SDD completo con TDD estricto en el backend, en cuatro tramos: validación del registro, teléfono en el panel, vuelta a la página de origen y página `/registro`.
+  - Pruebas manuales en el navegador, `sdd-verify` (0 críticos), revisión aprobada, specs fusionadas y cambio archivado.
+  - Integración en `main` hecha por el usuario hasta `29b5eba`.
+- **Decisiones:**
+  - Publicar el registro antes de `politica-cobro`, sin ofrecerlo a negocios reales hasta entonces.
+  - Teléfono obligatorio y visible para el dueño; volver a la página de origen; "Crear cuenta" en la barra y en el ingreso; confirmar contraseña; máximo de 72 bytes también para dueños.
+- **Hallazgos:**
+  - La carga manual del dueño queda a su nombre: sin regla, el panel le ofrecía escribirse a sí mismo.
+  - ngrok no está en el `PATH` (ruta completa en "Mercado Pago").
+  - Para probar en el navegador hay que compilar con `VITE_API_URL=http://localhost:3100/api/v1` y volver a compilar sin ella al terminar.
+- **Commits:** del usuario, `29b5eba`, `0b78264`, `1ec8488`, `fc57b74`, `8614159`, `8d6cd91` y `799acb1`, este último ya integrado en `main`.
+- **Después:** se exploró `edicion-canchas` y el usuario cerró sus decisiones: al desactivar se mantienen las reservas (con confirmación que dice cuántas hay), columna "Inactiva" solo con reservas ese día, el precio no toca lo ya creado, se puede mover de complejo, nombre de 3 a 100 y precio de 1 a 99.999.999,99.
 
 ### 2026-12-07 (día): `correccion-mercadopago` completo
 
@@ -212,21 +229,7 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - No se tocó código ni se corrieron pruebas.
 - **Commits:** ninguno en la sesión.
 
-### 2026-12-03 (cierre): `sesion-persistente` completo
-
-- **Objetivo:** que el panel no pierda la sesión.
-- **Hecho:**
-  - SDD completo con TDD estricto en el backend: tablas de sesión, token de refresco con rotación, renovación y cierre, y cliente con una sola renovación compartida.
-  - Migración aplicada en desarrollo con respaldo previo; escenarios de sesión probados en el navegador.
-  - Revisión de Gentle AI con cuatro revisores, aprobada; se corrigió la renovación sin tiempo máximo (corte a los 10 segundos, AUT-024).
-  - Cambio archivado y verificación completa del cierre en verde.
-- **Decisiones:** la sesión vence a los 30 días sin uso, sin máximo absoluto; el token de refresco queda en `localStorage` hasta `despliegue`; la renovación con un negocio inactivo se comporta como el ingreso.
-- **Hallazgos:**
-  - En Express 5, un manejador de error del router no recibe los errores del `express.json()` global.
-  - El revisor nativo excede su contexto con rangos de unas 2.300 líneas o más.
-  - Los limitadores están en memoria: reiniciar el backend los reinicia.
-- **Commits:** del usuario, de `161d17d` a `79dfeee`, publicados en `desarrollo` con la CI en verde.
-
+- 2026-12-03 (cierre): `sesion-persistente` completo (token de refresco con rotación; commits de `161d17d` a `79dfeee`).
 - 2026-12-03: `anticipacion-reserva` completo (reserva hasta 1 hora antes, hora de Buenos Aires) y plan de cuatro cambios (commits `802b163` y `d0aef5e`).
 - 2026-12-02 (cierre): pagos reales de prueba confirmados por webhook, corrección de NEG-023 y archivo de `mercadopago-por-negocio` (commits `9633c21`, `a69667c`, `1d20a98` y `be818e2`).
 - 2026-12-02 (tarde): túnel de ngrok con dominio fijo, aplicación de Mercado Pago y conexión OAuth real (R2 verificada); sin commits en la sesión.
