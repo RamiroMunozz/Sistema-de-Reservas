@@ -12,7 +12,10 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { mensajeDeError } from "../utils/mensajeDeError";
-import { telefonoInternacional } from "../utils/telefono";
+import {
+  MENSAJE_TELEFONO_INVALIDO,
+  telefonoInternacional,
+} from "../utils/telefono";
 import {
   estadoTemporalDelTurno,
   fechaDelNegocio,
@@ -246,9 +249,7 @@ export const BookingsPage: React.FC = () => {
 
       const telefono = telefonoInternacional(formulario.telefono);
       if (!telefono) {
-        setBookingError(
-          "Ingresá el código de área sin 0 y el número sin 15: 10 dígitos en total (por ejemplo, 11 5555 1234).",
-        );
+        setBookingError(MENSAJE_TELEFONO_INVALIDO);
         return;
       }
 

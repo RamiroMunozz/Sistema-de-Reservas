@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { Navbar } from "./components/Navbar";
 import { LoginPage } from "./pages/LoginPage";
+import { RegistroPage } from "./pages/RegistroPage";
 import { BookingsPage } from "./pages/BookingsPage";
 import { ReservaInvitadoPage } from "./pages/ReservaInvitadoPage";
 import { MyBookingsPage } from "./pages/MyBookingsPage";
@@ -19,6 +20,7 @@ export const App: React.FC = () => {
             <Routes>
               <Route path="/" element={<Navigate to="/principal" replace />} />
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/registro" element={<RegistroPage />} />
               <Route path="/reserva/:codigo" element={<ReservaInvitadoPage />} />
               <Route
                 path="/mis-reservas"

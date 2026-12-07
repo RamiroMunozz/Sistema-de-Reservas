@@ -1,11 +1,15 @@
 import React, { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { useAuth } from "../context/useAuth.js";
 import api from "../api/axios";
 import type { SesionRecibida } from "../api/sesion";
 import { Lock, Mail, AlertCircle } from "lucide-react";
-import { destinoTrasIngresar, type EstadoIngreso } from "../utils/ingreso";
+import {
+  destinoTrasIngresar,
+  estadoHaciaIngreso,
+  type EstadoIngreso,
+} from "../utils/ingreso";
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState("");
@@ -105,6 +109,17 @@ export const LoginPage: React.FC = () => {
             {loading ? "Ingresando..." : "Iniciar Sesión"}
           </button>
         </form>
+
+        <p className="mt-4 text-sm text-slate-400 text-center">
+          ¿No tenés cuenta?{" "}
+          <Link
+            to="/registro"
+            state={estadoHaciaIngreso(location)}
+            className="font-semibold text-emerald-400 hover:text-emerald-300"
+          >
+            Crear cuenta
+          </Link>
+        </p>
       </div>
     </div>
   );

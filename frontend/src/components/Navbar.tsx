@@ -23,7 +23,8 @@ export const Navbar: React.FC = () => {
   return (
     <nav className="bg-slate-900 border-b border-slate-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
+        {/* En pantallas angostas los accesos pasan a otra línea. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 min-h-16 py-2">
           {/* Logo */}
           <Link
             to="/"
@@ -34,7 +35,7 @@ export const Navbar: React.FC = () => {
           </Link>
 
           {/* Enlaces de Navegación */}
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4">
             <Link
               to="/"
               className="text-slate-300 hover:text-white px-3 py-2 rounded-lg text-sm font-medium transition"
@@ -76,14 +77,23 @@ export const Navbar: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <Link
-                to="/login"
-                state={estadoHaciaIngreso(location)}
-                className="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-4 py-2 rounded-lg text-sm font-bold transition"
-              >
-                <LogIn className="w-4 h-4" />
-                <span>Iniciar Sesión</span>
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/registro"
+                  state={estadoHaciaIngreso(location)}
+                  className="text-emerald-400 hover:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/10 px-3 py-2 rounded-lg text-sm font-semibold transition"
+                >
+                  Crear cuenta
+                </Link>
+                <Link
+                  to="/login"
+                  state={estadoHaciaIngreso(location)}
+                  className="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-4 py-2 rounded-lg text-sm font-bold transition"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>Iniciar Sesión</span>
+                </Link>
+              </div>
             )}
           </div>
         </div>
