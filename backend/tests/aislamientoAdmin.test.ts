@@ -235,6 +235,49 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
         await prisma.court.update({ where: { id: idCanchaA }, data: { complexId: idComplejoA } });
       }
     });
+
+    it("cambiar precio, deporte y superficie y desactivar conserva las reservas (CAN-017)", async () => {
+      const idCancha = await crearCancha({ complexId: idComplejoA2, name: "Cancha A con reserva" });
+      const reserva = await prisma.booking.create({
+        data: {
+          courtId: idCancha,
+          negocioId: negocioA.id,
+          startTime: new Date(`${FECHA_RESERVA}T18:00:00.000Z`),
+          endTime: new Date(`${FECHA_RESERVA}T19:00:00.000Z`),
+          totalPrice: 25000,
+          depositAmount: 7500,
+          status: "CONFIRMED",
+          guestFirstName: "Invitado",
+          guestLastName: "Conservado",
+          guestPhone: "5492604000333",
+        },
+      });
+      try {
+        const modificada = await request(app)
+          .patch(`/api/v1/admin/courts/${idCancha}`)
+          .set(tokenDuenoA)
+          .send({ pricePerSlot: 30000, sport: "TENIS", surface: "POLVO_LADRILLO" });
+        const desactivada = await request(app)
+          .patch(`/api/v1/admin/courts/${idCancha}`)
+          .set(tokenDuenoA)
+          .send({ isActive: false });
+
+        expect(modificada.status).toBe(200);
+        expect(desactivada.status).toBe(200);
+        expect(desactivada.body).toMatchObject({
+          pricePerSlot: "30000",
+          sport: "TENIS",
+          surface: "POLVO_LADRILLO",
+          isActive: false,
+        });
+        // La fila completa: estado, turno, total y seña quedan como estaban.
+        expect(await prisma.booking.findUniqueOrThrow({ where: { id: reserva.id } })).toEqual(reserva);
+      } finally {
+        // Las pruebas de métricas y de listado de A cuentan sus reservas y canchas: no deben quedar.
+        await prisma.booking.delete({ where: { id: reserva.id } });
+        await prisma.court.delete({ where: { id: idCancha } });
+      }
+    });
   });
 
   describe("seña del complejo (ADM-015)", () => {

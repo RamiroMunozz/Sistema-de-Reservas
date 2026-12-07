@@ -1,12 +1,36 @@
 import { z } from "zod";
 import { esFechaExistente, uuidSchema } from "../../core/validacion/esquemas.js";
 
+// Los máximos coinciden con las columnas de `Court` (VarChar(100) y Decimal(10,2)).
+export const LARGO_MINIMO_NOMBRE_CANCHA = 3;
+export const LARGO_MAXIMO_NOMBRE_CANCHA = 100;
+export const PRECIO_MINIMO_CANCHA = 1;
+export const PRECIO_MAXIMO_CANCHA = 99_999_999.99;
+
+// Comparar tras redondear evita rechazar valores como 1.13, que no son exactos en binario.
+const tieneHastaDosDecimales = (valor: number): boolean => Math.round(valor * 100) / 100 === valor;
+
 const canchaBaseSchema = z.object({
   complexId: z.string().uuid("El complexId debe ser un UUID válido"),
-  name: z.string().min(3, "El nombre debe tener al menos 3 caracteres"),
+  // `trim` va primero: el largo se mide y el nombre se guarda ya recortado.
+  name: z
+    .string()
+    .trim()
+    .min(
+      LARGO_MINIMO_NOMBRE_CANCHA,
+      `El nombre debe tener al menos ${LARGO_MINIMO_NOMBRE_CANCHA} caracteres`,
+    )
+    .max(
+      LARGO_MAXIMO_NOMBRE_CANCHA,
+      `El nombre no puede superar ${LARGO_MAXIMO_NOMBRE_CANCHA} caracteres`,
+    ),
   sport: z.enum(["FUTBOL_5", "FUTBOL_7", "PADEL", "TENIS"]),
   surface: z.enum(["SINTETICO", "CEMENTO", "POLVO_LADRILLO", "PARQUET"]),
-  pricePerSlot: z.number().positive("El precio debe ser un número positivo"),
+  pricePerSlot: z
+    .number()
+    .min(PRECIO_MINIMO_CANCHA, `El precio debe ser al menos ${PRECIO_MINIMO_CANCHA}`)
+    .max(PRECIO_MAXIMO_CANCHA, `El precio no puede superar ${PRECIO_MAXIMO_CANCHA}`)
+    .refine(tieneHastaDosDecimales, "El precio admite como máximo dos decimales"),
   isIndoor: z.boolean(),
   isActive: z.boolean(),
 });

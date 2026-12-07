@@ -5,9 +5,10 @@ import request from "supertest";
 import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { buscarCancha, actualizarCancha, buscarComplejo } = vi.hoisted(() => ({
+const { buscarCancha, crearCancha, actualizarCancha, buscarComplejo } = vi.hoisted(() => ({
   buscarComplejo: vi.fn(),
   buscarCancha: vi.fn(),
+  crearCancha: vi.fn(),
   actualizarCancha: vi.fn(),
 }));
 
@@ -21,7 +22,12 @@ vi.mock("../src/core/config/prisma.js", () => ({
         slug: "principal",
       }),
     },
-    court: { findUnique: buscarCancha, findFirst: buscarCancha, update: actualizarCancha },
+    court: {
+      findUnique: buscarCancha,
+      findFirst: buscarCancha,
+      create: crearCancha,
+      update: actualizarCancha,
+    },
   },
 }));
 
@@ -59,9 +65,14 @@ describe("Validación de canchas", () => {
 
   beforeEach(() => {
     buscarCancha.mockReset();
+    crearCancha.mockReset();
     actualizarCancha.mockReset();
     buscarComplejo.mockReset();
     buscarCancha.mockResolvedValue(undefined);
+    crearCancha.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: ID_CANCHA,
+      ...data,
+    }));
     actualizarCancha.mockImplementation(
       async ({ data }: { data: Record<string, unknown> }) => ({
         ...canchaInactiva,
@@ -275,5 +286,95 @@ describe("Validación de canchas", () => {
 
       expect(respuesta.status).toBe(500);
     });
+  });
+
+  describe.each([
+    { via: "alta (CAN-009)", esAlta: true, exito: 201 },
+    { via: "modificación (CAN-010)", esAlta: false, exito: 200 },
+  ])("límites de nombre y precio en la $via", ({ esAlta, exito }) => {
+    const idComplejo = randomUUID();
+    const cuerpoDeAlta = {
+      complexId: idComplejo,
+      name: "Cancha 1",
+      sport: "PADEL",
+      surface: "CEMENTO",
+      pricePerSlot: 1500,
+    };
+
+    // El alta necesita el cuerpo completo; la modificación, solo el campo bajo prueba.
+    const enviar = (campos: Record<string, unknown>) =>
+      esAlta
+        ? request(app)
+            .post("/api/v1/admin/courts")
+            .set(conToken("DUENO"))
+            .send({ ...cuerpoDeAlta, ...campos })
+        : request(app)
+            .patch(`/api/v1/admin/courts/${ID_CANCHA}`)
+            .set(conToken("DUENO"))
+            .send(campos);
+
+    const escritura = () => (esAlta ? crearCancha : actualizarCancha);
+
+    const esperarRechazo = async (campos: Record<string, unknown>, campo: string) => {
+      const respuesta = await enviar(campos);
+
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body.errors).toContainEqual(expect.objectContaining({ field: campo }));
+      expect(crearCancha).not.toHaveBeenCalled();
+      expect(actualizarCancha).not.toHaveBeenCalled();
+    };
+
+    const esperarEscritura = async (
+      campos: Record<string, unknown>,
+      guardado: Record<string, unknown>,
+    ) => {
+      const respuesta = await enviar(campos);
+
+      expect(respuesta.status).toBe(exito);
+      expect(escritura()).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining(guardado) }),
+      );
+    };
+
+    beforeEach(() => {
+      buscarCancha.mockResolvedValue(canchaInactiva);
+      buscarComplejo.mockResolvedValue({ id: idComplejo });
+    });
+
+    it.each([
+      { descripcion: "101 caracteres", name: "a".repeat(101) },
+      { descripcion: "solo espacios", name: "   " },
+      { descripcion: "2 caracteres tras recortar", name: "  ab  " },
+    ])("rechaza un nombre de $descripcion sin escribir", async ({ name }) => {
+      await esperarRechazo({ name }, "name");
+    });
+
+    it.each([
+      { descripcion: "100 caracteres", name: "a".repeat(100), guardado: "a".repeat(100) },
+      { descripcion: "3 caracteres tras recortar", name: "  abc  ", guardado: "abc" },
+      { descripcion: "espacios en los extremos", name: "  Cancha 1  ", guardado: "Cancha 1" },
+      {
+        descripcion: "100 caracteres tras recortar",
+        name: `  ${"a".repeat(100)}  `,
+        guardado: "a".repeat(100),
+      },
+    ])("acepta un nombre de $descripcion y lo guarda recortado", async ({ name, guardado }) => {
+      await esperarEscritura({ name }, { name: guardado });
+    });
+
+    it.each([0.001, 0.99, 1.005, 10.001, 25000.555, 99999999.991, 100000000])(
+      "rechaza el precio %s sin escribir",
+      async (pricePerSlot) => {
+        await esperarRechazo({ pricePerSlot }, "pricePerSlot");
+      },
+    );
+
+    // 1.13 y 19.99 no son exactos en binario: no deben contarse como más de dos decimales.
+    it.each([1, 1.13, 19.99, 25000.5, 99999999.99])(
+      "acepta el precio %s sin alterar su valor",
+      async (pricePerSlot) => {
+        await esperarEscritura({ pricePerSlot }, { pricePerSlot });
+      },
+    );
   });
 });
