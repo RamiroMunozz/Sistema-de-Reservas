@@ -1,5 +1,11 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
+import {
+  MPAuthenticationError,
+  MPForbiddenError,
+  MPNotFoundError,
+  MPServerError,
+} from "mercadopago";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -955,6 +961,72 @@ describe("POST /payments/webhook", () => {
       const respuesta = await enviarFirmado();
 
       expect(respuesta.status).toBe(503);
+      expect(crearPago).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("pago no encontrado (PAG-017)", () => {
+    const encabezadosConToken = { authorization: "Bearer TOKEN_SECRETO_DEL_NEGOCIO" };
+    const noEncontrado = () =>
+      Object.assign(new MPNotFoundError({ status: 404, message: "Payment not found" }), {
+        headers: encabezadosConToken,
+      });
+
+    beforeEach(() => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined).mockClear();
+    });
+
+    it("un 404 al consultar el pago responde 200 sin registrar nada y avisa para revisión manual (PAG-028)", async () => {
+      obtenerPago.mockRejectedValue(noEncontrado());
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body).toEqual({ received: true });
+      expect(obtenerPago).toHaveBeenCalledTimes(1);
+      expect(buscarReserva).not.toHaveBeenCalled();
+      expect(crearPago).not.toHaveBeenCalled();
+      expect(actualizarReservas).not.toHaveBeenCalled();
+      expect(console.warn).toHaveBeenCalledTimes(1);
+      const aviso = String(vi.mocked(console.warn).mock.calls[0]?.[0]);
+      expect(aviso).toContain("revisión manual");
+      expect(aviso).toContain(ID_PAGO);
+      expect(aviso).toContain(ID_NEGOCIO);
+      expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain(
+        "TOKEN_SECRETO_DEL_NEGOCIO",
+      );
+      expect(console.error).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      // El 401 se consulta dos veces: se reintenta una vez tras renovar el token (NEG-023).
+      ["401 persistente", () => new MPAuthenticationError({ status: 401, message: "no" }), 2],
+      ["403", () => new MPForbiddenError({ status: 403, message: "no" }), 1],
+      ["500", () => new MPServerError({ status: 500, message: "caído" }), 1],
+    ])("un %s al consultar el pago sigue en 502", async (_tipo, crearError, consultas) => {
+      obtenerPago.mockRejectedValue(crearError());
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(502);
+      expect(obtenerPago).toHaveBeenCalledTimes(consultas);
+      expect(crearPago).not.toHaveBeenCalled();
+    });
+
+    it("un 404 al releer el monto sigue en 502 sin crear el pago", async () => {
+      obtenerPago
+        .mockResolvedValueOnce({
+          status: "approved",
+          external_reference: ID_RESERVA,
+          collector_id: Number(ID_COLECTOR),
+        })
+        .mockRejectedValueOnce(noEncontrado());
+      buscarReserva.mockResolvedValue(reserva("PENDING"));
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(502);
+      expect(obtenerPago).toHaveBeenCalledTimes(2);
       expect(crearPago).not.toHaveBeenCalled();
     });
   });

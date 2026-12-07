@@ -102,12 +102,12 @@ Caracterizaciones en `backend/tests/aislamientoMercadoPago.test.ts` (`db`), sin 
 
 ## Fase 3: Tramo T2, verificación manual y documentación (sin bloqueo)
 
-- [ ] 3.1 (usuario) Verificación manual del punto (c), según "Verificación manual previa" de `openspec/changes/correccion-mercadopago/proposal.md` (read-only). Reconectar `principal` con el vendedor de prueba B; consultar el pago 191815764021 del vendedor A (2723328872) con el access token de prueba de B y anotar estado HTTP y cuerpo; si el panel lo permite, simular la notificación con el parámetro de negocio; opcionalmente, simular un identificador de pago inexistente. Registrar el resultado sin tokens. Es la compuerta de toda la Fase 4.
+- [x] 3.1 (usuario) Verificación manual del punto (c), según "Verificación manual previa" de `openspec/changes/correccion-mercadopago/proposal.md` (read-only). Reconectar `principal` con el vendedor de prueba B; consultar el pago 191815764021 del vendedor A (2723328872) con el access token de prueba de B y anotar estado HTTP y cuerpo; si el panel lo permite, simular la notificación con el parámetro de negocio; opcionalmente, simular un identificador de pago inexistente. Registrar el resultado sin tokens. Es la compuerta de toda la Fase 4. **Resultado (2026-12-07): 404.** Contra la API real, con `ConexionMercadoPagoService.ejecutar` y `obtenerPago` del backend y `principal` conectado al vendedor de prueba 3674981056, la consulta del pago 191815764021 respondió HTTP 404 (`MPNotFoundError`, `not_found`, "Payment not found"). El id inexistente 999999999999 respondió el mismo 404. La simulación de la notificación desde el panel no se hizo.
 - [x] 3.2 En `docs/producto/hoja-de-ruta.md`: anotar en la fila de `despliegue` la rotación de `MERCADOPAGO_CLAVE_CIFRADO` y que el prefijo `v1` es versión de formato y no identificador de clave (NEG-014 dice "versión de la clave"); actualizar la fila de `correccion-mercadopago` (ya no "falta el diseño").
 
-## Fase 4: Tramo T2, regla del 404 (BLOQUEADA hasta la tarea 3.1)
+## Fase 4: Tramo T2, regla del 404 (desbloqueada por la tarea 3.1)
 
-> **BLOQUEADA:** ninguna tarea de esta fase se ejecuta hasta que el usuario registre el resultado de la tarea 3.1.
+> **DESBLOQUEADA (2026-12-07):** la tarea 3.1 dio 404, así que aplica la primera fila.
 >
 > | Resultado de 3.1 | Qué se hace |
 > |---|---|
@@ -116,10 +116,10 @@ Caracterizaciones en `backend/tests/aislamientoMercadoPago.test.ts` (`db`), sin 
 > | 401, 403 u otro | No se implementa 4.1 a 4.3; se vuelve al usuario con la evidencia antes de tocar las specs |
 > | No se pudo hacer | No se implementa; (c) queda pendiente y T2 se cierra solo con 3.2 |
 
-- [ ] 4.1 [BLOQUEADA por 3.1] RED `unit` en `backend/tests/webhookPago.test.ts`: `describe("pago no encontrado (PAG-017)")` separado. Caso `MPNotFoundError` 404: 200 `{ received: true }`, una sola consulta, sin buscar reserva ni escribir pagos o reservas, `console.warn` con "revisión manual", id del pago y del negocio y sin token, sin `console.error` (PAG-017 "Pago inexistente", PAG-028 "404"). RED observado: hoy responde 502. Caracterizaciones: 401 persistente, 403 y 500 dan 502 (no vacuidad: ampliar la condición a todo 4xx); un 404 en la relectura del monto da 502 sin crear el pago (no vacuidad: aplicar la regla en `releerMonto`).
-- [ ] 4.2 [BLOQUEADA por 3.1] GREEN en `backend/src/modules/payments/payment.service.ts` (D6): constante `ESTADO_PAGO_NO_ENCONTRADO`, importación de `estadoHttpDeMercadoPago`, bloque en el `catch` de `consultarPagoDelNegocio` después de la rama de `AppError` y antes del 502, y comentarios de `processWebhook` y del JSDoc. `releerMonto` no cambia.
-- [ ] 4.3 [BLOQUEADA por 3.1] REFACTOR y verificación: `npx.cmd tsc --noEmit` y `npm.cmd run test:unit`; registrar el resultado de 3.1, las líneas y las pruebas en `apply-progress`.
-- [ ] 4.4 [BLOQUEADA por 3.1] Quitar las notas "pendiente de verificación manual" y ajustar PAG-017, PAG-028 y NEG-020 según el resultado en `openspec/changes/correccion-mercadopago/specs/pagos/spec.md` y `openspec/changes/correccion-mercadopago/specs/negocios/spec.md`. Mientras sigan las notas, la regla del 404 no se fusiona en las specs vigentes. La observación 18 de `pagos` (D9) se fusiona al archivar.
+- [x] 4.1 RED `unit` en `backend/tests/webhookPago.test.ts`: `describe("pago no encontrado (PAG-017)")` separado. Caso `MPNotFoundError` 404: 200 `{ received: true }`, una sola consulta, sin buscar reserva ni escribir pagos o reservas, `console.warn` con "revisión manual", id del pago y del negocio y sin token, sin `console.error` (PAG-017 "Pago inexistente", PAG-028 "404"). RED observado: hoy responde 502. Caracterizaciones: 401 persistente, 403 y 500 dan 502 (no vacuidad: ampliar la condición a todo 4xx); un 404 en la relectura del monto da 502 sin crear el pago (no vacuidad: aplicar la regla en `releerMonto`).
+- [x] 4.2 GREEN en `backend/src/modules/payments/payment.service.ts` (D6): constante `ESTADO_PAGO_NO_ENCONTRADO`, importación de `estadoHttpDeMercadoPago`, bloque en el `catch` de `consultarPagoDelNegocio` después de la rama de `AppError` y antes del 502, y comentarios de `processWebhook` y del JSDoc. `releerMonto` no cambia.
+- [x] 4.3 REFACTOR y verificación: `npx.cmd tsc --noEmit` y `npm.cmd run test:unit`; registrar el resultado de 3.1, las líneas y las pruebas en `apply-progress`.
+- [x] 4.4 Quitar las notas "pendiente de verificación manual" y ajustar PAG-017, PAG-028 y NEG-020 según el resultado en `openspec/changes/correccion-mercadopago/specs/pagos/spec.md` y `openspec/changes/correccion-mercadopago/specs/negocios/spec.md`. Mientras sigan las notas, la regla del 404 no se fusiona en las specs vigentes. La observación 18 de `pagos` (D9) se fusiona al archivar.
 - [ ] 4.5 (usuario) Revisión y commit de T2 (incluye 3.2). Mensaje sugerido: `fix(pagos): responder 200 cuando Mercado Pago no encuentra el pago`; si 4.1 a 4.3 no se implementan, `docs(producto): derivar la rotación de la clave de cifrado a despliegue`.
 
 ## Fase 5: Cierre del cambio

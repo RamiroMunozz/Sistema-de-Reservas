@@ -9,7 +9,7 @@ Modo: TDD estricto (backend). Entrega: ask-on-risk, cadena `stacked-to-main` (co
 | T1a | 1.1 a 1.12 | Hecho, en el índice de git, esperando el commit del usuario (`size:exception` aceptada). 1.0 y 1.13 son del usuario |
 | T1b | 2.1 a 2.4 | Hecho, fuera del índice. 2.5 es del usuario |
 | T2 | 3.2 | Hecho, fuera del índice (se commitea con T2) |
-| T2 | 3.1 y 4.1 a 4.5 | Pendiente (Fase 4 bloqueada por 3.1) |
+| T2 | 3.1 y 4.1 a 4.4 | Hecho, sin commitear. 4.5 es del usuario |
 | Cierre | 5.1 y 5.2 | Pendiente |
 
 ## T1a: evidencia del ciclo TDD
@@ -122,3 +122,51 @@ Red de seguridad: `test:db -- aislamientoMercadoPago` 12/12. Con las pruebas nue
 | Límite de reversa | Revertir `backend/tests/aislamientoMercadoPago.test.ts` |
 
 Líneas autoradas del lote: 95 en la prueba (89 adiciones y 6 eliminaciones, incluida la extracción del ayudante `esperarElCanje`), sin contar `openspec/`.
+
+## T2: verificación manual (3.1)
+
+Hecha el 2026-12-07 contra la API real de Mercado Pago, a través de `ConexionMercadoPagoService.ejecutar` y `obtenerPago` del backend (la ejecución la informó el orquestador; el agente de apply no llamó a Mercado Pago). `principal` conectado con el vendedor de prueba 3674981056.
+
+- Pago 191815764021 (cobrado por el vendedor de prueba 2723328872): HTTP 404, `MPNotFoundError`, `not_found`, "Payment not found".
+- Id inexistente 999999999999: el mismo 404.
+- La simulación de la notificación desde el panel no se hizo.
+
+Aplica la fila "404" de la tabla de la Fase 4: fase completa y el 404 como salida real en PAG-028.
+
+## T2: evidencia del ciclo TDD (4.1 a 4.4)
+
+Red de seguridad antes de modificar: `test:unit -- webhookPago` 64/64.
+
+| Tarea | Capa | RED observado | GREEN | Triangulación y REFACTOR |
+|---|---|---|---|---|
+| 4.1 (404) | Unitaria | `expected 502 to be 200` (1 fallo de 69) | 69/69 | Es el único caso con RED |
+| 4.1 (401, 403, 500) | Unitaria | Caracterización, sin RED | Pasa | No vacuidad: condición ampliada a todo 4xx, fallan 401 y 403; revertida |
+| 4.1 (404 en la relectura) | Unitaria | Caracterización, sin RED | Pasa | No vacuidad: regla aplicada en `releerMonto`, `expected 200 to be 502`; revertida |
+| 4.2 | Producción | Cubierto por 4.1 | 69/69; `tsc` sin errores | - |
+| 4.3 | Verificación | - | Ver abajo | Sin refactor: el bloque queda aislado como pide D6 |
+| 4.4 | Delta specs | No aplica | No aplica | Documentación |
+
+El primer RED tuvo además un fallo propio de la prueba: el SDK no exporta `MPUnauthorizedError`; la clase del 401 es `MPAuthenticationError`.
+
+## T2: verificación (4.3)
+
+- `npx.cmd tsc --noEmit`: sin errores.
+- `npm.cmd run test:unit` con `DATABASE_URL` inalcanzable: 48 archivos, 938/938.
+- `prisma migrate deploy` (sin pendientes), `prisma db seed` y `npm.cmd test` contra `reservas_prueba` (puerto 5434): 65 archivos, 1217/1217.
+- `git diff -- src` muestra solo la regla: no quedó ninguna alteración de no vacuidad.
+
+## T2: evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Pruebas enfocadas | `test:unit -- webhookPago`: 69/69 |
+| Arnés de ejecución | Webhook con `supertest` (Mercado Pago simulado) y la verificación manual de 3.1; no se recibió una notificación real con un 404 |
+| Límite de reversa | `payment.service.ts` y el `describe("pago no encontrado (PAG-017)")` de `webhookPago.test.ts`, con el texto de PAG-017, PAG-028 y NEG-020; sin datos que deshacer |
+
+## T2: líneas autoradas y desviaciones
+
+- 94 de código y pruebas (91 adiciones y 3 eliminaciones) y 39 en las delta specs, sin contar `tasks.md` ni este archivo. 3.2 ya estaba commiteada.
+- El comentario del código no dice que la regla esté "sujeta a la verificación manual" (texto de D6): ya está verificada. `design.md` no se modificó.
+- NEG-017 registra el límite aceptado que surgió en la revisión: el descarte del `state` tras un intento fallido es de mejor esfuerzo. Se agregó un escenario y, además de la desconexión y el vencimiento, se nombra el tope de NEG-015, que también lo borra. Sin cambios de código.
+- PAG-028 conserva un escenario para el caso en que Mercado Pago devuelva el pago (`collector_id` distinto), como defensa no observada en la práctica.
+- Las pruebas `db` se corrieron desde Git Bash con las dos variables exportadas.

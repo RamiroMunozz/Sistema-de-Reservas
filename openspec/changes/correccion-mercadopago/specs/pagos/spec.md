@@ -7,12 +7,12 @@ Dos cambios en el webhook, ambos del tramo T2:
 
 Al archivar el cambio, esta delta se fusiona en `openspec/specs/pagos/spec.md`. PAG-027 no cambia.
 
-> **PENDIENTE DE VERIFICACIÓN MANUAL (condiciona PAG-017 y el segundo escenario de PAG-028).** La regla del 404 supone que Mercado Pago responde 404 al consultar un pago de otra cuenta con el token del vendedor nuevo. Eso NO está verificado: la prueba la hace el usuario (consultar `GET /v1/payments/<id de un pago de la cuenta A>` con el access token de prueba del vendedor B, y opcionalmente simular una notificación con un `data.id` inexistente para confirmar que el SDK expone `status: 404`). Esta delta NO debe tratarse como confirmada ni fusionarse en las specs vigentes hasta registrar el resultado. Según el paso 1: 404, se cumple la suposición; 200 con el pago, lo cubre el chequeo de `collector_id` y la regla del 404 vale solo para pagos inexistentes; 401, 403 u otro, la suposición es falsa, no se fija la regla para ese caso y se vuelve al usuario con la evidencia.
+> **Verificación manual (2026-12-07).** Contra la API real de Mercado Pago, con el negocio `principal` conectado al vendedor de prueba 3674981056, la consulta del pago 191815764021 (cobrado por el vendedor de prueba 2723328872) respondió 404 (`MPNotFoundError`, `not_found`, "Payment not found"). Un id inexistente (999999999999) respondió el mismo 404. La consulta se hizo con el servicio de conexión y la consulta de pago del backend; no se simuló una notificación desde el panel de Mercado Pago.
 
 | Requisito | Qué cambia | Tramo |
 |---|---|---|
-| PAG-017 | El 404 de la consulta inicial del pago responde 200 con advertencia (sujeto a la verificación manual) | T2 |
-| PAG-028 | Aclaración de los pagos de la cuenta anterior (sujeto a la verificación manual) | T2 |
+| PAG-017 | El 404 de la consulta inicial del pago responde 200 con advertencia | T2 |
+| PAG-028 | Aclaración de los pagos de la cuenta anterior | T2 |
 | Observaciones | Observación 18: reserva `PENDING` pagada con la cuenta anterior que vence sin aviso | T2 |
 
 ## MODIFICADO
@@ -21,7 +21,7 @@ Al archivar el cambio, esta delta se fusiona en `openspec/specs/pagos/spec.md`. 
 
 El sistema DEBE responder 500 genérico (sin detalle interno) ante cualquier error distinto de firma inválida, conflicto de turno o error de Mercado Pago (por ejemplo, falla de base de datos), y 502 sin detalle interno si falla la consulta del pago a Mercado Pago (incluida la relectura del monto) o si falla de forma transitoria la renovación del token del negocio (NEG-021), de modo que Mercado Pago reintente la notificación en todos los casos, con la única excepción del 404 de la consulta inicial del pago descrita más abajo. El registro de un error de Mercado Pago NO DEBE incluir el objeto de error del SDK (solo su nombre y estado HTTP). Si falta alguna variable de la aplicación distinta del secreto del webhook (PAG-009) al consultar un pago firmado, DEBE responder 503 por `ServiceUnavailableError`. Si el negocio resuelto (PAG-027) no tiene conexión vigente al recibir la notificación (desconectado, revocado, nunca conectado, o inactivo con el token por renovar), DEBE responder 200 con `{ received: true }` sin consultar el pago, registrar una advertencia que identifique la notificación (id del pago y del negocio, sin datos sensibles) para revisión manual, y NO DEBE registrar el pago ni modificar reservas hasta esa revisión (decisión D9).
 
-> **PENDIENTE DE VERIFICACIÓN MANUAL (no confirmado):** si Mercado Pago responde 404 en la consulta inicial del pago, el sistema DEBE responder 200 con `{ received: true }` sin registrar el pago ni modificar reservas, y registrar una advertencia de revisión manual que identifique el pago y el negocio, sin datos sensibles. Esta regla solo aplica a la consulta inicial del pago: la relectura del monto bajo el bloqueo de la cancha conserva el 502 ante cualquier error, también un 404 (el pago se acaba de leer, así que un 404 ahí no es el caso permanente). Los errores 5xx, de red, el 401 que persiste tras renovar el token y el 403 siguen respondiendo 502. Un 404 no dispara la renovación del token. La regla solo se fija en la spec vigente si la verificación manual confirma que Mercado Pago responde 404 ante un pago de otra cuenta (ver nota al inicio de esta delta).
+Si Mercado Pago responde 404 en la consulta inicial del pago (un pago inexistente o de otra cuenta), el sistema DEBE responder 200 con `{ received: true }` sin registrar el pago ni modificar reservas, y registrar una advertencia de revisión manual que identifique el pago y el negocio, sin datos sensibles. Esta regla solo aplica a la consulta inicial del pago: la relectura del monto bajo el bloqueo de la cancha conserva el 502 ante cualquier error, también un 404 (el pago se acaba de leer, así que un 404 ahí no es el caso permanente). Los errores 5xx, de red, el 401 que persiste tras renovar el token y el 403 siguen respondiendo 502. Un 404 no dispara la renovación del token.
 
 Motivo: Mercado Pago reintenta cada 15 minutos ante un error 4xx o 5xx, así que un negocio sin conexión no debe generar reintentos infinitos; el pago queda para revisión manual y la reconciliación automática al reconectar no se hace (D9). La falla de la consulta a Mercado Pago responde 502 sin detalle, y no 500, porque el error crudo del SDK puede traer encabezados con el token del negocio (revisiones T-5.6, A1, y T-7.7, W2). Un 404 es un error permanente (por ejemplo, consultar con el token nuevo un pago de otra cuenta): responder 502 haría que Mercado Pago reintentara sin fin. Responder 200 ante cualquier 4xx queda descartado: un 400 o 401 transitorio podría perder un pago legítimo.
 (Previously: todo error de la consulta del pago, también un 404, respondía 502; la falta de `MERCADOPAGO_ACCESS_TOKEN` al consultar un pago firmado producía 503.)
@@ -61,7 +61,7 @@ Motivo: Mercado Pago reintenta cada 15 minutos ante un error 4xx o 5xx, así que
 - Cuando se completa la reconexión
 - Entonces el pago omitido no se registra automáticamente
 
-#### Escenario: Pago inexistente para el token del negocio (pendiente de verificación manual)
+#### Escenario: Pago inexistente para el token del negocio
 - Dada una conexión vigente y una notificación firmada cuya consulta del pago Mercado Pago responde 404
 - Cuando se procesa
 - Entonces responde 200 con `{ received: true }`, no se registra el pago ni se modifica ninguna reserva, y se emite una advertencia de revisión manual con el id del pago y del negocio, sin datos sensibles ni el objeto de error del SDK
@@ -78,11 +78,9 @@ Motivo: Mercado Pago reintenta cada 15 minutos ante un error 4xx o 5xx, así que
 
 ### PAG-028: Verificación de la pertenencia del pago en el webhook
 
-El sistema DEBE, después de consultar el pago con el token del negocio del parámetro (PAG-027), verificar que el `collector_id` del pago coincida con el `mpUserId` de la conexión de ese negocio y que el `external_reference` corresponda a una reserva de ese mismo negocio. Si el `collector_id` no coincide, o la reserva existe pero es de otro negocio, DEBE responder 200 con `{ received: true }`, NO DEBE modificar ninguna reserva ni registrar ningún pago, y DEBE registrar una advertencia sin datos sensibles. Una reserva de otro negocio se trata como inexistente (NEG-010). Cuando ambas verificaciones pasan, el procesamiento sigue PAG-011 a PAG-016 y PAG-026. Los pagos de preferencias creadas con la cuenta anterior de un negocio que reconectó otra cuenta (NEG-020) siguen aceptándose como hasta ahora (D9): no se registran, solo queda la advertencia en el registro del servidor, y la reserva `PENDING` de ese pago vence igual por su plazo. Según lo que devuelva Mercado Pago al consultar ese pago con el token nuevo, la salida es el 404 de PAG-017 (sin llegar a esta verificación) o el `collector_id` distinto de esta verificación; en ambos casos responde 200.
+El sistema DEBE, después de consultar el pago con el token del negocio del parámetro (PAG-027), verificar que el `collector_id` del pago coincida con el `mpUserId` de la conexión de ese negocio y que el `external_reference` corresponda a una reserva de ese mismo negocio. Si el `collector_id` no coincide, o la reserva existe pero es de otro negocio, DEBE responder 200 con `{ received: true }`, NO DEBE modificar ninguna reserva ni registrar ningún pago, y DEBE registrar una advertencia sin datos sensibles. Una reserva de otro negocio se trata como inexistente (NEG-010). Cuando ambas verificaciones pasan, el procesamiento sigue PAG-011 a PAG-016 y PAG-026. Los pagos de preferencias creadas con la cuenta anterior de un negocio que reconectó otra cuenta (NEG-020) siguen aceptándose como hasta ahora (D9): no se registran, solo queda la advertencia en el registro del servidor, y la reserva `PENDING` de ese pago vence igual por su plazo. Mercado Pago responde 404 al consultar ese pago con el token nuevo, así que la salida es la de PAG-017, sin llegar a esta verificación. Si Mercado Pago devolviera el pago, el `collector_id` distinto lo descarta aquí; en ambos casos responde 200.
 
-> **PENDIENTE DE VERIFICACIÓN MANUAL:** cuál de las dos salidas ocurre en la práctica no está verificado (ver nota al inicio de esta delta). Si el resultado es 200 con el pago, el escenario del `collector_id` distinto describe el caso real; si es 404, lo describe el escenario de PAG-017; si es 401, 403 u otro, este texto se revisa con el usuario antes de fusionarse.
-
-Motivo: el escenario de la cuenta anterior solo contemplaba el `collector_id` distinto. La aclaración describe las dos salidas posibles sin cambiar el código ni la regla (decisión D9: sin tabla de revisión, sin panel y sin aviso).
+Motivo: el escenario de la cuenta anterior solo contemplaba el `collector_id` distinto, y la verificación manual mostró que Mercado Pago responde 404 antes de llegar a esa comprobación. La decisión D9 no cambia (sin tabla de revisión, sin panel y sin aviso).
 (Previously: el escenario "Pago de un link creado con la cuenta anterior" describía solo el `collector_id` distinto.)
 
 #### Escenario: Pago del negocio
@@ -106,14 +104,14 @@ Motivo: el escenario de la cuenta anterior solo contemplaba el `collector_id` di
 - Entonces se aplica PAG-011 y responde 200 sin cambios
 
 #### Escenario: Pago de un link creado con la cuenta anterior
-- Dado un negocio que reconectó otra cuenta de Mercado Pago (`mpUserId` distinto, NEG-020), un pago aprobado de una preferencia creada con la cuenta anterior, y Mercado Pago que devuelve ese pago con el token nuevo
+- Dado un negocio que reconectó otra cuenta de Mercado Pago (`mpUserId` distinto, NEG-020) y un pago aprobado de una preferencia creada con la cuenta anterior, que Mercado Pago responde con 404 al consultarlo con el token nuevo
 - Cuando llega la notificación firmada con `negocio` igual al del negocio
-- Entonces el `collector_id` no coincide con el `mpUserId` actual, responde 200, no se registra el pago y se emite una advertencia de revisión manual (como D9)
+- Entonces responde 200 por la regla del 404 de PAG-017 sin llegar a la verificación del `collector_id`, no se registra el pago y se emite una advertencia de revisión manual (como D9)
 
-#### Escenario: Pago de la cuenta anterior que Mercado Pago responde con 404 (pendiente de verificación manual)
-- Dado un negocio que reconectó otra cuenta de Mercado Pago (NEG-020) y un pago aprobado de una preferencia creada con la cuenta anterior, que Mercado Pago responde con 404 al consultarlo con el token nuevo
+#### Escenario: Pago de la cuenta anterior que Mercado Pago devuelve
+- Dado un negocio que reconectó otra cuenta de Mercado Pago y una consulta del pago de la cuenta anterior que Mercado Pago responde con el pago
 - Cuando llega la notificación firmada con `negocio` igual al del negocio
-- Entonces responde 200 por la regla del 404 de PAG-017 sin llegar a la verificación del `collector_id`, no se registra el pago y se emite una advertencia de revisión manual
+- Entonces el `collector_id` no coincide con el `mpUserId` actual, responde 200, no se registra el pago y se emite una advertencia de revisión manual
 
 #### Escenario: Reserva pendiente pagada con la cuenta anterior
 - Dado un negocio que reconectó otra cuenta y una reserva de invitado `PENDING` pagada con un link de la cuenta anterior

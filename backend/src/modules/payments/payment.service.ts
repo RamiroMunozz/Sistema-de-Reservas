@@ -15,6 +15,7 @@ import {
 } from "../../core/errors/AppError.js";
 import {
   crearPreferencia,
+  estadoHttpDeMercadoPago,
   obtenerPago,
   reembolsarPago as reembolsarEnMercadoPago,
   verificarAplicacionConfigurada,
@@ -41,6 +42,10 @@ const ESTADOS_PAGABLES: BookingStatus[] = [
 const EVENTOS_DE_PAGO = ["payment", "payment.created", "payment.updated"];
 
 const ID_PAGO_VALIDO = /^\d+$/;
+
+// PAG-017: Mercado Pago responde 404 al consultar un pago inexistente o de otra cuenta
+// (verificado contra la API real el 2026-12-07).
+const ESTADO_PAGO_NO_ENCONTRADO = 404;
 
 const referenciaReservaSchema = z.string().uuid();
 
@@ -258,7 +263,8 @@ export class PaymentService {
   private async processWebhook(idNegocio: string, paymentId: string) {
     const consulta = await this.consultarPagoDelNegocio(idNegocio, paymentId);
 
-    // Negocio sin conexión vigente: ya se avisó para revisión manual y no se registra nada (D9).
+    // Negocio sin conexión vigente (D9) o pago que Mercado Pago no encuentra (PAG-017): ya se avisó
+    // para revisión manual y no se registra nada.
     if (!consulta) {
       return;
     }
@@ -295,8 +301,9 @@ export class PaymentService {
   /**
    * Consulta el pago con el token del negocio. Devuelve el cliente ya resuelto para que la relectura
    * del monto no renueve el token bajo el bloqueo de la cancha. Un negocio inexistente, desconectado
-   * o revocado avisa para revisión manual y devuelve `undefined` (200, sin reintentos, D9); cualquier
-   * otro error se propaga (500, o 502 y 503 según el caso) para que Mercado Pago reintente.
+   * o revocado (D9), o un pago que Mercado Pago responde con 404 (PAG-017), avisa para revisión
+   * manual y devuelve `undefined` (200, sin reintentos); cualquier otro error se propaga (500, o 502
+   * y 503 según el caso) para que Mercado Pago reintente.
    */
   private async consultarPagoDelNegocio(idNegocio: string, idPago: string) {
     try {
@@ -310,6 +317,15 @@ export class PaymentService {
         // Los AppError ya llevan su código sin detalle (502 de renovación, 503 sin configurar).
         if (error instanceof AppError) {
           throw error;
+        }
+
+        // PAG-017: un 404 de la consulta inicial es permanente (pago inexistente o de otra cuenta):
+        // 200 con aviso, sin reintentos.
+        if (estadoHttpDeMercadoPago(error) === ESTADO_PAGO_NO_ENCONTRADO) {
+          console.warn(
+            `[PAGO] Mercado Pago no encontró el pago ${idPago} con la cuenta conectada del negocio ${idNegocio}: requiere revisión manual.`,
+          );
+          return undefined;
         }
 
         // Un error del SDK puede traer encabezados con el token del negocio: nunca llega al errorHandler.
