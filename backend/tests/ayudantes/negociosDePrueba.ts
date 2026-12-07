@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import type { JwtPayload } from "../../src/core/config/security.js";
 import { prisma } from "../../src/core/config/prisma.js";
@@ -16,6 +16,23 @@ export const crearNegocioDePrueba = async (): Promise<NegocioDePrueba> => {
   const slug = `prueba-${id.slice(0, 8)}`;
   await prisma.negocio.create({ data: { id, nombre: `Negocio ${slug}`, slug } });
   return { id, slug };
+};
+
+/**
+ * Inserta un `state` de OAuth vigente (10 minutos) y devuelve su id, para guardar una conexión sin
+ * pasar por el inicio. Se borra en cascada con su negocio.
+ */
+export const crearStateDePrueba = async (idNegocio: string): Promise<string> => {
+  const estado = await prisma.estadoOAuthMercadoPago.create({
+    data: {
+      hashEstado: createHash("sha256").update(randomBytes(32)).digest("hex"),
+      negocioId: idNegocio,
+      venceEn: new Date(Date.now() + 10 * 60 * 1000),
+    },
+    select: { id: true },
+  });
+
+  return estado.id;
 };
 
 /** Firma un token de acceso con el secreto indicado (el de la prueba, nunca el de `.env`). */

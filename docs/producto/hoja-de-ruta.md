@@ -18,7 +18,7 @@ Cambios SDD en orden de ejecución (el 2026-12-03 se intercalaron los N.º 7 a 1
 | 12 | `pagina-publica-negocio` | pendiente | Página pública por slug con la marca del negocio. |
 | 13 | `panel-super-admin` | pendiente | Panel de la plataforma para gestionar negocios. |
 | 14 | `calidad-ci` | pendiente | Pruebas del frontend y su incorporación a la integración continua creada en `calidad-ci-backend`. |
-| 15 | `despliegue` | pendiente | Definir y documentar el despliegue en producción. |
+| 15 | `despliegue` | pendiente | Definir y documentar el despliegue en producción. Incluye la rotación de `MERCADOPAGO_CLAVE_CIFRADO`, cuando haya tokens reales (derivada de `correccion-mercadopago`): el prefijo `v1` de los tokens cifrados es la versión del formato y no identifica la clave, aunque NEG-014 dice "versión de la clave". |
 | 16 | `documentacion-tesis` | pendiente | Consolidar la documentación como material de la tesis. |
 
 ## Correcciones previas al N.º 9
@@ -30,6 +30,6 @@ Pendientes de revisiones y verificaciones, agrupados en tres cambios (decidido e
 | 1 | `correccion-sesion` | hecho | Reemplazos ante una respuesta perdida, cupo de renovaciones, purga de tokens, máximo de sesiones y cierre voluntario. |
 | 2 | `correccion-pertenencia-invitado` | hecho | Campos expuestos, reservas ajenas, sondeo y cuenta regresiva del invitado, specs desactualizadas y detalles del panel. |
 | 3 | `correccion-pruebas-sesion` | hecho | Pruebas faltantes, pendientes de sesión, consulta del invitado y dependencias de desarrollo. Separado del N.º 2 el 2026-12-04; archivado el 2026-12-07 en `openspec/changes/archive/2026-12-07-correccion-pruebas-sesion/`. |
-| 4 | `correccion-mercadopago` | en curso | Carrera entre `desconectar` y el callback OAuth, tope de `state` y webhook ante un 404; los pagos de la cuenta anterior quedan aceptados (D9). La rotación de la clave de cifrado pasa a `despliegue`. Con exploración, propuesta y delta specs (2026-12-07); falta el diseño. |
+| 4 | `correccion-mercadopago` | en curso | Carrera entre `desconectar` y el callback OAuth, tope de `state` y webhook ante un 404; los pagos de la cuenta anterior quedan aceptados (D9). La rotación de la clave de cifrado pasa a `despliegue`. Con exploración, propuesta, delta specs, diseño y tareas (2026-12-07). La regla del 404 espera una verificación manual. |
 
 Estado de la fundación (Fase 0): estructura `openspec/`, `docs/`, skills, comandos y agentes de proyecto.

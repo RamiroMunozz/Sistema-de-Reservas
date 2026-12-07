@@ -2,7 +2,11 @@ import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { descifrarToken } from "../src/core/config/cifrado.js";
 import { prisma } from "../src/core/config/prisma.js";
-import { borrarNegocioDePrueba, crearNegocioDePrueba } from "./ayudantes/negociosDePrueba.js";
+import {
+  borrarNegocioDePrueba,
+  crearNegocioDePrueba,
+  crearStateDePrueba,
+} from "./ayudantes/negociosDePrueba.js";
 
 const { eventos, refrescarOAuth } = vi.hoisted(() => ({
   eventos: [] as string[],
@@ -57,6 +61,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
           expiraEnSegundos: VIGENCIA_CORTA_SEGUNDOS,
         },
         new Date(),
+        await crearStateDePrueba(negocio.id),
       );
       // Se desactiva después de conectar: guardarConexion rechaza un negocio inactivo (S1).
       if (!activo) {

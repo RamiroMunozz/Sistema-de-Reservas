@@ -8,6 +8,7 @@ const {
   borrarEstados,
   crearEstado,
   buscarEstado,
+  buscarEstados,
   guardarConexion,
   verificarAplicacion,
   armarUrlAutorizacion,
@@ -17,6 +18,7 @@ const {
   borrarEstados: vi.fn(),
   crearEstado: vi.fn(),
   buscarEstado: vi.fn(),
+  buscarEstados: vi.fn(),
   guardarConexion: vi.fn(),
   verificarAplicacion: vi.fn(),
   armarUrlAutorizacion: vi.fn(),
@@ -30,6 +32,7 @@ vi.mock("../src/core/config/prisma.js", () => ({
       deleteMany: borrarEstados,
       create: crearEstado,
       findUnique: buscarEstado,
+      findMany: buscarEstados,
     },
   },
 }));
@@ -51,6 +54,7 @@ vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", () => ({
 const { OAuthMercadoPagoService } = await import(
   "../src/modules/mercadopago/oauthMercadoPago.service.js"
 );
+const { StateNoDisponibleError } = await import("../src/modules/mercadopago/errores.js");
 
 const AHORA = new Date("2031-06-01T12:00:00.000Z");
 const DIEZ_MINUTOS_MS = 10 * 60 * 1000;
@@ -79,6 +83,9 @@ const ESTADO_VENCIDO = {
   venceEn: new Date(AHORA.getTime() - 1000),
 };
 
+// Todo borrado de un state concreto filtra también por su negocio.
+const BORRADO_DEL_STATE = { where: { id: ID_ESTADO, negocioId: ID_NEGOCIO } };
+
 let espias: MockInstance[] = [];
 
 const textoRegistrado = (): string =>
@@ -102,6 +109,7 @@ describe("OAuthMercadoPagoService", () => {
       borrarEstados,
       crearEstado,
       buscarEstado,
+      buscarEstados,
       guardarConexion,
       verificarAplicacion,
       armarUrlAutorizacion,
@@ -119,6 +127,7 @@ describe("OAuthMercadoPagoService", () => {
     buscarNegocio.mockResolvedValue({ activo: true });
     borrarEstados.mockResolvedValue({ count: 0 });
     crearEstado.mockResolvedValue({});
+    buscarEstados.mockResolvedValue([]);
     armarUrlAutorizacion.mockImplementation(
       (state: string) => `https://auth.mercadopago.test/authorization?state=${state}`,
     );
@@ -139,6 +148,7 @@ describe("OAuthMercadoPagoService", () => {
       expect(error).toBeInstanceOf(ForbiddenError);
       expect(borrarEstados).not.toHaveBeenCalled();
       expect(crearEstado).not.toHaveBeenCalled();
+      expect(buscarEstados).not.toHaveBeenCalled();
       expect(armarUrlAutorizacion).not.toHaveBeenCalled();
     });
 
@@ -170,6 +180,7 @@ describe("OAuthMercadoPagoService", () => {
       expect((error as AppError).message).toBe(MENSAJE_SIN_CONFIGURAR);
       expect(borrarEstados).not.toHaveBeenCalled();
       expect(crearEstado).not.toHaveBeenCalled();
+      expect(buscarEstados).not.toHaveBeenCalled();
     });
 
     it("descarta los state vencidos de cualquier negocio antes de guardar el nuevo", async () => {
@@ -225,6 +236,39 @@ describe("OAuthMercadoPagoService", () => {
 
       await expect(servicio.iniciarConexion(ID_NEGOCIO)).rejects.toThrow("BACKEND_URL");
       expect(crearEstado).not.toHaveBeenCalled();
+      expect(buscarEstados).not.toHaveBeenCalled();
+    });
+
+    it("después de crear el nuevo busca los state del negocio más allá de los 5 más nuevos (NEG-015)", async () => {
+      await servicio.iniciarConexion(ID_NEGOCIO);
+
+      expect(buscarEstados).toHaveBeenCalledExactlyOnceWith({
+        where: { negocioId: ID_NEGOCIO },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: 5,
+        select: { id: true },
+      });
+      expect(crearEstado.mock.invocationCallOrder[0]).toBeLessThan(
+        buscarEstados.mock.invocationCallOrder[0],
+      );
+    });
+
+    it("borra solo los sobrantes leídos, filtrando también por el negocio (NEG-015)", async () => {
+      const sobrantes = [{ id: randomUUID() }, { id: randomUUID() }];
+      buscarEstados.mockResolvedValue(sobrantes);
+
+      await servicio.iniciarConexion(ID_NEGOCIO);
+
+      expect(borrarEstados).toHaveBeenCalledTimes(2);
+      expect(borrarEstados).toHaveBeenLastCalledWith({
+        where: { negocioId: ID_NEGOCIO, id: { in: sobrantes.map(({ id }) => id) } },
+      });
+    });
+
+    it("sin sobrantes el único borrado es el de los vencidos (NEG-015)", async () => {
+      await servicio.iniciarConexion(ID_NEGOCIO);
+
+      expect(borrarEstados).toHaveBeenCalledExactlyOnceWith({ where: { venceEn: { lt: AHORA } } });
     });
   });
 
@@ -262,7 +306,7 @@ describe("OAuthMercadoPagoService", () => {
       expect(JSON.stringify(consulta)).not.toContain(STATE_VALIDO);
     });
 
-    it("un state inexistente responde 400 sin guardar ni llamar a Mercado Pago", async () => {
+    it("un state inexistente o ya consumido responde 400 sin guardar ni llamar a Mercado Pago", async () => {
       buscarEstado.mockResolvedValue(null);
 
       const error: unknown = await servicio
@@ -270,40 +314,20 @@ describe("OAuthMercadoPagoService", () => {
         .catch((e: unknown) => e);
 
       expect((error as AppError).statusCode).toBe(400);
+      expect(borrarEstados).not.toHaveBeenCalled();
       expect(canjearCodigo).not.toHaveBeenCalled();
       expect(guardarConexion).not.toHaveBeenCalled();
-    });
-
-    it("lo consume con un borrado condicional por id y vencimiento (NEG-016)", async () => {
-      await servicio.procesarCallback({ state: STATE_VALIDO, code: CODIGO_SECRETO });
-
-      expect(borrarEstados).toHaveBeenCalledWith({
-        where: { id: ID_ESTADO, venceEn: { gt: AHORA } },
-      });
     });
 
     it("un state vencido responde 400, se borra y no guarda ni llama a Mercado Pago", async () => {
       buscarEstado.mockResolvedValue(ESTADO_VENCIDO);
-      borrarEstados.mockResolvedValue({ count: 0 });
 
       const error: unknown = await servicio
         .procesarCallback({ state: STATE_VALIDO, code: CODIGO_SECRETO })
         .catch((e: unknown) => e);
 
       expect((error as AppError).statusCode).toBe(400);
-      expect(borrarEstados).toHaveBeenCalledWith({ where: { id: ID_ESTADO } });
-      expect(canjearCodigo).not.toHaveBeenCalled();
-      expect(guardarConexion).not.toHaveBeenCalled();
-    });
-
-    it("un state ya usado (consumido por otro pedido) responde 400 sin guardar", async () => {
-      borrarEstados.mockResolvedValue({ count: 0 });
-
-      const error: unknown = await servicio
-        .procesarCallback({ state: STATE_VALIDO, code: CODIGO_SECRETO })
-        .catch((e: unknown) => e);
-
-      expect((error as AppError).statusCode).toBe(400);
+      expect(borrarEstados).toHaveBeenCalledExactlyOnceWith(BORRADO_DEL_STATE);
       expect(canjearCodigo).not.toHaveBeenCalled();
       expect(guardarConexion).not.toHaveBeenCalled();
     });
@@ -322,10 +346,10 @@ describe("OAuthMercadoPagoService", () => {
         where: { id: otroNegocio },
         select: { activo: true },
       });
-      expect(guardarConexion).toHaveBeenCalledWith(otroNegocio, TOKENS, AHORA);
+      expect(guardarConexion).toHaveBeenCalledWith(otroNegocio, TOKENS, AHORA, ID_ESTADO);
     });
 
-    it("éxito: canjea el code, guarda la conexión y devuelve conectado", async () => {
+    it("éxito: canjea el code, guarda la conexión consumiendo el state y devuelve conectado (NEG-017)", async () => {
       const resultado = await servicio.procesarCallback({
         state: STATE_VALIDO,
         code: CODIGO_SECRETO,
@@ -333,18 +357,90 @@ describe("OAuthMercadoPagoService", () => {
 
       expect(resultado).toBe("conectado");
       expect(canjearCodigo).toHaveBeenCalledWith(CODIGO_SECRETO);
-      expect(guardarConexion).toHaveBeenCalledOnce();
-      expect(guardarConexion).toHaveBeenCalledWith(ID_NEGOCIO, TOKENS, AHORA);
+      expect(guardarConexion).toHaveBeenCalledExactlyOnceWith(ID_NEGOCIO, TOKENS, AHORA, ID_ESTADO);
+      // El state no se consume al llegar: lo consume el guardado, bajo el bloqueo del negocio.
+      expect(borrarEstados).not.toHaveBeenCalled();
     });
 
-    it("error de Mercado Pago (autorización rechazada): devuelve error, consume el state y no canjea ni guarda", async () => {
+    it.each<[string, { code?: string; error?: string }, () => void, number]>([
+      ["la autorización rechazada", { error: "access_denied" }, () => undefined, 0],
+      ["un callback sin code", {}, () => undefined, 0],
+      [
+        "el negocio inactivo",
+        { code: CODIGO_SECRETO },
+        () => buscarNegocio.mockResolvedValue({ activo: false }),
+        0,
+      ],
+      [
+        "el canje fallido",
+        { code: CODIGO_SECRETO },
+        () => canjearCodigo.mockRejectedValue(new Error("invalid_grant")),
+        1,
+      ],
+      [
+        "el guardado fallido",
+        { code: CODIGO_SECRETO },
+        () => guardarConexion.mockRejectedValue(new Error("sin base")),
+        1,
+      ],
+    ])("con %s descarta el state una sola vez, después del canje si lo hubo (NEG-016)", async (_nombre, consulta, preparar, canjes) => {
+      preparar();
+
+      const resultado = await servicio.procesarCallback({ state: STATE_VALIDO, ...consulta });
+
+      expect(resultado).toBe("error");
+      expect(borrarEstados).toHaveBeenCalledExactlyOnceWith(BORRADO_DEL_STATE);
+      expect(canjearCodigo).toHaveBeenCalledTimes(canjes);
+      const ordenDelBorrado = borrarEstados.mock.invocationCallOrder[0];
+      expect(canjearCodigo.mock.invocationCallOrder.every((orden) => orden < ordenDelBorrado)).toBe(true);
+    });
+
+    it("si el state ya no está disponible al guardar devuelve error con una advertencia sin datos sensibles (NEG-019)", async () => {
+      guardarConexion.mockRejectedValue(new StateNoDisponibleError());
+
+      const resultado = await servicio.procesarCallback({
+        state: STATE_VALIDO,
+        code: CODIGO_SECRETO,
+      });
+
+      expect(resultado).toBe("error");
+      expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+        `[MERCADOPAGO] La autorización del negocio ${ID_NEGOCIO} no se guardó: el state ya no está disponible (desconexión o uso simultáneo).`,
+      );
+      expect(console.error).not.toHaveBeenCalled();
+      expect(textoRegistrado()).not.toContain(CODIGO_SECRETO);
+      expect(textoRegistrado()).not.toContain(STATE_VALIDO);
+    });
+
+    it("si falla la relectura del negocio la excepción se propaga y el state igual se descarta", async () => {
+      buscarNegocio.mockRejectedValue(new Error("sin base"));
+
+      await expect(
+        servicio.procesarCallback({ state: STATE_VALIDO, code: CODIGO_SECRETO }),
+      ).rejects.toThrow("sin base");
+
+      expect(borrarEstados).toHaveBeenCalledExactlyOnceWith(BORRADO_DEL_STATE);
+    });
+
+    it("si además falla el descarte no tapa la excepción original ni cambia el resultado", async () => {
+      borrarEstados.mockRejectedValue(new Error("falla al descartar"));
+
+      await expect(servicio.procesarCallback({ state: STATE_VALIDO })).resolves.toBe("error");
+
+      buscarNegocio.mockRejectedValue(new Error("sin base"));
+      await expect(
+        servicio.procesarCallback({ state: STATE_VALIDO, code: CODIGO_SECRETO }),
+      ).rejects.toThrow("sin base");
+      expect(textoRegistrado()).toContain("No se pudo descartar el state del negocio");
+    });
+
+    it("error de Mercado Pago (autorización rechazada): devuelve error y no canjea ni guarda", async () => {
       const resultado = await servicio.procesarCallback({
         state: STATE_VALIDO,
         error: "access_denied",
       });
 
       expect(resultado).toBe("error");
-      expect(borrarEstados).toHaveBeenCalledOnce();
       expect(canjearCodigo).not.toHaveBeenCalled();
       expect(guardarConexion).not.toHaveBeenCalled();
     });

@@ -7,6 +7,7 @@ import { payloadDePrueba } from "./ayudantes/tokens.js";
 const {
   buscarNegocio,
   buscarEstado,
+  buscarEstados,
   borrarEstados,
   crearEstado,
   buscarConexion,
@@ -16,6 +17,7 @@ const {
 } = vi.hoisted(() => ({
   buscarNegocio: vi.fn(),
   buscarEstado: vi.fn(),
+  buscarEstados: vi.fn(),
   borrarEstados: vi.fn(),
   crearEstado: vi.fn(),
   buscarConexion: vi.fn(),
@@ -42,6 +44,7 @@ vi.mock("../src/core/config/prisma.js", () => {
       negocio: { findUnique: buscarNegocio },
       estadoOAuthMercadoPago: {
         findUnique: buscarEstado,
+        findMany: buscarEstados,
         deleteMany: borrarEstados,
         create: crearEstado,
       },
@@ -127,6 +130,7 @@ describe("Rutas de Mercado Pago del dueño y callback", () => {
     for (const simulado of [
       buscarNegocio,
       buscarEstado,
+      buscarEstados,
       borrarEstados,
       crearEstado,
       buscarConexion,
@@ -144,6 +148,7 @@ describe("Rutas de Mercado Pago del dueño y callback", () => {
     buscarNegocio.mockResolvedValue({ activo: true });
     borrarEstados.mockResolvedValue({ count: 0 });
     crearEstado.mockResolvedValue({});
+    buscarEstados.mockResolvedValue([]);
     buscarConexion.mockResolvedValue(null);
     guardarConexion.mockResolvedValue({});
     actualizarVarias.mockResolvedValue({ count: 0 });
@@ -421,7 +426,8 @@ describe("Rutas de Mercado Pago del dueño y callback", () => {
     });
 
     it("un state reutilizado responde 400 sin canjear ni guardar", async () => {
-      borrarEstados.mockResolvedValue({ count: 0 });
+      // El guardado del primer uso lo consumió: al llegar de nuevo ya no existe.
+      buscarEstado.mockResolvedValue(null);
 
       const respuesta = await callback(`state=${STATE_VALIDO}&code=${CODIGO_SECRETO}`);
 

@@ -79,13 +79,14 @@ vi.mock("../src/core/integraciones/mercadoPago.js", async (importarOriginal) => 
 const { ConexionMercadoPagoService } = await import(
   "../src/modules/mercadopago/conexionMercadoPago.service.js"
 );
-const { SinConexionMercadoPagoError } = await import(
+const { SinConexionMercadoPagoError, StateNoDisponibleError } = await import(
   "../src/modules/mercadopago/errores.js"
 );
 
 const AHORA = new Date("2031-06-01T12:00:00.000Z");
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 const ID_NEGOCIO = randomUUID();
+const ID_ESTADO = randomUUID();
 const CLAVE_DE_CIFRADO = randomBytes(32).toString("base64");
 const MENSAJE_SIN_CONEXION =
   "Este negocio todavía no tiene Mercado Pago conectado. No se pueden realizar pagos online.";
@@ -698,6 +699,10 @@ describe("ConexionMercadoPagoService", () => {
 
     beforeEach(() => {
       buscarConexion.mockResolvedValue(null);
+      borrarStates.mockImplementation(async () => {
+        eventos.push("consumirState");
+        return { count: 1 };
+      });
       guardarConexion.mockImplementation(async () => {
         eventos.push("upsert");
         return undefined;
@@ -705,7 +710,7 @@ describe("ConexionMercadoPagoService", () => {
     });
 
     it("hace upsert bajo el bloqueo (3, negocio) con estado CONECTADA, tokens cifrados con su AAD, conectadoEn y sin error previo", async () => {
-      await servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA);
+      await servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA, ID_ESTADO);
 
       expect(eventos.indexOf(SQL_BLOQUEO)).toBeGreaterThanOrEqual(0);
       expect(eventos.indexOf("upsert")).toBeGreaterThan(eventos.indexOf(SQL_BLOQUEO));
@@ -733,7 +738,7 @@ describe("ConexionMercadoPagoService", () => {
     });
 
     it("cada token queda atado a su negocio y a su campo", async () => {
-      await servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA);
+      await servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA, ID_ESTADO);
 
       const { accessTokenCifrado, refreshTokenCifrado } = guardarConexion.mock.calls[0][0].update;
       expect(() =>
@@ -752,6 +757,7 @@ describe("ConexionMercadoPagoService", () => {
         ID_NEGOCIO,
         { ...TOKENS_DEL_CALLBACK, expiraEnSegundos: undefined },
         AHORA,
+        ID_ESTADO,
       );
 
       expect(guardarConexion.mock.calls[0][0].update.venceEn).toEqual(dentroDe(180));
@@ -760,7 +766,7 @@ describe("ConexionMercadoPagoService", () => {
     it("al reconectar con otra cuenta reemplaza todo y registra el cambio de cuenta sin tokens después del commit (D11)", async () => {
       buscarConexion.mockResolvedValue({ mpUserId: "111" });
 
-      await servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA);
+      await servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA, ID_ESTADO);
 
       expect(guardarConexion.mock.calls[0][0].update.mpUserId).toBe("222");
       expect(console.warn).toHaveBeenCalledExactlyOnceWith(
@@ -772,10 +778,10 @@ describe("ConexionMercadoPagoService", () => {
 
     it("al reconectar con la misma cuenta o por primera vez no registra un cambio de cuenta", async () => {
       buscarConexion.mockResolvedValue({ mpUserId: "222" });
-      await servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA);
+      await servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA, ID_ESTADO);
 
       buscarConexion.mockResolvedValue(null);
-      await servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA);
+      await servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA, ID_ESTADO);
 
       expect(console.warn).not.toHaveBeenCalled();
     });
@@ -786,7 +792,7 @@ describe("ConexionMercadoPagoService", () => {
         return { activo: true };
       });
 
-      await servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA);
+      await servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA, ID_ESTADO);
 
       expect(buscarNegocio).toHaveBeenCalledExactlyOnceWith({
         where: { id: ID_NEGOCIO },
@@ -794,6 +800,36 @@ describe("ConexionMercadoPagoService", () => {
       });
       expect(eventos.indexOf("leerNegocio")).toBeGreaterThan(eventos.indexOf(SQL_BLOQUEO));
       expect(eventos.indexOf("upsert")).toBeGreaterThan(eventos.indexOf("leerNegocio"));
+    });
+
+    it("consume el state bajo el bloqueo, después de releer el negocio y antes del upsert, sin exigir vigencia (NEG-017)", async () => {
+      buscarNegocio.mockImplementation(async () => {
+        eventos.push("leerNegocio");
+        return { activo: true };
+      });
+
+      await servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA, ID_ESTADO);
+
+      // Sin `venceEn`: un state que vence durante el canje del code no se rechaza.
+      expect(borrarStates).toHaveBeenCalledExactlyOnceWith({
+        where: { id: ID_ESTADO, negocioId: ID_NEGOCIO },
+      });
+      expect(eventos.indexOf("leerNegocio")).toBeGreaterThan(eventos.indexOf(SQL_BLOQUEO));
+      expect(eventos.indexOf("consumirState")).toBeGreaterThan(eventos.indexOf("leerNegocio"));
+      expect(eventos.indexOf("upsert")).toBeGreaterThan(eventos.indexOf("consumirState"));
+    });
+
+    it("si el state ya no existe no guarda ni confirma la transacción (NEG-017, NEG-019)", async () => {
+      buscarConexion.mockResolvedValue({ mpUserId: "111" });
+      borrarStates.mockResolvedValue({ count: 0 });
+
+      await expect(
+        servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA, ID_ESTADO),
+      ).rejects.toBeInstanceOf(StateNoDisponibleError);
+
+      expect(guardarConexion).not.toHaveBeenCalled();
+      expect(console.warn).not.toHaveBeenCalled();
+      expect(eventos).not.toContain("commit");
     });
 
     it.each([
@@ -805,7 +841,7 @@ describe("ConexionMercadoPagoService", () => {
         buscarNegocio.mockResolvedValue(negocio);
 
         await expect(
-          servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA),
+          servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA, ID_ESTADO),
         ).rejects.toMatchObject({ statusCode: 403 });
 
         expect(guardarConexion).not.toHaveBeenCalled();
@@ -820,7 +856,7 @@ describe("ConexionMercadoPagoService", () => {
 
       try {
         await expect(
-          servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA),
+          servicio.guardarConexion(ID_NEGOCIO, TOKENS_DEL_CALLBACK, AHORA, ID_ESTADO),
         ).rejects.toMatchObject({ statusCode: 503, message: MENSAJE_SIN_CONFIGURAR });
       } finally {
         vi.stubEnv("MERCADOPAGO_CLAVE_CIFRADO", CLAVE_DE_CIFRADO);

@@ -13,7 +13,11 @@ import type {
   TokensMercadoPago,
 } from "../../core/integraciones/mercadoPago.js";
 import { describirError, describirRechazo } from "./descripcionDeError.js";
-import { MENSAJE_NEGOCIO_INACTIVO, SinConexionMercadoPagoError } from "./errores.js";
+import {
+  MENSAJE_NEGOCIO_INACTIVO,
+  SinConexionMercadoPagoError,
+  StateNoDisponibleError,
+} from "./errores.js";
 
 // Único módulo que lee la tabla de conexiones. Ninguna respuesta ni registro lleva tokens.
 
@@ -179,11 +183,15 @@ export class ConexionMercadoPagoService {
    * Guarda la conexión que resultó del callback (NEG-017, NEG-020): una sola fila por negocio,
    * con los tokens cifrados y atados a su negocio. Reconectar reemplaza todo, también con otra
    * cuenta de Mercado Pago, y el cambio de cuenta queda registrado sin tokens (D11).
+   *
+   * Consume el `state` bajo el mismo bloqueo que la desconexión: si ya no existe (se desconectó o
+   * lo usó otro callback) lanza StateNoDisponibleError y no guarda nada (NEG-017, NEG-019).
    */
   async guardarConexion(
     idNegocio: string,
     tokens: TokensMercadoPago,
     ahora: Date,
+    idEstado: string,
   ): Promise<void> {
     const cuentaAnterior = await this.conBloqueoDeConexion(idNegocio, async (transaccion) => {
       // Se relee dentro del bloqueo: el negocio pudo desactivarse después de la comprobación previa.
@@ -194,6 +202,15 @@ export class ConexionMercadoPagoService {
 
       if (!negocio?.activo) {
         throw new AppError(MENSAJE_NEGOCIO_INACTIVO, 403);
+      }
+
+      // Se exige que exista, no que siga vigente: pudo vencer durante el canje del code.
+      const consumido = await transaccion.estadoOAuthMercadoPago.deleteMany({
+        where: { id: idEstado, negocioId: idNegocio },
+      });
+
+      if (consumido.count === 0) {
+        throw new StateNoDisponibleError();
       }
 
       const previa = await transaccion.conexionMercadoPago.findUnique({

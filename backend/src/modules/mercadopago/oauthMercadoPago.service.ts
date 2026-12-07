@@ -9,20 +9,28 @@ import type { TokensMercadoPago } from "../../core/integraciones/mercadoPago.js"
 import { generarToken, hashearToken, TOKEN_VALIDO } from "../public/tokenAcceso.js";
 import { ConexionMercadoPagoService } from "./conexionMercadoPago.service.js";
 import { describirError } from "./descripcionDeError.js";
-import { MENSAJE_NEGOCIO_INACTIVO } from "./errores.js";
+import { MENSAJE_NEGOCIO_INACTIVO, StateNoDisponibleError } from "./errores.js";
 import type { ConsultaCallback } from "./mercadoPago.dto.js";
 
 export type ResultadoCallback = "conectado" | "error";
 
 const VIGENCIA_DEL_STATE_MS = 10 * 60 * 1000;
+const MAXIMO_DE_STATES_POR_NEGOCIO = 5;
 
 const MENSAJE_STATE_INVALIDO =
   "La autorización de Mercado Pago no es válida o ya venció. Vuelve a iniciar la conexión.";
 
+/** Fila de un `state` que existía y estaba vigente al llegar el callback. */
+interface StateValidado {
+  id: string;
+  negocioId: string;
+}
+
 /**
  * Flujo OAuth del dueño (NEG-015 a NEG-017). El `state` es de un solo uso: se guarda solo su hash
- * SHA-256 con el negocio y un vencimiento, y se consume con un borrado condicional. El negocio de la
- * conexión sale siempre de la fila del `state`, nunca de un dato del callback.
+ * SHA-256 con el negocio y un vencimiento, se valida al llegar el callback y se consume al guardar,
+ * bajo el bloqueo del negocio. El negocio de la conexión sale siempre de la fila del `state`, nunca
+ * de un dato del callback.
  */
 export class OAuthMercadoPagoService {
   constructor(private readonly conexion = new ConexionMercadoPagoService()) {}
@@ -56,6 +64,7 @@ export class OAuthMercadoPagoService {
         venceEn: new Date(ahora.getTime() + VIGENCIA_DEL_STATE_MS),
       },
     });
+    await this.recortarStates(idNegocio);
 
     return { urlAutorizacion };
   }
@@ -70,8 +79,65 @@ export class OAuthMercadoPagoService {
       throw new AppError(MENSAJE_STATE_INVALIDO, 400);
     }
 
-    const idNegocio = await this.consumirState(consulta.state);
+    const state = await this.validarState(consulta.state);
+    let resultado: ResultadoCallback = "error";
 
+    try {
+      resultado = await this.completarAutorizacion(state, consulta);
+    } finally {
+      // Un solo uso (NEG-016): toda salida que no conectó descarta el state, también ante una excepción.
+      if (resultado === "error") {
+        await this.descartarState(state);
+      }
+    }
+
+    return resultado;
+  }
+
+  /**
+   * Deja los `state` más nuevos del negocio (NEG-015). Borra solo las filas leídas más allá del tope:
+   * el `state` que cree un inicio simultáneo después de esta lectura nunca entra en la lista.
+   */
+  private async recortarStates(idNegocio: string): Promise<void> {
+    const sobrantes = await prisma.estadoOAuthMercadoPago.findMany({
+      where: { negocioId: idNegocio },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: MAXIMO_DE_STATES_POR_NEGOCIO,
+      select: { id: true },
+    });
+
+    if (sobrantes.length > 0) {
+      await prisma.estadoOAuthMercadoPago.deleteMany({
+        where: { negocioId: idNegocio, id: { in: sobrantes.map(({ id }) => id) } },
+      });
+    }
+  }
+
+  /** Devuelve el `state` vigente sin consumirlo: lo consume el guardado de la conexión (NEG-017). */
+  private async validarState(state: string): Promise<StateValidado> {
+    const fila = await prisma.estadoOAuthMercadoPago.findUnique({
+      where: { hashEstado: hashearToken(state) },
+      select: { id: true, negocioId: true, venceEn: true },
+    });
+
+    if (!fila) {
+      throw new AppError(MENSAJE_STATE_INVALIDO, 400);
+    }
+
+    if (fila.venceEn <= new Date()) {
+      await prisma.estadoOAuthMercadoPago.deleteMany({
+        where: { id: fila.id, negocioId: fila.negocioId },
+      });
+      throw new AppError(MENSAJE_STATE_INVALIDO, 400);
+    }
+
+    return { id: fila.id, negocioId: fila.negocioId };
+  }
+
+  private async completarAutorizacion(
+    { id: idEstado, negocioId: idNegocio }: StateValidado,
+    consulta: ConsultaCallback,
+  ): Promise<ResultadoCallback> {
     if (consulta.error !== undefined || !consulta.code) {
       console.warn(
         `[MERCADOPAGO] La autorización del negocio ${idNegocio} no se completó: Mercado Pago no devolvió un código.`,
@@ -103,8 +169,16 @@ export class OAuthMercadoPagoService {
     }
 
     try {
-      await this.conexion.guardarConexion(idNegocio, tokens, new Date());
+      await this.conexion.guardarConexion(idNegocio, tokens, new Date(), idEstado);
     } catch (error) {
+      // Resultado esperable de una desconexión o de dos callbacks, no una falla.
+      if (error instanceof StateNoDisponibleError) {
+        console.warn(
+          `[MERCADOPAGO] La autorización del negocio ${idNegocio} no se guardó: el state ya no está disponible (desconexión o uso simultáneo).`,
+        );
+        return "error";
+      }
+
       console.error(
         `[MERCADOPAGO] No se pudo guardar la conexión del negocio ${idNegocio}: ${describirError(error)}.`,
       );
@@ -114,31 +188,14 @@ export class OAuthMercadoPagoService {
     return "conectado";
   }
 
-  /** Devuelve el negocio del `state` y lo consume: solo un pedido simultáneo obtiene `count === 1`. */
-  private async consumirState(state: string): Promise<string> {
-    const fila = await prisma.estadoOAuthMercadoPago.findUnique({
-      where: { hashEstado: hashearToken(state) },
-      select: { id: true, negocioId: true, venceEn: true },
-    });
-
-    if (!fila) {
-      throw new AppError(MENSAJE_STATE_INVALIDO, 400);
+  /** Mejor esfuerzo: no lanza, para no tapar la excepción original del `finally`. */
+  private async descartarState({ id, negocioId }: StateValidado): Promise<void> {
+    try {
+      await prisma.estadoOAuthMercadoPago.deleteMany({ where: { id, negocioId } });
+    } catch (error) {
+      console.error(
+        `[MERCADOPAGO] No se pudo descartar el state del negocio ${negocioId}: ${describirError(error)}.`,
+      );
     }
-
-    const ahora = new Date();
-    const consumido = await prisma.estadoOAuthMercadoPago.deleteMany({
-      where: { id: fila.id, venceEn: { gt: ahora } },
-    });
-
-    if (consumido.count === 0) {
-      // Vencido (se borra igual) o consumido antes por otro pedido simultáneo.
-      if (fila.venceEn <= ahora) {
-        await prisma.estadoOAuthMercadoPago.deleteMany({ where: { id: fila.id } });
-      }
-
-      throw new AppError(MENSAJE_STATE_INVALIDO, 400);
-    }
-
-    return fila.negocioId;
   }
 }

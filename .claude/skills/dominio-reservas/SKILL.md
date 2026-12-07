@@ -45,7 +45,7 @@ El código es multi-tenant (ADR 0002, cambio `multi-tenant-negocios`).
 
 ## Mercado Pago por negocio: orden de bloqueos
 
-- Claves de `pg_advisory_xact_lock`: por cancha `hashtext(idCancha)` (`bloqueoCancha.ts`), por teléfono `(2, hashtext(negocio || ':' || telefono))` y por conexión `(3, hashtext(idNegocio))` (renovación de tokens).
+- Claves de `pg_advisory_xact_lock`: por cancha `hashtext(idCancha)` (`bloqueoCancha.ts`), por teléfono `(2, hashtext(negocio || ':' || telefono))` y por conexión `(3, hashtext(idNegocio))` (serializa la renovación de tokens, el guardado de la conexión, que consume el `state` de OAuth, y la desconexión).
 - **Regla de orden:** nunca se obtiene un cliente ni se renueva el token dentro de una transacción de cancha. Los servicios obtienen el cliente antes de `conBloqueoDeCancha` y, si lo necesitan adentro (`releerMonto` del webhook), reciben el cliente ya resuelto. Así el bloqueo `(3, ...)` nunca se pide con el de la cancha tomado.
 - Un error del SDK nunca llega crudo al log ni a la respuesta (puede traer el token en los encabezados): se registra con `describirError` y se traduce a un `AppError` sin detalle.
 

@@ -3,9 +3,12 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { descifrarToken } from "../src/core/config/cifrado.js";
 import { prisma } from "../src/core/config/prisma.js";
-import { AppError } from "../src/core/errors/AppError.js";
 import type { TokensMercadoPago } from "../src/core/integraciones/mercadoPago.js";
-import { borrarNegocioDePrueba, crearNegocioDePrueba } from "./ayudantes/negociosDePrueba.js";
+import {
+  borrarNegocioDePrueba,
+  crearNegocioDePrueba,
+  crearStateDePrueba,
+} from "./ayudantes/negociosDePrueba.js";
 
 const { canjearCodigo } = vi.hoisted(() => ({ canjearCodigo: vi.fn() }));
 
@@ -48,6 +51,19 @@ const stateDe = (urlAutorizacion: string): string => {
   return state;
 };
 
+const esperar = (ms: number): Promise<void> =>
+  new Promise<void>((resolver) => setTimeout(resolver, ms));
+
+// Señal manual: fija el orden de dos pedidos concurrentes sin depender de tiempos.
+const crearSenal = (): { senal: Promise<void>; avisar: () => void } => {
+  let avisar: () => void = () => undefined;
+  const senal = new Promise<void>((resolver) => {
+    avisar = resolver;
+  });
+
+  return { senal, avisar };
+};
+
 describe.skipIf(!URL_BASE_DE_PRUEBA)(
   "Aislamiento de la conexión de Mercado Pago entre negocios (base descartable)",
   () => {
@@ -68,6 +84,10 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
     // Inicia la conexión y devuelve el state (lo único que el navegador del dueño ve de él).
     const iniciar = async (idNegocio: string): Promise<string> =>
       stateDe((await oauth.iniciarConexion(idNegocio)).urlAutorizacion);
+
+    // Guardar consume un state (NEG-017): estas pruebas lo crean, salvo las que miran el callback.
+    const guardar = async (idNegocio: string, tokens: TokensMercadoPago): Promise<void> =>
+      conexion.guardarConexion(idNegocio, tokens, new Date(), await crearStateDePrueba(idNegocio));
 
     beforeAll(() => {
       vi.stubEnv("MERCADOPAGO_CLAVE_CIFRADO", randomBytes(32).toString("base64"));
@@ -94,27 +114,120 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
       canjearCodigo.mockReset();
     });
 
-    it("dos consumos simultáneos del mismo state: uno conecta y el otro recibe 400 sin guardar (NEG-017)", async () => {
+    it("dos callbacks simultáneos cuyos canjes prosperan: solo uno guarda la conexión (NEG-017)", async () => {
       const idNegocio = await nuevoNegocio();
       const state = await iniciar(idNegocio);
-      canjearCodigo.mockResolvedValue(tokensDe("701"));
+      const barrera = crearSenal();
+      let canjes = 0;
+      // Cada code devuelve su propia cuenta: un segundo guardado quedaría registrado como cambio de cuenta.
+      canjearCodigo.mockImplementation(async (code: string) => {
+        canjes += 1;
+
+        if (canjes === 2) {
+          barrera.avisar();
+        }
+
+        // La barrera se abre sola a los 2 s para que la prueba falle en las aserciones y no se cuelgue.
+        await Promise.race([barrera.senal, esperar(2000)]);
+
+        return tokensDe(code === "codigo-1" ? "701" : "702");
+      });
+      const avisos = vi.mocked(console.warn);
+      avisos.mockClear();
 
       const resultados = await Promise.allSettled([
         oauth.procesarCallback({ state, code: "codigo-1" }),
-        oauth.procesarCallback({ state, code: "codigo-1" }),
+        oauth.procesarCallback({ state, code: "codigo-2" }),
       ]);
 
-      const cumplidos = resultados.filter((r) => r.status === "fulfilled");
-      const rechazados = resultados.filter((r) => r.status === "rejected");
-
-      expect(cumplidos).toHaveLength(1);
-      expect(cumplidos[0].value).toBe("conectado");
-      expect(rechazados).toHaveLength(1);
-      expect(rechazados[0].reason).toBeInstanceOf(AppError);
-      expect((rechazados[0].reason as AppError).statusCode).toBe(400);
-      expect(canjearCodigo).toHaveBeenCalledTimes(1);
+      expect(
+        resultados.map((r) => (r.status === "fulfilled" ? r.value : "rechazado")).sort(),
+      ).toEqual(["conectado", "error"]);
+      expect(canjearCodigo).toHaveBeenCalledTimes(2);
       expect(await prisma.conexionMercadoPago.count({ where: { negocioId: idNegocio } })).toBe(1);
       expect(await prisma.estadoOAuthMercadoPago.count({ where: { negocioId: idNegocio } })).toBe(0);
+      expect(avisos.mock.calls.join("\n")).not.toContain("cambió de cuenta");
+    });
+
+    it("una desconexión durante un callback en curso prevalece: no se guarda la conexión (NEG-017, NEG-019)", async () => {
+      const idNegocio = await nuevoNegocio();
+      await guardar(idNegocio, tokensDe("711", "previa"));
+      const state = await iniciar(idNegocio);
+      const canjeEnCurso = crearSenal();
+      const soltarCanje = crearSenal();
+      canjearCodigo.mockImplementation(async () => {
+        canjeEnCurso.avisar();
+        await soltarCanje.senal;
+
+        return tokensDe("711", "del-callback");
+      });
+      const avisos = vi.mocked(console.warn);
+      const errores = vi.mocked(console.error);
+      avisos.mockClear();
+      errores.mockClear();
+
+      const callback = oauth.procesarCallback({ state, code: "codigo-en-vuelo" });
+      await Promise.race([
+        canjeEnCurso.senal,
+        esperar(5000).then(() => {
+          throw new Error("El callback no llegó a canjear el code en 5 segundos.");
+        }),
+      ]);
+      await conexion.desconectar(idNegocio);
+      soltarCanje.avisar();
+
+      expect(await callback).toBe("error");
+      expect(await leerFila(idNegocio)).toMatchObject({
+        estado: "DESCONECTADA",
+        accessTokenCifrado: null,
+        refreshTokenCifrado: null,
+        venceEn: null,
+      });
+      expect(await prisma.estadoOAuthMercadoPago.count({ where: { negocioId: idNegocio } })).toBe(0);
+      const registro = [...avisos.mock.calls, ...errores.mock.calls].join("\n");
+      expect(registro).toContain(idNegocio);
+      for (const secreto of ["codigo-en-vuelo", state, "APP_USR", "TG-refresco"]) {
+        expect(registro).not.toContain(secreto);
+      }
+    });
+
+    it("el sexto inicio deja los 5 state más nuevos del negocio y no toca otro negocio (NEG-015)", async () => {
+      const idNegocioA = await nuevoNegocio();
+      const idNegocioB = await nuevoNegocio();
+      const hashDe = (state: string): string => createHash("sha256").update(state).digest("hex");
+      const hashesGuardados = async (idNegocio: string): Promise<string[]> => {
+        const filas = await prisma.estadoOAuthMercadoPago.findMany({
+          where: { negocioId: idNegocio },
+          select: { hashEstado: true },
+        });
+
+        return filas.map(({ hashEstado }) => hashEstado).sort();
+      };
+      // La pausa separa las fechas de creación, que se guardan con precisión de milisegundos.
+      const iniciarVarias = async (idNegocio: string, veces: number): Promise<string[]> => {
+        const states: string[] = [];
+
+        for (let intento = 0; intento < veces; intento += 1) {
+          states.push(await iniciar(idNegocio));
+          await esperar(5);
+        }
+
+        return states;
+      };
+      const statesDeB = await iniciarVarias(idNegocioB, 3);
+      const statesDeA = await iniciarVarias(idNegocioA, 5);
+      expect(await hashesGuardados(idNegocioA)).toEqual(statesDeA.map(hashDe).sort());
+
+      const sexto = await iniciar(idNegocioA);
+
+      expect(await hashesGuardados(idNegocioA)).toEqual(
+        [...statesDeA.slice(1), sexto].map(hashDe).sort(),
+      );
+      expect(await hashesGuardados(idNegocioB)).toEqual(statesDeB.map(hashDe).sort());
+      await expect(
+        oauth.procesarCallback({ state: statesDeA[0], code: "codigo-descartado" }),
+      ).rejects.toMatchObject({ statusCode: 400 });
+      expect(canjearCodigo).not.toHaveBeenCalled();
     });
 
     it("un state ya usado responde 400 y la conexión no cambia", async () => {
@@ -167,7 +280,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
     it("consultar y desconectar A no toca B (NEG-018, NEG-019)", async () => {
       const idNegocioA = await nuevoNegocio();
       const idNegocioB = await nuevoNegocio();
-      await conexion.guardarConexion(idNegocioB, tokensDe("704"), new Date());
+      await guardar(idNegocioB, tokensDe("704"));
       const filaDeB = await leerFila(idNegocioB);
 
       expect(await conexion.consultarEstado(idNegocioA)).toEqual({
@@ -177,7 +290,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
         conectadoEn: null,
       });
 
-      await conexion.guardarConexion(idNegocioA, tokensDe("705"), new Date());
+      await guardar(idNegocioA, tokensDe("705"));
       const estadoDeA = await conexion.desconectar(idNegocioA);
 
       expect(estadoDeA.estado).toBe("DESCONECTADA");
@@ -192,8 +305,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
       const idNegocioA = await nuevoNegocio();
       const idNegocioB = await nuevoNegocio();
 
-      await conexion.guardarConexion(idNegocioA, tokensDe("706", "a"), new Date());
-      await conexion.guardarConexion(idNegocioB, tokensDe("706", "b"), new Date());
+      await guardar(idNegocioA, tokensDe("706", "a"));
+      await guardar(idNegocioB, tokensDe("706", "b"));
 
       const filaA = await leerFila(idNegocioA);
       const filaB = await leerFila(idNegocioB);
@@ -213,7 +326,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
       const idNegocio = await nuevoNegocio();
       const tokens = tokensDe("707");
 
-      await conexion.guardarConexion(idNegocio, tokens, new Date());
+      await guardar(idNegocio, tokens);
       const fila = await leerFila(idNegocio);
 
       expect(fila.accessTokenCifrado).toMatch(/^v1\./);
@@ -225,8 +338,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
     it("un access token copiado a la fila de B, o a la columna del refresh token, no se descifra (NEG-014)", async () => {
       const idNegocioA = await nuevoNegocio();
       const idNegocioB = await nuevoNegocio();
-      await conexion.guardarConexion(idNegocioA, tokensDe("708"), new Date());
-      await conexion.guardarConexion(idNegocioB, tokensDe("709"), new Date());
+      await guardar(idNegocioA, tokensDe("708"));
+      await guardar(idNegocioB, tokensDe("709"));
       const filaDeA = await leerFila(idNegocioA);
 
       // Copiado de la fila de A a la de B.
@@ -247,11 +360,11 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
 
     it("reconectar estando CONECTADA con otra cuenta deja una sola fila con los datos nuevos (NEG-020, D11)", async () => {
       const idNegocio = await nuevoNegocio();
-      await conexion.guardarConexion(idNegocio, tokensDe("111", "viejo"), new Date());
+      await guardar(idNegocio, tokensDe("111", "viejo"));
       const avisos = vi.mocked(console.warn);
       avisos.mockClear();
 
-      await conexion.guardarConexion(idNegocio, tokensDe("222", "nuevo"), new Date());
+      await guardar(idNegocio, tokensDe("222", "nuevo"));
 
       expect(await prisma.conexionMercadoPago.count({ where: { negocioId: idNegocio } })).toBe(1);
       const fila = await leerFila(idNegocio);
@@ -267,7 +380,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
 
     it("una conexión REVOCADA se reconecta y se limpia el último error (NEG-020)", async () => {
       const idNegocio = await nuevoNegocio();
-      await conexion.guardarConexion(idNegocio, tokensDe("710"), new Date());
+      await guardar(idNegocio, tokensDe("710"));
       await prisma.conexionMercadoPago.update({
         where: { negocioId: idNegocio },
         data: {
