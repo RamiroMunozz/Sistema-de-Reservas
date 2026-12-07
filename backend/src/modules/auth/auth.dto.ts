@@ -1,28 +1,48 @@
 import { z } from "zod";
+import { telefonoSchema } from "../../core/validacion/telefono.js";
 import { TOKEN_VALIDO } from "../public/tokenAcceso.js";
+
+// bcrypt solo usa los primeros 72 bytes: se limitan al crear la contraseña, no al ingresar.
+const BYTES_MAXIMOS_DE_CONTRASENA = 72;
+// Largos de las columnas de `users`: un valor mayor haría fallar a la base con un 500.
+const LARGO_MAXIMO_DE_CORREO = 255;
+const LARGO_MAXIMO_DE_NOMBRE = 100;
 
 export const contrasenaSchema = z
   .string()
   .min(8, "La contraseña debe tener al menos 8 caracteres")
   .regex(/[A-Z]/, "La contraseña debe tener al menos una letra mayúscula")
-  .regex(/[0-9]/, "La contraseña debe tener al menos un número");
+  .regex(/[0-9]/, "La contraseña debe tener al menos un número")
+  .refine(
+    (valor) => Buffer.byteLength(valor, "utf8") <= BYTES_MAXIMOS_DE_CONTRASENA,
+    `La contraseña no puede superar los ${BYTES_MAXIMOS_DE_CONTRASENA} bytes`,
+  );
+
+// El recorte va primero: las reglas de largo miden lo que se va a guardar (AUT-002).
+const nombreDeCuentaSchema = (sujeto: string) =>
+  z
+    .string()
+    .trim()
+    .min(2, `${sujeto} debe tener al menos 2 caracteres`)
+    .max(
+      LARGO_MAXIMO_DE_NOMBRE,
+      `${sujeto} no puede superar los ${LARGO_MAXIMO_DE_NOMBRE} caracteres`,
+    );
 
 export const registerSchema = z.object({
   email: z
     .string()
-    .email("Formato de correo electrónico inválido")
+    .trim()
     .toLowerCase()
-    .trim(),
+    .max(
+      LARGO_MAXIMO_DE_CORREO,
+      `El correo electrónico no puede superar los ${LARGO_MAXIMO_DE_CORREO} caracteres`,
+    )
+    .email("Formato de correo electrónico inválido"),
   password: contrasenaSchema,
-  firstName: z
-    .string()
-    .min(2, "El nombre debe tener al menos 2 caracteres")
-    .trim(),
-  lastName: z
-    .string()
-    .min(2, "El apellido debe tener al menos 2 caracteres")
-    .trim(),
-  phone: z.string().optional(),
+  firstName: nombreDeCuentaSchema("El nombre"),
+  lastName: nombreDeCuentaSchema("El apellido"),
+  phone: telefonoSchema("phone"),
 });
 
 export const loginSchema = z.object({

@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import {
   armarPayloadJwt,
@@ -9,8 +10,11 @@ import {
   ConflictError,
   UnauthorizedError,
 } from "../../core/errors/AppError.js";
+import { violaUnicidadDe } from "../../core/errors/unicidad.js";
 import { RegisterDTO, LoginDTO } from "./auth.dto.js";
 import { OPCIONES_DE_TRANSACCION, SesionService } from "./sesion.service.js";
+
+const MENSAJE_CORREO_EN_USO = "El correo electrónico ya se encuentra en uso";
 
 export class AuthService {
   constructor(private readonly sesionService = new SesionService()) {}
@@ -21,43 +25,58 @@ export class AuthService {
     });
 
     if (existingUser) {
-      throw new ConflictError("El correo electrónico ya se encuentra en uso");
+      throw new ConflictError(MENSAJE_CORREO_EN_USO);
     }
 
     const passwordHash = await hashPassword(dto.password);
-
-    // La cuenta y su primera sesión se crean juntas: no queda una cuenta sin sesión a medio registrar.
-    const { user, refreshToken } = await prisma.$transaction(async (transaccion) => {
-      const creado = await transaccion.user.create({
-        data: {
-          email: dto.email,
-          passwordHash,
-          firstName: dto.firstName,
-          lastName: dto.lastName,
-          phone: dto.phone,
-          role: "JUGADOR",
-        },
-        select: {
-          id: true,
-          email: true,
-          firstName: true,
-          lastName: true,
-          role: true,
-          negocioId: true,
-          createdAt: true,
-        },
-      });
-
-      return {
-        user: creado,
-        refreshToken: await this.sesionService.crearSesion(transaccion, creado.id),
-      };
-    }, OPCIONES_DE_TRANSACCION);
+    const { user, refreshToken } = await this.crearCuentaConSesion(dto, passwordHash);
 
     const accessToken = generateAccessToken(armarPayloadJwt(user));
     const { negocioId: _negocioId, ...usuarioPublico } = user;
 
     return { user: usuarioPublico, accessToken, refreshToken };
+  }
+
+  // La cuenta y su primera sesión se crean juntas: no queda una cuenta sin sesión a medio registrar.
+  private async crearCuentaConSesion(dto: RegisterDTO, passwordHash: string) {
+    try {
+      return await prisma.$transaction(async (transaccion) => {
+        const creado = await transaccion.user.create({
+          data: {
+            email: dto.email,
+            passwordHash,
+            firstName: dto.firstName,
+            lastName: dto.lastName,
+            phone: dto.phone,
+            role: "JUGADOR",
+          },
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            role: true,
+            negocioId: true,
+            createdAt: true,
+          },
+        });
+
+        return {
+          user: creado,
+          refreshToken: await this.sesionService.crearSesion(transaccion, creado.id),
+        };
+      }, OPCIONES_DE_TRANSACCION);
+    } catch (error) {
+      // Otro registro ocupó el correo después de la consulta previa (AUT-001).
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002" &&
+        violaUnicidadDe(error, "email")
+      ) {
+        throw new ConflictError(MENSAJE_CORREO_EN_USO);
+      }
+      throw error;
+    }
   }
 
   async login(dto: LoginDTO) {

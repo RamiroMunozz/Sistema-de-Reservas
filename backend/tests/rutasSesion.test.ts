@@ -228,6 +228,7 @@ describe("Rutas de renovación y cierre de la sesión", () => {
         password: CONTRASENA,
         firstName: usuario.firstName,
         lastName: usuario.lastName,
+        phone: "5491155551234",
         role: "SUPER_ADMIN",
         negocioId: randomUUID(),
       });

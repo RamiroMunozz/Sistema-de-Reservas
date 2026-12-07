@@ -96,6 +96,7 @@ describe("AuthService con roles de negocio (AUT-001, AUT-006)", () => {
       password: CONTRASENA,
       firstName: "Nuevo",
       lastName: "Jugador",
+      phone: "5491155551234",
     });
 
     esperarSesionAbierta(id, refreshToken);

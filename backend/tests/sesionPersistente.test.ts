@@ -1041,7 +1041,13 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Sesión persistente (base descartable)", (
 
       const registro = await request(app)
         .post("/api/v1/auth/register")
-        .send({ email, password: CONTRASENA, firstName: "Registro", lastName: "Prueba" });
+        .send({
+          email,
+          password: CONTRASENA,
+          firstName: "Registro",
+          lastName: "Prueba",
+          phone: "5491155551234",
+        });
 
       expect(registro.status).toBe(201);
       idsUsuarios.push(registro.body.user.id);

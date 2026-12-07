@@ -143,6 +143,7 @@ describe("altaNegocioSchema", () => {
         email: "dueno@padelnorte.com",
         firstName: "Ana",
         lastName: "Pérez",
+        phone: "5491155551234",
         password,
       });
       const resultado = altaNegocioSchema.safeParse(alta({}, { password }));
