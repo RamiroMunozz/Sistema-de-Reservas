@@ -5,10 +5,10 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. Al preparar el segundo cierre del 2026-12-07: `desarrollo`, `main` y sus remotos en `96d2d2a`. Sin commitear en ese momento: esta bitácora y `openspec/changes/correccion-mercadopago/`.
+- **Rama activa:** `desarrollo`. Al preparar el tercer cierre del 2026-12-07: `desarrollo` y `origin/desarrollo` en `dba1ff2`; `main` y `origin/main` en `96d2d2a` (sin integrar lo nuevo, solo documentos). Sin commitear en ese momento: esta bitácora y la hoja de ruta.
 - **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 30, administracion 22, canchas 15, pagos 29, negocios 23), con `correccion-pruebas-sesion` fusionado (AUT-023, NEG-002, NEG-003 y RES-034).
 - **Cambios SDD:**
-  - En curso: `correccion-mercadopago` (cuarto de las correcciones previas al N.º 9), con exploración y propuesta. Las delta specs (`negocios` NEG-015, NEG-017, NEG-019 y NEG-020; `pagos` PAG-017 y PAG-028) y el diseño se lanzaron en paralelo al cerrar: comprobar en `openspec/changes/correccion-mercadopago/` si `specs/` y `design.md` existen y están completos antes de seguir. Dos tramos: T1 OAuth (140-220 líneas) y T2 webhook y specs (90-150). Faltan las tareas.
+  - En curso: `correccion-mercadopago` (cuarto de las correcciones previas al N.º 9), con exploración y propuesta. Delta specs listas y commiteadas (`negocios` NEG-015, NEG-017, NEG-019 y NEG-020; `pagos` PAG-017 y PAG-028; la regla del 404 de PAG-017 está marcada "pendiente de verificación manual" y no debe fusionarse al archivar sin esa verificación). El diseño (`design.md`) NO se escribió: el agente `sdd-design` seguía corriendo al cerrar y no entregó nada; hay que relanzarlo (`/gentle-sdd-continue correccion-mercadopago`). Tampoco hay tareas. Dos tramos: T1 OAuth (140-220 líneas) y T2 webhook y specs (90-150). Punto abierto para el diseño: si NEG-017 exige que el `state` exista o que siga vigente dentro del bloqueo (la delta dice que uno validado al llegar no se rechaza por vencer durante el canje de hasta 8 s).
   - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `specs-base`, `anticipacion-reserva` y `sesion-persistente` (2026-12-03), `correccion-sesion` y `correccion-pertenencia-invitado` (2026-12-04), `correccion-pruebas-sesion` (2026-12-07).
 - **Bases de datos:**
   - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): sin cambios en esta sesión.
@@ -31,7 +31,7 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Próximo paso
 
-1. `correccion-mercadopago`: revisar las delta specs y el diseño (ver "Cambios SDD"), generar las tareas (`/gentle-sdd-continue correccion-mercadopago`) y aplicar T1 y T2, cada uno con su commit y su revisión. El preflight SDD se vuelve a preguntar (el vigente fue interactivo, híbrido y preguntar si hay riesgo). Antes de T2: verificación manual del 404 con dos vendedores de prueba (reconectar `principal` con el vendedor B, consultar el pago `191815764021` del vendedor A con su token y, si el panel lo acepta, simular la notificación con `?negocio=`); si Mercado Pago no responde 404, la regla de PAG-017 no se implementa. La rotación de la clave de cifrado (prefijo `v1` es versión de formato, no id de clave; NEG-014 habla de "versión de la clave") queda para `despliegue`, cuando haya tokens reales. Para pruebas de navegador, sin tocar los servidores abiertos: backend en 3100 contra `reservas_prueba` y `vite preview` en 4173.
+1. `correccion-mercadopago`: revisar las delta specs, escribir el diseño que falta (ver "Cambios SDD"), generar las tareas (`/gentle-sdd-continue correccion-mercadopago`) y aplicar T1 y T2, cada uno con su commit y su revisión. El preflight SDD se vuelve a preguntar (el vigente fue interactivo, híbrido y preguntar si hay riesgo). Antes de T2: verificación manual del 404 con dos vendedores de prueba (reconectar `principal` con el vendedor B, consultar el pago `191815764021` del vendedor A con su token y, si el panel lo acepta, simular la notificación con `?negocio=`); si Mercado Pago no responde 404, la regla de PAG-017 no se implementa. La rotación de la clave de cifrado (prefijo `v1` es versión de formato, no id de clave; NEG-014 habla de "versión de la clave") queda para `despliegue`, cuando haya tokens reales. Para pruebas de navegador, sin tocar los servidores abiertos: backend en 3100 contra `reservas_prueba` y `vite preview` en 4173.
 2. `registro-jugadores` (N.º 9): página `/registro` y botón "Crear cuenta" sobre `POST /auth/register`, solo para jugadores; máximos de longitud en `auth.dto.ts`; corregir el nombre en blanco de la barra (`Navbar.tsx` usa `name`).
 3. `edicion-canchas` (N.º 10): editar todos los datos desde el panel, desactivar y reactivar; `GET /admin/complexes` debe devolver también las inactivas.
 4. `politica-cobro` (N.º 11), con la reserva con cuenta que nace `CONFIRMED` sin pago. Antes de ofrecer el sistema: probar el reembolso directo con una cuenta real, verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
@@ -55,7 +55,7 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
 - **Hecho:**
   - Exploración verificada contra el código, con los cinco puntos del inventario clasificados.
   - Propuesta con dos tramos y no objetivos explícitos.
-  - Delta specs y diseño lanzados en paralelo al cerrar (estado a confirmar en `openspec/changes/correccion-mercadopago/`).
+  - Delta specs de `negocios` y `pagos` escritas y commiteadas; el diseño se lanzó en paralelo pero no llegó a escribirse antes del cierre.
   - Integración en `main` hecha por el usuario hasta `96d2d2a`.
 - **Decisiones:**
   - (d) Los pagos de la cuenta anterior quedan aceptados como hoy (D9, solo log); se aclaran las specs.
@@ -68,7 +68,8 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - `EstadoOAuthMercadoPago` no tiene índice por `negocioId`; con el tope no hace falta migración.
   - El ejecutor `sdd-explore` no tiene herramienta de escritura: el `exploration.md` lo guardó el orquestador.
   - La nota de la bitácora sobre la clave vacía estaba desactualizada (corregida).
-- **Commits:** ninguno en la sesión; `openspec/changes/correccion-mercadopago/` y esta bitácora quedan sin commitear.
+  - El gancho de revisión se repite por cada candidato nuevo, incluidos los rangos acumulados de solo documentación; el usuario los omitió todos.
+- **Commits:** del usuario, `48ebda7`, `f9e97c7` y `dba1ff2`.
 
 ### 2026-12-07: `correccion-pruebas-sesion` completo
 
