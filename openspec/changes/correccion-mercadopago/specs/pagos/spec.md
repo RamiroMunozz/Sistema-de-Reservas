@@ -118,7 +118,7 @@ Motivo: el escenario de la cuenta anterior solo contemplaba el `collector_id` di
 #### Escenario: Reserva pendiente pagada con la cuenta anterior
 - Dado un negocio que reconectó otra cuenta y una reserva de invitado `PENDING` pagada con un link de la cuenta anterior
 - Cuando se procesa la notificación del pago y luego pasa el plazo de la reserva
-- Entonces el pago no se registra y la reserva vence igual (RES-032), sin aviso al dueño ni al invitado
+- Entonces el pago no se registra y la reserva vence igual (RES-026), sin aviso al dueño ni al invitado
 
 #### Escenario: Misma cuenta en dos negocios
 - Dados los negocios A y B conectados a la misma cuenta de Mercado Pago (mismo `mpUserId`, D12) y un pago aprobado de una reserva de B
