@@ -103,7 +103,7 @@ Desaparece `consumirState` (`:118-143`). Se actualiza el comentario de la clase 
 
 **Motivo**: con un solo punto, la regla "un `state` válido se consume en toda salida" es fácil de verificar y no depende de la rama. También cubre el negocio inactivo dentro del bloqueo (403 de `guardarConexion`), cuya transacción se deshace y no deja el `state` consumido.
 
-Consecuencia que se acepta: con dos callbacks del mismo `state` y `code` distintos (el dueño autorizó dos veces con la misma URL), si uno falla en el canje y descarta el `state` antes de que el otro tome el bloqueo, el segundo también termina en `error`. Cumple el "un solo uso" y el dueño vuelve a iniciar.
+Consecuencia que se acepta: con dos callbacks del mismo `state` y `code` distintos (el dueño autorizó dos veces con la misma URL), si uno falla en el canje y descarta el `state` antes de que el otro tome el bloqueo, el segundo también termina en `error`. Cumple el "un solo uso" y el dueño vuelve a iniciar. Lo mismo vale con el `code` repetido (el mismo pedido dos veces): si Mercado Pago rechaza el segundo canje antes de que el primero guarde, ninguno conecta (NEG-017).
 
 ### D5: Tope de `state` por lista explícita de sobrantes, después de crear el nuevo
 
@@ -465,6 +465,6 @@ Con T1 en un solo commit, la estimación alta (unos 500) pasa el presupuesto de 
 ## Preguntas abiertas
 
 - [ ] **Corte de T1 en T1a y T1b** (tres commits en total en lugar de dos). La estimación de T1 junto (375-500) pasa las 400 líneas. Recomendado: sí. Alternativa: un solo T1 con `size:exception`.
-- [ ] **Caso límite de D2**: un `state` que vence durante el canje lo puede borrar la purga global de vencidos si otro dueño inicia una conexión en esos segundos, y el callback termina en `error`. Recomendado: aceptarlo (el dueño vuelve a iniciar). Alternativa: purgar solo los vencidos hace más de un minuto (2 a 4 líneas más y una precisión en NEG-015, que hoy dice "descartar los `state` vencidos").
+- [x] **Caso límite de D2** (aceptado por el usuario y reflejado en NEG-017): un `state` que vence durante el canje lo puede borrar la purga global de vencidos si otro dueño inicia una conexión en esos segundos, y el callback termina en `error`. Recomendado: aceptarlo (el dueño vuelve a iniciar). Alternativa: purgar solo los vencidos hace más de un minuto (2 a 4 líneas más y una precisión en NEG-015, que hoy dice "descartar los `state` vencidos").
 - [ ] **Commit de los artefactos de planificación** (`proposal.md`, `exploration.md`, `specs/`, `design.md` y `tasks.md`) aparte, como documentación, fuera del presupuesto de los tramos de código. Recomendado: sí, como se hizo con `correccion-pruebas-sesion`.
 - [ ] Verificación manual de (c): la hace el usuario antes de T2 y no bloquea T1a ni T1b.

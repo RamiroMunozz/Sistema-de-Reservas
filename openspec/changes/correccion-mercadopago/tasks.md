@@ -92,6 +92,14 @@ Dentro de cada tramo las tareas son secuenciales (RED, GREEN, REFACTOR) y las ej
 - [x] 2.4 REFACTOR y verificación de T1b: `npx.cmd tsc --noEmit`, `npm.cmd run test:unit` y `npm.cmd test` contra `reservas_prueba`; registrar líneas y resultados en `apply-progress`.
 - [ ] 2.5 (usuario) Revisión y commit de T1b. Mensaje sugerido: `fix(mercadopago): limitar a 5 los state vigentes por negocio`.
 
+## Fase 2b: Pruebas de los comportamientos aceptados tras la verificación (solo pruebas)
+
+Caracterizaciones en `backend/tests/aislamientoMercadoPago.test.ts` (`db`), sin cambios de producción.
+
+- [x] 2b.1 NEG-017 "El canje rechazado termina antes de que el otro guarde", con el mismo `code` y el orden fijado por señales: los dos callbacks terminan en `"error"`, sin conexión ni `state`.
+- [x] 2b.2 NEG-017 "La purga borra un `state` vencido durante el canje": el inicio de otro negocio lo purga y el callback termina en `"error"` sin conexión.
+- [x] 2b.3 NEG-019 "Se descartan los `state` pendientes": desconectar A borra sus `state` y no toca los de B (antes solo se comprobaba el filtro con Prisma simulado, en `backend/tests/conexionMercadoPago.test.ts`).
+
 ## Fase 3: Tramo T2, verificación manual y documentación (sin bloqueo)
 
 - [ ] 3.1 (usuario) Verificación manual del punto (c), según "Verificación manual previa" de `openspec/changes/correccion-mercadopago/proposal.md` (read-only). Reconectar `principal` con el vendedor de prueba B; consultar el pago 191815764021 del vendedor A (2723328872) con el access token de prueba de B y anotar estado HTTP y cuerpo; si el panel lo permite, simular la notificación con el parámetro de negocio; opcionalmente, simular un identificador de pago inexistente. Registrar el resultado sin tokens. Es la compuerta de toda la Fase 4.

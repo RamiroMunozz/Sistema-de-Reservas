@@ -64,6 +64,15 @@ const crearSenal = (): { senal: Promise<void>; avisar: () => void } => {
   return { senal, avisar };
 };
 
+// El plazo hace que la prueba falle con un mensaje claro, en lugar de colgarse, si no hay canje.
+const esperarElCanje = (canjeEnCurso: Promise<void>): Promise<void> =>
+  Promise.race([
+    canjeEnCurso,
+    esperar(5000).then(() => {
+      throw new Error("El callback no llegó a canjear el code en 5 segundos.");
+    }),
+  ]);
+
 describe.skipIf(!URL_BASE_DE_PRUEBA)(
   "Aislamiento de la conexión de Mercado Pago entre negocios (base descartable)",
   () => {
@@ -167,12 +176,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
       errores.mockClear();
 
       const callback = oauth.procesarCallback({ state, code: "codigo-en-vuelo" });
-      await Promise.race([
-        canjeEnCurso.senal,
-        esperar(5000).then(() => {
-          throw new Error("El callback no llegó a canjear el code en 5 segundos.");
-        }),
-      ]);
+      await esperarElCanje(canjeEnCurso.senal);
       await conexion.desconectar(idNegocio);
       soltarCanje.avisar();
 
@@ -189,6 +193,85 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
       for (const secreto of ["codigo-en-vuelo", state, "APP_USR", "TG-refresco"]) {
         expect(registro).not.toContain(secreto);
       }
+    });
+
+    it("si el canje rechazado termina antes de que el otro guarde, ninguno conecta (NEG-017)", async () => {
+      const idNegocio = await nuevoNegocio();
+      const state = await iniciar(idNegocio);
+      const canjeEnCurso = crearSenal();
+      const soltarCanje = crearSenal();
+      // El primer canje prospera, pero espera; el segundo, con el mismo code, Mercado Pago lo rechaza.
+      canjearCodigo
+        .mockImplementationOnce(async () => {
+          canjeEnCurso.avisar();
+          await soltarCanje.senal;
+
+          return tokensDe("712");
+        })
+        .mockRejectedValueOnce(new Error("invalid_grant"));
+
+      const aceptado = oauth.procesarCallback({ state, code: "codigo-repetido" });
+      await esperarElCanje(canjeEnCurso.senal);
+      const rechazado = await oauth.procesarCallback({ state, code: "codigo-repetido" });
+      soltarCanje.avisar();
+
+      expect([rechazado, await aceptado]).toEqual(["error", "error"]);
+      expect(canjearCodigo).toHaveBeenCalledTimes(2);
+      expect(await prisma.conexionMercadoPago.count({ where: { negocioId: idNegocio } })).toBe(0);
+      expect(await prisma.estadoOAuthMercadoPago.count({ where: { negocioId: idNegocio } })).toBe(0);
+    });
+
+    it("un state que vence durante el canje y es purgado por otro inicio no guarda la conexión (NEG-017)", async () => {
+      const idNegocio = await nuevoNegocio();
+      const idOtroNegocio = await nuevoNegocio();
+      const state = await iniciar(idNegocio);
+      const canjeEnCurso = crearSenal();
+      const soltarCanje = crearSenal();
+      canjearCodigo.mockImplementation(async () => {
+        canjeEnCurso.avisar();
+        await soltarCanje.senal;
+
+        return tokensDe("713");
+      });
+
+      const callback = oauth.procesarCallback({ state, code: "codigo-lento" });
+      await esperarElCanje(canjeEnCurso.senal);
+      // El paso del tiempo se simula en la fila: ya se validó como vigente.
+      await prisma.estadoOAuthMercadoPago.updateMany({
+        where: { negocioId: idNegocio },
+        data: { venceEn: new Date(Date.now() - 1000) },
+      });
+      await iniciar(idOtroNegocio);
+      expect(await prisma.estadoOAuthMercadoPago.count({ where: { negocioId: idNegocio } })).toBe(0);
+      soltarCanje.avisar();
+
+      expect(await callback).toBe("error");
+      expect(await prisma.conexionMercadoPago.count({ where: { negocioId: idNegocio } })).toBe(0);
+    });
+
+    it("desconectar A descarta sus state pendientes y no toca los de B (NEG-019)", async () => {
+      const idNegocioA = await nuevoNegocio();
+      const idNegocioB = await nuevoNegocio();
+      const idsDeStates = async (idNegocio: string): Promise<string[]> => {
+        const filas = await prisma.estadoOAuthMercadoPago.findMany({
+          where: { negocioId: idNegocio },
+          select: { id: true },
+        });
+
+        return filas.map(({ id }) => id).sort();
+      };
+      await iniciar(idNegocioA);
+      await iniciar(idNegocioA);
+      await iniciar(idNegocioB);
+      await iniciar(idNegocioB);
+      const statesDeB = await idsDeStates(idNegocioB);
+      expect(statesDeB).toHaveLength(2);
+      expect(await idsDeStates(idNegocioA)).toHaveLength(2);
+
+      await conexion.desconectar(idNegocioA);
+
+      expect(await idsDeStates(idNegocioA)).toEqual([]);
+      expect(await idsDeStates(idNegocioB)).toEqual(statesDeB);
     });
 
     it("el sexto inicio deja los 5 state más nuevos del negocio y no toca otro negocio (NEG-015)", async () => {

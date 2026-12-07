@@ -101,3 +101,24 @@ Para commitear: primero T1a con el índice tal como está; después T1b agregand
 - `rutasMercadoPagoDueno.test.ts` también cambia (no estaba en la lista de T1b).
 - La prueba `db` agrega una pausa de 5 ms entre inicios para que las fechas de creación no empaten.
 - Se completó el JSDoc de `StateNoDisponibleError` con el tope (pendiente de T1a).
+
+## Fase 2b: pruebas de los comportamientos aceptados (2b.1 a 2b.3)
+
+Hecha después de la verificación parcial (C1, W1 y S1 de `verify-report.md`): el usuario aceptó los dos comportamientos y se actualizó NEG-017. T1a, T1b y 3.2 ya están commiteados en `b677de8` (las notas de "índice de git" de más arriba son históricas). Sin cambios de producción.
+
+Red de seguridad: `test:db -- aislamientoMercadoPago` 12/12. Con las pruebas nuevas, 15/15.
+
+| Tarea | Capa | RED | No vacuidad (alteración temporal, revertida) |
+|---|---|---|---|
+| 2b.1 | `db` | Caracterización, sin RED | `consumido.count === 0` cambiado a `< 0`: `['error','conectado']` en lugar de `['error','error']` |
+| 2b.2 | `db` | Caracterización, sin RED | La misma alteración: `'conectado'` en lugar de `'error'`; además, purga con `lt: new Date(0)`: queda 1 `state` en lugar de 0 |
+| 2b.3 | `db` | Caracterización, sin RED | `desconectar` con `deleteMany({})`: los `state` de B quedan en `[]` |
+
+| Evidencia | Valor |
+|---|---|
+| Pruebas enfocadas | `test:db -- aislamientoMercadoPago`: 15/15 |
+| Arnés de ejecución | PostgreSQL real (`reservas_prueba`, puerto 5434), con el canje simulado |
+| Verificación final | `npx.cmd tsc --noEmit` sin errores; `npm.cmd test` 1212/1212 (65 archivos); `git diff -- src prisma` vacío |
+| Límite de reversa | Revertir `backend/tests/aislamientoMercadoPago.test.ts` |
+
+Líneas autoradas del lote: 95 en la prueba (89 adiciones y 6 eliminaciones, incluida la extracción del ayudante `esperarElCanje`), sin contar `openspec/`.
