@@ -12,6 +12,7 @@ import {
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { mensajeDeError } from "../utils/mensajeDeError";
+import { telefonoInternacional } from "../utils/telefono";
 import {
   estadoTemporalDelTurno,
   fechaDelNegocio,
@@ -50,11 +51,6 @@ const FORMULARIO_VACIO: FormularioInvitado = {
 
 const CLASES_CAMPO =
   "w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500";
-
-/** Prefijo de celular de Argentina (+54 9). Con multi-tenant saldrá del país del negocio. */
-const PREFIJO_TELEFONO_INTERNACIONAL = "549";
-/** Código de área sin 0 más número sin 15. */
-const DIGITOS_TELEFONO_LOCAL = 10;
 
 export const BookingsPage: React.FC = () => {
   const { isAuthenticated } = useAuth();
@@ -248,8 +244,8 @@ export const BookingsPage: React.FC = () => {
         .padStart(2, "0");
       const endTime = `${selectedDate}T${endHour}:00:00.000Z`;
 
-      const digitosTelefono = formulario.telefono.replace(/\D/g, "");
-      if (digitosTelefono.length !== DIGITOS_TELEFONO_LOCAL) {
+      const telefono = telefonoInternacional(formulario.telefono);
+      if (!telefono) {
         setBookingError(
           "Ingresá el código de área sin 0 y el número sin 15: 10 dígitos en total (por ejemplo, 11 5555 1234).",
         );
@@ -264,7 +260,7 @@ export const BookingsPage: React.FC = () => {
         guestFirstName: formulario.nombre.trim(),
         guestLastName: formulario.apellido.trim(),
         // Formato internacional: lo necesita el enlace wa.me del panel (ADM-016)
-        guestPhone: `${PREFIJO_TELEFONO_INTERNACIONAL}${digitosTelefono}`,
+        guestPhone: telefono,
         ...(correo ? { guestEmail: correo } : {}),
       };
 

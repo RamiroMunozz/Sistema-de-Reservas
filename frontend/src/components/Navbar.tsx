@@ -1,11 +1,13 @@
 import React, { startTransition } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import { estadoHaciaIngreso } from "../utils/ingreso";
 import { Calendar, Shield, LogOut, LogIn } from "lucide-react";
 
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   // El router navega en una transición: si el cierre quedara fuera, la ruta protegida
   // redirigiría antes y dejaría esta página como destino del próximo ingreso (AUT-026).
@@ -63,7 +65,7 @@ export const Navbar: React.FC = () => {
             {isAuthenticated ? (
               <div className="flex items-center gap-3 pl-4 border-l border-slate-800">
                 <span className="text-sm font-medium text-slate-300">
-                  {user?.name}
+                  {user?.firstName} {user?.lastName}
                 </span>
                 <button
                   onClick={handleLogout}
@@ -76,6 +78,7 @@ export const Navbar: React.FC = () => {
             ) : (
               <Link
                 to="/login"
+                state={estadoHaciaIngreso(location)}
                 className="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-4 py-2 rounded-lg text-sm font-bold transition"
               >
                 <LogIn className="w-4 h-4" />

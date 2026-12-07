@@ -137,10 +137,9 @@ export type Rol = "SUPER_ADMIN" | "DUENO" | "JUGADOR";
 export interface User {
   id: string;
   email: string;
-  name?: string;
-  fullName?: string;
+  firstName: string;
+  lastName: string;
   role: Rol;
-  phone?: string;
 }
 
 // Conexión de Mercado Pago del negocio (ADM-020): refleja la respuesta de GET /negocio/mercadopago.
