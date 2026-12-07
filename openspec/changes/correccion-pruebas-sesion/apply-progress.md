@@ -63,3 +63,21 @@ Rótulos (confirmados contra el contenido): `migracionNegocios` NEG-012 a NEG-01
 Líneas de T2b: +48 / -15 (metricasAdmin +36/-2, migracionNegocios +5/-5, resto 1 a 2 líneas por archivo). Muy bajo el presupuesto.
 
 Pendiente del usuario: revisión de Gentle AI y commit (sugerencia: `test(negocios): cubrir COMPLETED y S5 y corregir rótulos NEG`). T3 y T4 sin aplicar.
+
+## T3 (página del invitado): completo, tareas 3.1 a 3.5 (3.6 manual y 3.7 final a cargo del orquestador y el usuario)
+
+Modo: sin pruebas automáticas (el frontend no las tiene hasta `calidad-ci`); verificación con lint y build. Solo se toca `frontend/src/pages/ReservaInvitadoPage.tsx`.
+
+| Tarea | Resultado |
+|---|---|
+| 3.1 | `useRef` importado; `SEPARACION_MINIMA_MS = 10_000` con comentario; `ultimaConsultaRef = useRef(0)`; `consultar` fija la referencia antes del `await`. |
+| 3.2 | `consultarSiEstaVisible` retorna si `Date.now() - ultimaConsultaRef.current < SEPARACION_MINIMA_MS`; comentario del sondeo actualizado; dependencias `[estaPendiente]` intactas. |
+| 3.3 | "Actualizar estado" llama a `solicitarConsultaManual`; queda deshabilitado con el texto "Esperá unos segundos para volver a consultar" mientras dura la espera. |
+| 3.4 | "Reintentar" usa el mismo ayudante (`if (solicitarConsultaManual()) setCargando(true)`), mismo estado y mismo texto. Carga inicial y recarga no pasan por el ayudante: no se demoran. |
+| 3.5 | `npm.cmd run lint` sin salida (0 errores, 0 advertencias); `npm.cmd run build` (`tsc -b && vite build`) correcto. |
+
+Decisión de diseño (3.3/3.4): la opción barata. Un único ayudante `solicitarConsultaManual()` (manejador, lee la referencia y `Date.now()` solo ahí) devuelve si pidió la recarga. Si el clic cae dentro de la separación, guarda en el estado `esperaManualMs` los milisegundos que faltan; un `useEffect` con `setTimeout` lo vuelve a `null` al cumplirse (el `setState` está en el callback del temporizador, no en el cuerpo del efecto). Mientras no es `null`, ambos botones se muestran deshabilitados con el motivo. No hay cuenta regresiva en segundos (evita un segundo intervalo). Consecuencia: el botón solo se deshabilita tras un clic ignorado (no al terminar una consulta automática, porque la referencia no se lee al renderizar, regla `react-hooks/refs`); el clic dentro de la separación nunca envía, que es lo que exige RES-034. Un clic que dispara una consulta fija la referencia en el efecto de carga, así que el siguiente clic ya queda ignorado.
+
+Líneas de T3: +48 / -9 en `ReservaInvitadoPage.tsx` (estimación 45-75; presupuesto 400).
+
+Sin verificar: 3.6 (prueba manual en el navegador con Network) y 3.7 (revisión y commit del usuario).

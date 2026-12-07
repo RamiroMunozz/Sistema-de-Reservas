@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { isAxiosError } from "axios";
 import {
@@ -33,6 +33,13 @@ const esEstadoNavegacionReserva = (
 // Cada cuánto se vuelve a consultar mientras la reserva está pendiente: con la pestaña
 // visible son 45 consultas cada 15 minutos, frente a un límite de 120 (RES-030).
 const INTERVALO_DE_CONSULTA_MS = 20_000;
+
+// Separación mínima entre dos consultas que no son la carga inicial ni la recarga: rige
+// para el sondeo, el regreso a la pestaña y los botones "Actualizar estado" y "Reintentar".
+// Así cambiar de pestaña o pulsar sin parar no agota el cupo de consultas (RES-030, RES-034).
+const SEPARACION_MINIMA_MS = 10_000;
+
+const ETIQUETA_ESPERA = "Esperá unos segundos para volver a consultar";
 
 const ETIQUETAS_ESTADO: Record<BookingStatus, string> = {
   PENDING: "Pendiente de pago",
@@ -101,6 +108,10 @@ export const ReservaInvitadoPage: React.FC = () => {
   const [ahora, setAhora] = useState<number>(() => Date.now());
   // Momento en que llegó la vista: desde ahí se cuenta el plazo que informa el servidor.
   const [recibidaEn, setRecibidaEn] = useState(0);
+  // Momento en que se envió la última consulta. Solo se lee en manejadores, nunca al renderizar.
+  const ultimaConsultaRef = useRef(0);
+  // Milisegundos que faltan para poder consultar a mano; `null` si no hay espera en curso.
+  const [esperaManualMs, setEsperaManualMs] = useState<number | null>(null);
 
   // Solo se llama con una respuesta ya recibida (después de un `await`).
   const guardarVista = useCallback((datos: VistaPublicaReserva) => {
@@ -115,6 +126,8 @@ export const ReservaInvitadoPage: React.FC = () => {
     let montado = true;
 
     const consultar = async () => {
+      ultimaConsultaRef.current = Date.now();
+
       try {
         const res = await api.get<VistaPublicaReserva>(
           `/public/bookings/${encodeURIComponent(codigo)}`,
@@ -166,12 +179,14 @@ export const ReservaInvitadoPage: React.FC = () => {
   }, [expiraEn]);
 
   // Mientras está pendiente se vuelve a consultar, para ver la confirmación del pago.
-  // Con la pestaña oculta no se consulta; al volver a verse se consulta de inmediato.
+  // Con la pestaña oculta no se consulta; al volver a verse se consulta solo si pasaron
+  // al menos 10 segundos desde la última consulta.
   useEffect(() => {
     if (!estaPendiente) return;
 
     const consultarSiEstaVisible = () => {
       if (document.visibilityState === "hidden") return;
+      if (Date.now() - ultimaConsultaRef.current < SEPARACION_MINIMA_MS) return;
 
       setRecarga((anterior) => anterior + 1);
     };
@@ -184,6 +199,29 @@ export const ReservaInvitadoPage: React.FC = () => {
       document.removeEventListener("visibilitychange", consultarSiEstaVisible);
     };
   }, [estaPendiente]);
+
+  // Termina la espera de la consulta manual; el temporizador dispara el cambio de estado.
+  useEffect(() => {
+    if (esperaManualMs === null) return;
+
+    const temporizador = setTimeout(() => setEsperaManualMs(null), esperaManualMs);
+
+    return () => clearTimeout(temporizador);
+  }, [esperaManualMs]);
+
+  // Único punto que decide si una consulta pedida por el usuario puede enviarse: dentro de
+  // la separación mínima se ignora y se muestra la espera; fuera de ella pide la recarga.
+  const solicitarConsultaManual = (): boolean => {
+    const transcurrido = Date.now() - ultimaConsultaRef.current;
+
+    if (transcurrido < SEPARACION_MINIMA_MS) {
+      setEsperaManualMs(SEPARACION_MINIMA_MS - transcurrido);
+      return false;
+    }
+
+    setRecarga((anterior) => anterior + 1);
+    return true;
+  };
 
   const vencidaEnPantalla = expiraEn !== null && ahora >= expiraEn;
   const estado: BookingStatus | null = vista
@@ -293,12 +331,12 @@ export const ReservaInvitadoPage: React.FC = () => {
         </div>
         <button
           onClick={() => {
-            setCargando(true);
-            setRecarga((anterior) => anterior + 1);
+            if (solicitarConsultaManual()) setCargando(true);
           }}
-          className="mt-4 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-sm transition"
+          disabled={esperaManualMs !== null}
+          className="mt-4 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-sm transition disabled:opacity-50"
         >
-          Reintentar
+          {esperaManualMs !== null ? ETIQUETA_ESPERA : "Reintentar"}
         </button>
       </div>
     );
@@ -459,11 +497,12 @@ export const ReservaInvitadoPage: React.FC = () => {
           )}
 
           <button
-            onClick={() => setRecarga((anterior) => anterior + 1)}
-            className="w-full py-2 text-xs text-slate-400 hover:text-white flex items-center justify-center gap-2"
+            onClick={solicitarConsultaManual}
+            disabled={esperaManualMs !== null}
+            className="w-full py-2 text-xs text-slate-400 hover:text-white flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <RefreshCw className="w-3 h-3" />
-            Actualizar estado
+            {esperaManualMs !== null ? ETIQUETA_ESPERA : "Actualizar estado"}
           </button>
         </div>
       </div>
