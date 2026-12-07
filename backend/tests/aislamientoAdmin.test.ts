@@ -271,6 +271,42 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
       expect(escritura.status).toBe(200);
       expect(escritura.body.depositPercent).toBe(45);
     });
+
+    it("un porcentaje posterior no cambia la seña ya guardada de las reservas creadas (PAG-022)", async () => {
+      const reserva = await prisma.booking.create({
+        data: {
+          courtId: idCanchaA,
+          negocioId: negocioA.id,
+          startTime: new Date(`${FECHA_RESERVA}T12:00:00.000Z`),
+          endTime: new Date(`${FECHA_RESERVA}T13:00:00.000Z`),
+          totalPrice: 1000,
+          depositAmount: 400,
+          status: "CONFIRMED",
+          guestFirstName: "Invitado",
+          guestLastName: "Seña",
+          guestPhone: "5492604000222",
+        },
+      });
+      try {
+        const actual = await request(app).get(ruta(idComplejoA)).set(tokenDuenoA);
+        const nuevo = actual.body.depositPercent === 70 ? 80 : 70;
+
+        const escritura = await request(app)
+          .patch(ruta(idComplejoA))
+          .set(tokenDuenoA)
+          .send({ depositPercent: nuevo });
+        const lectura = await request(app).get(ruta(idComplejoA)).set(tokenDuenoA);
+
+        expect(escritura.status).toBe(200);
+        expect(lectura.body.depositPercent).toBe(nuevo);
+        const sinCambios = await prisma.booking.findUniqueOrThrow({ where: { id: reserva.id } });
+        expect(sinCambios.depositAmount?.toNumber()).toBe(400);
+        expect(sinCambios.totalPrice.toNumber()).toBe(1000);
+      } finally {
+        // Las pruebas de métricas y de listado de A cuentan sus reservas: esta no debe quedar.
+        await prisma.booking.delete({ where: { id: reserva.id } });
+      }
+    });
   });
 
   describe("escritura filtrada por negocio, aunque la lectura previa pase (NEG-010)", () => {

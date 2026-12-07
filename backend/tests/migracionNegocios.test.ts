@@ -121,6 +121,25 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones M1 y M2 de negocios y roles (b
     expect(filas).toEqual([{ slug: "principal", activo: true }]);
   });
 
+  it("rechaza un INSERT directo con un slug repetido (NEG-004)", async () => {
+    const id = randomUUID();
+    idsNegocios.push(id);
+
+    const error: unknown = await prisma
+      .$executeRaw`
+        INSERT INTO "negocios" ("id", "nombre", "slug")
+        VALUES (${id}::uuid, 'Repetido', 'principal')`
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain("23505");
+    // Bajo Prisma 5.22 el mensaje trae el SQLSTATE y la clave repetida, no el nombre del índice.
+    expect((error as Error).message).toContain("Key (slug)=(principal) already exists");
+    const filas = await prisma.$queryRaw<{ total: bigint }[]>`
+      SELECT count(*) AS total FROM "negocios" WHERE "slug" = 'principal'`;
+    expect(Number(filas[0]?.total)).toBe(1);
+  });
+
   it.each([["complexes"], ["bookings"]])(
     "%s.negocio_id es NOT NULL (NEG-001)",
     async (tabla) => {

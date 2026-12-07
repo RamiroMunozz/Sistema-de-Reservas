@@ -53,9 +53,10 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Rutas por slug: resolutor, catálogo y dis
   let negocioInactivo: NegocioDePrueba;
   let idCanchaA: string;
   let idCanchaB: string;
+  let idCanchaInactivaA: string;
   const idsUsuarios: string[] = [];
 
-  const crearCancha = async (idNegocio: string, nombre: string): Promise<string> => {
+  const crearCancha = async (idNegocio: string, nombre: string, activa = true): Promise<string> => {
     const complejo = await prisma.complex.create({
       data: { name: `Complejo ${nombre}`, address: "Calle 1", negocioId: idNegocio },
     });
@@ -66,6 +67,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Rutas por slug: resolutor, catálogo y dis
         sport: "PADEL",
         surface: "CEMENTO",
         pricePerSlot: 1000,
+        isActive: activa,
       },
     });
     return cancha.id;
@@ -103,6 +105,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Rutas por slug: resolutor, catálogo y dis
 
     idCanchaA = await crearCancha(negocioA.id, "Cancha de A");
     idCanchaB = await crearCancha(negocioB.id, "Cancha de B");
+    idCanchaInactivaA = await crearCancha(negocioA.id, "Cancha inactiva de A", false);
     await crearCancha(negocioInactivo.id, "Cancha inactiva");
     await crearReserva(idCanchaA, negocioA.id);
     await crearReserva(idCanchaB, negocioB.id);
@@ -148,6 +151,20 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Rutas por slug: resolutor, catálogo y dis
       expect(respuesta.status).toBe(200);
       const ids = (respuesta.body as { id: string }[]).map((c) => c.id);
       expect(ids).toEqual([idCanchaA]);
+    });
+
+    it("una cancha inactiva de un negocio activo no aparece en el listado (CAN-001)", async () => {
+      const inactiva = await prisma.court.findUniqueOrThrow({ where: { id: idCanchaInactivaA } });
+      const negocio = await prisma.negocio.findUniqueOrThrow({ where: { id: negocioA.id } });
+      expect(inactiva.isActive).toBe(false);
+      expect(negocio.activo).toBe(true);
+
+      const respuesta = await request(app).get(`/api/v1/negocios/${negocioA.slug}/courts`);
+
+      expect(respuesta.status).toBe(200);
+      const ids = (respuesta.body as { id: string }[]).map((c) => c.id);
+      expect(ids).toContain(idCanchaA);
+      expect(ids).not.toContain(idCanchaInactivaA);
     });
 
     it("el detalle de una cancha propia responde 200 y el de otro negocio 404", async () => {

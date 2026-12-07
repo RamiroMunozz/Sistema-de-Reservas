@@ -3,6 +3,7 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
+import { ejecutarBarridoDeVencidas } from "../src/modules/bookings/barridoVencidas.js";
 import {
   borrarNegocioDePrueba,
   crearNegocioDePrueba,
@@ -589,6 +590,54 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de reservas y pagos entre nego
       expect(deA.every((r) => r.negocio.slug === negocioA.slug)).toBe(true);
       expect(deB.every((r) => r.negocio.slug === negocioB.slug)).toBe(true);
       expect(deA[0]?.negocio.nombre).toBe(`Negocio ${negocioA.slug}`);
+    });
+  });
+
+  describe("barrido de vencidas (NEG-010, RES-027)", () => {
+    const DIA_BARRIDO = "2033-06-01";
+
+    const crearReservaDeInvitado = async (
+      courtId: string,
+      negocioId: string,
+      hora: number,
+      expiresAt: Date,
+    ): Promise<string> => {
+      const reserva = await prisma.booking.create({
+        data: {
+          courtId,
+          negocioId,
+          startTime: new Date(turno(DIA_BARRIDO, hora).startTime),
+          endTime: new Date(turno(DIA_BARRIDO, hora).endTime),
+          totalPrice: 1000,
+          status: "PENDING",
+          guestFirstName: "Invitado",
+          guestLastName: "Barrido",
+          guestPhone: "5492604000111",
+          expiresAt,
+        },
+      });
+      return reserva.id;
+    };
+
+    it("pasa a EXPIRED las vencidas de los dos negocios y no toca la vigente", async () => {
+      const haceUnMinuto = new Date(Date.now() - 60_000);
+      const enQuinceMinutos = new Date(Date.now() + 15 * 60_000);
+      const idVencidaA = await crearReservaDeInvitado(idCanchaA, negocioA.id, 10, haceUnMinuto);
+      const idVencidaB = await crearReservaDeInvitado(idCanchaB, negocioB.id, 10, haceUnMinuto);
+      const idVigenteA = await crearReservaDeInvitado(idCanchaA, negocioA.id, 12, enQuinceMinutos);
+      const estados = async (): Promise<string[]> => {
+        const filas = await prisma.booking.findMany({
+          where: { id: { in: [idVencidaA, idVencidaB, idVigenteA] } },
+        });
+        return [idVencidaA, idVencidaB, idVigenteA].map(
+          (id) => filas.find((fila) => fila.id === id)?.status ?? "AUSENTE",
+        );
+      };
+      expect(await estados()).toEqual(["PENDING", "PENDING", "PENDING"]);
+
+      await ejecutarBarridoDeVencidas();
+
+      expect(await estados()).toEqual(["EXPIRED", "EXPIRED", "PENDING"]);
     });
   });
 });
