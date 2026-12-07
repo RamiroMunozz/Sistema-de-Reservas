@@ -30,6 +30,6 @@ Pendientes de revisiones y verificaciones, agrupados en tres cambios (decidido e
 | 1 | `correccion-sesion` | hecho | Reemplazos ante una respuesta perdida, cupo de renovaciones, purga de tokens, máximo de sesiones y cierre voluntario. |
 | 2 | `correccion-pertenencia-invitado` | hecho | Campos expuestos, reservas ajenas, sondeo y cuenta regresiva del invitado, specs desactualizadas y detalles del panel. |
 | 3 | `correccion-pruebas-sesion` | hecho | Pruebas faltantes, pendientes de sesión, consulta del invitado y dependencias de desarrollo. Separado del N.º 2 el 2026-12-04; archivado el 2026-12-07 en `openspec/changes/archive/2026-12-07-correccion-pruebas-sesion/`. |
-| 4 | Mercado Pago (sin nombre) | pendiente | Conexión, webhook, pagos de la cuenta anterior y rotación de la clave. |
+| 4 | `correccion-mercadopago` | en curso | Carrera entre `desconectar` y el callback OAuth, tope de `state` y webhook ante un 404; los pagos de la cuenta anterior quedan aceptados (D9). La rotación de la clave de cifrado pasa a `despliegue`. Con exploración y propuesta; delta specs y diseño lanzados el 2026-12-07. |
 
 Estado de la fundación (Fase 0): estructura `openspec/`, `docs/`, skills, comandos y agentes de proyecto.
