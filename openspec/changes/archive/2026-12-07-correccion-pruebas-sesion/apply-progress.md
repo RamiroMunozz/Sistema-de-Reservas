@@ -81,3 +81,21 @@ Decisión de diseño (3.3/3.4): la opción barata. Un único ayudante `solicitar
 Líneas de T3: +48 / -9 en `ReservaInvitadoPage.tsx` (estimación 45-75; presupuesto 400).
 
 Sin verificar: 3.6 (prueba manual en el navegador con Network) y 3.7 (revisión y commit del usuario).
+
+## Cierre de T3 (tareas 3.6 y 3.7) y T4 (dependencias)
+
+### T3: prueba manual 3.6 (2026-12-07)
+
+Observado en el navegador con DevTools (Network filtrada por `public/bookings`): backend en el puerto 3100 contra `reservas_prueba`, `vite build` con `VITE_API_URL` apuntando a 3100 servido con `vite preview` en el puerto 4173. Resultado de los pasos 2 a 8: sondeo automático cada 20 s; con la consulta automática a menos de 10 s del último envío, se omite; dos clics seguidos en "Actualizar estado" y en "Reintentar" envían un solo GET y muestran "Esperá unos segundos para volver a consultar"; pestaña oculta más de 10 s consulta de inmediato al volver; tras cancelar la reserva, ningún GET en 45 s; consola sin mensajes. Reserva de prueba borrada de la base y servidores cerrados.
+
+Pendiente aceptado: los botones se deshabilitan solo tras un clic ignorado (limitación de la regla `react-hooks/refs`, ver la decisión de 3.3 y 3.4 arriba).
+
+3.7: commit `1ac7f1f` del usuario. Revisión de Gentle AI omitida por decisión del usuario; la evidencia es lint, build y la prueba manual 3.6.
+
+### T4: `npm audit fix` sin `--force` (commit `eade540`, del usuario)
+
+- Backend: 4 vulnerabilidades antes (2 moderadas y 2 altas: `@vitest/mocker`/`vitest`, `source-map-js`, `vite`) y 0 después; `--omit=dev` en 0 antes y después.
+- Frontend: 12 vulnerabilidades antes (9 moderadas, 2 altas y 1 crítica: `brace-expansion`, `cross-spawn`, `minimatch`, la cadena de eslint/typescript-eslint y `zod`) y 0 después; `--omit=dev` en 0 antes y después.
+- Solo cambiaron `backend/package-lock.json` y `frontend/package-lock.json`; sin cambios en `package.json`.
+- Verificación del 2026-12-07 sobre `eade540`: `tsc` sin errores, `test:unit` 922 de 922, `npm test` 1196 de 1196 contra `reservas_prueba`, lint y build del frontend correctos.
+- Revisión de Gentle AI omitida por decisión del usuario (código generado por `npm audit fix`).
