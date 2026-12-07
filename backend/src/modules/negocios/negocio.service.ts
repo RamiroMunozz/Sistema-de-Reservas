@@ -2,21 +2,12 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { hashPassword } from "../../core/config/security.js";
 import { ConflictError } from "../../core/errors/AppError.js";
+import { violaUnicidadDe } from "../../core/errors/unicidad.js";
 import type { AltaNegocioDTO } from "./negocio.dto.js";
 
 const MENSAJE_SLUG_EN_USO = "El slug ya está en uso.";
 // Mismo mensaje que el registro (AUT-015).
 const MENSAJE_CORREO_EN_USO = "El correo electrónico ya se encuentra en uso";
-
-// Indica si un P2002 corresponde al campo dado (Prisma informa el destino como arreglo o como nombre).
-const violaUnicidadDe = (
-  error: Prisma.PrismaClientKnownRequestError,
-  campo: string,
-): boolean => {
-  const destino = error.meta?.target;
-  if (Array.isArray(destino)) return destino.some((d) => String(d).includes(campo));
-  return typeof destino === "string" && destino.includes(campo);
-};
 
 export interface NegocioPublico {
   id: string;
