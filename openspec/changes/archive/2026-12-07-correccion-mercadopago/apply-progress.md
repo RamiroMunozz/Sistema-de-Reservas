@@ -8,7 +8,7 @@ Modo: TDD estricto (backend). Entrega: ask-on-risk, cadena `stacked-to-main` (co
 |---|---|---|
 | T1a | 1.1 a 1.12 | Hecho, en el índice de git, esperando el commit del usuario (`size:exception` aceptada). 1.0 y 1.13 son del usuario |
 | T1b | 2.1 a 2.4 | Hecho, fuera del índice. 2.5 es del usuario |
-| T2 | 3.2 | Hecho, fuera del índice (se commitea con T2) |
+| T2 | 3.2 | Hecho, commiteada en `b677de8` (junto con T1a y T1b) |
 | T2 | 3.1 y 4.1 a 4.4 | Hecho, sin commitear. 4.5 es del usuario |
 | Cierre | 5.1 y 5.2 | Pendiente |
 

@@ -45,7 +45,7 @@ Contingencia de T1a: si al aplicar supera unas 380 líneas autoradas, el apply s
 | T1a | Nada | 3.1 y 3.2 |
 | T1b | T1a commiteado (mismos archivos: servicio OAuth y sus pruebas) | 3.1 y 3.2 |
 | 3.1 verificación manual (usuario) | Nada | T1a y T1b |
-| 3.2 hoja de ruta | Nada | T1a y T1b (se commitea con T2) |
+| 3.2 hoja de ruta | Nada | T1a y T1b (commiteada en `b677de8`) |
 | Fase 4 (código del 404) | 3.1 con resultado 404 o 200, y T1b commiteado | Nada |
 | Fase 5 cierre | T1a, T1b y T2 | Nada |
 
@@ -69,7 +69,7 @@ Dentro de cada tramo las tareas son secuenciales (RED, GREEN, REFACTOR) y las ej
 
 ## Fase 1: Tramo T1a, `state` consumido al guardar (295-390 líneas)
 
-- [ ] 1.0 (usuario) Commitear aparte, como documentación y sin código, los artefactos de planificación pendientes: `openspec/changes/correccion-mercadopago/design.md` y `openspec/changes/correccion-mercadopago/tasks.md`.
+- [x] 1.0 (usuario) Commitear aparte, como documentación y sin código, los artefactos de planificación pendientes: `openspec/changes/correccion-mercadopago/design.md` y `openspec/changes/correccion-mercadopago/tasks.md`. **Desviación:** se commitearon junto con el código en `b677de8`.
 - [x] 1.1 Ayudante `crearStateDePrueba(idNegocio): Promise<string>` en `backend/tests/ayudantes/negociosDePrueba.ts` (D7): inserta un `state` con hash aleatorio y vencimiento a 10 minutos y devuelve el `id`. Requisito: soporte de NEG-017.
 - [x] 1.2 Adaptar las llamadas directas con base (D7), todavía en verde con el código actual: ayudante local `guardar(idNegocio, tokens)` en `backend/tests/aislamientoMercadoPago.test.ts` para las 10 llamadas a `guardarConexion`, y cuarto argumento con `crearStateDePrueba` en `backend/tests/concurrenciaRenovacionMercadoPago.test.ts`. El caso existente "consultar y desconectar A no toca B" sigue cubriendo la desconexión posterior al guardado (NEG-019).
 - [x] 1.3 RED `db`, carrera con la desconexión, en `backend/tests/aislamientoMercadoPago.test.ts` (NEG-019 "Desconexión durante un callback en curso"; NEG-017 "Desconexión entre el canje y el guardado"): conexión previa `CONECTADA`, `state` nuevo, canje retenido con las señales `canjeEnCurso` y `soltarCanje` (espera protegida con un plazo de 5 s y mensaje claro), `desconectar` en medio. Esperado: `"error"`, fila `DESCONECTADA` sin tokens ni vencimiento, sin `state` del negocio y registro sin `code` ni tokens. RED observado: hoy da `"conectado"` y la fila vuelve a `CONECTADA`.
@@ -82,7 +82,7 @@ Dentro de cada tramo las tareas son secuenciales (RED, GREEN, REFACTOR) y las ej
 - [x] 1.10 GREEN: en `backend/src/modules/mercadopago/oauthMercadoPago.service.ts`, `validarState`, `completarAutorizacion`, `descartarState` (mejor esfuerzo, no lanza) y `procesarCallback` con `finally`; tipo `StateValidado`; se elimina `consumirState`; `console.warn` del texto de D3; comentario de la clase actualizado (D4).
 - [x] 1.11 REFACTOR y documentación: revisar nombres y duplicación en los dos servicios con las pruebas en verde, y actualizar en `.claude/skills/dominio-reservas/SKILL.md` la línea de las claves de bloqueo: la clave `(3, ...)` serializa la renovación, el guardado de la conexión (con el consumo del `state`) y la desconexión.
 - [x] 1.12 Verificación de T1a: `npx.cmd tsc --noEmit`, `npm.cmd run test:unit` y `npm.cmd test` contra `reservas_prueba`. Los casos "un state ya usado" y "el state de A conecta A" pasan sin cambios. Contar las líneas autoradas del tramo y registrar resultados en `apply-progress`.
-- [ ] 1.13 (usuario) Revisión y commit de T1a. Mensaje sugerido: `fix(mercadopago): consumir el state al guardar para que prevalezca la desconexión`.
+- [x] 1.13 (usuario) Revisión y commit de T1a. Mensaje sugerido: `fix(mercadopago): consumir el state al guardar para que prevalezca la desconexión`. **Desviación:** un solo commit con T1b (`b677de8`, "Aplicamos arreglos"), revisado y aprobado.
 
 ## Fase 2: Tramo T1b, tope de 5 `state` por negocio (80-112 líneas)
 
@@ -90,7 +90,7 @@ Dentro de cada tramo las tareas son secuenciales (RED, GREEN, REFACTOR) y las ej
 - [x] 2.2 RED `db` en `backend/tests/aislamientoMercadoPago.test.ts` (NEG-015 "Hasta cinco", "El sexto inicio", "El tope no toca a otros negocios" y "`state` descartado por el tope"): B inicia 3 veces; A inicia 6; A queda con las 5 filas de los inicios 2 a 6; B conserva 3; el callback con el primer `state` de A responde 400 sin canjear. RED observado: hoy A tiene 6 filas.
 - [x] 2.3 GREEN: en `backend/src/modules/mercadopago/oauthMercadoPago.service.ts`, constante `MAXIMO_DE_STATES_POR_NEGOCIO = 5` y recorte de la lista explícita de sobrantes después del `create`, conservando la purga global de vencidos antes de crear (D5). Sin migración.
 - [x] 2.4 REFACTOR y verificación de T1b: `npx.cmd tsc --noEmit`, `npm.cmd run test:unit` y `npm.cmd test` contra `reservas_prueba`; registrar líneas y resultados en `apply-progress`.
-- [ ] 2.5 (usuario) Revisión y commit de T1b. Mensaje sugerido: `fix(mercadopago): limitar a 5 los state vigentes por negocio`.
+- [x] 2.5 (usuario) Revisión y commit de T1b. Mensaje sugerido: `fix(mercadopago): limitar a 5 los state vigentes por negocio`. **Desviación:** incluido en `b677de8` junto con T1a.
 
 ## Fase 2b: Pruebas de los comportamientos aceptados tras la verificación (solo pruebas)
 
@@ -120,11 +120,11 @@ Caracterizaciones en `backend/tests/aislamientoMercadoPago.test.ts` (`db`), sin 
 - [x] 4.2 GREEN en `backend/src/modules/payments/payment.service.ts` (D6): constante `ESTADO_PAGO_NO_ENCONTRADO`, importación de `estadoHttpDeMercadoPago`, bloque en el `catch` de `consultarPagoDelNegocio` después de la rama de `AppError` y antes del 502, y comentarios de `processWebhook` y del JSDoc. `releerMonto` no cambia.
 - [x] 4.3 REFACTOR y verificación: `npx.cmd tsc --noEmit` y `npm.cmd run test:unit`; registrar el resultado de 3.1, las líneas y las pruebas en `apply-progress`.
 - [x] 4.4 Quitar las notas "pendiente de verificación manual" y ajustar PAG-017, PAG-028 y NEG-020 según el resultado en `openspec/changes/correccion-mercadopago/specs/pagos/spec.md` y `openspec/changes/correccion-mercadopago/specs/negocios/spec.md`. Mientras sigan las notas, la regla del 404 no se fusiona en las specs vigentes. La observación 18 de `pagos` (D9) se fusiona al archivar.
-- [ ] 4.5 (usuario) Revisión y commit de T2 (incluye 3.2). Mensaje sugerido: `fix(pagos): responder 200 cuando Mercado Pago no encuentra el pago`; si 4.1 a 4.3 no se implementan, `docs(producto): derivar la rotación de la clave de cifrado a despliegue`.
+- [x] 4.5 (usuario) Revisión y commit de T2 (3.2 ya está commiteada en `b677de8`). Mensaje sugerido: `fix(pagos): responder 200 cuando Mercado Pago no encuentra el pago`; si 4.1 a 4.3 no se implementan, `docs(producto): derivar la rotación de la clave de cifrado a despliegue`.
 
 ## Fase 5: Cierre del cambio
 
-- [ ] 5.1 Antes de archivar: `npx.cmd tsc --noEmit`, `npm.cmd run test:unit`, `npm.cmd test` completo contra `reservas_prueba` y confirmar que no quedó ninguna alteración de no vacuidad en el diff.
-- [ ] 5.2 (usuario) Publicar `desarrollo` y confirmar la CI en verde.
+- [x] 5.1 Antes de archivar: `npx.cmd tsc --noEmit`, `npm.cmd run test:unit`, `npm.cmd test` completo contra `reservas_prueba` y confirmar que no quedó ninguna alteración de no vacuidad en el diff. **Resultado (2026-12-07, `6d80298`):** `tsc` sin errores y `npm test` 1217 de 1217 (incluye las unitarias), con el árbol limpio.
+- [x] 5.2 (usuario) Publicar `desarrollo` y confirmar la CI en verde. **Resultado:** CI en verde sobre `6d80298` (corrida 47868109294).
 
 La bitácora (`docs/bitacora.md`) se actualiza al cerrar la sesión con `/cerrar-sesion`, fuera de estas tareas, con lo pendiente de (e) y, si corresponde, de (c).
