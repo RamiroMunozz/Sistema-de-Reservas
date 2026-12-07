@@ -627,6 +627,7 @@ describe("POST /negocios/:slug/bookings (RES-023 a RES-025, RES-030 a RES-032, P
 
       expect(respuesta.status).toBe(400);
       expect(respuesta.body.detail).toBe(MENSAJE_ANTICIPACION);
+      expect(crearReserva).not.toHaveBeenCalled();
     });
 
     it("crea la reserva de un turno a 60 minutos exactos", async () => {

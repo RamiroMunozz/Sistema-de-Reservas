@@ -337,7 +337,7 @@ describe("Cancelación y cambio de estado bajo el bloqueo de la cancha", () => {
       expect(console.error).toHaveBeenCalled();
     });
 
-    it("busca la reserva con el negocio del token, fuera y dentro del bloqueo (NEG-007)", async () => {
+    it("busca la reserva con el negocio del token, fuera y dentro del bloqueo (NEG-010)", async () => {
       await pedirEstado("CANCELLED");
 
       expect(buscarCanchaFuera).toHaveBeenCalledWith(

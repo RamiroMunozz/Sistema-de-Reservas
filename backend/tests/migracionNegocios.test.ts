@@ -115,7 +115,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones M1 y M2 de negocios y roles (b
     await prisma.$disconnect();
   });
 
-  it("crea la tabla negocios con el negocio principal activo (NEG-012)", async () => {
+  it("crea la tabla negocios con el negocio principal activo (NEG-011)", async () => {
     const filas = await prisma.$queryRaw<{ slug: string; activo: boolean }[]>`
       SELECT "slug", "activo" FROM "negocios" WHERE "slug" = 'principal'`;
     expect(filas).toEqual([{ slug: "principal", activo: true }]);
@@ -157,7 +157,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones M1 y M2 de negocios y roles (b
     expect(filas).toEqual([{ is_nullable: "YES" }]);
   });
 
-  it("ningún complejo ni reserva queda fuera de un negocio existente (NEG-012)", async () => {
+  it("ningún complejo ni reserva queda fuera de un negocio existente (NEG-011)", async () => {
     const huerfanos = await prisma.$queryRaw<{ total: bigint }[]>`
       SELECT (
         (SELECT count(*) FROM "complexes" c WHERE NOT EXISTS
@@ -169,13 +169,13 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones M1 y M2 de negocios y roles (b
     expect(Number(huerfanos[0]?.total)).toBe(0);
   });
 
-  it("el trigger acepta una reserva con el negocio de su cancha (NEG-007)", async () => {
+  it("el trigger acepta una reserva con el negocio de su cancha (RES-036)", async () => {
     const idNegocio = await crearNegocio();
     const idCancha = await crearComplejoConCancha(idNegocio);
     await expect(insertarReserva(idCancha, idNegocio)).resolves.toBeUndefined();
   });
 
-  it("el trigger bookings_negocio_coherente rechaza una reserva con otro negocio (NEG-007)", async () => {
+  it("el trigger bookings_negocio_coherente rechaza una reserva con otro negocio (RES-036)", async () => {
     const idNegocioA = await crearNegocio();
     const idNegocioB = await crearNegocio();
     const idCanchaDeA = await crearComplejoConCancha(idNegocioA);
@@ -240,7 +240,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones M1 y M2 de negocios y roles (b
 
 // T-1.10: las tres rutas de creación fijan el negocio del complejo de la cancha. Se usa un negocio
 // distinto de `principal` para que la coincidencia no sea casual y el trigger no rechace ninguna.
-describe.skipIf(!URL_BASE_DE_PRUEBA)("Coherencia del negocio en las rutas de creación (NEG-007)", () => {
+describe.skipIf(!URL_BASE_DE_PRUEBA)("Coherencia del negocio en las rutas de creación (RES-036)", () => {
   const inicio = (hora: number) => new Date(`2031-06-10T${String(hora).padStart(2, "0")}:00:00.000Z`);
   const fin = (hora: number) => inicio(hora + 1);
   let idNegocio: string;

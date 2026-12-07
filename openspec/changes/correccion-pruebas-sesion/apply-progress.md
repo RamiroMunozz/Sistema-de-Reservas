@@ -45,3 +45,21 @@ Desviaciones del diseño:
 Líneas de T2a (autoradas): +189 / -1 (aislamientoReservasPagos +49, aislamientoAdmin +36, migracionNegocios +19, negociosPorSlug +18/-1, archivosConBase +1, contenidoSemilla +65 nuevo). Dentro de la estimación 145-205 y del presupuesto de 400.
 
 Pendiente del usuario: revisión de Gentle AI del tramo y commit (sugerencia: `test(negocios): cubrir barrido, semilla, slug y seña posterior`). T2b (2.8 a 2.12) sin aplicar.
+
+## T2b (pruebas `unit` y texto): completo, tareas 2.8 a 2.12
+
+Modo: Strict TDD (backend). Caracterización sin RED honesto. Safety net previo: metricasAdmin y reservaInvitadoCrear, 63 de 63.
+
+| Tarea | Resultado |
+|---|---|
+| 2.8 | Dos casos nuevos en `metricasAdmin.test.ts` (ADM-005 conteo con `COMPLETED`; ADM-006 recaudación 0 y `confirmedCount` 0), tipo del ayudante ampliado. Sin RED. No vacuidad: `b.status !== "CANCELLED"` en `admin.service.ts` hace fallar los dos nuevos (y dos existentes); revertido. |
+| 2.9 | `expect(crearReserva).not.toHaveBeenCalled()` en el caso S5; el `beforeEach` ya hace `mockReset` de `crearReserva`. Sin RED. No vacuidad: pedir a 60 minutos hace fallar el caso (503 en lugar de 400, falla en la aserción de estado antes de la nueva); la aserción nueva no se puede aislar sola porque un 400 correcto ya implica que no se creó la reserva. Revertido. |
+| 2.10 | Rótulos corregidos (ver abajo). `rg "NEG-0(0[1-9]|1[0-2])" backend/tests` leído contra la spec; NEG-013 a NEG-023 recorridos: todos correctos, sin cambio. |
+| 2.11 | Confirmado: la delta NEG-002/003 dice `negocio.slug` y `altaNegocio.test.ts:100` lo prueba. Sin cambios. |
+| 2.12 | `tsc --noEmit` limpio; `test:unit` 922 de 922; `npm test` contra `reservas_prueba` 1196 de 1196. `git status`: solo 9 archivos de prueba; `admin.service.ts` sin cambios. |
+
+Rótulos (confirmados contra el contenido): `migracionNegocios` NEG-012 a NEG-011 (negocio principal; sin huérfanos), NEG-007 a RES-036 (trigger y rutas de creación; los de `:153/:159/:224` del diseño corresponden a estos tras el desplazamiento de líneas de T2a); `metricasAdmin`, `aislamientoAdmin` (encabezado), `aislamientoReservasPagos` (encabezado y "reserva del jugador") y `cancelacionBajoBloqueo` a NEG-010; `validacionReservas` a NEG-010 y RES-036; `altaNegocio` encabezado a NEG-002 a NEG-004 y NEG-007 a NEG-009 (los casos cubren formato, reservados, unicidad, alta, alcance y un dueño por negocio; ninguno prueba NEG-005, 006, 010 ni 011); `negociosPorSlug` encabezado a NEG-005, NEG-006, NEG-010 y el `describe` de `GET /negocios/:slug` a NEG-005, NEG-006. Sin cambio y ya correctos: `migracionNegocios` NEG-004, NEG-001 y la prueba NEG-011 original; `contenidoSemilla` NEG-012; NEG-010 de `depositPercent`, `validacionCanchas` y `aislamientoAdmin:312`.
+
+Líneas de T2b: +48 / -15 (metricasAdmin +36/-2, migracionNegocios +5/-5, resto 1 a 2 líneas por archivo). Muy bajo el presupuesto.
+
+Pendiente del usuario: revisión de Gentle AI y commit (sugerencia: `test(negocios): cubrir COMPLETED y S5 y corregir rótulos NEG`). T3 y T4 sin aplicar.

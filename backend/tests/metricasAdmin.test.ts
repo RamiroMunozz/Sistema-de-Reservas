@@ -45,7 +45,7 @@ describe("Métricas de administración", () => {
     buscarReservas.mockResolvedValue([]);
   });
 
-  describe("NEG-007: aislamiento por negocio", () => {
+  describe("NEG-010: aislamiento por negocio", () => {
     it("consulta solo las reservas del negocio firmado en el token", async () => {
       await request(app)
         .get(RUTA_METRICAS)
@@ -218,7 +218,7 @@ describe("Métricas de administración", () => {
         .set(tokenAdmin);
 
     const reserva = (datos: {
-      estado: "CONFIRMED" | "PENDING" | "CANCELLED" | "EXPIRED";
+      estado: "CONFIRMED" | "PENDING" | "CANCELLED" | "EXPIRED" | "COMPLETED";
       precio: string;
       seña: string | null;
       pagos: string[];
@@ -299,6 +299,38 @@ describe("Métricas de administración", () => {
         totalRevenueARS: 0.3,
       });
       expect(respuesta.body.details).toHaveLength(4);
+    });
+
+    it("ADM-005: cuenta cada estado por separado y COMPLETED solo suma al total", async () => {
+      buscarReservas.mockResolvedValue([
+        reserva({ estado: "CONFIRMED", precio: "100.00", seña: null, pagos: [] }),
+        reserva({ estado: "CONFIRMED", precio: "100.00", seña: null, pagos: [] }),
+        reserva({ estado: "CANCELLED", precio: "100.00", seña: null, pagos: [] }),
+        reserva({ estado: "COMPLETED", precio: "100.00", seña: null, pagos: [] }),
+      ]);
+
+      const respuesta = await consultar();
+
+      expect(respuesta.body.summary).toMatchObject({
+        totalBookings: 4,
+        confirmedCount: 2,
+        cancelledCount: 1,
+      });
+    });
+
+    it("ADM-006: una reserva COMPLETED no aporta a la recaudación ni a las confirmadas", async () => {
+      buscarReservas.mockResolvedValue([
+        reserva({ estado: "COMPLETED", precio: "25000.00", seña: null, pagos: [] }),
+        reserva({ estado: "COMPLETED", precio: "300.00", seña: "90.00", pagos: ["90.00"] }),
+      ]);
+
+      const respuesta = await consultar();
+
+      expect(respuesta.body.summary).toMatchObject({
+        totalBookings: 2,
+        confirmedCount: 0,
+        totalRevenueARS: 0,
+      });
     });
 
     it("la forma JSON de la respuesta no incluye pagos", async () => {

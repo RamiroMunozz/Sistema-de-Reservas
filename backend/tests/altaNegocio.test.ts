@@ -6,7 +6,7 @@ import { prisma } from "../src/core/config/prisma.js";
 import { borrarNegocioDePrueba, firmarToken } from "./ayudantes/negociosDePrueba.js";
 import { payloadDePrueba } from "./ayudantes/tokens.js";
 
-// Alta de un negocio con su dueño por el SUPER_ADMIN (NEG-002 a NEG-006, NEG-008, NEG-010, NEG-011,
+// Alta de un negocio con su dueño por el SUPER_ADMIN (NEG-002 a NEG-004, NEG-007 a NEG-009,
 // AUT-015). Solo corre contra la base descartable.
 const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";

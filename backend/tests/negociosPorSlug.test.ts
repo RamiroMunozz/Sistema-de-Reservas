@@ -34,7 +34,7 @@ vi.hoisted(() => {
   process.env.LIMITE_CREACION_PUBLICA_MAXIMO = "1000";
 });
 
-// Rutas por slug (NEG-003 a NEG-006, NEG-009, CAN-001, CAN-004, CAN-007, CAN-008, CAN-013, RES-012,
+// Rutas por slug (NEG-005, NEG-006, NEG-010, CAN-001, CAN-004, CAN-007, CAN-008, CAN-013, RES-012,
 // RES-023, RES-031). Solo corre contra la base descartable.
 const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 
@@ -121,7 +121,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Rutas por slug: resolutor, catálogo y dis
     }
   });
 
-  describe("GET /negocios/:slug (NEG-005)", () => {
+  describe("GET /negocios/:slug (NEG-005, NEG-006)", () => {
     it("devuelve nombre y slug del negocio activo", async () => {
       const respuesta = await request(app).get(`/api/v1/negocios/${negocioA.slug}`);
 

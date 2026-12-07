@@ -12,7 +12,7 @@ import {
 } from "./ayudantes/negociosDePrueba.js";
 import { payloadDePrueba } from "./ayudantes/tokens.js";
 
-// Aislamiento entre negocios en la administración (NEG-007, ADM-001 a ADM-009, ADM-015, ADM-019,
+// Aislamiento entre negocios en la administración (NEG-010, ADM-001 a ADM-009, ADM-015, ADM-019,
 // CAN-009 a CAN-011). El dueño A opera con ids de B: la respuesta es la misma que para un id
 // inexistente y el recurso de B no cambia. Solo corre contra la base descartable.
 const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;

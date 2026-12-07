@@ -43,7 +43,7 @@ vi.hoisted(() => {
   process.env.LIMITE_CREACION_PUBLICA_MAXIMO = "1000";
 });
 
-// Aislamiento entre negocios en reservas y pagos (NEG-007, NEG-009, RES-005, RES-010, RES-013,
+// Aislamiento entre negocios en reservas y pagos (NEG-010, RES-005, RES-010, RES-013,
 // RES-015, RES-016, RES-021, RES-036, PAG-024). El dueño A opera con ids de B: la respuesta es la
 // misma que para un id inexistente y el recurso de B no cambia. Solo corre contra la base descartable.
 const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
@@ -534,7 +534,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de reservas y pagos entre nego
     });
   });
 
-  describe("reserva del jugador (RES-005, NEG-009)", () => {
+  describe("reserva del jugador (RES-005, NEG-010)", () => {
     const cuerpoDe = (courtId: string, hora: number) => ({
       courtId,
       ...turno(DIA_JUGADOR, hora),
