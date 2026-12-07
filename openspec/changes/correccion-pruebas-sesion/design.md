@@ -64,9 +64,9 @@ Cuatro tramos, un commit y una revisión cada uno, en `desarrollo` y sin PR: T1 
 
 ### D7: Sondeo del invitado con separación mínima por `useRef` del momento del último envío
 
-**Elección**: `ultimaConsultaRef = useRef(0)`, que se actualiza con `Date.now()` dentro de `consultar`, **antes** del `await api.get(...)` (en el momento del envío, no de la respuesta). `consultarSiEstaVisible` (intervalo y `visibilitychange`) no incrementa `recarga` si pasaron menos de `SEPARACION_MINIMA_MS = 10_000` desde ese momento. El botón "Actualizar estado" y "Reintentar" quedan exentos de la separación, pero como pasan por `consultar`, también actualizan la referencia.
+**Elección**: `ultimaConsultaRef = useRef(0)`, que se actualiza con `Date.now()` dentro de `consultar`, **antes** del `await api.get(...)` (en el momento del envío, no de la respuesta). `consultarSiEstaVisible` (intervalo y `visibilitychange`) no incrementa `recarga` si pasaron menos de `SEPARACION_MINIMA_MS = 10_000` desde ese momento. Los botones "Actualizar estado" y "Reintentar" TAMBIÉN respetan la separación (decisión aprobada del usuario): un ayudante único decide si la consulta manual se puede enviar y el botón se deshabilita (con estado o temporizador propios, sin `setState` síncrono en el cuerpo de un efecto) o el clic se ignora hasta pasados los 10 s; la elección técnica se fija en la tarea 3.3. La carga inicial y la recarga de la página siguen exentas.
 
-**Alternativas consideradas**: reiniciar el intervalo en cada consulta (agregar `recarga` a las dependencias del efecto de sondeo: separa el intervalo pero no el regreso a la pestaña, que es la causa de R3-001); un estado con el momento de la última consulta (obliga a `setState` dentro del efecto de carga y vuelve a renderizar en cada consulta); aplicar la separación también al botón manual (exige deshabilitarlo con una cuenta de segundos, con estado y temporizador propios, por un caso que el cupo del servidor ya acota).
+**Alternativas consideradas**: reiniciar el intervalo en cada consulta (agregar `recarga` a las dependencias del efecto de sondeo: separa el intervalo pero no el regreso a la pestaña, que es la causa de R3-001); un estado con el momento de la última consulta (obliga a `setState` dentro del efecto de carga y vuelve a renderizar en cada consulta); dejar exento el botón manual (alternativa original, descartada por decisión del usuario: los botones también respetan la separación, a costa de estado y temporizador propios).
 
 **Motivo**: una referencia no dispara renders ni toca las reglas de hooks: se escribe en un efecto y se lee en manejadores, nunca durante el render. Medir desde el envío es lo que cuenta el limitador por IP y evita que una respuesta lenta permita dos envíos seguidos.
 
@@ -108,7 +108,7 @@ visibilitychange ─┴─► consultarSiEstaVisible():
                         Date.now() - ref < 10 s ........... no hace nada
                         si no ............................. setRecarga(+1) ──► efecto de carga
 
-"Actualizar estado" / "Reintentar" ──► setRecarga(+1) (sin separación) ──► efecto de carga
+"Actualizar estado" / "Reintentar" ──► misma guarda de 10 s (botón deshabilitado o clic ignorado) ──► setRecarga(+1) ──► efecto de carga
 cancelar ──► PATCH .../cancel ──► guardarVista ──► CANCELLED ──► el efecto de sondeo se limpia
 ```
 
@@ -378,12 +378,12 @@ Interacciones:
 | Carga inicial | El efecto de carga consulta siempre y fija la referencia. En desarrollo, `React.StrictMode` (`F/main.tsx`) ejecuta el efecto dos veces: dos GET al montar, como hoy |
 | Intervalo (20 s) | Consulta si la pestaña está visible y pasaron 10 s o más; si no, espera al siguiente. La mayor separación posible entre dos consultas automáticas con la pestaña visible queda por debajo de 30 s |
 | Vuelta a la pestaña | Consulta solo si pasaron 10 s o más; si no, no consulta y el intervalo sigue su curso. El intervalo nunca se detuvo: con la pestaña oculta solo no consulta |
-| "Actualizar estado" | Consulta siempre (acción explícita, sin separación) y fija la referencia, así que la consulta automática siguiente respeta los 10 s |
-| "Reintentar" (error de carga) | Igual que "Actualizar estado" |
+| "Actualizar estado" | Respeta los 10 s: dentro de la separación no consulta (botón deshabilitado o clic ignorado); pasada la separación consulta de inmediato y fija la referencia, así que la consulta automática siguiente también respeta los 10 s |
+| "Reintentar" (error de carga) | Igual que "Actualizar estado" (mismo ayudante) |
 | Cancelación | Usa `PATCH .../cancel` (otro límite, `limitadorConsultaPublica`) y no toca la referencia. Con éxito, la reserva queda `CANCELLED`, `estaPendiente` pasa a falso y el efecto de sondeo se limpia. Con error, sigue `PENDING` y el sondeo continúa igual |
 | Pago | Navega a Mercado Pago; sin efecto sobre el sondeo |
 
-Lo que la delta de RES-034 debe respetar (fase de specs): la separación de 10 s rige para las consultas **automáticas** (periódicas y al volver a ser visible); el botón manual queda fuera. El escenario "La pestaña vuelve a estar visible" pasa a: si pasaron al menos 10 s desde la última consulta, consulta de inmediato y reanuda las periódicas; si pasaron menos, no consulta en ese momento y las periódicas siguen.
+Lo que la delta de RES-034 debe respetar (fase de specs): la separación de 10 s rige para las consultas automáticas (periódicas y al volver a ser visible) y también para "Actualizar estado" y "Reintentar"; solo la carga inicial y la recarga quedan exentas. El escenario "La pestaña vuelve a estar visible" pasa a: si pasaron al menos 10 s desde la última consulta, consulta de inmediato y reanuda las periódicas; si pasaron menos, no consulta en ese momento y las periódicas siguen.
 
 **Verificación manual en el navegador** (backend y frontend levantados, base de desarrollo, DevTools en la pestaña Network filtrada por `public/bookings`):
 
@@ -391,7 +391,7 @@ Lo que la delta de RES-034 debe respetar (fase de specs): la separación de 10 s
 2. Anotar la hora de cada GET. Con la pestaña visible y sin tocar nada durante unos 60 s: hay un GET cada 20 s aproximadamente.
 3. Cambiar de pestaña y volver diez veces en menos de 10 s: ningún GET nuevo dentro de los 10 s posteriores al último.
 4. Ocultar la pestaña más de 10 s y volver: un GET inmediato al volver.
-5. Pulsar "Actualizar estado" dos veces seguidas: dos GET (exentos), y el siguiente GET automático llega al menos 10 s después del último manual.
+5. Pulsar "Actualizar estado" dos veces seguidas: un solo GET (el segundo clic no envía nada dentro de los 10 s), y el siguiente GET automático llega al menos 10 s después del último; repetir con "Reintentar" tras forzar un error de carga. Recargar la página (F5) dentro de los 10 s consulta de inmediato.
 6. Cancelar la reserva: después del `PATCH`, ningún GET automático más.
 7. Consola sin errores ni advertencias de React.
 
@@ -459,14 +459,14 @@ No requiere migración. Cada tramo es un commit propio en `desarrollo` y se revi
 | T2 | Barrido 35-50, semilla 50-70, slug 15-20, rótulos 25-40, `COMPLETED` 25-35, `depositPercent` 30-40, S5 1-2, cancha inactiva 15-25, delta NEG 15-25 | 210-305 |
 | T2a (si se corta) | Pruebas `db`: barrido, semilla, slug, `depositPercent` y cancha inactiva | 145-205 |
 | T2b (si se corta) | Pruebas `unit` y texto: `COMPLETED`, S5, rótulos y delta NEG | 65-100 |
-| T3 | Componente 12-20, delta RES-034 15-30 | 30-50 |
+| T3 | Componente 27-45 (con el límite de los botones), delta RES-034 15-30 | 45-75 |
 | T4 | Autoradas cerca de 0; lock generado, sin estimar | 0 |
-| Total autorado | | 370-540 |
+| Total autorado | | 385-565 |
 
 Cada línea modificada cuenta dos veces (una eliminación y una adición): por eso los rótulos NEG pesan más que la cantidad de líneas tocadas. Ningún tramo supera 400 en la estimación alta; T2 es el de mayor riesgo y su corte en T2a y T2b queda previsto. Si la prueba de `lock_timeout` pasa de unas 120 líneas, va en su propio commit dentro de T1.
 
 ## Preguntas abiertas
 
-- [ ] Botón "Actualizar estado" exento de la separación de 10 s (D7): la delta de RES-034 debe acotar la regla a las consultas automáticas. Si se prefiere que el botón también la respete, hace falta deshabilitarlo con una cuenta de segundos (unas 15 a 25 líneas más) y cambiar el texto de la delta.
+- [x] Botón "Actualizar estado" exento de la separación de 10 s (D7): RESUELTA. El usuario decidió que "Actualizar estado" y "Reintentar" también respetan los 10 s (deshabilitar el botón o ignorar el clic, a fijar en la tarea 3.3; unas 15 a 25 líneas más); la carga inicial y la recarga siguen exentas. La delta de RES-034 y D7 ya reflejan la decisión.
 - [ ] Forma exacta del error de `lock_timeout` y del 23505 bajo Prisma 5.22 (`55P03` y `negocios_slug_key` en el mensaje): se confirma en la primera corrida y se ajusta la aserción a lo observado, sin tocar producción.
 - [ ] Rótulos NEG de `altaNegocio.test.ts:9-10` y `negociosPorSlug.test.ts:37`: la tabla da una propuesta; el apply decide leyendo cada caso.

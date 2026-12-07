@@ -1,6 +1,6 @@
 # Delta spec: reservas (cambio `correccion-pruebas-sesion`)
 
-Fija una separación mínima de 10 segundos para las consultas automáticas de la página de la reserva de invitado, tanto las periódicas como las que dispara el regreso a la pestaña visible. Al archivar el cambio, esta delta se fusiona en `openspec/specs/reservas/spec.md`.
+Fija una separación mínima de 10 segundos entre las consultas de la página de la reserva de invitado, tanto las automáticas (las periódicas y las que dispara el regreso a la pestaña visible) como las que pide el usuario con "Actualizar estado" y "Reintentar". La carga inicial y la recarga de la página quedan exentas. Al archivar el cambio, esta delta se fusiona en `openspec/specs/reservas/spec.md`.
 
 | Requisito | Tramo |
 |---|---|
@@ -12,12 +12,12 @@ Fija una separación mínima de 10 segundos para las consultas automáticas de l
 
 El frontend DEBE exponer, sin exigir sesión, la ruta `/reserva/:codigo`, que consulta `GET /public/bookings/:codigo` y muestra el estado de la reserva, la cancha, la fecha y la hora del turno en UTC (`getUTCHours()`, `getUTCMinutes()`), la seña y su estado. Mientras la reserva está `PENDING` vigente DEBE mostrar una cuenta regresiva y un botón de pago: si la página recibió el `initPoint` de la creación (RES-020), el botón lleva a ese link; si no (por ejemplo, al recargar), usa el reintento (PAG-021). El plazo de la cuenta regresiva DEBE contarse desde el momento en que la página recibe la respuesta, usando `segundosRestantes` (RES-028), y NO DEBE depender de comparar `expiresAt` con el reloj del navegador.
 
-Mientras la reserva está pendiente, la página DEBE volver a consultarla periódicamente, cada 20 segundos, con una frecuencia que con una sola pestaña abierta no agote el límite de la consulta (RES-030); mientras la pestaña está oculta NO DEBE hacer esas consultas periódicas, y al volver a estar visible DEBE consultar de nuevo sin esperar al siguiente intervalo, si se cumple la separación mínima, y mantener las consultas periódicas. Son consultas automáticas la periódica y la que dispara el regreso a la pestaña visible. La página NO DEBE enviar una consulta automática si pasaron menos de 10 segundos desde que envió la consulta anterior de la reserva, cualquiera haya sido su origen (carga de la página, "Reintentar", "Actualizar estado" o una consulta automática) y haya tenido éxito o no. Una consulta automática omitida por esta separación NO DEBE quedar pendiente para enviarse al cumplirse los 10 segundos: la siguiente es la que corresponda al intervalo periódico o a un nuevo regreso a la pestaña con la separación cumplida. Una pestaña que sigue visible con la reserva pendiente DEBE volver a consultar a más tardar 30 segundos después de la consulta anterior. La separación mínima NO DEBE demorar la carga de la página (también al recargarla) ni las consultas pedidas por el usuario con "Reintentar" o "Actualizar estado", que se envían de inmediato. Una cancelación exitosa DEBE actualizar la pantalla con la respuesta del pedido de cancelación, sin una consulta adicional.
+Mientras la reserva está pendiente, la página DEBE volver a consultarla periódicamente, cada 20 segundos, con una frecuencia que con una sola pestaña abierta no agote el límite de la consulta (RES-030); mientras la pestaña está oculta NO DEBE hacer esas consultas periódicas, y al volver a estar visible DEBE consultar de nuevo sin esperar al siguiente intervalo, si se cumple la separación mínima, y mantener las consultas periódicas. Son consultas automáticas la periódica y la que dispara el regreso a la pestaña visible. La página NO DEBE enviar una consulta (automática o pedida con "Actualizar estado" o "Reintentar") si pasaron menos de 10 segundos desde que envió la consulta anterior de la reserva, cualquiera haya sido su origen (carga de la página, "Reintentar", "Actualizar estado" o una consulta automática) y haya tenido éxito o no. Una consulta omitida por esta separación NO DEBE quedar pendiente para enviarse al cumplirse los 10 segundos: la siguiente es la que corresponda al intervalo periódico, a un nuevo regreso a la pestaña con la separación cumplida o a una nueva acción del usuario. Mientras la separación no se cumple, los botones "Actualizar estado" y "Reintentar" NO DEBEN enviar la consulta. Una pestaña que sigue visible con la reserva pendiente DEBE volver a consultar a más tardar 30 segundos después de la consulta anterior. La separación mínima NO DEBE demorar la carga inicial de la página ni su recarga, que consultan de inmediato; pasados los 10 segundos, las consultas pedidas con "Reintentar" o "Actualizar estado" se envían de inmediato. Una cancelación exitosa DEBE actualizar la pantalla con la respuesta del pedido de cancelación, sin una consulta adicional.
 
 Al llegar desde la creación DEBE destacar que el enlace es la única forma de volver a la reserva; al llegar a cero DEBE mostrar la reserva como vencida y retirar el botón de pago. Una reserva `EXPIRED` DEBE mostrarse como "Vencida", sin botón de pago ni de cancelación. Una reserva `CANCELLED` DEBE mostrarse como "Cancelada", sin botón de pago ni de cancelación, y DEBE ofrecer "Reservar de nuevo", un enlace a `/<slug>` del negocio de la reserva (RES-028), con una indicación de que para pagar hay que hacer una reserva nueva. DEBE ofrecer un botón de cancelación con confirmación mientras la reserva esté `PENDING` o `CONFIRMED`. Cuando `refundAtOwnerDiscretion` es `true`, la confirmación de la cancelación DEBE mostrar, antes de enviar el pedido, una advertencia explícita de que la devolución de la seña queda a criterio del canchero o dueño y no es automática; tras cancelar DEBE volver a mostrar ese aviso si la respuesta trae `refundAtOwnerDiscretion` `true`. Con un código inexistente DEBE mostrar un mensaje de reserva no encontrada. DEBE mostrar el `detail` o `message` de error del servidor.
 
 Motivo: cada regreso a la pestaña visible disparaba una consulta sin separación mínima, y cambiar muchas veces de pestaña podía agotar el cupo de la consulta (RES-030), con lo que la confirmación del pago dejaba de actualizarse.
-(Previously: al volver a estar visible la pestaña se consultaba siempre, sin separación mínima entre consultas, y no se fijaba el intervalo de las consultas periódicas.)
+(Previously: al volver a estar visible la pestaña se consultaba siempre, sin separación mínima entre consultas, y no se fijaba el intervalo de las consultas periódicas.) Decisión posterior del usuario: "Actualizar estado" y "Reintentar" también respetan la separación; solo la carga inicial y la recarga quedan exentas.
 
 #### Escenario: Reserva pendiente
 
@@ -74,9 +74,15 @@ Motivo: cada regreso a la pestaña visible disparaba una consulta sin separació
 - Cuando la pestaña vuelve a estar visible
 - Entonces no se envía una consulta por ese regreso
 
-#### Escenario: Consultas pedidas por el usuario
+#### Escenario: Consultas pedidas por el usuario antes de la separación
 
 - Dada la página con una consulta enviada hace menos de 10 segundos
+- Cuando el invitado pulsa "Actualizar estado", o "Reintentar" tras una carga fallida
+- Entonces no se envía ninguna consulta, tampoco al cumplirse los 10 segundos por ese clic
+
+#### Escenario: Consultas pedidas por el usuario después de la separación
+
+- Dada la página con una consulta enviada hace 10 segundos o más
 - Cuando el invitado pulsa "Actualizar estado", o "Reintentar" tras una carga fallida
 - Entonces la consulta se envía de inmediato
 
