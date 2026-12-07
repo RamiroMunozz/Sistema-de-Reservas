@@ -83,10 +83,10 @@ El frontend no tiene pruebas automáticas hasta `calidad-ci`. Comandos: `cd fron
 
 ## Fase 4: Tramo T4 — Dependencias de desarrollo (`npm audit fix`, commit aparte)
 
-- [ ] 4.1 En `backend/` (con `npm.cmd`): `npm.cmd audit` y `npm.cmd audit --omit=dev`; guardar cantidades por severidad y paquetes en `apply-progress`.
-- [ ] 4.2 En `backend/`: `npm.cmd audit fix` (sin `--force`); `git status`: aceptar solo `backend/package-lock.json` (y un `package.json` con rangos dentro de la misma versión mayor); descartar con `git restore` cualquier otro archivo (el `postinstall` ejecuta `prisma skills sync`). Repetir `npm.cmd audit`: lo que quede exige `--force` y se lista como pendiente; `--omit=dev` sigue en 0.
-- [ ] 4.3 Repetir 4.1 y 4.2 en `frontend/` con `frontend/package-lock.json`.
-- [ ] 4.4 Verificación de T4: backend `npx.cmd tsc --noEmit`, `npm.cmd run test:unit` y `npm.cmd test` contra `reservas_prueba`; frontend `npm.cmd run lint` y `npm.cmd run build`; CI en verde tras el push.
+- [x] 4.1 En `backend/` (con `npm.cmd`): `npm.cmd audit` y `npm.cmd audit --omit=dev`; guardar cantidades por severidad y paquetes en `apply-progress`. (Antes: 4 vulnerabilidades, 2 moderadas y 2 altas: `@vitest/mocker`/`vitest`, `source-map-js`, `vite`; `--omit=dev`: 0.)
+- [x] 4.2 En `backend/`: `npm.cmd audit fix` (sin `--force`); `git status`: aceptar solo `backend/package-lock.json` (y un `package.json` con rangos dentro de la misma versión mayor); descartar con `git restore` cualquier otro archivo (el `postinstall` ejecuta `prisma skills sync`). Repetir `npm.cmd audit`: lo que quede exige `--force` y se lista como pendiente; `--omit=dev` sigue en 0.
+- [x] 4.3 Repetir 4.1 y 4.2 en `frontend/` con `frontend/package-lock.json`. (Antes: 12 vulnerabilidades, 9 moderadas, 2 altas y 1 crítica: `brace-expansion`, `cross-spawn`, `minimatch` y la cadena de eslint/typescript-eslint, `zod`; `--omit=dev`: 0. Después: 0 y 0, sin `--force`.)
+- [ ] 4.4 Verificación de T4: backend `npx.cmd tsc --noEmit`, `npm.cmd run test:unit` y `npm.cmd test` contra `reservas_prueba`; frontend `npm.cmd run lint` y `npm.cmd run build`; CI en verde tras el push. (Nota 2026-12-07: `audit fix` dejó 0 vulnerabilidades en ambas carpetas, con y sin `--omit=dev`; solo cambiaron `backend/package-lock.json` y `frontend/package-lock.json`, sin `package.json`. `tsc` sin errores; `test:unit` 922 de 922; `npm test` 1196 de 1196 contra `reservas_prueba`; lint sin salida y build correcto. Pendiente: CI en verde tras el push del usuario.)
 - [ ] 4.5 Revisión del tramo (diff generado, aclarado en el commit) y commit aparte por el usuario (sugerencia: `chore(deps): aplicar npm audit fix sin --force`). Reversa: antes del commit, `git restore` y `npm.cmd ci`; después, `git revert` y `npm.cmd ci` en las dos carpetas.
 
 ## Fase 5: Cierre del cambio
