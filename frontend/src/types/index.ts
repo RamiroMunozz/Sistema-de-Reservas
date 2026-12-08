@@ -60,6 +60,9 @@ export interface DatosCancha {
   isIndoor: boolean;
 }
 
+/** Cuerpo de `PATCH /admin/courts/:id`: solo los campos que cambian (CAN-010). */
+export type CambiosCancha = Partial<DatosCancha> & { isActive?: boolean };
+
 /** Negocio al que pertenece una reserva (NEG-005). */
 export interface NegocioResumen {
   nombre: string;

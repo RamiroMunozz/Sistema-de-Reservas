@@ -123,10 +123,10 @@ El cambio del endpoint y el filtrado del panel no se separan: ningún commit int
 
 ## Fase 6: T3b, edición de canchas (frontend)
 
-- [ ] 6.1 En `frontend/src/types/index.ts`: `CambiosCancha`. En `frontend/src/utils/canchasPanel.ts`: `cambiosDeCancha` (D10), que devuelve solo los campos distintos y nunca `isActive`. (CAN-018)
-- [ ] 6.2 En `frontend/src/components/FormularioCancha.tsx`: modo edición con valores actuales, botón de cancelar y selector de complejo solo si hay más de uno. (CAN-018)
-- [ ] 6.3 En `frontend/src/pages/AdminDashboard.tsx`: "Editar" en cada cancha, activa o inactiva; modal montado con `key` por cancha; sin cambios se cierra sin pedido; con cambios envía el PATCH y aplica `reemplazarCancha`; ante un error muestra el mensaje y conserva los datos. (CAN-018)
-- [ ] 6.4 Verificación: `npm.cmd run lint`, `npm.cmd run build` y, desde `backend`, `npm.cmd test` contra `reservas_prueba` y `npx.cmd tsc --noEmit`.
+- [x] 6.1 En `frontend/src/types/index.ts`: `CambiosCancha`. En `frontend/src/utils/canchasPanel.ts`: `cambiosDeCancha` (D10), que devuelve solo los campos distintos y nunca `isActive`. (CAN-018) El nombre se compara contra el original recortado.
+- [x] 6.2 En `frontend/src/components/FormularioCancha.tsx`: modo edición con valores actuales, botón de cancelar y selector de complejo solo si hay más de uno. (CAN-018)
+- [x] 6.3 En `frontend/src/pages/AdminDashboard.tsx`: "Editar" en cada cancha, activa o inactiva; modal montado con `key` por cancha; sin cambios se cierra sin pedido; con cambios envía el PATCH y aplica `reemplazarCancha`; ante un error muestra el mensaje y conserva los datos. (CAN-018) Mientras se guarda, no se puede cerrar el modal; "Editar" se deshabilita durante una desactivación o reactivación.
+- [x] 6.4 Verificación: `npm.cmd run lint`, `npm.cmd run build` y, desde `backend`, `npm.cmd test` contra `reservas_prueba` y `npx.cmd tsc --noEmit`. Observado: lint y build correctos (sin `VITE_API_URL`), `npm test` 1298 de 1298 y `tsc` sin errores; unas 230 líneas del tramo (200 altas y 30 bajas) sin contar `openspec/`.
 - [ ] 6.5 Prueba manual (CAN-018, CAN-017): cambiar solo el precio (el pedido lleva solo `pricePerSlot`); guardar sin cambios (sin pedido); editar una inactiva (sigue inactiva); mover a otro complejo y verlo en el turno manual; un solo complejo sin selector; error del servidor; una reserva existente conserva total y seña. Anotar el resultado.
 - [ ] 6.6 (usuario) Commit de T3b: `feat(panel): editar canchas desde el panel`.
 

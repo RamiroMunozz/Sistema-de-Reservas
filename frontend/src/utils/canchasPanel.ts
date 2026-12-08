@@ -1,4 +1,5 @@
 import type {
+  CambiosCancha,
   CanchaAdmin,
   ComplejoAdmin,
   Court,
@@ -121,4 +122,28 @@ export const validarFormularioCancha = (
       isIndoor: valores.isIndoor,
     },
   };
+};
+
+/**
+ * Campos que la edición cambió respecto de la cancha con la que se abrió el
+ * formulario (CAN-018). Nunca incluye `isActive`. El nombre se compara recortado
+ * para que guardar sin tocar nada no envíe un pedido.
+ */
+export const cambiosDeCancha = (
+  original: CanchaAdmin,
+  datos: DatosCancha,
+): CambiosCancha => {
+  const cambios: CambiosCancha = {};
+  if (datos.complexId !== original.complexId) {
+    cambios.complexId = datos.complexId;
+  }
+  if (datos.name !== original.name.trim()) cambios.name = datos.name;
+  if (datos.sport !== original.sport) cambios.sport = datos.sport;
+  if (datos.surface !== original.surface) cambios.surface = datos.surface;
+  // La API devuelve el precio como texto (Decimal).
+  if (datos.pricePerSlot !== Number(original.pricePerSlot)) {
+    cambios.pricePerSlot = datos.pricePerSlot;
+  }
+  if (datos.isIndoor !== original.isIndoor) cambios.isIndoor = datos.isIndoor;
+  return cambios;
 };

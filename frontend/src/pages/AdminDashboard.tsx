@@ -45,6 +45,7 @@ import { armarEnlaceWhatsApp, formatearTurnoUTC } from "../utils/whatsapp";
 import { mensajeDeError } from "../utils/mensajeDeError";
 import { fechaDelNegocio, horaDelNegocio } from "../utils/horaNegocio";
 import {
+  cambiosDeCancha,
   canchasActivas,
   columnasDeLaGrilla,
   reemplazarCancha,
@@ -315,6 +316,10 @@ export const AdminDashboard: React.FC = () => {
   // Desactivar y reactivar (CAN-019)
   const [canchaEnCurso, setCanchaEnCurso] = useState<string | null>(null);
   const [errorCanchas, setErrorCanchas] = useState<string | null>(null);
+  // Edición (CAN-018): copia de la cancha al abrir, contra la que se calculan los cambios.
+  const [canchaEditada, setCanchaEditada] = useState<CanchaAdmin | null>(null);
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+  const [errorEdicion, setErrorEdicion] = useState<string | null>(null);
 
   // Grilla Diaria de Turnos
   const [selectedDate, setSelectedDate] = useState<string>(() =>
@@ -687,6 +692,38 @@ export const AdminDashboard: React.FC = () => {
       return false;
     } finally {
       setFormLoading(false);
+    }
+  };
+
+  const handleAbrirEdicion = (cancha: CanchaAdmin) => {
+    setErrorEdicion(null);
+    setCanchaEditada(cancha);
+  };
+
+  // Guardar la edición: se envía solo lo que cambió (CAN-018)
+  const handleGuardarEdicion = async (datos: DatosCancha): Promise<boolean> => {
+    if (!canchaEditada) return false;
+    const cambios = cambiosDeCancha(canchaEditada, datos);
+    if (Object.keys(cambios).length === 0) {
+      setCanchaEditada(null);
+      return true;
+    }
+
+    setGuardandoEdicion(true);
+    setErrorEdicion(null);
+    try {
+      const res = await api.patch<Court>(
+        `/admin/courts/${canchaEditada.id}`,
+        cambios,
+      );
+      setComplejos((prev) => reemplazarCancha(prev, res.data));
+      setCanchaEditada(null);
+      return true;
+    } catch (err: unknown) {
+      setErrorEdicion(mensajeDeError(err, "No se pudo guardar la cancha."));
+      return false;
+    } finally {
+      setGuardandoEdicion(false);
     }
   };
 
@@ -1164,6 +1201,8 @@ export const AdminDashboard: React.FC = () => {
             )}
 
             <FormularioCancha
+              modo="alta"
+              complejos={complejos}
               valoresIniciales={VALORES_ALTA_CANCHA}
               enviando={formLoading}
               error={errorAlta}
@@ -1252,26 +1291,36 @@ export const AdminDashboard: React.FC = () => {
                     <span className="text-emerald-400 font-bold text-sm">
                       ${Number(court.pricePerSlot).toLocaleString("es-AR")}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        court.isActive
-                          ? handleDesactivarCancha(court.id)
-                          : handleReactivarCancha(court.id)
-                      }
-                      disabled={canchaEnCurso !== null}
-                      className={`px-2 py-1 border text-[11px] font-semibold rounded-lg transition disabled:opacity-50 ${
-                        court.isActive
-                          ? "bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border-red-500/30"
-                          : "bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 border-emerald-500/30"
-                      }`}
-                    >
-                      {canchaEnCurso === court.id
-                        ? "Guardando..."
-                        : court.isActive
-                          ? "Desactivar"
-                          : "Reactivar"}
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleAbrirEdicion(court)}
+                        disabled={canchaEnCurso !== null}
+                        className="px-2 py-1 border text-[11px] font-semibold rounded-lg transition disabled:opacity-50 bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          court.isActive
+                            ? handleDesactivarCancha(court.id)
+                            : handleReactivarCancha(court.id)
+                        }
+                        disabled={canchaEnCurso !== null}
+                        className={`px-2 py-1 border text-[11px] font-semibold rounded-lg transition disabled:opacity-50 ${
+                          court.isActive
+                            ? "bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border-red-500/30"
+                            : "bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 border-emerald-500/30"
+                        }`}
+                      >
+                        {canchaEnCurso === court.id
+                          ? "Guardando..."
+                          : court.isActive
+                            ? "Desactivar"
+                            : "Reactivar"}
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1430,6 +1479,46 @@ export const AdminDashboard: React.FC = () => {
 
       {/* 4. PESTAÑA: MERCADO PAGO */}
       {activeTab === "mercadopago" && <SeccionMercadoPago />}
+
+      {/* Modal Editar Cancha (CAN-018) */}
+      {canchaEditada && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full max-h-full overflow-y-auto p-6 shadow-2xl relative">
+            <button
+              type="button"
+              aria-label="Cerrar"
+              onClick={() => setCanchaEditada(null)}
+              disabled={guardandoEdicion}
+              className="absolute top-4 right-4 text-slate-400 hover:text-white disabled:opacity-50"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h3 className="text-xl font-bold text-white mb-1">Editar Cancha</h3>
+            <p className="text-xs text-slate-400 mb-4">
+              Las reservas ya hechas no se modifican
+            </p>
+
+            <FormularioCancha
+              key={canchaEditada.id}
+              modo="edicion"
+              complejos={complejos}
+              valoresIniciales={{
+                complexId: canchaEditada.complexId,
+                name: canchaEditada.name,
+                sport: canchaEditada.sport,
+                surface: canchaEditada.surface,
+                precio: String(Number(canchaEditada.pricePerSlot)),
+                isIndoor: canchaEditada.isIndoor,
+              }}
+              enviando={guardandoEdicion}
+              error={errorEdicion}
+              onEnviar={handleGuardarEdicion}
+              onCancelar={() => setCanchaEditada(null)}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Modal Cargar Turno Manual */}
       {isManualModalOpen && (

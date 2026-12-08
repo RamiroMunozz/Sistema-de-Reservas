@@ -1,5 +1,10 @@
 import React, { useId, useState } from "react";
-import type { DatosCancha, Sport, Surface } from "../types/index.js";
+import type {
+  ComplejoAdmin,
+  DatosCancha,
+  Sport,
+  Surface,
+} from "../types/index.js";
 import {
   LARGO_MAXIMO_NOMBRE_CANCHA,
   PRECIO_MAXIMO_CANCHA,
@@ -40,25 +45,38 @@ const CLASES_SELECTOR =
   "w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-2 text-white text-xs focus:outline-none focus:border-emerald-500 transition cursor-pointer";
 
 interface FormularioCanchaProps {
+  modo: "alta" | "edicion";
+  /** Complejos del negocio, para el selector de la edición. */
+  complejos: ComplejoAdmin[];
   valoresIniciales: ValoresFormularioCancha;
   enviando: boolean;
   /** Mensaje del servidor, ya armado por el padre. */
   error: string | null;
   /** Devuelve `true` si la cancha se guardó. */
   onEnviar: (datos: DatosCancha) => Promise<boolean>;
+  /** Solo en la edición. */
+  onCancelar?: () => void;
 }
 
-/** Formulario de alta de cancha (CAN-014). */
+/**
+ * Formulario de cancha, compartido por el alta (CAN-014) y la edición (CAN-018).
+ * Los valores iniciales solo se leen al montar: para cambiar de cancha, el padre
+ * lo monta con otra `key`.
+ */
 export const FormularioCancha: React.FC<FormularioCanchaProps> = ({
+  modo,
+  complejos,
   valoresIniciales,
   enviando,
   error,
   onEnviar,
+  onCancelar,
 }) => {
   const [valores, setValores] = useState(valoresIniciales);
   const [errorValidacion, setErrorValidacion] = useState<string | null>(null);
   const id = useId();
   const errorVisible = errorValidacion ?? error;
+  const esEdicion = modo === "edicion";
 
   const cambiar = (cambios: Partial<ValoresFormularioCancha>) =>
     setValores((prev) => ({ ...prev, ...cambios }));
@@ -74,7 +92,9 @@ export const FormularioCancha: React.FC<FormularioCanchaProps> = ({
     setErrorValidacion(null);
     const guardada = await onEnviar(resultado.datos);
     // Deporte y superficie se conservan para cargar varias canchas seguidas.
-    if (guardada) cambiar({ name: "", precio: "", isIndoor: false });
+    if (guardada && !esEdicion) {
+      cambiar({ name: "", precio: "", isIndoor: false });
+    }
   };
 
   return (
@@ -85,6 +105,26 @@ export const FormularioCancha: React.FC<FormularioCanchaProps> = ({
           className="p-3 rounded-xl text-xs border bg-red-500/10 border-red-500/30 text-red-400"
         >
           {errorVisible}
+        </div>
+      )}
+
+      {esEdicion && complejos.length > 1 && (
+        <div>
+          <label htmlFor={`${id}-complejo`} className={CLASES_ETIQUETA}>
+            Complejo
+          </label>
+          <select
+            id={`${id}-complejo`}
+            value={valores.complexId}
+            onChange={(e) => cambiar({ complexId: e.target.value })}
+            className={CLASES_SELECTOR}
+          >
+            {complejos.map((complejo) => (
+              <option key={complejo.id} value={complejo.id}>
+                {complejo.name}
+              </option>
+            ))}
+          </select>
         </div>
       )}
 
@@ -177,13 +217,29 @@ export const FormularioCancha: React.FC<FormularioCanchaProps> = ({
         </label>
       </div>
 
-      <button
-        type="submit"
-        disabled={enviando}
-        className="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2.5 rounded-lg text-sm transition mt-4 disabled:opacity-50"
-      >
-        {enviando ? "Guardando..." : "Registrar Cancha"}
-      </button>
+      <div className="flex gap-2 mt-4">
+        {onCancelar && (
+          <button
+            type="button"
+            onClick={onCancelar}
+            disabled={enviando}
+            className="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold py-2.5 rounded-lg text-sm transition disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+        )}
+        <button
+          type="submit"
+          disabled={enviando}
+          className="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2.5 rounded-lg text-sm transition disabled:opacity-50"
+        >
+          {enviando
+            ? "Guardando..."
+            : esEdicion
+              ? "Guardar Cambios"
+              : "Registrar Cancha"}
+        </button>
+      </div>
     </form>
   );
 };
