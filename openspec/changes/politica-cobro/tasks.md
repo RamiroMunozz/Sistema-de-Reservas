@@ -100,14 +100,14 @@ La reversa se hace con `git revert` en orden inverso. T1a se revierte al final y
 - [x] 1.4 En `backend/tests/ayudantes/negociosDePrueba.ts`: política opcional en `crearNegocioDePrueba` y ayudante `fijarPoliticaDeCobro` (D17). RED observado: se esperaba `EN_EL_LUGAR` y quedó `SENA`. GREEN: 8 de 8.
 - [x] 1.5 En `backend/tests/altaNegocio.test.ts`: el negocio dado de alta queda en `SENA` (resguardo, sin RED). (NEG-001, NEG-007)
 - [x] 1.6 Actualizar `.claude/skills/prisma-migraciones/SKILL.md` (migración y restricción nuevas). Verificar y contar líneas. `tsc` sin errores, `test:unit` 1014 de 1014, `npm test` 1306 de 1306 (68 archivos); 246 líneas (236 altas y 10 bajas), sin `openspec/`.
-- [ ] 1.7 (usuario) Commit de T1a y aplicar la migración en la base de desarrollo (sin ello el backend local falla desde este commit).
+- [x] 1.7 (usuario) Commit de T1a y aplicar la migración en la base de desarrollo (sin ello el backend local falla desde este commit). Hecho: `f6cbc90`; la salida del usuario muestra `migrate deploy` de `20261208163641_politica_cobro` en desarrollo (5433) y `prisma generate` correcto.
 
 ### T1b: regla pura y derivaciones (D3, D4)
 
-- [ ] 1.8 RED en `backend/tests/politicaCobro.test.ts` (nuevo): tabla de `condicionesDeCobro` para las tres políticas (estado, monto, vencimiento de 15 minutos, conexión y tipo de tope) y redondeo de la seña; trasladar los casos de `backend/tests/sena.test.ts`. (RES-037, PAG-022)
-- [ ] 1.9 RED en el mismo archivo: `cobradoOnline`, `saldoPendiente`, `derivarMedioFinal` y `montoCobrado` con total en línea, solo seña, pago reembolsado, `AMOUNT_MISMATCH`, cobro registrado y dato heredado `CASH`. (PAG-032)
-- [ ] 1.10 GREEN: crear `backend/src/modules/bookings/politicaCobro.ts` (con `calcularSena` y `switch` exhaustivo), borrar `backend/src/modules/public/sena.ts` y `backend/tests/sena.test.ts`, y actualizar la importación en `backend/src/modules/public/reservaInvitado.service.ts`.
-- [ ] 1.11 REFACTOR y verificación.
+- [x] 1.8 RED en `backend/tests/politicaCobro.test.ts` (nuevo): tabla de `condicionesDeCobro` para las tres políticas (estado, monto, vencimiento de 15 minutos, conexión y tipo de tope) y redondeo de la seña; trasladar los casos de `backend/tests/sena.test.ts`. (RES-037, PAG-022) RED observado: el archivo falla con `Cannot find module '../src/modules/bookings/politicaCobro.js'`. GREEN: 13 de 13.
+- [x] 1.9 RED en el mismo archivo: `cobradoOnline`, `saldoPendiente`, `derivarMedioFinal` y `montoCobrado` con total en línea, solo seña, pago reembolsado, `AMOUNT_MISMATCH`, cobro registrado y dato heredado `CASH`. (PAG-032) RED observado: 11 fallan (`cobradoOnline` y `saldoPendiente is not a function`) y 13 pasan. GREEN: 24 de 24.
+- [x] 1.10 GREEN: crear `backend/src/modules/bookings/politicaCobro.ts` (con `calcularSena` y `switch` exhaustivo), borrar `backend/src/modules/public/sena.ts` y `backend/tests/sena.test.ts`, y actualizar la importación en `backend/src/modules/public/reservaInvitado.service.ts`. `politicaCobro` y `reservaInvitadoCrear`: 67 de 67.
+- [x] 1.11 REFACTOR y verificación. Sin refactor adicional. `tsc` sin errores, `test:unit` 1031 de 1031, `npm test` 1323 de 1323 (68 archivos); 372 líneas (317 altas y 55 bajas), sin `openspec/`.
 - [ ] 1.12 (usuario) Commit de T1b.
 
 ### T1c: política del dueño y lecturas públicas (D15, D16)

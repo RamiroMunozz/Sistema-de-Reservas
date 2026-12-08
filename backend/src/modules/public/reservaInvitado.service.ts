@@ -22,11 +22,11 @@ import {
   mensajeReservaNoPagable,
   reemplazarPreferenciaVigente,
 } from "../bookings/linkDePago.js";
+import { calcularSena } from "../bookings/politicaCobro.js";
 import { liberarReservasVencidas } from "../bookings/vencimiento.js";
 import { ConexionMercadoPagoService } from "../mercadopago/conexionMercadoPago.service.js";
 import { describirError } from "../mercadopago/descripcionDeError.js";
 import type { CrearReservaInvitadoDTO } from "./public.dto.js";
-import { calcularSena } from "./sena.js";
 import { TOKEN_VALIDO, generarToken, hashearToken } from "./tokenAcceso.js";
 import { armarVistaPublica } from "./vistaPublica.js";
 import type { VistaPublicaReserva } from "./vistaPublica.js";
