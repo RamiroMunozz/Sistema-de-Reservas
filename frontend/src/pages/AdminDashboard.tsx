@@ -42,7 +42,12 @@ import type {
 import { armarEnlaceWhatsApp, formatearTurnoUTC } from "../utils/whatsapp";
 import { mensajeDeError } from "../utils/mensajeDeError";
 import { fechaDelNegocio, horaDelNegocio } from "../utils/horaNegocio";
-import { canchasActivas, columnasDeLaGrilla } from "../utils/canchasPanel";
+import {
+  canchasActivas,
+  columnasDeLaGrilla,
+  reemplazarCancha,
+  textoConfirmacionDesactivar,
+} from "../utils/canchasPanel";
 
 interface MetricsSummary {
   totalBookings: number;
@@ -301,6 +306,9 @@ export const AdminDashboard: React.FC = () => {
   const [surface, setSurface] = useState<Surface>("SINTETICO");
   const [pricePerSlot, setPricePerSlot] = useState(25000);
   const [isIndoor, setIsIndoor] = useState(false);
+  // Desactivar y reactivar (CAN-019)
+  const [canchaEnCurso, setCanchaEnCurso] = useState<string | null>(null);
+  const [errorCanchas, setErrorCanchas] = useState<string | null>(null);
 
   // Grilla Diaria de Turnos
   const [selectedDate, setSelectedDate] = useState<string>(() =>
@@ -700,6 +708,53 @@ export const AdminDashboard: React.FC = () => {
       }
     } finally {
       setFormLoading(false);
+    }
+  };
+
+  // Cambiar el estado de una cancha y reflejar la respuesta del servidor (CAN-019)
+  const cambiarEstadoCancha = async (idCancha: string, isActive: boolean) => {
+    const res = await api.patch<Court>(`/admin/courts/${idCancha}`, {
+      isActive,
+    });
+    setComplejos((prev) => reemplazarCancha(prev, res.data));
+  };
+
+  // Desactivar: la cifra de la confirmación se relee en el momento (CAN-019)
+  const handleDesactivarCancha = async (idCancha: string) => {
+    setCanchaEnCurso(idCancha);
+    setErrorCanchas(null);
+    try {
+      const res = await api.get<ComplejoAdmin[]>("/admin/complexes");
+      setComplejos(res.data);
+      const cancha = res.data
+        .flatMap((complejo) => complejo.courts)
+        .find((c) => c.id === idCancha);
+      if (!cancha) {
+        setErrorCanchas("No se encontró la cancha; no se desactivó.");
+        return;
+      }
+      const confirmar = window.confirm(
+        textoConfirmacionDesactivar(cancha.name, cancha.reservasFuturas),
+      );
+      if (!confirmar) return;
+      await cambiarEstadoCancha(idCancha, false);
+    } catch (err: unknown) {
+      setErrorCanchas(mensajeDeError(err, "No se pudo desactivar la cancha."));
+    } finally {
+      setCanchaEnCurso(null);
+    }
+  };
+
+  // Reactivar no restringe nada, así que no pide confirmación (CAN-019)
+  const handleReactivarCancha = async (idCancha: string) => {
+    setCanchaEnCurso(idCancha);
+    setErrorCanchas(null);
+    try {
+      await cambiarEstadoCancha(idCancha, true);
+    } catch (err: unknown) {
+      setErrorCanchas(mensajeDeError(err, "No se pudo reactivar la cancha."));
+    } finally {
+      setCanchaEnCurso(null);
     }
   };
 
@@ -1278,6 +1333,14 @@ export const AdminDashboard: React.FC = () => {
             <h2 className="text-lg font-bold text-white mb-4">
               Canchas ({courts.length})
             </h2>
+            {errorCanchas && (
+              <div
+                role="alert"
+                className="mb-4 p-3 rounded-xl text-xs border bg-red-500/10 border-red-500/30 text-red-400"
+              >
+                {errorCanchas}
+              </div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {courts.map((court) => (
                 <div
@@ -1297,9 +1360,31 @@ export const AdminDashboard: React.FC = () => {
                       {court.sport} • {court.surface}
                     </p>
                   </div>
-                  <span className="text-emerald-400 font-bold text-sm">
-                    ${Number(court.pricePerSlot).toLocaleString("es-AR")}
-                  </span>
+                  <div className="flex flex-col items-end gap-2">
+                    <span className="text-emerald-400 font-bold text-sm">
+                      ${Number(court.pricePerSlot).toLocaleString("es-AR")}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        court.isActive
+                          ? handleDesactivarCancha(court.id)
+                          : handleReactivarCancha(court.id)
+                      }
+                      disabled={canchaEnCurso !== null}
+                      className={`px-2 py-1 border text-[11px] font-semibold rounded-lg transition disabled:opacity-50 ${
+                        court.isActive
+                          ? "bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border-red-500/30"
+                          : "bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 border-emerald-500/30"
+                      }`}
+                    >
+                      {canchaEnCurso === court.id
+                        ? "Guardando..."
+                        : court.isActive
+                          ? "Desactivar"
+                          : "Reactivar"}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

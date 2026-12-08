@@ -105,10 +105,10 @@ El cambio del endpoint y el filtrado del panel no se separan: ningún commit int
 
 ## Fase 4: T2c, desactivar y reactivar (frontend)
 
-- [ ] 4.1 En `frontend/src/utils/canchasPanel.ts`: `reemplazarCancha` (D8: mueve de complejo si cambia, ordena por nombre y conserva `reservasFuturas`) y `textoConfirmacionDesactivar`, que dice la cantidad también cuando es 0. (CAN-019)
-- [ ] 4.2 En `frontend/src/pages/AdminDashboard.tsx` (D7): "Desactivar" relee GET /admin/complexes, actualiza el estado, confirma con `window.confirm` y solo al aceptar envía el PATCH con isActive false; si la relectura falla o la cancha no aparece, muestra el error y no confirma ni modifica. (CAN-019)
-- [ ] 4.3 En `frontend/src/pages/AdminDashboard.tsx`: "Reactivar" sin confirmación, botones deshabilitados con el pedido en curso y errores con `mensajeDeError` (con mensaje genérico) en un aviso de la lista, sin cambiar el estado mostrado. (CAN-019)
-- [ ] 4.4 Verificación: `npm.cmd run lint` y `npm.cmd run build`.
+- [x] 4.1 En `frontend/src/utils/canchasPanel.ts`: `reemplazarCancha` (D8: mueve de complejo si cambia, ordena por nombre y conserva `reservasFuturas`) y `textoConfirmacionDesactivar`, que dice la cantidad también cuando es 0. (CAN-019)
+- [x] 4.2 En `frontend/src/pages/AdminDashboard.tsx` (D7): "Desactivar" relee GET /admin/complexes, actualiza el estado, confirma con `window.confirm` y solo al aceptar envía el PATCH con isActive false; si la relectura falla o la cancha no aparece, muestra el error y no confirma ni modifica. (CAN-019)
+- [x] 4.3 En `frontend/src/pages/AdminDashboard.tsx`: "Reactivar" sin confirmación, botones deshabilitados con el pedido en curso y errores con `mensajeDeError` (con mensaje genérico) en un aviso de la lista, sin cambiar el estado mostrado. (CAN-019) Los botones de todas las canchas se deshabilitan mientras hay un pedido en curso, para que dos acciones no se pisen.
+- [x] 4.4 Verificación: `npm.cmd run lint` y `npm.cmd run build`. Observado: lint y build correctos (sin `VITE_API_URL`); 137 líneas del tramo (132 altas y 5 bajas) sin contar `openspec/`.
 - [ ] 4.5 Prueba manual (CAN-019 y ADM-012): confirmación con 3 y con 0; reserva creada después de cargar el panel incluida en la cifra; confirmación rechazada; relectura fallida (bloqueada desde DevTools); error del PATCH; reactivar y volver a verla en el turno manual; desactivar la cancha preseleccionada. Anotar el resultado.
 - [ ] 4.6 (usuario) Commit de T2c: `feat(panel): desactivar y reactivar canchas`.
 
