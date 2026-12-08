@@ -49,6 +49,17 @@ export interface ComplejoAdmin {
   courts: CanchaAdmin[];
 }
 
+/** Datos validados del formulario de cancha, listos para enviar (CAN-014). */
+export interface DatosCancha {
+  complexId: string;
+  /** Sin espacios en los extremos. */
+  name: string;
+  sport: Sport;
+  surface: Surface;
+  pricePerSlot: number;
+  isIndoor: boolean;
+}
+
 /** Negocio al que pertenece una reserva (NEG-005). */
 export interface NegocioResumen {
   nombre: string;

@@ -1,9 +1,22 @@
-import type { CanchaAdmin, ComplejoAdmin, Court } from "../types/index.js";
+import type {
+  CanchaAdmin,
+  ComplejoAdmin,
+  Court,
+  DatosCancha,
+} from "../types/index.js";
+import type { ValoresFormularioCancha } from "../components/FormularioCancha";
 
 interface ReservaConCancha {
   courtId?: string;
   court?: { id?: string };
 }
+
+// Mismos límites que valida el backend (CAN-009).
+export const LARGO_MINIMO_NOMBRE_CANCHA = 3;
+export const LARGO_MAXIMO_NOMBRE_CANCHA = 100;
+export const PRECIO_MINIMO_CANCHA = 1;
+export const PRECIO_MAXIMO_CANCHA = 99_999_999.99;
+const PRECIO_CON_HASTA_DOS_DECIMALES = /^\d+(\.\d{1,2})?$/;
 
 /** Las únicas canchas que se ofrecen para reservar (ADM-012). */
 export const canchasActivas = (canchas: CanchaAdmin[]): CanchaAdmin[] =>
@@ -65,4 +78,47 @@ export const textoConfirmacionDesactivar = (
         ? "Tiene 1 reserva futura, que se mantiene."
         : `Tiene ${reservasFuturas} reservas futuras, que se mantienen.`;
   return `¿Desactivar "${nombre}"? ${detalle} No se podrán hacer reservas nuevas.`;
+};
+
+/**
+ * Valida el formulario antes de enviarlo (CAN-014). El backend sigue siendo la
+ * autoridad: esto solo evita pedidos que ya se sabe que va a rechazar.
+ */
+export const validarFormularioCancha = (
+  valores: ValoresFormularioCancha,
+): { ok: true; datos: DatosCancha } | { ok: false; mensaje: string } => {
+  const name = valores.name.trim();
+  if (
+    name.length < LARGO_MINIMO_NOMBRE_CANCHA ||
+    name.length > LARGO_MAXIMO_NOMBRE_CANCHA
+  ) {
+    return {
+      ok: false,
+      mensaje: `El nombre debe tener entre ${LARGO_MINIMO_NOMBRE_CANCHA} y ${LARGO_MAXIMO_NOMBRE_CANCHA} caracteres.`,
+    };
+  }
+
+  const pricePerSlot = Number(valores.precio);
+  if (
+    !PRECIO_CON_HASTA_DOS_DECIMALES.test(valores.precio) ||
+    pricePerSlot < PRECIO_MINIMO_CANCHA ||
+    pricePerSlot > PRECIO_MAXIMO_CANCHA
+  ) {
+    return {
+      ok: false,
+      mensaje: `El precio debe estar entre ${PRECIO_MINIMO_CANCHA} y ${PRECIO_MAXIMO_CANCHA}, con dos decimales como máximo.`,
+    };
+  }
+
+  return {
+    ok: true,
+    datos: {
+      complexId: valores.complexId,
+      name,
+      sport: valores.sport,
+      surface: valores.surface,
+      pricePerSlot,
+      isIndoor: valores.isIndoor,
+    },
+  };
 };

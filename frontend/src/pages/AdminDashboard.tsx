@@ -6,7 +6,6 @@ import {
   CalendarCheck,
   Ban,
   PlusCircle,
-  AlertCircle,
   Shield,
   CheckCircle,
   Calendar,
@@ -27,11 +26,14 @@ import {
   CreditCard,
 } from "lucide-react";
 import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
+import {
+  FormularioCancha,
+  type ValoresFormularioCancha,
+} from "../components/FormularioCancha";
 import { useAuth } from "../context/useAuth";
 import type {
-  Sport,
-  Surface,
   Court,
+  DatosCancha,
   CanchaAdmin,
   ComplejoAdmin,
   BookingStatus,
@@ -151,6 +153,15 @@ const contactoDeReserva = (
     telefono: reserva.user.phone,
     nombre: reserva.user.firstName?.trim() || "jugador",
   };
+};
+
+const VALORES_ALTA_CANCHA: ValoresFormularioCancha = {
+  complexId: "",
+  name: "",
+  sport: "FUTBOL_5",
+  surface: "SINTETICO",
+  precio: "",
+  isIndoor: false,
 };
 
 const formatearMonto = (monto: number): string =>
@@ -301,11 +312,6 @@ export const AdminDashboard: React.FC = () => {
   // Complejo elegido: el alta de cancha y el porcentaje de seña se aplican a este (ADM-009).
   const [complexId, setComplexId] = useState("");
   const courts: CanchaAdmin[] = complejos.flatMap((complejo) => complejo.courts);
-  const [name, setName] = useState("");
-  const [sport, setSport] = useState<Sport>("FUTBOL_5");
-  const [surface, setSurface] = useState<Surface>("SINTETICO");
-  const [pricePerSlot, setPricePerSlot] = useState(25000);
-  const [isIndoor, setIsIndoor] = useState(false);
   // Desactivar y reactivar (CAN-019)
   const [canchaEnCurso, setCanchaEnCurso] = useState<string | null>(null);
   const [errorCanchas, setErrorCanchas] = useState<string | null>(null);
@@ -353,12 +359,10 @@ export const AdminDashboard: React.FC = () => {
     message: string;
   } | null>(null);
 
-  // Estados generales
+  // Alta de cancha (CAN-014)
   const [formLoading, setFormLoading] = useState(false);
-  const [feedback, setFeedback] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
+  const [errorAlta, setErrorAlta] = useState<string | null>(null);
+  const [exitoAlta, setExitoAlta] = useState<string | null>(null);
 
   const timeSlots = [
     "08:00",
@@ -653,31 +657,20 @@ export const AdminDashboard: React.FC = () => {
   };
 
   // Crear cancha
-  const handleCreateCourt = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleCreateCourt = async (datos: DatosCancha): Promise<boolean> => {
     setFormLoading(true);
-    setFeedback(null);
+    setErrorAlta(null);
+    setExitoAlta(null);
 
     try {
-      const payload: Record<string, unknown> = {
-        name,
-        sport,
-        surface,
-        pricePerSlot: Number(pricePerSlot),
-        isIndoor,
+      const res = await api.post<Court>("/admin/courts", {
+        ...datos,
+        // El complejo del alta es el del selector compartido con la seña (ADM-015).
+        complexId: complexId || undefined,
         isActive: true,
-      };
-
-      if (complexId) {
-        payload.complexId = complexId;
-      }
-
-      const res = await api.post<Court>("/admin/courts", payload);
-
-      setFeedback({
-        type: "success",
-        message: "¡Cancha creada correctamente en el sistema!",
       });
+
+      setExitoAlta("¡Cancha creada correctamente en el sistema!");
       setComplejos((prev) =>
         prev.map((complejo) =>
           complejo.id === res.data.complexId
@@ -688,24 +681,10 @@ export const AdminDashboard: React.FC = () => {
             : complejo,
         ),
       );
-      setName("");
-      setPricePerSlot(25000);
-      setIsIndoor(false);
+      return true;
     } catch (err: unknown) {
-      if (isAxiosError<{ detail?: string; message?: string }>(err)) {
-        setFeedback({
-          type: "error",
-          message:
-            err.response?.data?.detail ||
-            err.response?.data?.message ||
-            "Error al crear la cancha.",
-        });
-      } else {
-        setFeedback({
-          type: "error",
-          message: "Ocurrió un error inesperado.",
-        });
-      }
+      setErrorAlta(mensajeDeError(err, "Error al crear la cancha."));
+      return false;
     } finally {
       setFormLoading(false);
     }
@@ -941,21 +920,11 @@ export const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Alertas de Feedback */}
-      {feedback && (
-        <div
-          className={`mb-6 p-4 rounded-xl flex items-center gap-3 border text-sm ${
-            feedback.type === "success"
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
-              : "bg-red-500/10 border-red-500/30 text-red-400"
-          }`}
-        >
-          {feedback.type === "success" ? (
-            <CheckCircle className="w-5 h-5 flex-shrink-0" />
-          ) : (
-            <AlertCircle className="w-5 h-5 flex-shrink-0" />
-          )}
-          <span>{feedback.message}</span>
+      {/* Aviso del alta de cancha */}
+      {exitoAlta && (
+        <div className="mb-6 p-4 rounded-xl flex items-center gap-3 border text-sm bg-emerald-500/10 border-emerald-500/30 text-emerald-400">
+          <CheckCircle className="w-5 h-5 flex-shrink-0" />
+          <span>{exitoAlta}</span>
         </div>
       )}
 
@@ -1194,93 +1163,12 @@ export const AdminDashboard: React.FC = () => {
               </div>
             )}
 
-            <form onSubmit={handleCreateCourt} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase mb-2">
-                  Nombre de Cancha
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ej: Cancha 4 - Césped Sintético"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-3 text-white text-sm focus:outline-none focus:border-emerald-500 transition"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 uppercase mb-2">
-                    Deporte
-                  </label>
-                  <select
-                    value={sport}
-                    onChange={(e) => setSport(e.target.value as Sport)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-2 text-white text-xs focus:outline-none focus:border-emerald-500 transition cursor-pointer"
-                  >
-                    <option value="FUTBOL_5">Fútbol</option>
-                    <option value="PADEL">Pádel</option>
-                    <option value="TENIS">Tenis</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 uppercase mb-2">
-                    Superficie
-                  </label>
-                  <select
-                    value={surface}
-                    onChange={(e) => setSurface(e.target.value as Surface)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-2 text-white text-xs focus:outline-none focus:border-emerald-500 transition cursor-pointer"
-                  >
-                    <option value="SINTETICO">Sintético</option>
-                    <option value="CEMENTO">Cemento</option>
-                    <option value="POLVO_LADRILLO">Polvo Ladrillo</option>
-                    <option value="PARQUET">Parquet</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase mb-2">
-                  Precio por Turno ($)
-                </label>
-                <input
-                  type="number"
-                  required
-                  min={1000}
-                  step={500}
-                  value={pricePerSlot}
-                  onChange={(e) => setPricePerSlot(Number(e.target.value))}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-3 text-white text-sm focus:outline-none focus:border-emerald-500 transition"
-                />
-              </div>
-
-              <div className="flex items-center gap-2 pt-2">
-                <input
-                  type="checkbox"
-                  id="isIndoor"
-                  checked={isIndoor}
-                  onChange={(e) => setIsIndoor(e.target.checked)}
-                  className="w-4 h-4 rounded text-emerald-500 focus:ring-0 bg-slate-950 border-slate-800 cursor-pointer"
-                />
-                <label
-                  htmlFor="isIndoor"
-                  className="text-xs text-slate-300 cursor-pointer"
-                >
-                  Cancha Techada (Indoor)
-                </label>
-              </div>
-
-              <button
-                type="submit"
-                disabled={formLoading}
-                className="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2.5 rounded-lg text-sm transition mt-4 disabled:opacity-50"
-              >
-                {formLoading ? "Guardando..." : "Registrar Cancha"}
-              </button>
-            </form>
+            <FormularioCancha
+              valoresIniciales={VALORES_ALTA_CANCHA}
+              enviando={formLoading}
+              error={errorAlta}
+              onEnviar={handleCreateCourt}
+            />
 
             <form
               onSubmit={handleSaveDepositPercent}
