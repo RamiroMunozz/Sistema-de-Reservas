@@ -32,6 +32,7 @@ import type {
   Sport,
   Surface,
   Court,
+  CanchaAdmin,
   ComplejoAdmin,
   BookingStatus,
   EstadoSena,
@@ -41,6 +42,7 @@ import type {
 import { armarEnlaceWhatsApp, formatearTurnoUTC } from "../utils/whatsapp";
 import { mensajeDeError } from "../utils/mensajeDeError";
 import { fechaDelNegocio, horaDelNegocio } from "../utils/horaNegocio";
+import { canchasActivas, columnasDeLaGrilla } from "../utils/canchasPanel";
 
 interface MetricsSummary {
   totalBookings: number;
@@ -293,7 +295,7 @@ export const AdminDashboard: React.FC = () => {
   const [complejos, setComplejos] = useState<ComplejoAdmin[]>([]);
   // Complejo elegido: el alta de cancha y el porcentaje de seña se aplican a este (ADM-009).
   const [complexId, setComplexId] = useState("");
-  const courts: Court[] = complejos.flatMap((complejo) => complejo.courts);
+  const courts: CanchaAdmin[] = complejos.flatMap((complejo) => complejo.courts);
   const [name, setName] = useState("");
   const [sport, setSport] = useState<Sport>("FUTBOL_5");
   const [surface, setSurface] = useState<Surface>("SINTETICO");
@@ -317,6 +319,11 @@ export const AdminDashboard: React.FC = () => {
   );
   const [manualLoading, setManualLoading] = useState(false);
   const [manualError, setManualError] = useState<string | null>(null);
+  // Cancha efectiva del turno manual: la elegida solo si sigue activa; si no, la primera activa (ADM-012).
+  const canchasParaTurnoManual = canchasActivas(courts);
+  const canchaManual = canchasParaTurnoManual.some((c) => c.id === manualCourtId)
+    ? manualCourtId
+    : (canchasParaTurnoManual[0]?.id ?? "");
 
   // Historial de Todas las Reservas
   const [allBookings, setAllBookings] = useState<AdminBooking[]>([]);
@@ -391,10 +398,6 @@ export const AdminDashboard: React.FC = () => {
           setComplejos(complejosCargados);
           if (complejosCargados.length > 0) {
             setComplexId(complejosCargados[0].id);
-          }
-          const primeraCancha = complejosCargados.flatMap((c) => c.courts)[0];
-          if (primeraCancha) {
-            setManualCourtId(primeraCancha.id);
           }
         }
       })
@@ -604,7 +607,7 @@ export const AdminDashboard: React.FC = () => {
   // Crear turno manual
   const handleCreateManualBooking = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!manualCourtId) return;
+    if (!canchaManual) return;
 
     setManualLoading(true);
     setManualError(null);
@@ -617,7 +620,7 @@ export const AdminDashboard: React.FC = () => {
       const endTime = `${selectedDate}T${endHour}:00:00.000Z`;
 
       await api.post("/bookings/admin/create", {
-        courtId: manualCourtId,
+        courtId: canchaManual,
         startTime,
         endTime,
         paymentMethod: manualPayment,
@@ -670,7 +673,10 @@ export const AdminDashboard: React.FC = () => {
       setComplejos((prev) =>
         prev.map((complejo) =>
           complejo.id === res.data.complexId
-            ? { ...complejo, courts: [...complejo.courts, res.data] }
+            ? {
+                ...complejo,
+                courts: [...complejo.courts, { ...res.data, reservasFuturas: 0 }],
+              }
             : complejo,
         ),
       );
@@ -764,6 +770,8 @@ export const AdminDashboard: React.FC = () => {
       }
     });
   };
+
+  const columnas = columnasDeLaGrilla(courts, dailyBookings);
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
@@ -949,7 +957,7 @@ export const AdminDashboard: React.FC = () => {
                     <th className="py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider w-24">
                       Horario
                     </th>
-                    {courts.map((c) => (
+                    {columnas.map((c) => (
                       <th
                         key={c.id}
                         className="py-3 px-4 text-sm font-bold text-white"
@@ -958,6 +966,11 @@ export const AdminDashboard: React.FC = () => {
                         <span className="block text-[10px] text-emerald-400 font-normal">
                           {c.sport}
                         </span>
+                        {!c.isActive && (
+                          <span className="block text-[10px] text-amber-400 font-bold uppercase">
+                            Inactiva
+                          </span>
+                        )}
                       </th>
                     ))}
                   </tr>
@@ -971,7 +984,7 @@ export const AdminDashboard: React.FC = () => {
                           {time} hs
                         </div>
                       </td>
-                      {courts.map((court) => {
+                      {columnas.map((court) => {
                         const booking = getBookingForSlot(court.id, time);
                         const contacto = booking
                           ? contactoDeReserva(booking, usuarioActual?.id)
@@ -1076,7 +1089,7 @@ export const AdminDashboard: React.FC = () => {
                               </div>
                             ) : (
                               <div className="h-10 rounded-lg border border-dashed border-slate-800 flex items-center justify-center text-[10px] text-slate-600 font-medium">
-                                Libre
+                                {court.isActive ? "Libre" : "No disponible"}
                               </div>
                             )}
                           </td>
@@ -1263,7 +1276,7 @@ export const AdminDashboard: React.FC = () => {
 
           <div className="lg:col-span-2">
             <h2 className="text-lg font-bold text-white mb-4">
-              Canchas Activas ({courts.length})
+              Canchas ({courts.length})
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {courts.map((court) => (
@@ -1272,8 +1285,13 @@ export const AdminDashboard: React.FC = () => {
                   className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex justify-between items-center shadow"
                 >
                   <div>
-                    <h3 className="font-bold text-white text-sm">
+                    <h3 className="font-bold text-white text-sm flex items-center gap-2">
                       {court.name}
+                      {!court.isActive && (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-amber-500/20 text-amber-400">
+                          Inactiva
+                        </span>
+                      )}
                     </h3>
                     <p className="text-xs text-slate-400 mt-0.5">
                       {court.sport} • {court.surface}
@@ -1471,20 +1489,24 @@ export const AdminDashboard: React.FC = () => {
                   Cancha
                 </label>
                 <select
-                  value={manualCourtId}
+                  value={canchaManual}
                   onChange={(e) => setManualCourtId(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
                 >
-                  {complejos.map((complejo) => (
-                    <optgroup key={complejo.id} label={complejo.name}>
-                      {complejo.courts.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name} ({c.sport}) - $
-                          {Number(c.pricePerSlot).toLocaleString("es-AR")}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
+                  {complejos.map((complejo) => {
+                    const activas = canchasActivas(complejo.courts);
+                    if (activas.length === 0) return null;
+                    return (
+                      <optgroup key={complejo.id} label={complejo.name}>
+                        {activas.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name} ({c.sport}) - $
+                            {Number(c.pricePerSlot).toLocaleString("es-AR")}
+                          </option>
+                        ))}
+                      </optgroup>
+                    );
+                  })}
                 </select>
               </div>
 

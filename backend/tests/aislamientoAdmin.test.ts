@@ -3,6 +3,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
+import { horaDelNegocio } from "../src/core/tiempo/horaNegocio.js";
 import * as pertenencia from "../src/modules/negocios/pertenencia.js";
 import {
   borrarNegocioDePrueba,
@@ -49,6 +50,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
   let idComplejoA2: string;
   let idComplejoB: string;
   let idCanchaA: string;
+  let idCanchaAInactiva: string;
   let idCanchaB: string;
   let idReservaA: string;
   let idReservaB: string;
@@ -126,7 +128,11 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
     ).id;
 
     idCanchaA = await crearCancha({ complexId: idComplejoA, name: "Cancha A activa" });
-    await crearCancha({ complexId: idComplejoA, name: "Cancha A inactiva", isActive: false });
+    idCanchaAInactiva = await crearCancha({
+      complexId: idComplejoA,
+      name: "Cancha A inactiva",
+      isActive: false,
+    });
     idCanchaB = await crearCancha({ complexId: idComplejoB, name: "Cancha B" });
 
     idReservaA = await crearReserva(idCanchaA, negocioA.id, 1000);
@@ -383,7 +389,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
   });
 
   describe("GET /admin/complexes (ADM-019)", () => {
-    it("devuelve solo los complejos de A, con la seña y sus canchas activas, por createdAt", async () => {
+    it("devuelve solo los complejos de A, con la seña y todas sus canchas por nombre (CAN-016)", async () => {
       const respuesta = await request(app).get("/api/v1/admin/complexes").set(tokenDuenoA);
 
       expect(respuesta.status).toBe(200);
@@ -392,14 +398,19 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
         name: string;
         address: string;
         depositPercent: number;
-        courts: Array<{ id: string; isActive: boolean }>;
+        courts: Array<{ id: string; isActive: boolean; reservasFuturas: number }>;
       }>;
       expect(complejos.map((c) => c.id)).toEqual([idComplejoA, idComplejoA2]);
       expect(complejos[0]).toMatchObject({ name: "Complejo A1", address: "Calle A" });
       expect(complejos[0]?.depositPercent).toEqual(expect.any(Number));
       const canchasDelPrimero = complejos[0]?.courts ?? [];
-      expect(canchasDelPrimero.map((c) => c.id)).toEqual([idCanchaA]);
-      expect(canchasDelPrimero.every((c) => c.isActive)).toBe(true);
+      expect(canchasDelPrimero.map((c) => [c.id, c.isActive])).toEqual([
+        [idCanchaA, true],
+        [idCanchaAInactiva, false],
+      ]);
+      // La cancha activa es compartida: otras pruebas pueden sumarle reservas.
+      expect(canchasDelPrimero[0]?.reservasFuturas).toBeGreaterThanOrEqual(1);
+      expect(canchasDelPrimero[1]?.reservasFuturas).toBe(0);
       expect(JSON.stringify(respuesta.body)).not.toContain(idComplejoB);
       expect(JSON.stringify(respuesta.body)).not.toContain(idCanchaB);
     });
@@ -417,6 +428,78 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
       const respuesta = await request(app).get("/api/v1/admin/complexes").set(tokenJugador);
 
       expect(respuesta.status).toBe(403);
+    });
+  });
+
+  describe("reservasFuturas de GET /admin/complexes (CAN-016)", () => {
+    const MINUTO = 60_000;
+    let idCancha: string;
+
+    interface TurnoRelativo {
+      // Inicio del turno, en minutos respecto del ahora del negocio.
+      desde: number;
+      status: "PENDING" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "EXPIRED";
+      // Vencimiento, en minutos respecto del instante real.
+      venceEn?: number;
+    }
+
+    const turnos: TurnoRelativo[] = [
+      // Cuentan: 3.
+      { desde: 120, status: "CONFIRMED" },
+      { desde: 240, status: "PENDING" },
+      { desde: 360, status: "PENDING", venceEn: 10 },
+      // No cuentan: en curso, pasada, vencida sin barrer y estados fuera del filtro.
+      { desde: -30, status: "CONFIRMED" },
+      { desde: -300, status: "CONFIRMED" },
+      { desde: 480, status: "PENDING", venceEn: -10 },
+      { desde: 600, status: "COMPLETED" },
+      { desde: 720, status: "CANCELLED" },
+      { desde: 840, status: "EXPIRED" },
+    ];
+
+    beforeAll(async () => {
+      idCancha = await crearCancha({ complexId: idComplejoA2, name: "Cancha A contador" });
+      const ahora = new Date();
+      const ahoraDelNegocio = horaDelNegocio(ahora).getTime();
+      await prisma.booking.createMany({
+        data: turnos.map(({ desde, status, venceEn }) => ({
+          courtId: idCancha,
+          negocioId: negocioA.id,
+          startTime: new Date(ahoraDelNegocio + desde * MINUTO),
+          endTime: new Date(ahoraDelNegocio + (desde + 60) * MINUTO),
+          expiresAt: venceEn === undefined ? null : new Date(ahora.getTime() + venceEn * MINUTO),
+          totalPrice: 1000,
+          depositAmount: 300,
+          status,
+          guestFirstName: "Invitado",
+          guestLastName: "Contador",
+          guestPhone: "5492604000444",
+        })),
+      });
+    });
+
+    // Las pruebas de métricas y de listado de A cuentan sus reservas: no deben quedar.
+    afterAll(async () => {
+      await prisma.booking.deleteMany({ where: { courtId: idCancha } });
+      await prisma.court.delete({ where: { id: idCancha } });
+    });
+
+    const contadorDe = async (token: { Authorization: string }, id: string) => {
+      const respuesta = await request(app).get("/api/v1/admin/complexes").set(token);
+      const complejos = respuesta.body as Array<{
+        courts: Array<{ id: string; reservasFuturas: number }>;
+      }>;
+      return complejos.flatMap((c) => c.courts).find((c) => c.id === id)?.reservasFuturas;
+    };
+
+    it("cuenta solo las PENDING no vencidas y las CONFIRMED que aún no empezaron", async () => {
+      expect(await contadorDe(tokenDuenoA, idCancha)).toBe(3);
+    });
+
+    it("la reserva futura de B cuenta para B y no para la cancha de A", async () => {
+      expect(await contadorDe(conToken(negocioB.id), idCanchaB)).toBe(1);
+      expect(await contadorDe(tokenDuenoA, idCancha)).toBe(3);
+      expect(await contadorDe(tokenDuenoA, idCanchaB)).toBeUndefined();
     });
   });
 

@@ -34,13 +34,19 @@ export interface Court {
   complex?: Complex;
 }
 
-/** Complejo del negocio del dueño con sus canchas activas (`GET /admin/complexes`, ADM-009). */
+/** Cancha del panel del dueño, activa o inactiva (CAN-016). */
+export interface CanchaAdmin extends Court {
+  /** PENDING no vencidas y CONFIRMED cuyo turno no empezó (GET /admin/complexes). */
+  reservasFuturas: number;
+}
+
+/** Complejo del negocio del dueño con todas sus canchas (`GET /admin/complexes`, CAN-016). */
 export interface ComplejoAdmin {
   id: string;
   name: string;
   address: string;
   depositPercent: number;
-  courts: Court[];
+  courts: CanchaAdmin[];
 }
 
 /** Negocio al que pertenece una reserva (NEG-005). */

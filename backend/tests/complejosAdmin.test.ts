@@ -67,3 +67,72 @@ describe("GET /admin/complexes: matriz de roles (ADM-019)", () => {
     );
   });
 });
+
+describe("GET /admin/complexes: canchas del panel (CAN-016)", () => {
+  const complejo = { id: randomUUID(), name: "Complejo", address: "Calle", depositPercent: 30 };
+  const canchaActiva = { id: randomUUID(), name: "Cancha 1", isActive: true };
+  const canchaInactiva = { id: randomUUID(), name: "Cancha 2", isActive: false };
+
+  beforeAll(() => {
+    vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
+  });
+
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
+  beforeEach(() => {
+    buscarComplejos.mockReset();
+    buscarComplejos.mockResolvedValue([
+      {
+        ...complejo,
+        courts: [
+          { ...canchaActiva, _count: { bookings: 2 } },
+          { ...canchaInactiva, _count: { bookings: 0 } },
+        ],
+      },
+    ]);
+  });
+
+  const consultar = () =>
+    request(app)
+      .get(RUTA)
+      .set(conToken(payloadDePrueba("DUENO", randomUUID())));
+
+  it("pide todas las canchas por nombre y cuenta las reservas futuras del negocio", async () => {
+    await consultar();
+
+    const [consulta] = buscarComplejos.mock.calls[0] ?? [];
+    expect(consulta.select.courts).toEqual({
+      orderBy: { name: "asc" },
+      include: {
+        _count: {
+          select: {
+            bookings: {
+              where: expect.objectContaining({
+                negocioId: ID_NEGOCIO_DE_PRUEBA,
+                status: { in: ["PENDING", "CONFIRMED"] },
+                startTime: { gt: expect.any(Date) },
+              }),
+            },
+          },
+        },
+      },
+    });
+  });
+
+  it("devuelve reservasFuturas en cada cancha, sin _count", async () => {
+    const respuesta = await consultar();
+
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body).toEqual([
+      {
+        ...complejo,
+        courts: [
+          { ...canchaActiva, reservasFuturas: 2 },
+          { ...canchaInactiva, reservasFuturas: 0 },
+        ],
+      },
+    ]);
+  });
+});

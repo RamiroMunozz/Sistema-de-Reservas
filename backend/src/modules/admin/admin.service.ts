@@ -1,7 +1,7 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type Complex, type Court } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { instanteDesdeHoraDelNegocio } from "../../core/tiempo/horaNegocio.js";
-import { filtroNoVencida } from "../bookings/filtrosReserva.js";
+import { filtroNoVencida, filtroReservaFutura } from "../bookings/filtrosReserva.js";
 import {
   buscarCanchaPropia,
   buscarComplejoPropio,
@@ -13,6 +13,12 @@ import {
   MetricsQueryDTO,
   PorcentajeSenaDTO,
 } from "./admin.dto.js";
+
+export type CanchaDelPanel = Court & { reservasFuturas: number };
+
+export type ComplejoDelPanel = Pick<Complex, "id" | "name" | "address" | "depositPercent"> & {
+  courts: CanchaDelPanel[];
+};
 
 export class AdminService {
   async createCourt(idNegocio: string, dto: CreateCourtDTO) {
@@ -48,8 +54,10 @@ export class AdminService {
     );
   }
 
-  async listarComplejos(idNegocio: string) {
-    return prisma.complex.findMany({
+  // El panel ve también las canchas inactivas, cada una con sus reservas futuras (CAN-016).
+  async listarComplejos(idNegocio: string): Promise<ComplejoDelPanel[]> {
+    const ahora = new Date();
+    const complejos = await prisma.complex.findMany({
       where: { negocioId: idNegocio },
       orderBy: { createdAt: "asc" },
       select: {
@@ -58,11 +66,25 @@ export class AdminService {
         address: true,
         depositPercent: true,
         courts: {
-          where: { isActive: true },
           orderBy: { name: "asc" },
+          include: {
+            _count: {
+              select: {
+                bookings: { where: { negocioId: idNegocio, ...filtroReservaFutura(ahora) } },
+              },
+            },
+          },
         },
       },
     });
+
+    return complejos.map((complejo) => ({
+      ...complejo,
+      courts: complejo.courts.map(({ _count, ...cancha }) => ({
+        ...cancha,
+        reservasFuturas: _count.bookings,
+      })),
+    }));
   }
 
   async getDepositPercent(idNegocio: string, id: string) {
