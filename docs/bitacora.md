@@ -5,17 +5,17 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. Al preparar el último cierre del 2026-12-07: `desarrollo`, `main` y sus remotos en `799acb1` (`registro-jugadores` ya integrado). Sin commitear en ese momento: esta bitácora y `openspec/changes/edicion-canchas/`.
+- **Rama activa:** `desarrollo`. Al preparar el último cierre del 2026-12-07: `desarrollo` y `origin/desarrollo` en `a0bc324`; `main` y `origin/main` en `f91377c`. Sin commitear en ese momento: los tramos T2a a T3b de `edicion-canchas`, sus marcas en `tasks.md` y esta bitácora.
 - **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 31, administracion 22, canchas 15, pagos 29, negocios 23), con `registro-jugadores` fusionado (AUT-001, AUT-002, AUT-012, AUT-031, NEG-007, ADM-008, ADM-016, RES-013 y RES-016).
 - **Cambios SDD:**
-  - En curso: `edicion-canchas` (N.º 10), solo con `exploration.md`, que incluye las decisiones confirmadas. Falta propuesta, specs, diseño y tareas.
+  - En curso: `edicion-canchas` (N.º 10), implementado y probado: 37 de 42 tareas; las 5 restantes son commits del usuario. Falta commitear, verificar (opcional) y archivar.
   - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `specs-base`, `anticipacion-reserva` y `sesion-persistente` (2026-12-03), `correccion-sesion` y `correccion-pertenencia-invitado` (2026-12-04), `correccion-pruebas-sesion`, `correccion-mercadopago` y `registro-jugadores` (2026-12-07).
 - **Bases de datos:**
   - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): `principal` reconectado a Mercado Pago el 2026-12-07; sin migraciones nuevas.
-  - Base descartable `reservas_prueba` (puerto 5434): encendida y sembrada (`sdd-verify` la recargó).
-- **Pruebas:** 2026-12-07, sobre `8d6cd91` (los commits posteriores son documentos): `tsc` sin errores, `test:unit` 970 de 970, `npm test` 1251 de 1251, lint y build del frontend correctos, y prueba manual del registro y del panel en el navegador.
-- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `799acb1` (corrida 47887584461).
-- **Revisión de Gentle AI:** aprobados T1 de `registro-jugadores` y todo el rango `29b5eba..8d6cd91`, además de las cuatro revisiones de `correccion-mercadopago`, sin correcciones. Sin revisión: los commits solo de documentos y, de antes, T2b, T3 y T4 de `correccion-pruebas-sesion`, `51166b5`, `99ca62d`, `0f3f9ca` y `79dfeee`. Un rango de 3.300 líneas ya excede el límite del revisor; integrar en `main` reinicia el punto de medida.
+  - Base descartable `reservas_prueba` (puerto 5434): encendida y sembrada después de las pruebas en el navegador.
+- **Pruebas:** 2026-12-07, sobre `a0bc324` más los cambios sin commitear: `tsc` sin errores, `test:unit` 1014 de 1014, `npm test` 1298 de 1298, lint y build del frontend correctos, y los cuatro guiones manuales de `edicion-canchas` en el navegador.
+- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. Última corrida en verde registrada: `799acb1`; la de `a0bc324` no se confirmó.
+- **Revisión de Gentle AI:** aprobados los tramos T2a a T3b de `edicion-canchas` (10 archivos, 1.162 líneas), con un aviso no bloqueante (R3-001: la lógica pura de `frontend/src/utils/canchasPanel.ts` no tiene pruebas automáticas). Aprobados antes: T1 de `registro-jugadores`, el rango `29b5eba..8d6cd91` y las cuatro revisiones de `correccion-mercadopago`. Sin revisión: `a0bc324` (T1 de `edicion-canchas`), los commits solo de documentos y, de antes, T2b, T3 y T4 de `correccion-pruebas-sesion`, `51166b5`, `99ca62d`, `0f3f9ca` y `79dfeee`.
 - **Hora del negocio:** `startTime` y `endTime` son hora de reloj de Buenos Aires rotulada UTC; `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Se convierten con `core/tiempo/horaNegocio.ts` (copia parcial en `frontend/src/utils/horaNegocio.ts`).
 - **Mercado Pago:**
   - Túnel: ngrok 3.39.13 con el dominio fijo `crock-lasso-reawake.ngrok-free.dev` hacia el puerto 3000; `BACKEND_URL` ya apunta ahí. No está en el `PATH`: `& "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\Ngrok.Ngrok_Microsoft.Winget.Source_8wekyb3d8bbwe\ngrok.exe" http --url=crock-lasso-reawake.ngrok-free.dev 3000`.
@@ -28,15 +28,15 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
   - `MERCADOPAGO_ACCESS_TOKEN` se retiró del código; el `.env.example` de la raíz lo actualiza el usuario a mano (`backend/.env.example` no existe ni estuvo versionado).
 - **Entorno local:** a Git for Windows (`D:\Git`, 2.56.0) le falta `usr/bin/env.exe`, así que en Git Bash fallan los scripts con `#!/usr/bin/env` (`npm`, `npx`, `docker`, `code`, `docker-compose`, `gga`). Arreglo provisorio en `~/.bashrc` y `~/.bash_profile` (funciones para `npm`, `npx`, `docker` y `code`); desde los agentes, usar `npm.cmd`, `npx.cmd` y `docker.exe`. El definitivo es reinstalar Git y borrar esos dos archivos. CodeGraph actualizado a v1.6.7; este repositorio no tiene índice (`.codegraph/`).
 - **Flujo de trabajo:** solo SDD, con los comandos globales `/gentle-sdd-*` y sus agentes. No se crean comandos ni agentes SDD propios del proyecto.
-- **Código:** multi-tenant (ADR 0002). Los jugadores crean su cuenta en `/registro` (teléfono obligatorio, que el dueño ve con enlace a WhatsApp salvo en sus propias cargas). Cada negocio conecta su Mercado Pago por OAuth (módulo `backend/src/modules/mercadopago/`: conexión cifrada AES-256-GCM y flujo OAuth del dueño). Renovación, guardado de la conexión y desconexión comparten `pg_advisory_xact_lock(3, hashtext(idNegocio))`; el `state` se consume al guardar y cada negocio conserva como máximo 5. Cobros, vencimiento del link, reembolso y webhook (`?negocio=`, `collector_id`) usan el token del negocio. Pestaña "Mercado Pago" en el panel del dueño. Los errores del SDK se registran con `describirError` y responden 502 sin detalle, salvo el 404 de la consulta del pago.
+- **Código:** multi-tenant (ADR 0002). Los jugadores crean su cuenta en `/registro` (teléfono obligatorio, que el dueño ve con enlace a WhatsApp salvo en sus propias cargas). Cada negocio conecta su Mercado Pago por OAuth (módulo `backend/src/modules/mercadopago/`: conexión cifrada AES-256-GCM y flujo OAuth del dueño). Renovación, guardado de la conexión y desconexión comparten `pg_advisory_xact_lock(3, hashtext(idNegocio))`; el `state` se consume al guardar y cada negocio conserva como máximo 5. Cobros, vencimiento del link, reembolso y webhook (`?negocio=`, `collector_id`) usan el token del negocio. Pestaña "Mercado Pago" en el panel del dueño. Los errores del SDK se registran con `describirError` y responden 502 sin detalle, salvo el 404 de la consulta del pago. El dueño edita, desactiva y reactiva canchas desde el panel; `GET /admin/complexes` devuelve también las inactivas con `reservasFuturas`, y la grilla las muestra solo los días con reservas (pendiente de commit).
 
 ## Próximo paso
 
-1. `edicion-canchas` (N.º 10): retomar con `/gentle-sdd-continue edicion-canchas`, desde la propuesta. Decisiones ya cerradas en `openspec/changes/edicion-canchas/exploration.md`: no volver a preguntarlas. La exploración estima 460 a 710 líneas en tres tramos, sobre el presupuesto de 400. El preflight SDD se vuelve a preguntar (el vigente fue automático, híbrido y preguntar si hay riesgo).
-2. Antes de empezar, publicar `desarrollo` con la bitácora y la exploración.
+1. Commitear `edicion-canchas` por tramos con los parches de la sesión (`T2a.patch` a `T3b.patch`, en la carpeta `parches` del directorio temporal de la sesión), con `git apply --cached` en orden y un commit por cada uno. Si la carpeta ya no está, se regeneran con `git diff` entre los árboles `a0bc324`, `aad64989f8`, `553696e5c7`, `b4c1341ad5`, `e12c646d38` y `ebd32999f3` (git los puede purgar pasadas unas semanas).
+2. Después: `/gentle-sdd-verify edicion-canchas` (opcional), `/gentle-sdd-archive edicion-canchas`, marcar el N.º 10 como hecho e integrar en `main`.
 3. `politica-cobro` (N.º 11): la reserva con cuenta nace `CONFIRMED` sin pago y el registro ya es público, así que no se ofrece a negocios reales sin este cambio. Antes de ofrecer el sistema, con una cuenta real: probar el reembolso directo y comprobar que un pago recién creado nunca responda 404 de forma pasajera; verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
 4. Pendientes menores de `registro-jugadores`: prueba de `user.phone` en los listados del dueño; alta de negocio (nombres medidos antes de recortar y correo sin máximo); mensaje de correo en uso duplicado; teléfonos antiguos sin normalizar. De `correccion-mercadopago`: el aviso de `StateNoDisponibleError` no nombra la purga ni el tope.
-5. Pruebas del frontend en `calidad-ci` (N.º 14). Para `panel-super-admin`: el dueño de un negocio inactivo sigue operando (W7). Para `despliegue`: rotación de `MERCADOPAGO_CLAVE_CIFRADO`, verificación de correo y CAPTCHA.
+5. Pruebas del frontend en `calidad-ci` (N.º 14), empezando por `canchasPanel.ts` (R3-001). Para `panel-super-admin`: el dueño de un negocio inactivo sigue operando (W7). Para `despliegue`: rotación de `MERCADOPAGO_CLAVE_CIFRADO`, verificación de correo y CAPTCHA.
 6. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile`. Decidir si se borra la rama `respaldo-be522a4`.
 
 ## Configuración vigente
@@ -49,6 +49,22 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Registro de sesiones
 
 La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se resumen en una línea al final.
+
+### 2026-12-07 (cierre): `edicion-canchas` implementado
+
+- **Objetivo:** editar, desactivar y reactivar canchas desde el panel.
+- **Hecho:**
+  - Propuesta, delta specs, diseño y 42 tareas.
+  - Seis tramos con TDD estricto en el backend: límites de nombre y precio, filtro de reservas futuras, inactivas en el panel, desactivar y reactivar, formulario de alta y edición.
+  - Guiones manuales en el navegador correctos y revisión de T2a a T3b aprobada.
+- **Decisiones:**
+  - Preflight SDD: interactivo, híbrido y preguntar si hay riesgo. Seis commits en `desarrollo` (`stacked-to-main`), con `size:exception` solo para T3a.
+  - "Reserva futura": `CONFIRMED` y `PENDING` no vencidas que todavía no empezaron. El nombre se recorta antes de medir y guardar. Las horas vacías de una cancha inactiva dicen "No disponible". El panel relee el contador antes de confirmar la desactivación.
+- **Hallazgos:**
+  - Con las pruebas, el tamaño real duplicó la estimación inicial.
+  - Para separar commits sin commitear se guardó un parche por tramo usando un índice temporal (`GIT_INDEX_FILE`).
+  - Mientras se desactiva o reactiva se bloquean los botones de todas las canchas; los precios con decimales se muestran como `$750,5`.
+- **Commits:** del usuario, `a0bc324` (planificación y T1 juntos, con mensaje de documentos).
 
 ### 2026-12-07 (tarde): `registro-jugadores` completo
 
@@ -216,19 +232,7 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - `npm install` sigue reportando vulnerabilidades de desarrollo (4 en backend, 12 en frontend).
 - **Commits:** del usuario, `8bfd8d3` y `15ca14f`, publicados en `desarrollo`.
 
-### 2026-12-03 (noche): puesta al día y actualización de CodeGraph
-
-- **Objetivo:** retomar el contexto.
-- **Hecho:**
-  - Puesta al día: sin cambios SDD activos; lo del 2026-12-03 ya está integrado en `main`.
-  - CodeGraph actualizado por el usuario de v1.6.2 a v1.6.7.
-- **Decisiones:** ninguna.
-- **Hallazgos:**
-  - La actualización de CodeGraph agregó una sección al `CLAUDE.md` global que indica omitir CodeGraph si no hay `.codegraph/`; contradice la sección anterior, que manda inicializarlo.
-  - npm no pudo borrar una carpeta temporal de la versión anterior (EPERM, `node.exe` en uso).
-  - No se tocó código ni se corrieron pruebas.
-- **Commits:** ninguno en la sesión.
-
+- 2026-12-03 (noche): puesta al día y CodeGraph actualizado a v1.6.7 (sin commits en la sesión).
 - 2026-12-03 (cierre): `sesion-persistente` completo (token de refresco con rotación; commits de `161d17d` a `79dfeee`).
 - 2026-12-03: `anticipacion-reserva` completo (reserva hasta 1 hora antes, hora de Buenos Aires) y plan de cuatro cambios (commits `802b163` y `d0aef5e`).
 - 2026-12-02 (cierre): pagos reales de prueba confirmados por webhook, corrección de NEG-023 y archivo de `mercadopago-por-negocio` (commits `9633c21`, `a69667c`, `1d20a98` y `be818e2`).
