@@ -108,16 +108,16 @@ La reversa se hace con `git revert` en orden inverso. T1a se revierte al final y
 - [x] 1.9 RED en el mismo archivo: `cobradoOnline`, `saldoPendiente`, `derivarMedioFinal` y `montoCobrado` con total en línea, solo seña, pago reembolsado, `AMOUNT_MISMATCH`, cobro registrado y dato heredado `CASH`. (PAG-032) RED observado: 11 fallan (`cobradoOnline` y `saldoPendiente is not a function`) y 13 pasan. GREEN: 24 de 24.
 - [x] 1.10 GREEN: crear `backend/src/modules/bookings/politicaCobro.ts` (con `calcularSena` y `switch` exhaustivo), borrar `backend/src/modules/public/sena.ts` y `backend/tests/sena.test.ts`, y actualizar la importación en `backend/src/modules/public/reservaInvitado.service.ts`. `politicaCobro` y `reservaInvitadoCrear`: 67 de 67.
 - [x] 1.11 REFACTOR y verificación. Sin refactor adicional. `tsc` sin errores, `test:unit` 1031 de 1031, `npm test` 1323 de 1323 (68 archivos); 372 líneas (317 altas y 55 bajas), sin `openspec/`.
-- [ ] 1.12 (usuario) Commit de T1b.
+- [x] 1.12 (usuario) Commit de T1b. Hecho: `d9ee2a7`.
 
 ### T1c: política del dueño y lecturas públicas (D15, D16)
 
-- [ ] 1.13 RED en `backend/tests/politicaCobroDueno.test.ts` (nuevo, sin base): GET y PATCH de la política con 200, 400 con `errors` (valor ajeno o ausente), 401 y 403 para `JUGADOR` y `SUPER_ADMIN`; el negocio sale siempre del token. (ADM-023)
-- [ ] 1.14 RED con base en `backend/tests/aislamientoAdmin.test.ts`: consulta inicial `SENA`; el cambio de A no toca B aunque el cuerpo traiga un identificador de B; acepta política en línea sin conexión. (ADM-023, NEG-024)
-- [ ] 1.15 GREEN en `backend/src/modules/admin/admin.dto.ts`, `backend/src/modules/admin/admin.service.ts`, `backend/src/modules/admin/admin.controller.ts` y `backend/src/modules/admin/admin.routes.ts`.
-- [ ] 1.16 RED en `backend/tests/negociosPorSlug.test.ts` y `backend/tests/detalleCanchaPublico.test.ts` (y ajuste de `backend/tests/resolutorNegocio.test.ts` si corresponde): la consulta por slug trae `politicaCobro` y nada interno; el complejo público trae `depositPercent` sin `negocioId`, en listado y detalle. (NEG-006, CAN-001, CAN-004)
-- [ ] 1.17 GREEN en `backend/src/modules/negocios/negocio.service.ts`, `backend/src/modules/negocios/negocio.controller.ts` y `backend/src/modules/courts/court.service.ts`.
-- [ ] 1.18 REFACTOR y verificación.
+- [x] 1.13 RED en `backend/tests/politicaCobroDueno.test.ts` (nuevo, sin base): GET y PATCH de la política con 200, 400 con `errors` (valor ajeno o ausente), 401 y 403 para `JUGADOR` y `SUPER_ADMIN`; el negocio sale siempre del token. (ADM-023) RED observado: 12 de los casos nuevos fallan (404 en lugar de 200 o 400, y sin el detalle "Negocio no encontrado."); los de 401 y 403 ya pasaban por la guarda del router. GREEN con 1.15.
+- [x] 1.14 RED con base en `backend/tests/aislamientoAdmin.test.ts`: consulta inicial `SENA`; el cambio de A no toca B aunque el cuerpo traiga un identificador de B; acepta política en línea sin conexión. (ADM-023, NEG-024) RED observado: los 3 casos nuevos fallan con 404 en lugar de 200.
+- [x] 1.15 GREEN en `backend/src/modules/admin/admin.dto.ts`, `backend/src/modules/admin/admin.service.ts`, `backend/src/modules/admin/admin.controller.ts` y `backend/src/modules/admin/admin.routes.ts`. GREEN: `politicaCobroDueno` y `aislamientoAdmin`, 38 de 38.
+- [x] 1.16 RED en `backend/tests/negociosPorSlug.test.ts` y `backend/tests/detalleCanchaPublico.test.ts` (y ajuste de `backend/tests/resolutorNegocio.test.ts` si corresponde): la consulta por slug trae `politicaCobro` y nada interno; el complejo público trae `depositPercent` sin `negocioId`, en listado y detalle. (NEG-006, CAN-001, CAN-004) RED observado: 7 fallan (la respuesta por slug sin `politicaCobro`, el complejo sin `depositPercent` y la consulta del resolutor sin la columna).
+- [x] 1.17 GREEN en `backend/src/modules/negocios/negocio.service.ts`, `backend/src/modules/negocios/negocio.controller.ts` y `backend/src/modules/courts/court.service.ts`. GREEN: las cinco suites del tramo, 68 de 68.
+- [x] 1.18 REFACTOR y verificación. Sin refactor adicional. `tsc` sin errores, `test:unit` 1046 de 1046, `npm test` 1342 de 1342 (69 archivos); GET y PATCH verificados en el puerto 3100 contra `reservas_prueba`; 366 líneas (351 altas y 15 bajas), sin `openspec/`.
 - [ ] 1.19 (usuario) Commit de T1c.
 
 ## Fase 2: T2, preferencia con cuenta (D9)

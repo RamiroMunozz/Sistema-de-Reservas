@@ -1,4 +1,4 @@
-import { Prisma, type Complex, type Court } from "@prisma/client";
+import { Prisma, type Complex, type Court, type Negocio } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { instanteDesdeHoraDelNegocio } from "../../core/tiempo/horaNegocio.js";
 import { filtroNoVencida, filtroReservaFutura } from "../bookings/filtrosReserva.js";
@@ -12,7 +12,12 @@ import {
   UpdateCourtDTO,
   MetricsQueryDTO,
   PorcentajeSenaDTO,
+  CambioPoliticaCobroDTO,
 } from "./admin.dto.js";
+
+const MENSAJE_NEGOCIO_NO_ENCONTRADO = "Negocio no encontrado.";
+
+export type RespuestaPoliticaCobro = Pick<Negocio, "politicaCobro">;
 
 export type CanchaDelPanel = Court & { reservasFuturas: number };
 
@@ -105,6 +110,34 @@ export class AdminService {
           select: { id: true, depositPercent: true },
         }),
       "Complejo no encontrado",
+    );
+  }
+
+  // El negocio sale del token del dueño: no hay otro identificador que verificar (ADM-023).
+  async obtenerPoliticaCobro(idNegocio: string): Promise<RespuestaPoliticaCobro> {
+    return traducirNoEncontrado(
+      () =>
+        prisma.negocio.findUniqueOrThrow({
+          where: { id: idNegocio },
+          select: { politicaCobro: true },
+        }),
+      MENSAJE_NEGOCIO_NO_ENCONTRADO,
+    );
+  }
+
+  // No consulta la conexión de Mercado Pago ni toca las reservas ya creadas (NEG-024).
+  async cambiarPoliticaCobro(
+    idNegocio: string,
+    dto: CambioPoliticaCobroDTO,
+  ): Promise<RespuestaPoliticaCobro> {
+    return traducirNoEncontrado(
+      () =>
+        prisma.negocio.update({
+          where: { id: idNegocio },
+          data: { politicaCobro: dto.politicaCobro },
+          select: { politicaCobro: true },
+        }),
+      MENSAJE_NEGOCIO_NO_ENCONTRADO,
     );
   }
 

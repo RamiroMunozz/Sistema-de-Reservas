@@ -6,6 +6,7 @@ import {
   metricsQuerySchema,
   idComplejoSchema,
   porcentajeSenaSchema,
+  politicaCobroSchema,
 } from "./admin.dto.js";
 import { idCanchaSchema } from "../courts/court.dto.js";
 import { obtenerIdNegocio } from "../../core/middlewares/negocio.js";
@@ -93,6 +94,36 @@ export class AdminController {
     try {
       const complejos = await this.adminService.listarComplejos(obtenerIdNegocio(req));
       res.status(200).json(complejos);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  obtenerPoliticaCobro = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const politica = await this.adminService.obtenerPoliticaCobro(obtenerIdNegocio(req));
+      res.status(200).json(politica);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  cambiarPoliticaCobro = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const datos = politicaCobroSchema.parse(req.body);
+      const politica = await this.adminService.cambiarPoliticaCobro(
+        obtenerIdNegocio(req),
+        datos,
+      );
+      res.status(200).json(politica);
     } catch (error) {
       next(error);
     }

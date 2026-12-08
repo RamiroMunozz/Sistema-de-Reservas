@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
 import { horaDelNegocio } from "../src/core/tiempo/horaNegocio.js";
@@ -8,6 +8,7 @@ import * as pertenencia from "../src/modules/negocios/pertenencia.js";
 import {
   borrarNegocioDePrueba,
   crearNegocioDePrueba,
+  fijarPoliticaDeCobro,
   firmarToken,
   type NegocioDePrueba,
 } from "./ayudantes/negociosDePrueba.js";
@@ -355,6 +356,50 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
         // Las pruebas de métricas y de listado de A cuentan sus reservas: esta no debe quedar.
         await prisma.booking.delete({ where: { id: reserva.id } });
       }
+    });
+  });
+
+  describe("política de cobro (ADM-023, NEG-024)", () => {
+    const RUTA = "/api/v1/admin/politica-cobro";
+    const politicaDe = async (id: string): Promise<string> =>
+      (await prisma.negocio.findUniqueOrThrow({ where: { id } })).politicaCobro;
+
+    // El resto de las pruebas de A y B cuenta con la política por defecto.
+    afterEach(async () => {
+      await fijarPoliticaDeCobro(negocioA.id, "SENA");
+    });
+
+    it("un negocio que nunca la cambió responde la seña", async () => {
+      const respuesta = await request(app).get(RUTA).set(tokenDuenoA);
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body).toEqual({ politicaCobro: "SENA" });
+    });
+
+    it("el cambio de A no toca B aunque el cuerpo traiga un identificador de B", async () => {
+      const respuesta = await request(app)
+        .patch(RUTA)
+        .set(tokenDuenoA)
+        .send({ politicaCobro: "EN_EL_LUGAR", id: negocioB.id, negocioId: negocioB.id });
+      const lecturaDeB = await request(app).get(RUTA).set(conToken(negocioB.id));
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body).toEqual({ politicaCobro: "EN_EL_LUGAR" });
+      expect(await politicaDe(negocioA.id)).toBe("EN_EL_LUGAR");
+      expect(await politicaDe(negocioB.id)).toBe("SENA");
+      expect(lecturaDeB.body).toEqual({ politicaCobro: "SENA" });
+    });
+
+    it("acepta una política en línea sin conexión de Mercado Pago", async () => {
+      expect(await prisma.conexionMercadoPago.count({ where: { negocioId: negocioA.id } })).toBe(0);
+
+      const respuesta = await request(app)
+        .patch(RUTA)
+        .set(tokenDuenoA)
+        .send({ politicaCobro: "TOTAL_ONLINE" });
+
+      expect(respuesta.status).toBe(200);
+      expect(await politicaDe(negocioA.id)).toBe("TOTAL_ONLINE");
     });
   });
 

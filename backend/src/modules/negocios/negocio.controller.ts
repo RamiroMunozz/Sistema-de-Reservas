@@ -26,6 +26,8 @@ export class NegocioController {
       return next(new NotFoundError("Negocio no encontrado."));
     }
 
-    res.status(200).json({ nombre: req.negocio.nombre, slug: req.negocio.slug });
+    // El identificador interno no se expone (NEG-006).
+    const { nombre, slug, politicaCobro } = req.negocio;
+    res.status(200).json({ nombre, slug, politicaCobro });
   };
 }

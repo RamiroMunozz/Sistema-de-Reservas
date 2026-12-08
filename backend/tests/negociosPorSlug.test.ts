@@ -6,6 +6,7 @@ import { prisma } from "../src/core/config/prisma.js";
 import {
   borrarNegocioDePrueba,
   crearNegocioDePrueba,
+  fijarPoliticaDeCobro,
   type NegocioDePrueba,
 } from "./ayudantes/negociosDePrueba.js";
 import { conectarCualquierNegocioFalso } from "./ayudantes/conexionMercadoPagoFalsa.js";
@@ -40,6 +41,7 @@ const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 
 const FECHA = "2033-04-12";
 const MENSAJE_NO_ENCONTRADO = "Negocio no encontrado.";
+const CAMPOS_DEL_COMPLEJO = ["address", "depositPercent", "id", "name", "phone"];
 
 // `instance` repite la ruta pedida, que cambia con el slug; el resto de la respuesta debe ser idéntico.
 const sinInstancia = (cuerpo: Record<string, unknown>): Record<string, unknown> => {
@@ -122,11 +124,27 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Rutas por slug: resolutor, catálogo y dis
   });
 
   describe("GET /negocios/:slug (NEG-005, NEG-006)", () => {
-    it("devuelve nombre y slug del negocio activo", async () => {
+    it("devuelve nombre, slug y política del negocio activo, sin datos internos", async () => {
       const respuesta = await request(app).get(`/api/v1/negocios/${negocioA.slug}`);
 
       expect(respuesta.status).toBe(200);
-      expect(respuesta.body).toEqual({ nombre: `Negocio ${negocioA.slug}`, slug: negocioA.slug });
+      expect(respuesta.body).toEqual({
+        nombre: `Negocio ${negocioA.slug}`,
+        slug: negocioA.slug,
+        politicaCobro: "SENA",
+      });
+    });
+
+    it("informa la política vigente después de un cambio", async () => {
+      await fijarPoliticaDeCobro(negocioB.id, "EN_EL_LUGAR");
+      try {
+        const respuesta = await request(app).get(`/api/v1/negocios/${negocioB.slug}`);
+
+        expect(respuesta.status).toBe(200);
+        expect(respuesta.body.politicaCobro).toBe("EN_EL_LUGAR");
+      } finally {
+        await fijarPoliticaDeCobro(negocioB.id, "SENA");
+      }
     });
 
     it("slug inexistente, inactivo o mal formado: 404 con el mismo mensaje", async () => {
@@ -149,8 +167,10 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Rutas por slug: resolutor, catálogo y dis
       const respuesta = await request(app).get(`/api/v1/negocios/${negocioA.slug}/courts`);
 
       expect(respuesta.status).toBe(200);
-      const ids = (respuesta.body as { id: string }[]).map((c) => c.id);
-      expect(ids).toEqual([idCanchaA]);
+      const canchas = respuesta.body as { id: string; complex: Record<string, unknown> }[];
+      expect(canchas.map((c) => c.id)).toEqual([idCanchaA]);
+      expect(Object.keys(canchas[0]?.complex ?? {}).sort()).toEqual(CAMPOS_DEL_COMPLEJO);
+      expect(canchas[0]?.complex.depositPercent).toBe(30);
     });
 
     it("una cancha inactiva de un negocio activo no aparece en el listado (CAN-001)", async () => {
@@ -175,7 +195,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Rutas por slug: resolutor, catálogo y dis
       );
 
       expect(propia.status).toBe(200);
-      expect(Object.keys(propia.body.complex).sort()).toEqual(["address", "id", "name", "phone"]);
+      expect(Object.keys(propia.body.complex).sort()).toEqual(CAMPOS_DEL_COMPLEJO);
+      expect(propia.body.complex.depositPercent).toBe(30);
       expect(ajena.status).toBe(404);
       expect(sinInstancia(ajena.body)).toEqual(sinInstancia(inexistente.body));
     });

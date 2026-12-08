@@ -34,7 +34,13 @@ const complejoCompleto = {
   createdAt: "2026-01-01T00:00:00.000Z",
 };
 
-const SELECCION_PUBLICA = { id: true, name: true, address: true, phone: true };
+const SELECCION_PUBLICA = {
+  id: true,
+  name: true,
+  address: true,
+  phone: true,
+  depositPercent: true,
+};
 
 interface ConsultaDeCancha {
   include: { complex: true | { select: Record<string, boolean> } };
@@ -58,7 +64,7 @@ describe("Datos del complejo en el catálogo público (CAN-001, CAN-004)", () =>
     listarCanchas.mockImplementation(async (consulta: ConsultaDeCancha) => [leerCancha(consulta)]);
   });
 
-  it("el detalle limita el complejo a id, name, address y phone", async () => {
+  it("el detalle limita el complejo a id, name, address, phone y depositPercent", async () => {
     const respuesta = await request(app).get(`/api/v1/negocios/principal/courts/${ID_CANCHA}`);
 
     expect(respuesta.status).toBe(200);
@@ -67,6 +73,7 @@ describe("Datos del complejo en el catálogo público (CAN-001, CAN-004)", () =>
       name: "Complejo Norte",
       address: "Calle 1",
       phone: "3764000000",
+      depositPercent: 30,
     });
     expect(buscarCancha).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -82,7 +89,13 @@ describe("Datos del complejo en el catálogo público (CAN-001, CAN-004)", () =>
     const respuesta = await request(app).get("/api/v1/negocios/principal/courts");
 
     expect(respuesta.status).toBe(200);
-    expect(Object.keys(respuesta.body[0].complex).sort()).toEqual(["address", "id", "name", "phone"]);
+    expect(Object.keys(respuesta.body[0].complex).sort()).toEqual([
+      "address",
+      "depositPercent",
+      "id",
+      "name",
+      "phone",
+    ]);
     expect(listarCanchas).toHaveBeenCalledWith(
       expect.objectContaining({ include: { complex: { select: SELECCION_PUBLICA } } }),
     );

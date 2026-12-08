@@ -13,6 +13,7 @@ const SELECCION_COMPLEJO_PUBLICO = {
   name: true,
   address: true,
   phone: true,
+  depositPercent: true,
 } satisfies Prisma.ComplexSelect;
 
 export class CourtService {

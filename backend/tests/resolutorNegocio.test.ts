@@ -31,15 +31,27 @@ describe("resolutor de negocio por slug (NEG-005, NEG-006)", () => {
   });
 
   it("fija req.idNegocio y req.negocio con un negocio activo", async () => {
-    buscarNegocio.mockResolvedValue({ id: ID_NEGOCIO, nombre: "Pádel Norte", slug: "padel-norte" });
+    const negocio = {
+      id: ID_NEGOCIO,
+      nombre: "Pádel Norte",
+      slug: "padel-norte",
+      politicaCobro: "SENA",
+    };
+    buscarNegocio.mockResolvedValue(negocio);
     const req = solicitud("padel-norte");
 
     const llamadas = await ejecutar(resolverNegocio, req);
 
     expect(llamadas).toEqual([undefined]);
     expect(buscarNegocio.mock.calls[0]?.[0].where).toEqual({ slug: "padel-norte", activo: true });
+    expect(buscarNegocio.mock.calls[0]?.[0].select).toEqual({
+      id: true,
+      nombre: true,
+      slug: true,
+      politicaCobro: true,
+    });
     expect(req.idNegocio).toBe(ID_NEGOCIO);
-    expect(req.negocio).toEqual({ id: ID_NEGOCIO, nombre: "Pádel Norte", slug: "padel-norte" });
+    expect(req.negocio).toEqual(negocio);
   });
 
   it.each(["Mal_Formado", "ab", "-norte", "cancha--norte", "admin", "x".repeat(41)])(

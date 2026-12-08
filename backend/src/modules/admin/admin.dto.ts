@@ -1,3 +1,4 @@
+import { PoliticaCobro } from "@prisma/client";
 import { z } from "zod";
 import { esFechaExistente, uuidSchema } from "../../core/validacion/esquemas.js";
 
@@ -64,6 +65,14 @@ export const porcentajeSenaSchema = z.object({
     .max(100, "El porcentaje de seña no puede superar 100"),
 });
 
+export const politicaCobroSchema = z.object({
+  politicaCobro: z.enum(
+    PoliticaCobro,
+    "La política de cobro debe ser TOTAL_ONLINE, SENA o EN_EL_LUGAR",
+  ),
+});
+
+export type CambioPoliticaCobroDTO = z.infer<typeof politicaCobroSchema>;
 export type CreateCourtDTO = z.infer<typeof createCourtSchema>;
 export type UpdateCourtDTO = z.infer<typeof updateCourtSchema>;
 export type MetricsQueryDTO = z.infer<typeof metricsQuerySchema>;

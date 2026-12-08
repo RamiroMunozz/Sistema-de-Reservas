@@ -11,6 +11,8 @@ router.use(soloDueno);
 router.post("/courts", controller.createCourt);
 router.patch("/courts/:id", controller.updateCourt);
 router.get("/metrics", controller.getMetrics);
+router.get("/politica-cobro", controller.obtenerPoliticaCobro);
+router.patch("/politica-cobro", controller.cambiarPoliticaCobro);
 router.get("/complexes", controller.listarComplejos);
 router.get("/complexes/:id/deposit-percent", controller.getDepositPercent);
 router.patch("/complexes/:id/deposit-percent", controller.updateDepositPercent);

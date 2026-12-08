@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 
 ## Estado
 
-- Completas: 0.1, 0.2 y 1.1 a 1.11 (13 tareas).
-- Pendiente inmediata: 1.12 (usuario): commit de T1b.
-- Siguiente tramo: T1c (1.13 a 1.19), sin empezar.
+- Completas: 0.1, 0.2 y 1.1 a 1.18 (20 tareas). 1.12 hecha por el usuario en `d9ee2a7`.
+- Pendiente inmediata: 1.19 (usuario): commit de T1c.
+- Siguiente tramo: T2 (2.1 a 2.5), sin empezar.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -83,3 +83,33 @@ Archivos (372 líneas: 317 altas y 55 bajas):
 - `backend/tests/sena.test.ts` (borrado, 38)
 
 Desvíos: ninguno. Hasta T4, `MINUTOS_DE_VENCIMIENTO` del servicio de invitado convive con `MINUTOS_PARA_PAGAR`.
+
+## T1c: política del dueño y lecturas públicas (1.13 a 1.18, sobre `a8edec3`)
+
+Red de seguridad antes de editar: `test:unit` 1031 de 1031, `tsc` sin errores y las cuatro suites existentes del tramo 49 de 49 en `reservas_prueba`.
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 1.13 y 1.15 | `politicaCobroDueno.test.ts` | Unidad, HTTP | N/A (archivo nuevo) | 12 fallan (404 en lugar de 200 o 400); los de 401 y 403 pasan por la guarda del router | 38 de 38 junto con `aislamientoAdmin` | Tres políticas, dos lecturas distintas, cuatro cuerpos inválidos, identificador ajeno y negocio inexistente | No hizo falta |
+| 1.14 y 1.15 | `aislamientoAdmin.test.ts` | Base | 49 de 49 con las otras tres suites | 3 fallan (404 en lugar de 200) | Incluidas en las 38 | Consulta inicial, cambio sin tocar B y política en línea sin conexión | No hizo falta |
+| 1.16 y 1.17 | `negociosPorSlug`, `detalleCanchaPublico`, `resolutorNegocio` | Base y unidad | Incluida en las 49 | 7 fallan (sin `politicaCobro` ni `depositPercent`) | 68 de 68 con las cinco suites | Política por defecto y cambiada; porcentaje en listado y detalle | No hizo falta |
+| 1.18 | Suite completa | Unidad y base | No aplica | No aplica | `npm test` 1342 de 1342 | No aplica | Sin cambios adicionales |
+
+Pruebas nuevas: 19 casos (15 sin base y 4 con base). Sin funciones puras nuevas ni pruebas de aprobación.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run` de las cinco suites del tramo: 68 de 68 |
+| Verificación en ejecución | Backend en el puerto 3100 contra `reservas_prueba`, con el dueño de la semilla: GET 200 `SENA`; PATCH 200 `EN_EL_LUGAR`, visible en `/negocios/principal`; valor ajeno 400 con `errors`; sin token 401; `depositPercent` 30 en listado y detalle; restaurado a `SENA`. Se detuvo solo ese servidor |
+| Cierre | `tsc` sin errores; `test:unit` (base inalcanzable) 1046 de 1046; `npm test` 1342 de 1342 (69 archivos); `git diff --check` sin avisos |
+| Límite de reversa | Módulos `admin`, `negocios` y `courts`, y las cinco pruebas del tramo |
+
+Archivos (366 líneas: 351 altas y 15 bajas):
+
+- `backend/src/modules/admin/admin.dto.ts`, `admin.service.ts`, `admin.controller.ts` y `admin.routes.ts`
+- `backend/src/modules/negocios/negocio.service.ts` y `negocio.controller.ts`
+- `backend/src/modules/courts/court.service.ts`
+- `backend/tests/politicaCobroDueno.test.ts` (nuevo, 166)
+- `backend/tests/aislamientoAdmin.test.ts`, `negociosPorSlug.test.ts`, `detalleCanchaPublico.test.ts` y `resolutorNegocio.test.ts`
+
+Desvíos: ninguno respecto de D15 y D16. Agregado menor: las rutas de la política responden 404 "Negocio no encontrado." si el negocio del token no existe, con `traducirNoEncontrado`.

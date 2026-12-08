@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type PoliticaCobro } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { hashPassword } from "../../core/config/security.js";
 import { ConflictError } from "../../core/errors/AppError.js";
@@ -13,6 +13,7 @@ export interface NegocioPublico {
   id: string;
   nombre: string;
   slug: string;
+  politicaCobro: PoliticaCobro;
 }
 
 export class NegocioService {
@@ -20,7 +21,7 @@ export class NegocioService {
   async resolverPorSlug(slug: string): Promise<NegocioPublico | null> {
     return prisma.negocio.findFirst({
       where: { slug, activo: true },
-      select: { id: true, nombre: true, slug: true },
+      select: { id: true, nombre: true, slug: true, politicaCobro: true },
     });
   }
 
