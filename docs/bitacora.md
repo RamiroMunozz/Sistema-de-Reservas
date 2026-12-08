@@ -5,17 +5,17 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. Al preparar el último cierre del 2026-12-07: `desarrollo` y `origin/desarrollo` en `6561eba`; `main` y `origin/main` en `7f585b1`. Sin commitear en ese momento: esta bitácora.
+- **Rama activa:** `desarrollo`. Al preparar el cierre del 2026-12-08: `desarrollo` en `f6cbc90`; `origin/desarrollo` en `b527ec2`; `main` y `origin/main` en `d222618`. Sin commitear en ese momento: esta bitácora y la hoja de ruta. `main` no recibe `politica-cobro` hasta terminar su fase 8.
 - **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 31, administracion 22, canchas 19, pagos 29, negocios 23), con `registro-jugadores` fusionado (AUT-001, AUT-002, AUT-012, AUT-031, NEG-007, ADM-008, ADM-016, RES-013 y RES-016). Con `edicion-canchas` fusionado (CAN-002, CAN-003, CAN-005, CAN-009, CAN-010, CAN-014 a CAN-019 y ADM-012).
 - **Cambios SDD:**
-  - En curso: ninguno.
+  - En curso: `politica-cobro` (`openspec/changes/politica-cobro/`), planificado y con T1a commiteado (`f6cbc90`); 8 de 101 tareas marcadas, más 1.7 pendiente de marcar. Sigue T1b (tareas 1.8 a 1.12). Orden de fases: 0, 1, 2, 3, 4, 6, 5, 7 y 8.
   - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `specs-base`, `anticipacion-reserva` y `sesion-persistente` (2026-12-03), `correccion-sesion` y `correccion-pertenencia-invitado` (2026-12-04), `correccion-pruebas-sesion`, `correccion-mercadopago`, `registro-jugadores` y `edicion-canchas` (2026-12-07).
 - **Bases de datos:**
-  - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): `principal` reconectado a Mercado Pago el 2026-12-07; sin migraciones nuevas.
-  - Base descartable `reservas_prueba` (puerto 5434): encendida; la usó la última corrida de `npm test`.
-- **Pruebas:** 2026-12-07, sobre `6561eba`: `tsc` sin errores, `test:unit` 1014 de 1014 y `npm test` 1298 de 1298. Lint, build y los cuatro guiones manuales de `edicion-canchas` se hicieron sobre el código de `02952c5`, que no cambió después.
-- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `6561eba` (corrida 47952987855).
-- **Revisión de Gentle AI:** aprobados los tramos T2a a T3b de `edicion-canchas` (10 archivos, 1.162 líneas), con un aviso no bloqueante (R3-001: la lógica pura de `frontend/src/utils/canchasPanel.ts` no tiene pruebas automáticas). Aprobados antes: T1 de `registro-jugadores`, el rango `29b5eba..8d6cd91` y las cuatro revisiones de `correccion-mercadopago`. Sin revisión: `a0bc324` (T1 de `edicion-canchas`), los commits solo de documentos y, de antes, T2b, T3 y T4 de `correccion-pruebas-sesion`, `51166b5`, `99ca62d`, `0f3f9ca` y `79dfeee`. También se aprobó el archivo de `edicion-canchas`; la corrección posterior de la observación 14 de `administracion` (una línea) no se volvió a revisar.
+  - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): `principal` reconectado a Mercado Pago el 2026-12-07. Falta confirmar que se aplicó la migración `20261208163641_politica_cobro` (`npx prisma migrate deploy` y `npx prisma generate`, con el backend detenido).
+  - Base descartable `reservas_prueba` (puerto 5434): encendida, con la migración `politica_cobro` aplicada y la semilla recargada.
+- **Pruebas:** 2026-12-08, sobre el contenido de `f6cbc90` antes del commit: `tsc` sin errores, `test:unit` 1014 de 1014 y `npm test` 1306 de 1306. Lint y build del frontend correctos sobre `b527ec2`.
+- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. Última verificada en verde: `6561eba` (corrida 47952987855); `b527ec2` no se comprobó.
+- **Revisión de Gentle AI:** la planificación de `politica-cobro` (`b527ec2`, 2.893 líneas) quedó sin revisar: excede el presupuesto de contexto del revisor (`lens_context_budget_exceeded`). Los tramos siguientes se revisan tomando `b527ec2` como primera base. Aprobados antes: T2a a T3b de `edicion-canchas` y su archivo (aviso R3-001: `canchasPanel.ts` sin pruebas automáticas), `registro-jugadores` y `correccion-mercadopago`.
 - **Hora del negocio:** `startTime` y `endTime` son hora de reloj de Buenos Aires rotulada UTC; `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Se convierten con `core/tiempo/horaNegocio.ts` (copia parcial en `frontend/src/utils/horaNegocio.ts`).
 - **Mercado Pago:**
   - Túnel: ngrok 3.39.13 con el dominio fijo `crock-lasso-reawake.ngrok-free.dev` hacia el puerto 3000; `BACKEND_URL` ya apunta ahí. No está en el `PATH`: `& "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\Ngrok.Ngrok_Microsoft.Winget.Source_8wekyb3d8bbwe\ngrok.exe" http --url=crock-lasso-reawake.ngrok-free.dev 3000`.
@@ -32,11 +32,13 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Próximo paso
 
-1. Commitear esta bitácora, publicarla e integrar `desarrollo` en `main`.
-2. Siguiente cambio: `politica-cobro` (N.º 11), con `/gentle-sdd-new politica-cobro`: la reserva con cuenta nace `CONFIRMED` sin pago y el registro ya es público, así que no se ofrece a negocios reales sin este cambio. Antes de ofrecer el sistema, con una cuenta real: probar el reembolso directo y comprobar que un pago recién creado nunca responda 404 de forma pasajera; verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
-3. Pendientes menores de `registro-jugadores`: prueba de `user.phone` en los listados del dueño; alta de negocio (nombres medidos antes de recortar y correo sin máximo); mensaje de correo en uso duplicado; teléfonos antiguos sin normalizar. De `correccion-mercadopago`: el aviso de `StateNoDisponibleError` no nombra la purga ni el tope.
-4. Pruebas del frontend en `calidad-ci` (N.º 14), empezando por `canchasPanel.ts` (R3-001). Para `panel-super-admin`: el dueño de un negocio inactivo sigue operando (W7). Para `despliegue`: rotación de `MERCADOPAGO_CLAVE_CIFRADO`, verificación de correo y CAPTCHA.
-5. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile`. Decidir si se borra la rama `respaldo-be522a4`.
+1. Commitear esta bitácora y la hoja de ruta, y publicar `desarrollo`. No integrar en `main` mientras `politica-cobro` esté a medias.
+2. Aplicar la migración en la base de desarrollo, si no se hizo (`npx prisma migrate deploy` y `npx prisma generate` en `backend`, con el backend detenido), y marcar la tarea 1.7.
+3. Continuar `politica-cobro` con `/gentle-sdd-apply politica-cobro`: T1b (regla pura de cobro). Los commits los hace el usuario, uno por tramo.
+4. Antes de la tarea 5.16 (a más tardar antes de 7.5), decidir la 7.3: una `PENDING` con seña confirmada a mano y cobrada en el lugar mostraría saldo 0 y "seña pendiente".
+5. Antes de ofrecer el sistema, con una cuenta real: probar el reembolso directo, comprobar que un pago recién creado nunca responda 404 de forma pasajera, verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
+6. Pendientes menores: prueba de `user.phone` en los listados del dueño; alta de negocio (nombres medidos antes de recortar y correo sin máximo); mensaje de correo en uso duplicado; teléfonos antiguos sin normalizar; aviso de `StateNoDisponibleError`. Para `calidad-ci`: `canchasPanel.ts`. Para `panel-super-admin`: W7. Para `despliegue`: rotación de la clave de cifrado, verificación de correo y CAPTCHA.
+7. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile`. Decidir si se borra la rama `respaldo-be522a4`.
 
 ## Configuración vigente
 
@@ -48,6 +50,26 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Registro de sesiones
 
 La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se resumen en una línea al final.
+
+### 2026-12-08: planificación de `politica-cobro` y T1a
+
+- **Objetivo:** cerrar el agujero de las reservas con cuenta confirmadas sin pago.
+- **Hecho:**
+  - Exploración, propuesta, delta specs (`reservas`, `pagos`, `administracion`, `negocios`, `canchas`), diseño y 101 tareas en 23 commits.
+  - Línea de base y T1a con TDD estricto: esquema, migración `politica_cobro`, ayudantes de prueba y skill de migraciones.
+- **Decisiones:**
+  - Preflight SDD: interactivo, híbrido y preguntar si hay riesgo. Un solo cambio, `stacked-to-main`, con la fase 6 (pantallas del jugador) antes de la 5.
+  - Una política por negocio (total en línea, seña por defecto o pago en el lugar), igual para cuenta e invitado; sin Mercado Pago conectado, la reserva en línea se rechaza.
+  - Tope de 2 pendientes o de 2 futuras activas según la política, contado por separado para la cuenta y el teléfono de invitado.
+  - El dueño registra el cobro en el lugar (efectivo o Mercado Pago, saldo exacto), puede cambiarlo o borrarlo y desmarcar "jugado". Sin segundo link.
+  - La recaudación suma lo cobrado, también en turnos jugados; un pago en línea posterior al cobro queda como `DUPLICATE_PAYMENT`.
+- **Hallazgos:**
+  - La preferencia con cuenta cobra `totalPrice` y el webhook espera `depositAmount`: T2 va antes que T3c.
+  - La estimación pasó de 1.800 a entre 3.900 y 5.600 líneas.
+  - La carga manual guarda `EN_EL_LUGAR` como marca para no caer en el criterio de recaudación anterior.
+  - `prisma generate` falla con `EPERM` en Windows si el backend está corriendo.
+  - `apply-progress` y los archivos `.md` del cambio son la fuente de verdad; varios espejos de Engram son resúmenes condensados.
+- **Commits:** del usuario, `b527ec2` y `f6cbc90`.
 
 ### 2026-12-07 (cierre): `edicion-canchas` implementado
 
@@ -211,27 +233,7 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - Con el motor de Docker apagado, `docker.exe ps` tarda minutos en fallar; `prisma migrate deploy` da P1001 enseguida.
 - **Commits:** del usuario, de `fca5161` a `2ca8d15`.
 
-### 2026-12-03 (última): pendientes previos y planificación de `correccion-sesion`
-
-- **Objetivo:** corregir lo pendiente antes de `registro-jugadores`.
-- **Hecho:**
-  - `specs-base` archivado en `openspec/changes/archive/2026-12-03-specs-base/`.
-  - `npm audit` de producción en 0 en backend y frontend (solo cambian los `package-lock.json`).
-  - Revisión de Gentle AI de los dos commits, aprobada; CI en verde.
-  - Dos exploraciones con el inventario de todo lo abierto, y propuesta, delta spec y diseño de `correccion-sesion`.
-- **Decisiones:**
-  - Las correcciones se integran en tres cambios: sesión; pertenencia, respuestas y página del invitado; Mercado Pago.
-  - Cupo de 30 renovaciones cada 15 minutos por sesión, sin limitador extra por IP.
-  - Máximo de 10 sesiones activas; se cierra la de actividad más vieja.
-  - Respuesta perdida: anular solo los reemplazos de más de 60 segundos.
-  - Tras un cierre voluntario, esa pestaña ingresa a `/`; las demás quedan como hoy.
-- **Hallazgos:**
-  - Sin Web Locks, dos recuperaciones de respuesta perdida pueden dejar guardado un token anulado y revocar la sesión.
-  - Los tokens nunca usados no se purgan y los ingresos exitosos no tenían tope.
-  - La causa del regreso a la página anterior es que React Router aplica la navegación en `startTransition` y `ProtectedRoute` redirige antes.
-  - `npm install` sigue reportando vulnerabilidades de desarrollo (4 en backend, 12 en frontend).
-- **Commits:** del usuario, `8bfd8d3` y `15ca14f`, publicados en `desarrollo`.
-
+- 2026-12-03 (última): `specs-base` archivado, `npm audit` de producción en 0 y planificación de `correccion-sesion` (commits `8bfd8d3` y `15ca14f`).
 - 2026-12-03 (noche): puesta al día y CodeGraph actualizado a v1.6.7 (sin commits en la sesión).
 - 2026-12-03 (cierre): `sesion-persistente` completo (token de refresco con rotación; commits de `161d17d` a `79dfeee`).
 - 2026-12-03: `anticipacion-reserva` completo (reserva hasta 1 hora antes, hora de Buenos Aires) y plan de cuatro cambios (commits `802b163` y `d0aef5e`).
