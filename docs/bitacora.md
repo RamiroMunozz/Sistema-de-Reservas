@@ -5,17 +5,17 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. Al archivar `edicion-canchas` (2026-12-07): `desarrollo`, `main` y sus remotos en `7f585b1`. Sin commitear en ese momento: el archivo del cambio, las specs fusionadas, la hoja de ruta y esta bitácora.
+- **Rama activa:** `desarrollo`. Al preparar el último cierre del 2026-12-07: `desarrollo` y `origin/desarrollo` en `6561eba`; `main` y `origin/main` en `7f585b1`. Sin commitear en ese momento: esta bitácora.
 - **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 31, administracion 22, canchas 19, pagos 29, negocios 23), con `registro-jugadores` fusionado (AUT-001, AUT-002, AUT-012, AUT-031, NEG-007, ADM-008, ADM-016, RES-013 y RES-016). Con `edicion-canchas` fusionado (CAN-002, CAN-003, CAN-005, CAN-009, CAN-010, CAN-014 a CAN-019 y ADM-012).
 - **Cambios SDD:**
   - En curso: ninguno.
   - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `specs-base`, `anticipacion-reserva` y `sesion-persistente` (2026-12-03), `correccion-sesion` y `correccion-pertenencia-invitado` (2026-12-04), `correccion-pruebas-sesion`, `correccion-mercadopago`, `registro-jugadores` y `edicion-canchas` (2026-12-07).
 - **Bases de datos:**
   - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): `principal` reconectado a Mercado Pago el 2026-12-07; sin migraciones nuevas.
-  - Base descartable `reservas_prueba` (puerto 5434): encendida y sembrada después de las pruebas en el navegador.
-- **Pruebas:** 2026-12-07, sobre el código de `02952c5`: `tsc` sin errores, `test:unit` 1014 de 1014, `npm test` 1298 de 1298, lint y build del frontend correctos, y los cuatro guiones manuales de `edicion-canchas` en el navegador.
-- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `7f585b1` (corrida 47951511560).
-- **Revisión de Gentle AI:** aprobados los tramos T2a a T3b de `edicion-canchas` (10 archivos, 1.162 líneas), con un aviso no bloqueante (R3-001: la lógica pura de `frontend/src/utils/canchasPanel.ts` no tiene pruebas automáticas). Aprobados antes: T1 de `registro-jugadores`, el rango `29b5eba..8d6cd91` y las cuatro revisiones de `correccion-mercadopago`. Sin revisión: `a0bc324` (T1 de `edicion-canchas`), los commits solo de documentos y, de antes, T2b, T3 y T4 de `correccion-pruebas-sesion`, `51166b5`, `99ca62d`, `0f3f9ca` y `79dfeee`.
+  - Base descartable `reservas_prueba` (puerto 5434): encendida; la usó la última corrida de `npm test`.
+- **Pruebas:** 2026-12-07, sobre `6561eba`: `tsc` sin errores, `test:unit` 1014 de 1014 y `npm test` 1298 de 1298. Lint, build y los cuatro guiones manuales de `edicion-canchas` se hicieron sobre el código de `02952c5`, que no cambió después.
+- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. En verde sobre `6561eba` (corrida 47952987855).
+- **Revisión de Gentle AI:** aprobados los tramos T2a a T3b de `edicion-canchas` (10 archivos, 1.162 líneas), con un aviso no bloqueante (R3-001: la lógica pura de `frontend/src/utils/canchasPanel.ts` no tiene pruebas automáticas). Aprobados antes: T1 de `registro-jugadores`, el rango `29b5eba..8d6cd91` y las cuatro revisiones de `correccion-mercadopago`. Sin revisión: `a0bc324` (T1 de `edicion-canchas`), los commits solo de documentos y, de antes, T2b, T3 y T4 de `correccion-pruebas-sesion`, `51166b5`, `99ca62d`, `0f3f9ca` y `79dfeee`. También se aprobó el archivo de `edicion-canchas`; la corrección posterior de la observación 14 de `administracion` (una línea) no se volvió a revisar.
 - **Hora del negocio:** `startTime` y `endTime` son hora de reloj de Buenos Aires rotulada UTC; `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Se convierten con `core/tiempo/horaNegocio.ts` (copia parcial en `frontend/src/utils/horaNegocio.ts`).
 - **Mercado Pago:**
   - Túnel: ngrok 3.39.13 con el dominio fijo `crock-lasso-reawake.ngrok-free.dev` hacia el puerto 3000; `BACKEND_URL` ya apunta ahí. No está en el `PATH`: `& "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\Ngrok.Ngrok_Microsoft.Winget.Source_8wekyb3d8bbwe\ngrok.exe" http --url=crock-lasso-reawake.ngrok-free.dev 3000`.
@@ -32,7 +32,7 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Próximo paso
 
-1. Commitear el archivo de `edicion-canchas` y publicarlo.
+1. Commitear esta bitácora, publicarla e integrar `desarrollo` en `main`.
 2. Siguiente cambio: `politica-cobro` (N.º 11), con `/gentle-sdd-new politica-cobro`: la reserva con cuenta nace `CONFIRMED` sin pago y el registro ya es público, así que no se ofrece a negocios reales sin este cambio. Antes de ofrecer el sistema, con una cuenta real: probar el reembolso directo y comprobar que un pago recién creado nunca responda 404 de forma pasajera; verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
 3. Pendientes menores de `registro-jugadores`: prueba de `user.phone` en los listados del dueño; alta de negocio (nombres medidos antes de recortar y correo sin máximo); mensaje de correo en uso duplicado; teléfonos antiguos sin normalizar. De `correccion-mercadopago`: el aviso de `StateNoDisponibleError` no nombra la purga ni el tope.
 4. Pruebas del frontend en `calidad-ci` (N.º 14), empezando por `canchasPanel.ts` (R3-001). Para `panel-super-admin`: el dueño de un negocio inactivo sigue operando (W7). Para `despliegue`: rotación de `MERCADOPAGO_CLAVE_CIFRADO`, verificación de correo y CAPTCHA.
@@ -64,7 +64,7 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - Para separar commits sin commitear se guardó un parche por tramo usando un índice temporal (`GIT_INDEX_FILE`).
   - Mientras se desactiva o reactiva se bloquean los botones de todas las canchas; los precios con decimales se muestran como `$750,5`.
 - **Commits:** del usuario, `a0bc324` (planificación y T1 juntos, con mensaje de documentos), `0ac2ea5`, `63a9664`, `a2ead14`, `61a546f`, `02952c5` y `7f585b1`, ya integrados en `main`.
-- **Después:** cambio archivado con las specs fusionadas, sin `sdd-verify`.
+- **Después:** cambio archivado con las specs fusionadas, sin `sdd-verify`; revisión del archivo aprobada y observación 14 corregida. Commits del usuario: `b5dc416` (traslado al archivo) y `6561eba` (specs, informe y documentos), con el mismo mensaje.
 
 ### 2026-12-07 (tarde): `registro-jugadores` completo
 
