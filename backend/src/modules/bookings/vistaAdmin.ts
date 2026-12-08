@@ -43,6 +43,9 @@ export type VistaReservaAdmin = Omit<
   | "mpPreferenceId"
   | "depositPaidAtCancel"
   | "negocioId"
+  | "politicaCobro"
+  | "medioCobroLugar"
+  | "cobradoEnLugarEn"
   | "payments"
 > & {
   status: ReservaParaVistaAdmin["status"];

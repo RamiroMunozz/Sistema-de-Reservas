@@ -70,6 +70,9 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Alta de negocio y dueño por SUPER_ADMIN",
     const dueno = await prisma.user.findUnique({ where: { email } });
     expect(dueno?.negocioId).toBe(respuesta.body.negocio.id);
     expect(dueno?.role).toBe("DUENO");
+
+    const negocio = await prisma.negocio.findUnique({ where: { slug } });
+    expect(negocio?.politicaCobro).toBe("SENA"); // NEG-001, NEG-007: política por defecto
   });
 
   it("el dueño creado inicia sesión con su negocio en el token", async () => {

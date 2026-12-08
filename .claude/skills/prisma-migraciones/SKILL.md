@@ -15,7 +15,7 @@ Prisma 5 (`@prisma/client` y `prisma` ^5.22.0), PostgreSQL. Todos los comandos s
 4. Revisar siempre el `migration.sql` generado antes de confirmar.
 5. Los cambios de esquema que alteren el comportamiento van acompañados de una prueba y de la actualización de la spec correspondiente.
 
-Migraciones existentes en `backend/prisma/migrations/`: `20260826202621_init_schema`, `20261031231330_nueva_migracion`, `20261104120000_reservas_sin_solapamiento`, `20261119120000_reserva_invitado`, `20261119120100_sin_solapamiento_excluye_vencidas`, `20261125120000_negocios`, `20261125120100_roles_negocio`, `20261130120000_conexion_mercadopago` y `20261203120000_sesiones_usuario`.
+Migraciones existentes en `backend/prisma/migrations/`: `20260826202621_init_schema`, `20261031231330_nueva_migracion`, `20261104120000_reservas_sin_solapamiento`, `20261119120000_reserva_invitado`, `20261119120100_sin_solapamiento_excluye_vencidas`, `20261125120000_negocios`, `20261125120100_roles_negocio`, `20261130120000_conexion_mercadopago`, `20261203120000_sesiones_usuario` y `20261208163641_politica_cobro`.
 
 ## Restricciones SQL manuales
 
@@ -49,6 +49,14 @@ La migración `20261130120000_conexion_mercadopago` crea las tablas `conexiones_
 - `conexiones_mercadopago_tokens_segun_estado`: `CHECK ((estado = 'CONECTADA') = (access_token_cifrado IS NOT NULL AND refresh_token_cifrado IS NOT NULL AND vence_en IS NOT NULL))`. Solo la conexión `CONECTADA` tiene tokens y vencimiento.
 
 Mismas precauciones: no borrarla al editar el modelo `ConexionMercadoPago` y rechazar cualquier SQL de Prisma que la elimine. Solo `modules/mercadopago/conexionMercadoPago.service.ts` lee esa tabla.
+
+## Restricción del cobro en el lugar
+
+La migración `20261208163641_politica_cobro` crea los tipos `PoliticaCobro` y `MedioCobro`, la columna `negocios.politica_cobro` (por defecto `SENA`) y las columnas nulas `bookings.politica_cobro`, `medio_cobro_lugar` y `cobrado_en_lugar_en`, y agrega, con SQL manual que Prisma no modela:
+
+- `bookings_cobro_en_lugar_coherente`: `CHECK ((medio_cobro_lugar IS NULL) = (cobrado_en_lugar_en IS NULL))`. El medio y el instante del cobro en el lugar van juntos o ninguno.
+
+Mismas precauciones: no borrarla al editar el modelo `Booking` y rechazar cualquier SQL de Prisma que la elimine.
 
 ## Detectar una violación de la exclusión
 

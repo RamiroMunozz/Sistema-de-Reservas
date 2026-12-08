@@ -39,6 +39,9 @@ export const filaDeReservaDePrueba = (
     accessTokenHash: "b".repeat(64),
     mpPreferenceId: "preferencia-de-prueba",
     depositPaidAtCancel: false,
+    politicaCobro: null,
+    medioCobroLugar: null,
+    cobradoEnLugarEn: null,
     createdAt: creada,
     updatedAt: creada,
     court: {

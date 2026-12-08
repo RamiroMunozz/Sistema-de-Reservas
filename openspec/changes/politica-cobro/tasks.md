@@ -87,19 +87,19 @@ La reversa se hace con `git revert` en orden inverso. T1a se revierte al final y
 
 ## Fase 0: preparación
 
-- [ ] 0.1 (usuario) Commitear los artefactos de planificación (`docs(openspec): planificar politica-cobro`) y elegir la estrategia de cadena.
-- [ ] 0.2 Línea de base: `test:unit`, `npm test`, `tsc` y, en `frontend`, lint y build. Anotar el resultado.
+- [x] 0.1 (usuario) Commitear los artefactos de planificación (`docs(openspec): planificar politica-cobro`) y elegir la estrategia de cadena. Hecho: `b527ec2`, `stacked-to-main`.
+- [x] 0.2 Línea de base: `test:unit`, `npm test`, `tsc` y, en `frontend`, lint y build. Anotar el resultado. Sobre `b527ec2`: `tsc` sin errores, `test:unit` 1014 de 1014, `npm test` 1298 de 1298 (67 archivos), lint y build correctos.
 
 ## Fase 1: T1, esquema, regla y política (backend)
 
 ### T1a: esquema y migración (D1, D2)
 
-- [ ] 1.1 RED en `backend/tests/migracionPoliticaCobro.test.ts` (nuevo, agregado a `backend/tests/clasificacion/archivosConBase.ts`): un negocio nuevo queda en `SENA`; una reserva insertada sin las columnas nuevas las tiene nulas; la base rechaza un medio sin instante y un instante sin medio; `bookings_sin_solapamiento` sigue vigente. (NEG-001, NEG-024)
-- [ ] 1.2 GREEN: agregar en `backend/prisma/schema.prisma` los enums `PoliticaCobro` y `MedioCobro`, las cuatro columnas y el comentario de `bookings_cobro_en_lugar_coherente`.
-- [ ] 1.3 Crear la migración `politica_cobro` con `--create-only` dentro de `backend/prisma/migrations/`, usando la base descartable; agregar el `CHECK` a mano y comprobar que el SQL no borra restricciones, índices ni el trigger manuales. Si Prisma propone reiniciar la base, detenerse y avisar.
-- [ ] 1.4 En `backend/tests/ayudantes/negociosDePrueba.ts`: política opcional en `crearNegocioDePrueba` y ayudante `fijarPoliticaDeCobro` (D17).
-- [ ] 1.5 En `backend/tests/altaNegocio.test.ts`: el negocio dado de alta queda en `SENA` (resguardo, sin RED). (NEG-001, NEG-007)
-- [ ] 1.6 Actualizar `.claude/skills/prisma-migraciones/SKILL.md` (migración y restricción nuevas). Verificar y contar líneas.
+- [x] 1.1 RED en `backend/tests/migracionPoliticaCobro.test.ts` (nuevo, agregado a `backend/tests/clasificacion/archivosConBase.ts`): un negocio nuevo queda en `SENA`; una reserva insertada sin las columnas nuevas las tiene nulas; la base rechaza un medio sin instante y un instante sin medio; `bookings_sin_solapamiento` sigue vigente. (NEG-001, NEG-024) RED observado: 6 fallan (columnas `politica_cobro` y `cobrado_en_lugar_en` y tipo `MedioCobro` inexistentes) y 1 pasa (resguardo de `bookings_sin_solapamiento`).
+- [x] 1.2 GREEN: agregar en `backend/prisma/schema.prisma` los enums `PoliticaCobro` y `MedioCobro`, las cuatro columnas y el comentario de `bookings_cobro_en_lugar_coherente`. GREEN: 7 de 7. Además, para que `tsc` pase: las tres columnas de `Booking` se excluyen de `VistaReservaAdmin` (la respuesta no cambia hasta 5.16) y se declaran en `backend/tests/ayudantes/reservasDePrueba.ts`.
+- [x] 1.3 Crear la migración `politica_cobro` con `--create-only` dentro de `backend/prisma/migrations/`, usando la base descartable; agregar el `CHECK` a mano y comprobar que el SQL no borra restricciones, índices ni el trigger manuales. Si Prisma propone reiniciar la base, detenerse y avisar. Creada `20261208163641_politica_cobro` (solo aditiva, sin pedido de reinicio) y aplicada con `migrate deploy` en `reservas_prueba`; `migrate diff` contra el esquema sale vacío.
+- [x] 1.4 En `backend/tests/ayudantes/negociosDePrueba.ts`: política opcional en `crearNegocioDePrueba` y ayudante `fijarPoliticaDeCobro` (D17). RED observado: se esperaba `EN_EL_LUGAR` y quedó `SENA`. GREEN: 8 de 8.
+- [x] 1.5 En `backend/tests/altaNegocio.test.ts`: el negocio dado de alta queda en `SENA` (resguardo, sin RED). (NEG-001, NEG-007)
+- [x] 1.6 Actualizar `.claude/skills/prisma-migraciones/SKILL.md` (migración y restricción nuevas). Verificar y contar líneas. `tsc` sin errores, `test:unit` 1014 de 1014, `npm test` 1306 de 1306 (68 archivos); 246 líneas (236 altas y 10 bajas), sin `openspec/`.
 - [ ] 1.7 (usuario) Commit de T1a y aplicar la migración en la base de desarrollo (sin ello el backend local falla desde este commit).
 
 ### T1b: regla pura y derivaciones (D3, D4)

@@ -60,6 +60,19 @@ enum EstadoConexionMercadoPago {
   DESCONECTADA
 }
 
+// Cómo cobra un negocio sus reservas públicas (NEG-024).
+enum PoliticaCobro {
+  TOTAL_ONLINE
+  SENA
+  EN_EL_LUGAR
+}
+
+// Medio con el que el dueño registra el cobro en el lugar. No reemplaza a PaymentMethod.
+enum MedioCobro {
+  EFECTIVO
+  MERCADOPAGO
+}
+
 // ------------------------------------
 // MODELOS
 // ------------------------------------
@@ -123,11 +136,12 @@ model TokenRefresco {
 
 // Cada negocio es un tenant: sus complejos, canchas y reservas le pertenecen.
 model Negocio {
-  id        String   @id @default(uuid()) @db.Uuid
-  nombre    String   @db.VarChar(150)
-  slug      String   @unique @db.VarChar(40)
-  activo    Boolean  @default(true)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  id            String        @id @default(uuid()) @db.Uuid
+  nombre        String        @db.VarChar(150)
+  slug          String        @unique @db.VarChar(40)
+  activo        Boolean       @default(true)
+  politicaCobro PoliticaCobro @default(SENA) @map("politica_cobro")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz()
 
   complejos Complex[]
   reservas  Booking[]
@@ -233,6 +247,8 @@ model CourtSchedule {
 //   (EXCLUDE gist que ignora CANCELLED y EXPIRED).
 // - 20261125120000_negocios: el trigger bookings_negocio_coherente (negocio_id de la reserva
 //   igual al del complejo de su cancha).
+// - 20261208163641_politica_cobro:bookings_cobro_en_lugar_coherente (medio_cobro_lugar y
+//   cobrado_en_lugar_en van juntos o ninguno).
 model Booking {
   id                  String        @id @default(uuid()) @db.Uuid
   userId              String?       @map("user_id") @db.Uuid
@@ -252,7 +268,12 @@ model Booking {
   accessTokenHash     String?       @unique @map("access_token_hash") @db.Char(64)
   mpPreferenceId      String?       @map("mp_preference_id") @db.VarChar(100)
   depositPaidAtCancel Boolean?      @map("deposit_paid_at_cancel")
-  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  // Política con la que nació la reserva; nula en las anteriores al cambio politica-cobro.
+  politicaCobro       PoliticaCobro? @map("politica_cobro")
+  medioCobroLugar     MedioCobro?    @map("medio_cobro_lugar")
+  // Instante real (no hora del negocio).
+  cobradoEnLugarEn    DateTime?      @map("cobrado_en_lugar_en") @db.Timestamptz()
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz()
 
   user     User?            @relation(fields: [userId], references: [id], onDelete: Restrict)

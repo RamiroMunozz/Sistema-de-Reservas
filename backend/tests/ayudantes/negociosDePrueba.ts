@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import type { PoliticaCobro } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import type { JwtPayload } from "../../src/core/config/security.js";
 import { prisma } from "../../src/core/config/prisma.js";
@@ -10,12 +11,28 @@ export interface NegocioDePrueba {
   slug: string;
 }
 
-/** Crea un negocio con slug único, distinto de `principal`. */
-export const crearNegocioDePrueba = async (): Promise<NegocioDePrueba> => {
+/**
+ * Crea un negocio con slug único, distinto de `principal`. Sin política indicada, queda con la de la
+ * base (la seña).
+ */
+export const crearNegocioDePrueba = async (
+  politicaCobro?: PoliticaCobro,
+): Promise<NegocioDePrueba> => {
   const id = randomUUID();
   const slug = `prueba-${id.slice(0, 8)}`;
-  await prisma.negocio.create({ data: { id, nombre: `Negocio ${slug}`, slug } });
+  await prisma.negocio.create({ data: { id, nombre: `Negocio ${slug}`, slug, politicaCobro } });
   return { id, slug };
+};
+
+/**
+ * Cambia la política de cobro de un negocio. Quien la use sobre `principal` debe restaurarla en
+ * `afterAll`: los archivos del proyecto `db` comparten la base y corren en serie.
+ */
+export const fijarPoliticaDeCobro = async (
+  idNegocio: string,
+  politicaCobro: PoliticaCobro,
+): Promise<void> => {
+  await prisma.negocio.update({ where: { id: idNegocio }, data: { politicaCobro } });
 };
 
 /**

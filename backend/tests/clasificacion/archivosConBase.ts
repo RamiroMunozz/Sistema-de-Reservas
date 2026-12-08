@@ -17,6 +17,7 @@ export const ARCHIVOS_CON_BASE: readonly string[] = [
   "tests/liberarAlCrearReservaBase.test.ts",
   "tests/migracionConexionMercadoPago.test.ts",
   "tests/migracionNegocios.test.ts",
+  "tests/migracionPoliticaCobro.test.ts",
   "tests/migracionReservaInvitado.test.ts",
   "tests/negociosPorSlug.test.ts",
   "tests/registroConcurrente.test.ts",
