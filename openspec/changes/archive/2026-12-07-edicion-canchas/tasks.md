@@ -84,7 +84,7 @@ Las specs mandan sobre las citas del diseño:
 - [x] 2.1 RED en `backend/tests/filtrosReserva.test.ts`: con el instante `2030-01-15T19:00:00.000Z`, `filtroReservaFutura` exige `startTime` mayor estricto que `2030-01-15T16:00:00.000Z` (por lo que las 15:00 y las 16:00 quedan fuera y las 17:00 entran), estados PENDING y CONFIRMED, y las mismas ramas de vencimiento que `filtroOcupaTurno`. Registrar el fallo observado. (CAN-016) RED observado: 4 fallos (`filtroReservaFutura is not a function`) y 6 correctas.
 - [x] 2.2 GREEN (D3) en `backend/src/modules/bookings/filtrosReserva.ts`: `filtroReservaFutura(ahora)` con `horaDelNegocio` y `noVencidaPendiente`. GREEN observado: `filtrosReserva` 10 de 10.
 - [x] 2.3 Verificación: `npm.cmd run test:unit` y `npx.cmd tsc --noEmit`. Observado: `test:unit` 1012 de 1012 (también con `DATABASE_URL` inalcanzable) y `tsc` sin errores; 46 líneas (45 altas y 1 baja) sin contar `openspec/`.
-- [ ] 2.4 (usuario) Commit de T2a: `feat(reservas): agregar el filtro de reservas futuras`.
+- [x] 2.4 (usuario) Commit de T2a: `feat(reservas): agregar el filtro de reservas futuras`. Hecho por el usuario en `0ac2ea5`.
 
 ## Fase 3: T2b, canchas inactivas en el panel (backend y frontend, un solo commit)
 
@@ -101,7 +101,7 @@ El cambio del endpoint y el filtrado del panel no se separan: ningún commit int
 - [x] 3.9 En `frontend/src/pages/AdminDashboard.tsx`, pestaña "Canchas": título "Canchas (n)" con el total, marca "Inactiva" y, tras un alta, la cancha nueva entra con `reservasFuturas: 0`. (CAN-014)
 - [x] 3.10 Verificación: `npm.cmd run test:unit`, `npm.cmd test` contra `reservas_prueba`, `npx.cmd tsc --noEmit`, `npm.cmd run lint` y `npm.cmd run build`. Observado: `tsc` sin errores, `test:unit` 1014 de 1014 (con `DATABASE_URL` inalcanzable), `npm test` 1298 de 1298, lint y build del frontend correctos; 300 líneas del tramo sin contar `openspec/`.
 - [x] 3.11 Prueba manual (ADM-012, CAN-014), desactivando una cancha por la API porque el botón llega en T2c: lista con la inactiva marcada; columna "Inactiva" solo el día con reservas, con "No disponible" en las horas vacías; sin columna otro día; el turno manual no la ofrece aunque fuera la primera. Anotar el resultado. Observado (orquestador, 2026-12-07, 3100 y 4173): correcto; lista con la inactiva marcada, columna "INACTIVA" solo el día con reservas, "No disponible" en horas vacías y turno manual sin ella.
-- [ ] 3.12 (usuario) Commit de T2b: `feat(panel): mostrar las canchas inactivas en la lista y la grilla`.
+- [x] 3.12 (usuario) Commit de T2b: `feat(panel): mostrar las canchas inactivas en la lista y la grilla`. Hecho por el usuario en `63a9664`.
 
 ## Fase 4: T2c, desactivar y reactivar (frontend)
 
@@ -110,7 +110,7 @@ El cambio del endpoint y el filtrado del panel no se separan: ningún commit int
 - [x] 4.3 En `frontend/src/pages/AdminDashboard.tsx`: "Reactivar" sin confirmación, botones deshabilitados con el pedido en curso y errores con `mensajeDeError` (con mensaje genérico) en un aviso de la lista, sin cambiar el estado mostrado. (CAN-019) Los botones de todas las canchas se deshabilitan mientras hay un pedido en curso, para que dos acciones no se pisen.
 - [x] 4.4 Verificación: `npm.cmd run lint` y `npm.cmd run build`. Observado: lint y build correctos (sin `VITE_API_URL`); 137 líneas del tramo (132 altas y 5 bajas) sin contar `openspec/`.
 - [x] 4.5 Prueba manual (CAN-019 y ADM-012): confirmación con 3 y con 0; reserva creada después de cargar el panel incluida en la cifra; confirmación rechazada; relectura fallida (bloqueada desde DevTools); error del PATCH; reactivar y volver a verla en el turno manual; desactivar la cancha preseleccionada. Anotar el resultado. Observado: correcto; confirmación con 3, 4 (reserva creada tras cargar) y 0; rechazo sin PATCH; fallas de relectura y de PATCH (provocadas redirigiendo el pedido, no desde DevTools) muestran "No se pudo desactivar la cancha."; reactivar y desactivar actualizan el turno manual.
-- [ ] 4.6 (usuario) Commit de T2c: `feat(panel): desactivar y reactivar canchas`.
+- [x] 4.6 (usuario) Commit de T2c: `feat(panel): desactivar y reactivar canchas`. Hecho por el usuario en `a2ead14`.
 
 ## Fase 5: T3a, formulario propio para el alta (frontend)
 
@@ -119,7 +119,7 @@ El cambio del endpoint y el filtrado del panel no se separan: ningún commit int
 - [x] 5.3 En `frontend/src/pages/AdminDashboard.tsx`: reemplazar el formulario inline y sus estados por el componente, conservando el selector de complejo compartido con la seña. El POST sigue enviando `isActive: true` y el `complexId` elegido; el éxito muestra "¡Cancha creada correctamente en el sistema!" y limpia nombre, precio y techada; el error muestra `detail` o `message`, o "Error al crear la cancha.". (CAN-014, ADM-015) El error se muestra dentro del formulario (D9), con `mensajeDeError`; el éxito sigue en el aviso superior.
 - [x] 5.4 Verificación: `npm.cmd run lint`, `npm.cmd run build` y contar las líneas; si superan 400, avisar antes del commit. Observado: lint y build correctos (sin `VITE_API_URL`); 450 líneas del tramo (297 altas y 153 bajas) sin contar `openspec/`, sobre 400 con `size:exception` ya aprobada.
 - [x] 5.5 Prueba manual (CAN-014): alta de fútbol 7 con precio 750.50 (se envía 750.5); nombre corto y precio con tres decimales no se envían; error del servidor visible; la cancha nueva aparece en la lista, la grilla y el turno manual. Anotar el resultado. Observado: correcto; nombre corto y tres decimales no se envían; se envía 750.5; error visible; la cancha nueva aparece en lista, grilla y turno manual.
-- [ ] 5.6 (usuario) Commit de T3a: `feat(panel): usar un formulario propio para el alta de canchas`.
+- [x] 5.6 (usuario) Commit de T3a: `feat(panel): usar un formulario propio para el alta de canchas`. Hecho por el usuario en `61a546f`.
 
 ## Fase 6: T3b, edición de canchas (frontend)
 
@@ -128,7 +128,7 @@ El cambio del endpoint y el filtrado del panel no se separan: ningún commit int
 - [x] 6.3 En `frontend/src/pages/AdminDashboard.tsx`: "Editar" en cada cancha, activa o inactiva; modal montado con `key` por cancha; sin cambios se cierra sin pedido; con cambios envía el PATCH y aplica `reemplazarCancha`; ante un error muestra el mensaje y conserva los datos. (CAN-018) Mientras se guarda, no se puede cerrar el modal; "Editar" se deshabilita durante una desactivación o reactivación.
 - [x] 6.4 Verificación: `npm.cmd run lint`, `npm.cmd run build` y, desde `backend`, `npm.cmd test` contra `reservas_prueba` y `npx.cmd tsc --noEmit`. Observado: lint y build correctos (sin `VITE_API_URL`), `npm test` 1298 de 1298 y `tsc` sin errores; unas 230 líneas del tramo (200 altas y 30 bajas) sin contar `openspec/`.
 - [x] 6.5 Prueba manual (CAN-018, CAN-017): cambiar solo el precio (el pedido lleva solo `pricePerSlot`); guardar sin cambios (sin pedido); editar una inactiva (sigue inactiva); mover a otro complejo y verlo en el turno manual; un solo complejo sin selector; error del servidor; una reserva existente conserva total y seña. Anotar el resultado. Observado: correcto; solo `pricePerSlot`; sin cambios no hay pedido; la inactiva sigue inactiva; un complejo sin selector y mover con dos (segundo complejo insertado en la base descartable); error visible; las reservas conservan el total 28000.
-- [ ] 6.6 (usuario) Commit de T3b: `feat(panel): editar canchas desde el panel`.
+- [x] 6.6 (usuario) Commit de T3b: `feat(panel): editar canchas desde el panel`. Hecho por el usuario en `02952c5`.
 
 ## Para el archivo (no son tareas de aplicación)
 

@@ -384,10 +384,10 @@ Motivo: el panel obtiene sus canchas con `GET /admin/complexes`.
 
 ### ADM-012: Grilla del día del panel
 
-La pestaña "Grilla del Día" DEBE pedir `GET /bookings/admin/daily?date=<fecha elegida>` (fecha inicial: el día actual del negocio, `America/Argentina/Buenos_Aires`, sin depender de la zona horaria del navegador) y mostrar una tabla con una columna por cancha cargada y una fila por cada hora de 08:00 a 22:00. La carga de un turno manual DEBE partir de esa misma fecha inicial. Cada celda DEBE mostrar "Libre" o la reserva cuya cancha coincide y cuya hora de inicio en UTC (`getUTCHours()`, `getUTCMinutes()`) coincide con la fila, ignorando las reservas `CANCELLED`. La reserva DEBE mostrar el nombre del usuario (`firstName` y `lastName`, o la parte local del correo, o "Cliente"), la etiqueta "Transferencia" si el medio de pago es `TRANSFER` (en cualquier otro caso "Efectivo") y el precio formateado `es-AR`. La operación sobre esas reservas y la carga de turnos manuales se rigen por `reservas` (RES-016 y RES-022).
+La pestaña "Grilla del Día" DEBE pedir `GET /bookings/admin/daily?date=<fecha elegida>` (fecha inicial: el día actual del negocio, `America/Argentina/Buenos_Aires`, sin depender de la zona horaria del navegador) y mostrar una tabla con una fila por cada hora de 08:00 a 22:00 y una columna por cada cancha activa del negocio, más una columna por cada cancha inactiva que tenga alguna reserva no cancelada ni vencida en la fecha elegida (las que devuelve la agenda, RES-013). La columna de una cancha inactiva DEBE rotularse "Inactiva"; una cancha inactiva sin reservas en esa fecha NO DEBE tener columna. La carga de un turno manual DEBE partir de esa misma fecha inicial y su selector de cancha DEBE ofrecer, y preseleccionar, únicamente canchas activas. Cada celda DEBE mostrar la reserva cuya cancha coincide y cuya hora de inicio en UTC (`getUTCHours()`, `getUTCMinutes()`) coincide con la fila, ignorando las reservas `CANCELLED`; si no hay ninguna, DEBE mostrar "Libre" en una cancha activa y "No disponible" en una inactiva. La reserva DEBE mostrar el nombre del usuario (`firstName` y `lastName`, o la parte local del correo, o "Cliente"), la etiqueta "Transferencia" si el medio de pago es `TRANSFER` (en cualquier otro caso "Efectivo") y el precio formateado `es-AR`. La operación sobre esas reservas, también en canchas inactivas, y la carga de turnos manuales se rigen por `reservas` (RES-016 y RES-022).
 
-Motivo: desde las 21:00 locales la grilla se abría en el día siguiente.
-(Previously: la fecha inicial era la de hoy en UTC.)
+Motivo: las reservas de una cancha desactivada seguían vigentes pero desaparecían de la grilla.
+(Previously: había una columna por cancha cargada, solo las activas, y no se indicaba qué canchas ofrecía el turno manual.)
 
 #### Escenario: Turno ocupado
 
@@ -397,7 +397,7 @@ Motivo: desde las 21:00 locales la grilla se abría en el día siguiente.
 
 #### Escenario: Reserva cancelada
 
-- Dada una reserva `CANCELLED` en ese horario
+- Dada una reserva `CANCELLED` en ese horario en una cancha activa
 - Cuando se muestra la grilla
 - Entonces la celda muestra "Libre"
 
@@ -406,6 +406,42 @@ Motivo: desde las 21:00 locales la grilla se abría en el día siguiente.
 - Dado el instante real `2030-01-16T01:00:00.000Z` (22:00 del 15 en el negocio)
 - Cuando se abre el panel
 - Entonces la fecha de la grilla y la del turno manual es `2030-01-15`
+
+#### Escenario: Cancha inactiva con reservas ese día
+
+- Dada una cancha inactiva con una reserva `CONFIRMED` en la fecha elegida
+- Cuando se muestra la grilla
+- Entonces aparece su columna rotulada "Inactiva" con la reserva y sus acciones habituales
+
+#### Escenario: Hora vacía en una cancha inactiva
+
+- Dada la columna de una cancha inactiva con una reserva a las 18:00 UTC
+- Cuando se muestra la grilla
+- Entonces la celda de esa columna en la fila "19:00 hs" muestra "No disponible"
+
+#### Escenario: Cancha inactiva sin reservas ese día
+
+- Dada una cancha inactiva sin reservas en la fecha elegida, o solo con reservas `CANCELLED` o vencidas
+- Cuando se muestra la grilla
+- Entonces la cancha no tiene columna
+
+#### Escenario: Cambio de fecha
+
+- Dada una cancha inactiva con reservas un día y sin reservas al siguiente
+- Cuando el dueño cambia la fecha de uno al otro
+- Entonces la columna aparece solo en el día con reservas
+
+#### Escenario: Turno manual sin canchas inactivas
+
+- Dado un negocio cuya primera cancha está inactiva y que tiene otra activa
+- Cuando el dueño abre la carga de un turno manual
+- Entonces el selector no ofrece la inactiva y la cancha preseleccionada es una activa
+
+#### Escenario: Desactivación de la cancha preseleccionada
+
+- Dada la cancha preseleccionada para el turno manual
+- Cuando el dueño la desactiva y vuelve a abrir la carga manual
+- Entonces esa cancha no está seleccionada ni se ofrece
 
 ### ADM-013: Historial de reservas del panel
 
@@ -654,18 +690,6 @@ Motivo: el rótulo de la reserva usaba textos distintos de los definidos para el
 - Cuando se muestra el panel
 - Entonces no se ofrece ningún botón "Reembolsar"
 
-## Indicaciones para el archivo
-
-Ediciones manuales en `openspec/specs/administracion/spec.md`, además de la fusión de los requisitos:
-
-- "Fuera de alcance": eliminar el punto "Roles `SUPER_ADMIN`, dueño y aislamiento por negocio (objetivo multi-tenant, no implementado)."; ya está implementado.
-- Observación 11: quitar la parte que dice que la cancelación desde el historial resta uno a confirmadas aunque la reserva no estuviera `CONFIRMED` (ADM-014); conservar el resto.
-- Observación 12: reemplazar `GET /courts` por `GET /admin/complexes`.
-- Observación 13: quitar la parte sobre el botón de cancelar en reservas `COMPLETED` de la grilla (RES-022); conservar lo relativo a la etiqueta "Efectivo".
-- Observación 14: reemplazar `GET /courts` por `GET /admin/complexes`.
-- Observación 15: marcar como obsoleta la referencia al rol `ADMIN`; el rol del panel es `DUENO` (ADM-001 y ADM-009).
-- Observación 16: marcar como resuelta; métricas, listado y agenda se limitan al negocio del dueño (ADM-002, ADM-008 y RES-013).
-
 ### ADM-018: Ajuste del porcentaje de seña en el panel
 
 El panel DEBE mostrar el `depositPercent` vigente y permitir al administrador modificarlo mediante ADM-015, validando en pantalla que sea un entero de 1 a 100 antes de enviarlo. Ante un error del servidor DEBE mostrar el `detail` o `message` recibido y conservar el valor anterior.
@@ -808,7 +832,7 @@ El panel DEBE, cuando se abre con el parámetro `?mercadopago=conectado` o `?mer
 11. El panel no consume `details` ni `period` de las métricas, y las tarjetas solo se piden al montar: cambiar el estado desde la "Grilla del Día" (marcar jugado o cancelar) no las actualiza. Solo la cancelación desde el historial ajusta los contadores y únicamente `confirmedCount` y `cancelledCount`, no la recaudación (ADM-014), y la reserva puede ser de otro mes.
 12. Si `GET /admin/metrics` o `GET /admin/complexes` fallan, `Promise.all` descarta también la otra respuesta: la lista de canchas queda vacía y la grilla no tiene columnas, sin ningún aviso al administrador (ADM-011).
 13. En la grilla del día la etiqueta de pago muestra "Efectivo" para `MERCADOPAGO` y cualquier valor distinto de `TRANSFER`.
-14. La grilla usa una lista fija de horas (08:00 a 22:00) sin relación con `CourtSchedule` y ofrece una única columna por cancha activa devuelta por `GET /admin/complexes` (las desactivadas no aparecen; ver `canchas`, observación 9). Una reserva fuera de esas horas o de una cancha inactiva no se ve en la grilla, aunque la agenda del backend la devuelva.
+14. **Parcialmente resuelta por `edicion-canchas` (2026-12-07): las canchas inactivas con reservas ese día ya tienen columna (ADM-012).** Sigue vigente que la grilla usa una lista fija de horas (08:00 a 22:00) sin relación con `CourtSchedule`: una reserva fuera de esas horas no se ve en la grilla, aunque la agenda del backend la devuelva.
 15. **Obsoleta**: el rol del panel es `DUENO` (ADM-001 y ADM-009), no `ADMIN`; lo siguiente describe el texto anterior. El rol se compara en el frontend sin distinguir mayúsculas (`toUpperCase()`), mientras el backend compara exactamente `"ADMIN"` (`role.middleware.ts:10`). La coherencia depende de que el rol del token sea siempre `ADMIN`; no hay prueba que lo cubra.
 16. **Resuelta por `correccion-pertenencia-invitado`**: métricas, listado y agenda se limitan al negocio del dueño (ADM-002, ADM-008 y RES-013).
 
