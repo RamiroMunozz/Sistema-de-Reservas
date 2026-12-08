@@ -5,17 +5,17 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. Al preparar el cierre del 2026-12-08: `desarrollo` en `f6cbc90`; `origin/desarrollo` en `b527ec2`; `main` y `origin/main` en `d222618`. Sin commitear en ese momento: esta bitácora y la hoja de ruta. `main` no recibe `politica-cobro` hasta terminar su fase 8.
+- **Rama activa:** `desarrollo`. Al preparar el último cierre del 2026-12-08: `desarrollo` y `origin/desarrollo` en `d9ee2a7`; `main` y `origin/main` en `cb408de` (incluye T1a, que solo agrega columnas). Sin commitear en ese momento: esta bitácora. `main` no recibe más de `politica-cobro` hasta terminar su fase 8.
 - **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 31, administracion 22, canchas 19, pagos 29, negocios 23), con `registro-jugadores` fusionado (AUT-001, AUT-002, AUT-012, AUT-031, NEG-007, ADM-008, ADM-016, RES-013 y RES-016). Con `edicion-canchas` fusionado (CAN-002, CAN-003, CAN-005, CAN-009, CAN-010, CAN-014 a CAN-019 y ADM-012).
 - **Cambios SDD:**
-  - En curso: `politica-cobro` (`openspec/changes/politica-cobro/`), planificado y con T1a commiteado (`f6cbc90`); 8 de 101 tareas marcadas, más 1.7 pendiente de marcar. Sigue T1b (tareas 1.8 a 1.12). Orden de fases: 0, 1, 2, 3, 4, 6, 5, 7 y 8.
+  - En curso: `politica-cobro` (`openspec/changes/politica-cobro/`), con T1a (`f6cbc90`) y T1b (`d9ee2a7`) commiteados; 13 de 101 tareas marcadas, más 1.12 pendiente de marcar. Sigue T1c (tareas 1.13 a 1.18). Orden de fases: 0, 1, 2, 3, 4, 6, 5, 7 y 8.
   - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `specs-base`, `anticipacion-reserva` y `sesion-persistente` (2026-12-03), `correccion-sesion` y `correccion-pertenencia-invitado` (2026-12-04), `correccion-pruebas-sesion`, `correccion-mercadopago`, `registro-jugadores` y `edicion-canchas` (2026-12-07).
 - **Bases de datos:**
-  - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): `principal` reconectado a Mercado Pago el 2026-12-07. Falta confirmar que se aplicó la migración `20261208163641_politica_cobro` (`npx prisma migrate deploy` y `npx prisma generate`, con el backend detenido).
+  - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): `principal` reconectado a Mercado Pago el 2026-12-07; migración `20261208163641_politica_cobro` aplicada el 2026-12-08.
   - Base descartable `reservas_prueba` (puerto 5434): encendida, con la migración `politica_cobro` aplicada y la semilla recargada.
-- **Pruebas:** 2026-12-08, sobre el contenido de `f6cbc90` antes del commit: `tsc` sin errores, `test:unit` 1014 de 1014 y `npm test` 1306 de 1306. Lint y build del frontend correctos sobre `b527ec2`.
+- **Pruebas:** 2026-12-08, sobre el contenido de `d9ee2a7` antes del commit: `tsc` sin errores, `test:unit` 1031 de 1031 y `npm test` 1323 de 1323. Lint y build del frontend correctos sobre `b527ec2`.
 - **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. Última verificada en verde: `6561eba` (corrida 47952987855); `b527ec2` no se comprobó.
-- **Revisión de Gentle AI:** la planificación de `politica-cobro` (`b527ec2`, 2.893 líneas) quedó sin revisar: excede el presupuesto de contexto del revisor (`lens_context_budget_exceeded`). Los tramos siguientes se revisan tomando `b527ec2` como primera base. Aprobados antes: T2a a T3b de `edicion-canchas` y su archivo (aviso R3-001: `canchasPanel.ts` sin pruebas automáticas), `registro-jugadores` y `correccion-mercadopago`.
+- **Revisión de Gentle AI:** T1a y T1b de `politica-cobro` aprobados (desde `b527ec2`; 18 archivos, 799 líneas), con dos avisos no bloqueantes descartados al verificarlos: R3-001 (`armarVistaAdmin` mapea los campos uno por uno, así que no expone las columnas nuevas) y R3-002 (precio 0: el mínimo de una cancha es 1). La base siguiente es `d9ee2a7`. La planificación (`b527ec2`) quedó sin revisar por exceder el presupuesto del revisor. Aprobados antes: `edicion-canchas` (aviso: `canchasPanel.ts` sin pruebas automáticas), `registro-jugadores` y `correccion-mercadopago`.
 - **Hora del negocio:** `startTime` y `endTime` son hora de reloj de Buenos Aires rotulada UTC; `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Se convierten con `core/tiempo/horaNegocio.ts` (copia parcial en `frontend/src/utils/horaNegocio.ts`).
 - **Mercado Pago:**
   - Túnel: ngrok 3.39.13 con el dominio fijo `crock-lasso-reawake.ngrok-free.dev` hacia el puerto 3000; `BACKEND_URL` ya apunta ahí. No está en el `PATH`: `& "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\Ngrok.Ngrok_Microsoft.Winget.Source_8wekyb3d8bbwe\ngrok.exe" http --url=crock-lasso-reawake.ngrok-free.dev 3000`.
@@ -32,9 +32,9 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Próximo paso
 
-1. Commitear esta bitácora y la hoja de ruta, y publicar `desarrollo`. No integrar en `main` mientras `politica-cobro` esté a medias.
-2. Aplicar la migración en la base de desarrollo, si no se hizo (`npx prisma migrate deploy` y `npx prisma generate` en `backend`, con el backend detenido), y marcar la tarea 1.7.
-3. Continuar `politica-cobro` con `/gentle-sdd-apply politica-cobro`: T1b (regla pura de cobro). Los commits los hace el usuario, uno por tramo.
+1. Commitear esta bitácora y publicar `desarrollo`. No integrar en `main` mientras `politica-cobro` esté a medias.
+2. Continuar `politica-cobro` con `/gentle-sdd-apply politica-cobro`: T1c (el dueño consulta y cambia la política, y las lecturas públicas la informan). Marcar de paso la tarea 1.12.
+3. Los commits los hace el usuario, uno por tramo.
 4. Antes de la tarea 5.16 (a más tardar antes de 7.5), decidir la 7.3: una `PENDING` con seña confirmada a mano y cobrada en el lugar mostraría saldo 0 y "seña pendiente".
 5. Antes de ofrecer el sistema, con una cuenta real: probar el reembolso directo, comprobar que un pago recién creado nunca responda 404 de forma pasajera, verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
 6. Pendientes menores: prueba de `user.phone` en los listados del dueño; alta de negocio (nombres medidos antes de recortar y correo sin máximo); mensaje de correo en uso duplicado; teléfonos antiguos sin normalizar; aviso de `StateNoDisponibleError`. Para `calidad-ci`: `canchasPanel.ts`. Para `panel-super-admin`: W7. Para `despliegue`: rotación de la clave de cifrado, verificación de correo y CAPTCHA.
@@ -50,6 +50,17 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Registro de sesiones
 
 La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se resumen en una línea al final.
+
+### 2026-12-08 (cierre): T1b y revisión de T1a y T1b
+
+- **Objetivo:** implementar la regla pura de cobro.
+- **Hecho:**
+  - T1b con TDD estricto: `bookings/politicaCobro.ts` (condiciones de cobro, saldo, medio final y monto cobrado); `public/sena.ts` se fusionó allí.
+  - Migración `politica_cobro` aplicada en la base de desarrollo por el usuario.
+  - Revisión de Gentle AI de T1a y T1b, aprobada.
+- **Decisiones:** ninguna nueva.
+- **Hallazgos:** los dos avisos de la revisión no se sostienen contra el código (ver "Revisión de Gentle AI").
+- **Commits:** del usuario, `cb408de` y `d9ee2a7`.
 
 ### 2026-12-08: planificación de `politica-cobro` y T1a
 
@@ -216,23 +227,7 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - Vite rechaza un segundo servidor de desarrollo del mismo proyecto.
 - **Commits:** del usuario, `82092af`.
 
-### 2026-12-04: `correccion-sesion` completo
-
-- **Objetivo:** cerrar la sesión que quedó cortada por los límites de uso y terminar `correccion-sesion`.
-- **Hecho:**
-  - Apply en tres tramos con TDD estricto: respuesta perdida, cupo de renovaciones, purga de tokens, cierre voluntario y máximo de 10 sesiones.
-  - Verificación final, verificación SDD, delta spec fusionada (`autenticacion`: 27 a 30 requisitos) y cambio archivado.
-- **Decisiones:**
-  - Entrega en tres tramos; el tercero (497 líneas) con `size:exception`.
-  - El 429 del cupo cuenta como intento fallido del limitador por IP; quedó escrito en AUT-023 y AUT-028.
-  - La purga retiene los tokens usados 30 días desde su uso y los nunca usados 30 días desde su creación, sin liberar cupo.
-  - Preflight SDD: interactivo, híbrido y preguntar si hay riesgo.
-- **Hallazgos:**
-  - La purga por fecha de creación debilitaba la detección de reúso y permitía superar el cupo (se midieron 59 renovaciones en 15 minutos).
-  - `sdd-archive-compose` exige encabezados `### Requirement:` y secciones en inglés: se compone con un puente de formato temporal sobre copias fuera del repositorio.
-  - Con el motor de Docker apagado, `docker.exe ps` tarda minutos en fallar; `prisma migrate deploy` da P1001 enseguida.
-- **Commits:** del usuario, de `fca5161` a `2ca8d15`.
-
+- 2026-12-04: `correccion-sesion` completo (respuesta perdida, cupo, purga y máximo de sesiones; commits de `fca5161` a `2ca8d15`).
 - 2026-12-03 (última): `specs-base` archivado, `npm audit` de producción en 0 y planificación de `correccion-sesion` (commits `8bfd8d3` y `15ca14f`).
 - 2026-12-03 (noche): puesta al día y CodeGraph actualizado a v1.6.7 (sin commits en la sesión).
 - 2026-12-03 (cierre): `sesion-persistente` completo (token de refresco con rotación; commits de `161d17d` a `79dfeee`).
