@@ -5,17 +5,17 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. Al preparar el último cierre del 2026-12-08: `desarrollo` y `origin/desarrollo` en `d9ee2a7`; `main` y `origin/main` en `cb408de` (incluye T1a, que solo agrega columnas). Sin commitear en ese momento: esta bitácora. `main` no recibe más de `politica-cobro` hasta terminar su fase 8.
+- **Rama activa:** `desarrollo`. Al preparar el último cierre del 2026-12-08: `desarrollo` y `origin/desarrollo` en `c2cd315`; `main` y `origin/main` en `cb408de` (incluye T1a, que solo agrega columnas). Sin commitear en ese momento: esta bitácora. `main` no recibe más de `politica-cobro` hasta terminar su fase 8.
 - **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 31, administracion 22, canchas 19, pagos 29, negocios 23), con `registro-jugadores` fusionado (AUT-001, AUT-002, AUT-012, AUT-031, NEG-007, ADM-008, ADM-016, RES-013 y RES-016). Con `edicion-canchas` fusionado (CAN-002, CAN-003, CAN-005, CAN-009, CAN-010, CAN-014 a CAN-019 y ADM-012).
 - **Cambios SDD:**
-  - En curso: `politica-cobro` (`openspec/changes/politica-cobro/`), con T1a (`f6cbc90`) y T1b (`d9ee2a7`) commiteados; 13 de 101 tareas marcadas, más 1.12 pendiente de marcar. Sigue T1c (tareas 1.13 a 1.18). Orden de fases: 0, 1, 2, 3, 4, 6, 5, 7 y 8.
+  - En curso: `politica-cobro` (`openspec/changes/politica-cobro/`), con la fase 1 completa: T1a (`f6cbc90`), T1b (`d9ee2a7`) y T1c (`c2cd315`); 20 de 101 tareas marcadas, más 1.19 pendiente de marcar. Sigue T2 (tareas 2.1 a 2.5). Orden de fases: 0, 1, 2, 3, 4, 6, 5, 7 y 8.
   - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `specs-base`, `anticipacion-reserva` y `sesion-persistente` (2026-12-03), `correccion-sesion` y `correccion-pertenencia-invitado` (2026-12-04), `correccion-pruebas-sesion`, `correccion-mercadopago`, `registro-jugadores` y `edicion-canchas` (2026-12-07).
 - **Bases de datos:**
   - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): `principal` reconectado a Mercado Pago el 2026-12-07; migración `20261208163641_politica_cobro` aplicada el 2026-12-08.
   - Base descartable `reservas_prueba` (puerto 5434): encendida, con la migración `politica_cobro` aplicada y la semilla recargada.
-- **Pruebas:** 2026-12-08, sobre el contenido de `d9ee2a7` antes del commit: `tsc` sin errores, `test:unit` 1031 de 1031 y `npm test` 1323 de 1323. Lint y build del frontend correctos sobre `b527ec2`.
+- **Pruebas:** 2026-12-08, sobre el contenido de `c2cd315` antes del commit: `tsc` sin errores, `test:unit` 1046 de 1046 y `npm test` 1342 de 1342; `GET` y `PATCH` de la política probados en el puerto 3100 contra `reservas_prueba`. Lint y build del frontend correctos sobre `b527ec2`.
 - **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. Última verificada en verde: `6561eba` (corrida 47952987855); `b527ec2` no se comprobó.
-- **Revisión de Gentle AI:** T1a y T1b de `politica-cobro` aprobados (desde `b527ec2`; 18 archivos, 799 líneas), con dos avisos no bloqueantes descartados al verificarlos: R3-001 (`armarVistaAdmin` mapea los campos uno por uno, así que no expone las columnas nuevas) y R3-002 (precio 0: el mínimo de una cancha es 1). La base siguiente es `d9ee2a7`. La planificación (`b527ec2`) quedó sin revisar por exceder el presupuesto del revisor. Aprobados antes: `edicion-canchas` (aviso: `canchasPanel.ts` sin pruebas automáticas), `registro-jugadores` y `correccion-mercadopago`.
+- **Revisión de Gentle AI:** aprobados los tramos T1a, T1b y T1c de `politica-cobro`. T1c (desde `a8edec3`; 14 archivos, 416 líneas) dejó una sugerencia no bloqueante: falta una prueba del 404 en el `PATCH` de la política. Los avisos de T1a y T1b se descartaron al verificarlos. La próxima base es `c2cd315`. La planificación (`b527ec2`) quedó sin revisar por exceder el presupuesto del revisor. Aprobados antes: `edicion-canchas` (aviso: `canchasPanel.ts` sin pruebas automáticas), `registro-jugadores` y `correccion-mercadopago`.
 - **Hora del negocio:** `startTime` y `endTime` son hora de reloj de Buenos Aires rotulada UTC; `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Se convierten con `core/tiempo/horaNegocio.ts` (copia parcial en `frontend/src/utils/horaNegocio.ts`).
 - **Mercado Pago:**
   - Túnel: ngrok 3.39.13 con el dominio fijo `crock-lasso-reawake.ngrok-free.dev` hacia el puerto 3000; `BACKEND_URL` ya apunta ahí. No está en el `PATH`: `& "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\Ngrok.Ngrok_Microsoft.Winget.Source_8wekyb3d8bbwe\ngrok.exe" http --url=crock-lasso-reawake.ngrok-free.dev 3000`.
@@ -33,7 +33,7 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Próximo paso
 
 1. Commitear esta bitácora y publicar `desarrollo`. No integrar en `main` mientras `politica-cobro` esté a medias.
-2. Continuar `politica-cobro` con `/gentle-sdd-apply politica-cobro`: T1c (el dueño consulta y cambia la política, y las lecturas públicas la informan). Marcar de paso la tarea 1.12.
+2. Continuar `politica-cobro` con `/gentle-sdd-apply politica-cobro`: T2 (la preferencia con cuenta cobra el monto en línea de la reserva). Marcar de paso la tarea 1.19 y, si entra en el tramo, agregar la prueba del 404 en el `PATCH` de la política.
 3. Los commits los hace el usuario, uno por tramo.
 4. Antes de la tarea 5.16 (a más tardar antes de 7.5), decidir la 7.3: una `PENDING` con seña confirmada a mano y cobrada en el lugar mostraría saldo 0 y "seña pendiente".
 5. Antes de ofrecer el sistema, con una cuenta real: probar el reembolso directo, comprobar que un pago recién creado nunca responda 404 de forma pasajera, verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
@@ -50,6 +50,18 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Registro de sesiones
 
 La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se resumen en una línea al final.
+
+### 2026-12-08 (noche): T1c, la política desde la API
+
+- **Objetivo:** que el dueño consulte y cambie la política, y que las lecturas públicas la informen.
+- **Hecho:**
+  - T1c con TDD estricto: `GET` y `PATCH /api/v1/admin/politica-cobro` (negocio tomado del token), `politicaCobro` en `/negocios/:slug` y `depositPercent` en el complejo público.
+  - Revisiones de T1b y de T1c, aprobadas.
+- **Decisiones:** ninguna nueva.
+- **Hallazgos:**
+  - En rutas de `admin`, las pruebas de 401 y 403 pasan antes de que la ruta exista (`router.use`), así que no cuentan como RED.
+  - Tras un commit, el gancho puede ofrecer revisar un rango ya aprobado con otra base.
+- **Commits:** del usuario, `a8edec3` y `c2cd315`.
 
 ### 2026-12-08 (cierre): T1b y revisión de T1a y T1b
 
@@ -209,24 +221,7 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - `gentle-ai` dio `command not found` en Git Bash durante un rato, mientras en PowerShell funcionaba; volvió a responder sin cambios conocidos.
 - **Commits:** del usuario, `c8fcf0d`.
 
-### 2026-12-04 (tarde): integración, prueba en el navegador y planificación de `correccion-pertenencia-invitado`
-
-- **Objetivo:** integrar `correccion-sesion` en `main` y arrancar el segundo cambio de correcciones.
-- **Hecho:**
-  - `desarrollo` integrado en `main` por fast-forward hasta `14bc286` y publicado.
-  - Prueba del frontend en el navegador con las dependencias nuevas, correcta.
-  - Exploración, propuesta, delta specs (`reservas`, `pagos`, `canchas`, `administracion`; 19 requisitos modificados), diseño y tareas de `correccion-pertenencia-invitado`.
-- **Decisiones:**
-  - Dividir: este cambio toma pertenencia, respuestas, página del invitado y panel; pruebas, pendientes de sesión y dependencias pasan a otro.
-  - Reserva ajena responde 404; límite propio de 120 para consultar la reserva de invitado; `segundosRestantes` y slug del negocio en la vista pública.
-  - U2 se corta en U2a y U2b.
-- **Hallazgos:**
-  - "Reservar de nuevo" de la página del invitado lleva siempre a `principal`.
-  - "Todas las Reservas" muestra en inglés todos los estados salvo `EXPIRED`.
-  - CAN-002, CAN-003, CAN-005 y CAN-015 citan rutas viejas y quedan fuera del cambio.
-  - Vite rechaza un segundo servidor de desarrollo del mismo proyecto.
-- **Commits:** del usuario, `82092af`.
-
+- 2026-12-04 (tarde): integración de `correccion-sesion` y planificación de `correccion-pertenencia-invitado` (commit `82092af`).
 - 2026-12-04: `correccion-sesion` completo (respuesta perdida, cupo, purga y máximo de sesiones; commits de `fca5161` a `2ca8d15`).
 - 2026-12-03 (última): `specs-base` archivado, `npm audit` de producción en 0 y planificación de `correccion-sesion` (commits `8bfd8d3` y `15ca14f`).
 - 2026-12-03 (noche): puesta al día y CodeGraph actualizado a v1.6.7 (sin commits en la sesión).
