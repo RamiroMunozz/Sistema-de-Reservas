@@ -145,6 +145,25 @@ describe("Política de cobro del negocio del dueño (ADM-023)", () => {
       });
     });
 
+    // Resguardo sobre el comportamiento de T1c: el negocio sale del token, así que no hay uno ajeno que pedir.
+    it("un negocio del token que ya no existe responde 404 sin detalle interno", async () => {
+      actualizarNegocio.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("No encontrado", {
+          code: "P2025",
+          clientVersion: Prisma.prismaVersion.client,
+        }),
+      );
+
+      const respuesta = await request(app)
+        .patch(RUTA)
+        .set(dueno())
+        .send({ politicaCobro: "TOTAL_ONLINE" });
+
+      expect(respuesta.status).toBe(404);
+      expect(respuesta.body.detail).toBe("Negocio no encontrado.");
+      expect(JSON.stringify(respuesta.body)).not.toContain("P2025");
+    });
+
     it.each([
       { descripcion: "un valor ajeno", cuerpo: { politicaCobro: "AL_CONTADO" } },
       { descripcion: "un valor en minúsculas", cuerpo: { politicaCobro: "sena" } },

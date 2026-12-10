@@ -4,8 +4,8 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 
 ## Estado
 
-- Completas: 0.1, 0.2, 1.1 a 1.19 y 2.1 a 2.4 (25 tareas). 1.12 hecha por el usuario en `d9ee2a7`; 1.19, en `c2cd315`.
-- Pendiente inmediata: 2.5 (usuario): commit de T2.
+- Completas: 0.1, 0.2, 1.1 a 1.19 y 2.1 a 2.6 (27 tareas). 1.12 hecha por el usuario en `d9ee2a7`; 1.19, en `c2cd315`; 2.5, en `2ab5fd0`.
+- Pendiente inmediata: commit del usuario de 2.6 (correcciones de la revisión de T2).
 - Siguiente tramo: T3a (3.1 a 3.4), sin empezar.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
@@ -149,3 +149,36 @@ Desvíos y avisos:
 
 - La prueba del 404 en el `PATCH` de la política (sugerencia de la revisión de T1c) se escribió y se comprobó con una mutación (sin `traducirNoEncontrado` responde 500 en lugar de 404), pero se retiró del tramo: con ella sumaba 413 líneas y superaba el presupuesto de 400. Queda para el próximo tramo chico (T3a): en `politicaCobroDueno.test.ts`, `actualizarNegocio` rechaza con `P2025` y el `PATCH` responde 404 "Negocio no encontrado." sin el código interno. Es un resguardo: no puede tener RED genuino porque el comportamiento ya existe.
 - `payment.service.ts` está en CRLF en el repositorio: `git diff --check` marca cada línea agregada como espacio final (pasaba igual en `6d80298`). Se conservó CRLF y se verificó con `core.whitespace=cr-at-eol`.
+- 2.5 hecha por el usuario: `2ab5fd0`.
+
+## 2.6: correcciones de la revisión de T2 (sobre `2ab5fd0`)
+
+Origen: revisión aprobada de T2, verificada contra el código por el orquestador. Red de seguridad antes de editar: `preferenciaPago`, `politicaCobroDueno` y `linkDePago`, 84 de 84.
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 2.6 (carreras y condición) | `preferenciaPago.test.ts` | Unidad, HTTP | 84 de 84 | 4 fallan: cobro en el lugar registrado durante la creación (transitoria) y pendiente vencida durante la creación sin barrer respondían 200 en lugar de 409; las dos condiciones exactas del reemplazo no tenían las guardas nuevas | 57 de 57 | Control sin cambios en las dos ramas (200); mutaciones: con `ahora` en lugar del instante al escribir falla solo la carrera del vencimiento; sin `medioCobroLugar: null` en la transitoria fallan la carrera del cobro y su condición exacta | No hizo falta |
+| 2.6 (resguardos) | `preferenciaPago.test.ts` | Unidad, HTTP | Incluida | Sin RED: el comportamiento ya existía | 57 de 57 | Mutaciones: sin `amount` en la lectura de pagos falla la lectura; sin el control de `depositAmount` o de `expiresAt` en `motivoNoPagable` falla su caso | No aplica |
+| 2.6 (404 del `PATCH`) | `politicaCobroDueno.test.ts` | Unidad, HTTP | 16 de 16 con la prueba | Sin RED posible (comportamiento de T1c) | 16 de 16 | Mutación: sin `traducirNoEncontrado` en `cambiarPoliticaCobro` responde 500 en lugar de 404 | No aplica |
+
+Pruebas: 6 casos nuevos en `preferenciaPago` (2 controles, 2 carreras y 2 pendientes sin seña o sin vencimiento), 3 aserciones reforzadas (lectura de pagos y las dos condiciones exactas) y 1 caso nuevo en `politicaCobroDueno` (el parche guardado en T2, aplicado sin cambios). La simulación de la escritura condicional (`cumpleFiltro`) evalúa el `where` contra la fila tal como está al escribir y falla ante un filtro que no conoce.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/preferenciaPago.test.ts tests/politicaCobroDueno.test.ts`: 57 de 57 y 16 de 16 |
+| Verificación en ejecución | En `reservas_prueba`, dentro de una transacción deshecha, tres reservas con política nula, `SENA` y `EN_EL_LUGAR`: el filtro `OR` admite la nula y la `SENA` y rechaza la `EN_EL_LUGAR`; `{ not: EN_EL_LUGAR }` solo rechazaría también la nula (por eso el `OR`) |
+| Cierre | `tsc` sin errores; `test:unit` (base inalcanzable) 1072 de 1072 (50 archivos); `migrate deploy` (sin pendientes), `db seed` y `npm test` en `reservas_prueba` 1368 de 1368 (69 archivos); `git -c core.whitespace=cr-at-eol diff --check` sin avisos |
+| Límite de reversa | La condición del reemplazo y el comentario en `payment.service.ts`, y las pruebas nuevas de `preferenciaPago.test.ts` y `politicaCobroDueno.test.ts` |
+
+Archivos (178 líneas: 172 altas y 6 bajas):
+
+- `backend/src/modules/payments/payment.service.ts` (21; CRLF conservado)
+- `backend/tests/preferenciaPago.test.ts` (138)
+- `backend/tests/politicaCobroDueno.test.ts` (19)
+
+Decisiones de implementación:
+
+- La condición de la pendiente incluye la política nula porque `motivoNoPagable` la admite al leer; hoy no existe una pendiente con cuenta, seña y sin fotografía. T3d (3.17) puede exigir política en línea en la lectura y en la escritura a la vez.
+- Una pendiente que vence durante la creación, sin barrer, responde 409 "La reserva cambió mientras se generaba el pago. Intenta de nuevo." (`reemplazarPreferenciaVigente` relee solo el estado, que sigue `PENDING`); el reintento responde "Esta reserva no se puede pagar.". Lo mismo con un cobro en el lugar registrado durante la creación (sigue `CONFIRMED`).
+
+Pendientes de la revisión, fuera de este tramo (R2): extraer los literales de los 409 y unificar las reglas repetidas entre la lectura y la escritura. T3d quita la rama transitoria; conviene resolverlo allí.

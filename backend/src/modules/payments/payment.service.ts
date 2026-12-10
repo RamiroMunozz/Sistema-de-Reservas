@@ -60,7 +60,8 @@ interface ReservaParaPagar {
 /**
  * TRANSITORIO (T2, se quita en la tarea 3.17): la reserva con cuenta todavía nace CONFIRMED
  * sin fotografía de la política, y el botón "Pagar con Mercado Pago" pide su preferencia por
- * totalPrice. Hasta T3 se admite esa reserva si no tiene pagos ni cobro registrado.
+ * totalPrice. Hasta T3 se admite esa reserva: CONFIRMED y sin fotografía de la política. Este
+ * predicado no mira pagos ni cobro registrado; motivoNoPagable los rechaza antes de consultarlo.
  */
 const esAdmisionTransitoria = (reserva: ReservaParaPagar, estado: BookingStatus): boolean =>
   estado === BookingStatus.CONFIRMED && reserva.politicaCobro === null;
@@ -195,12 +196,26 @@ export class PaymentService {
       idNegocio: booking.negocioId,
       idAnterior: booking.mpPreferenceId,
       idNueva: preferencia.id,
+      // Repite las guardas de motivoNoPagable, con un instante tomado al escribir: un cobro en el
+      // lugar o un vencimiento ocurridos durante la llamada a Mercado Pago impiden guardarla.
       condicion: esAdmisionTransitoria(booking, estado)
         ? // TRANSITORIO (se quita en la tarea 3.17).
-          { status: BookingStatus.CONFIRMED, politicaCobro: null, payments: SIN_PAGO_VALIDO }
+          {
+            status: BookingStatus.CONFIRMED,
+            politicaCobro: null,
+            medioCobroLugar: null,
+            payments: SIN_PAGO_VALIDO,
+          }
         : {
             status: BookingStatus.PENDING,
-            expiresAt: { gt: ahora },
+            // `not` excluye el nulo en SQL: la pendiente sin fotografía también se admite al leer.
+            OR: [
+              { politicaCobro: null },
+              { politicaCobro: { not: PoliticaCobro.EN_EL_LUGAR } },
+            ],
+            medioCobroLugar: null,
+            depositAmount: { not: null },
+            expiresAt: { gt: new Date() },
             payments: SIN_PAGO_VALIDO,
           },
     });

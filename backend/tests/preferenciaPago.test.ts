@@ -143,6 +143,66 @@ const pagoAceptado: PagoSimulado = {
 
 const CONDICION_SIN_PAGO_VALIDO = { none: { isValid: true, refundedAt: null } };
 
+// Filtros que admite la escritura condicional simulada: los que usa el reemplazo de la preferencia.
+interface FiltroDeReemplazo {
+  id?: string;
+  mpPreferenceId?: string | null;
+  status?: string;
+  politicaCobro?: string | null | { not: string };
+  medioCobroLugar?: null;
+  depositAmount?: { not: null };
+  expiresAt?: { gt: Date };
+  payments?: typeof CONDICION_SIN_PAGO_VALIDO;
+  OR?: FiltroDeReemplazo[];
+}
+
+const CAMPOS_SIMULADOS = new Set([
+  "id",
+  "mpPreferenceId",
+  "status",
+  "politicaCobro",
+  "medioCobroLugar",
+  "depositAmount",
+  "expiresAt",
+  "payments",
+  "OR",
+]);
+
+const cumplePolitica = (valor: string | null, filtro: FiltroDeReemplazo["politicaCobro"]) =>
+  filtro === undefined ||
+  // Igual que en SQL, `not` no admite el nulo.
+  (typeof filtro === "object" && filtro !== null ? valor !== null && valor !== filtro.not : valor === filtro);
+
+// Evalúa el `where` del updateMany contra la fila tal como está al escribir, como lo haría Postgres.
+// Un filtro desconocido hace fallar la prueba, para que la simulación no apruebe por omisión.
+const cumpleFiltro = (fila: ReservaSimulada, filtro: FiltroDeReemplazo): boolean => {
+  const desconocidos = Object.keys(filtro).filter((campo) => !CAMPOS_SIMULADOS.has(campo));
+  if (desconocidos.length > 0) {
+    throw new Error(`Filtro sin simular: ${desconocidos.join(", ")}`);
+  }
+
+  return (
+    (filtro.id === undefined || fila.id === filtro.id) &&
+    (filtro.mpPreferenceId === undefined || fila.mpPreferenceId === filtro.mpPreferenceId) &&
+    (filtro.status === undefined || fila.status === filtro.status) &&
+    cumplePolitica(fila.politicaCobro, filtro.politicaCobro) &&
+    (filtro.medioCobroLugar === undefined || fila.medioCobroLugar === null) &&
+    (filtro.depositAmount === undefined || fila.depositAmount !== null) &&
+    (filtro.expiresAt === undefined ||
+      (fila.expiresAt !== null && fila.expiresAt > filtro.expiresAt.gt)) &&
+    (filtro.payments === undefined ||
+      !fila.payments.some((pago) => pago.isValid && pago.refundedAt === null)) &&
+    (filtro.OR === undefined || filtro.OR.some((alternativa) => cumpleFiltro(fila, alternativa)))
+  );
+};
+
+// La reserva cambia mientras Mercado Pago crea la preferencia: la escritura ve la fila nueva.
+const escribirSobre = (filaAlEscribir: ReservaSimulada) => {
+  actualizarReservas.mockImplementation(({ where }: { where: FiltroDeReemplazo }) =>
+    Promise.resolve({ count: cumpleFiltro(filaAlEscribir, where) ? 1 : 0 }),
+  );
+};
+
 describe("POST /payments/create-preference", () => {
   beforeAll(() => {
     vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
@@ -469,7 +529,11 @@ describe("POST /payments/create-preference", () => {
 
       expect(buscarReserva).toHaveBeenCalledWith(
         expect.objectContaining({
-          include: expect.objectContaining({ payments: expect.anything() }),
+          include: expect.objectContaining({
+            payments: {
+              select: { isValid: true, refundReason: true, refundedAt: true, amount: true },
+            },
+          }),
         }),
       );
     });
@@ -558,6 +622,8 @@ describe("POST /payments/create-preference", () => {
         pendienteConSena({ status: "CONFIRMED" }),
         MENSAJE_NO_PAGABLE,
       ],
+      ["PENDING sin depositAmount", pendienteConSena({ depositAmount: null }), MENSAJE_NO_PAGABLE],
+      ["PENDING sin expiresAt", pendienteConSena({ expiresAt: null }), MENSAJE_NO_PAGABLE],
     ])(
       "rechaza con 409 una reserva %s, sin llamar a Mercado Pago (PAG-004)",
       async (_caso, fila, mensaje) => {
@@ -626,7 +692,8 @@ describe("POST /payments/create-preference", () => {
   });
 
   describe("preferencia vigente de la reserva (PAG-025)", () => {
-    it("guarda el id de la preferencia solo si la reserva sigue pendiente, vigente y sin pago válido", async () => {
+    // La condición de la escritura repite las guardas de la lectura (PAG-004).
+    it("guarda el id de la preferencia solo si la reserva sigue pendiente en línea, vigente, sin pago válido ni cobro registrado", async () => {
       buscarReserva.mockResolvedValue(pendienteConSena());
 
       const respuesta = await request(app)
@@ -640,6 +707,9 @@ describe("POST /payments/create-preference", () => {
           id: ID_RESERVA,
           mpPreferenceId: null,
           status: "PENDING",
+          OR: [{ politicaCobro: null }, { politicaCobro: { not: "EN_EL_LUGAR" } }],
+          medioCobroLugar: null,
+          depositAmount: { not: null },
           expiresAt: { gt: expect.any(Date) },
           payments: CONDICION_SIN_PAGO_VALIDO,
         },
@@ -648,7 +718,7 @@ describe("POST /payments/create-preference", () => {
       expect(actualizarPreferencia).not.toHaveBeenCalled();
     });
 
-    it("en la admisión transitoria guarda el id solo si la reserva sigue CONFIRMED, sin política y sin pago válido", async () => {
+    it("en la admisión transitoria guarda el id solo si la reserva sigue CONFIRMED, sin política, sin pago válido ni cobro registrado", async () => {
       buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
 
       const respuesta = await request(app)
@@ -663,10 +733,72 @@ describe("POST /payments/create-preference", () => {
           mpPreferenceId: null,
           status: "CONFIRMED",
           politicaCobro: null,
+          medioCobroLugar: null,
           payments: CONDICION_SIN_PAGO_VALIDO,
         },
         data: { mpPreferenceId: "preferencia-1" },
       });
+    });
+
+    // Control de la simulación: sin cambios durante la creación, la misma escritura sí guarda.
+    it.each<[string, ReservaSimulada]>([
+      ["pendiente con seña", pendienteConSena()],
+      ["anterior al cambio (admisión transitoria)", reserva("CONFIRMED")],
+    ])("si la reserva %s no cambió, la escritura condicional guarda la nueva", async (_caso, fila) => {
+      buscarReserva.mockResolvedValue(fila);
+      escribirSobre(fila);
+
+      const respuesta = await request(app)
+        .post(RUTA)
+        .set(conToken(ID_DUENO))
+        .send({ bookingId: ID_RESERVA });
+
+      expect(respuesta.status).toBe(200);
+      expect(actualizarPreferencia).not.toHaveBeenCalled();
+    });
+
+    it("si se registró un cobro en el lugar mientras se generaba el pago, vence la nueva y responde 409 (PAG-004)", async () => {
+      const leida = reserva("CONFIRMED");
+      const alEscribir = { ...leida, medioCobroLugar: "EFECTIVO" };
+      buscarReserva
+        .mockResolvedValueOnce(leida)
+        .mockResolvedValueOnce({ status: alEscribir.status });
+      escribirSobre(alEscribir);
+
+      const respuesta = await request(app)
+        .post(RUTA)
+        .set(conToken(ID_DUENO))
+        .send({ bookingId: ID_RESERVA });
+
+      expect(respuesta.status).toBe(409);
+      expect(actualizarPreferencia).toHaveBeenCalledOnce();
+      expect(actualizarPreferencia.mock.calls[0][0].id).toBe("preferencia-1");
+    });
+
+    // Sin barrido: la fila sigue PENDING, pero su expiresAt ya pasó cuando se escribe.
+    it("si la pendiente venció mientras se generaba el pago, vence la nueva y responde 409 (PAG-004)", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const venceEn = new Date(Date.now() + 1000);
+        const fila = pendienteConSena({ expiresAt: venceEn });
+        buscarReserva.mockResolvedValueOnce(fila).mockResolvedValueOnce({ status: fila.status });
+        escribirSobre(fila);
+        crearPreferencia.mockImplementation(() => {
+          vi.setSystemTime(venceEn.getTime() + 1000);
+          return Promise.resolve({ id: "preferencia-1", init_point: "https://mp.test/pago" });
+        });
+
+        const respuesta = await request(app)
+          .post(RUTA)
+          .set(conToken(ID_DUENO))
+          .send({ bookingId: ID_RESERVA });
+
+        expect(respuesta.status).toBe(409);
+        expect(actualizarPreferencia).toHaveBeenCalledOnce();
+        expect(actualizarPreferencia.mock.calls[0][0].id).toBe("preferencia-1");
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("guarda la preferencia nueva y vence la anterior", async () => {
