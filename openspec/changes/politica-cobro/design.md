@@ -166,15 +166,15 @@ export const bloquearTitular: (
   idNegocio: string,
   titular: Titular,
   tope: TipoDeTope,
-  ahora: Date,
 ) => Promise<void>;
 ```
 
 1. Toma `pg_advisory_xact_lock(clave, hashtext(idNegocio || ':' || identificador))`, con clave `2` para teléfono (la de hoy, sin cambio) y clave `4` para cuenta (nueva; la `3` es de la conexión de Mercado Pago).
-2. Cuenta las reservas del titular en el negocio (`userId` o `guestPhone`):
+2. Toma `ahora` (`new Date()`) después de obtener esa clave, no antes: si la espera es larga, una `PENDING` que vence mientras tanto ya no cuenta (corrección 3.9a; antes de T3a el instante también se tomaba bajo el bloqueo).
+3. Cuenta las reservas del titular en el negocio (`userId` o `guestPhone`):
    - `PENDIENTES`: `status = PENDING` y `expiresAt > ahora` (como hoy).
    - `FUTURAS`: `filtroReservaFutura(ahora)` de `filtrosReserva.ts` (`PENDING` no vencida o `CONFIRMED`, con `startTime > horaDelNegocio(ahora)`), cualquiera sea la política con la que nació (decisión 19). Compara `startTime` (hora del negocio) con `horaDelNegocio(ahora)` y `expiresAt` (instante real) con `ahora`, sin mezclarlos.
-3. Si el titular llega al tope, 429 con un mensaje según el tipo de tope y de titular.
+4. Si el titular llega al tope, 429 con un mensaje según el tipo de tope y de titular.
 
 La cuenta (`userId`) y el teléfono de invitado (`guestPhone`) se cuentan por separado, aunque el número coincida.
 

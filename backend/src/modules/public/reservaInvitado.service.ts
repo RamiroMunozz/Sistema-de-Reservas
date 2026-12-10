@@ -85,7 +85,6 @@ export class ReservaInvitadoService {
         idNegocio,
         { tipo: "TELEFONO", telefono: datos.guestPhone },
         "PENDIENTES",
-        new Date(),
       );
 
       return transaccion.booking.create({

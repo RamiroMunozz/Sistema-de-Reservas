@@ -61,13 +61,14 @@ const leerTope = (tope: TipoDeTope): number =>
  * 2 para el teléfono y 4 para la cuenta (la 3 es de la conexión de Mercado Pago).
  * PENDIENTES cuenta las PENDING no vencidas; FUTURAS, las PENDING no vencidas o CONFIRMED que
  * todavía no empezaron (filtroReservaFutura), con cualquier política.
+ * El instante del conteo se toma después de obtener la clave del titular: si la espera es larga,
+ * una PENDING que vence mientras tanto ya no cuenta.
  */
 export const bloquearTitular = async (
   transaccion: Prisma.TransactionClient,
   idNegocio: string,
   titular: Titular,
   tope: TipoDeTope,
-  ahora: Date,
 ): Promise<void> => {
   // Claves literales: cada espacio queda visible en el SQL.
   if (titular.tipo === "TELEFONO") {
@@ -76,6 +77,7 @@ export const bloquearTitular = async (
     await transaccion.$executeRaw`SELECT pg_advisory_xact_lock(4, hashtext(${idNegocio} || ':' || ${titular.idUsuario}))`;
   }
 
+  const ahora = new Date();
   const delTitular: Prisma.BookingWhereInput =
     titular.tipo === "TELEFONO"
       ? { negocioId: idNegocio, guestPhone: titular.telefono }

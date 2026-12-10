@@ -99,13 +99,19 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Concurrencia de reservas", () => {
   });
 
   afterAll(async () => {
-    await prisma.court.deleteMany({ where: { complexId: idComplejo } });
-    await prisma.complex.delete({ where: { id: idComplejo } });
-    await prisma.user.delete({ where: { id: idUsuario } });
-    // Los archivos comparten la base: `principal` vuelve a la política que tenía.
-    await fijarPoliticaDeCobro(idNegocio, politicaAnterior);
-    await prisma.$disconnect();
-    vi.unstubAllEnvs();
+    try {
+      await prisma.court.deleteMany({ where: { complexId: idComplejo } });
+      await prisma.complex.delete({ where: { id: idComplejo } });
+      await prisma.user.delete({ where: { id: idUsuario } });
+    } finally {
+      // Los archivos comparten la base: `principal` vuelve a la política que tenía, aunque falle
+      // la limpieza. Sin negocio leído (falló el beforeAll antes), no hay nada que restaurar.
+      if (idNegocio) {
+        await fijarPoliticaDeCobro(idNegocio, politicaAnterior);
+      }
+      await prisma.$disconnect();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("de 20 pedidos simultáneos por el mismo turno, solo uno reserva", async () => {

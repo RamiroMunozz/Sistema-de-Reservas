@@ -76,14 +76,20 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
     });
 
     afterAll(async () => {
-      await prisma.$executeRaw`DELETE FROM "bookings" WHERE "court_id" = ${idCancha}::uuid`;
-      await prisma.$executeRaw`DELETE FROM "courts" WHERE "id" = ${idCancha}::uuid`;
-      await prisma.$executeRaw`DELETE FROM "complexes" WHERE "id" = ${idComplejo}::uuid`;
-      await prisma.$executeRaw`DELETE FROM "users" WHERE "id" = ${idUsuario}::uuid`;
-      // Los archivos comparten la base: `principal` vuelve a la política que tenía.
-      await fijarPoliticaDeCobro(idNegocio, politicaAnterior);
-      await prisma.$disconnect();
-      vi.unstubAllEnvs();
+      try {
+        await prisma.$executeRaw`DELETE FROM "bookings" WHERE "court_id" = ${idCancha}::uuid`;
+        await prisma.$executeRaw`DELETE FROM "courts" WHERE "id" = ${idCancha}::uuid`;
+        await prisma.$executeRaw`DELETE FROM "complexes" WHERE "id" = ${idComplejo}::uuid`;
+        await prisma.$executeRaw`DELETE FROM "users" WHERE "id" = ${idUsuario}::uuid`;
+      } finally {
+        // Los archivos comparten la base: `principal` vuelve a la política que tenía, aunque
+        // falle la limpieza. Sin negocio leído (falló el beforeAll antes), no hay nada que restaurar.
+        if (idNegocio) {
+          await fijarPoliticaDeCobro(idNegocio, politicaAnterior);
+        }
+        await prisma.$disconnect();
+        vi.unstubAllEnvs();
+      }
     });
 
     it("POST /bookings crea la reserva del jugador (201) y deja la vencida en EXPIRED", async () => {

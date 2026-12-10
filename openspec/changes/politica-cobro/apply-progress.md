@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 
 ## Estado
 
-- Completas: 0.1, 0.2, 1.1 a 1.19, 2.1 a 2.6 y 3.1 a 3.8 (35 tareas). 1.12 hecha por el usuario en `d9ee2a7`; 1.19, en `c2cd315`; 2.5, en `2ab5fd0`; 2.6 commiteada en `1ec0c9b`; 3.4, en `ff261d6`.
+- Completas: 0.1, 0.2, 1.1 a 1.19, 2.1 a 2.6, 3.1 a 3.9 y 3.9a (37 tareas). 1.12 hecha por el usuario en `d9ee2a7`; 1.19, en `c2cd315`; 2.5, en `2ab5fd0`; 2.6 commiteada en `1ec0c9b`; 3.4, en `ff261d6`; 3.9, en `b36d0a0`.
 - Pendiente del usuario desde 3.4: agregar `TOPE_FUTURAS_POR_TITULAR` al archivo de ejemplo de variables de la raíz (no entró en `ff261d6`).
-- Pendiente inmediata: 3.9 (usuario): commit de T3b.
+- Pendiente inmediata: commit de 3.9a (usuario).
 - Siguiente tramo: T3c (3.10 en adelante), sin empezar.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
@@ -257,3 +257,36 @@ Desvíos:
 - 3.8 no tocó `rutasAdminReservas.test.ts`: ninguna de sus reservas con cuenta llega a leer la política (las rutas responden 400 porque la cancha no existe, y la vista del dueño usa filas insertadas por SQL).
 - 3.8 no tocó `aislamientoReservasPagos.test.ts`: sus negocios son propios, con `SENA` por defecto y conexión simulada, así que con T3c la reserva del jugador sigue respondiendo 201. Fijar `EN_EL_LUGAR` rompería las pruebas de la preferencia del invitado cuando T4 lea la política, y en T3e el jugador ya tiene tres futuras confirmadas en A (tope 2). Si T3c muestra otra cosa, se ajusta allí.
 - En `migracionNegocios.test.ts` el negocio es propio y se borra en `afterAll`: no se restaura la política.
+
+## 3.9a: correcciones de las revisiones de T3a y T3b (sobre `c45c7d5`)
+
+Origen: avisos no bloqueantes de las revisiones aprobadas de T3a y T3b, verificados por el orquestador. Red de seguridad antes de editar: `limitadorPublico` y `reservaInvitadoCrear`, 72 de 72.
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 3.9a (instante del conteo) | `reservaInvitadoCrear.test.ts` y `limitadorPublico.test.ts` | Unidad, HTTP | 72 de 72 | 1 falla: con el reloj avanzado de `12:00:00` a `12:00:07` al tomar la clave `(2,`, el conteo de pendientes del invitado usaba `12:00:00` | 73 de 73 | `PENDIENTES` de teléfono y de cuenta y `FUTURAS` de ambos, con el reloj falso avanzado al tomar la clave 2 o 4. Mutación: tomar `new Date()` antes de la clave hace fallar 4 casos (3 de `limitadorPublico` y el nuevo de `reservaInvitadoCrear`) | No hizo falta |
+| 3.9a (restauración de la política) | `concurrenciaReservas`, `liberarAlCrearReservaBase` e `integration` | Base | Incluida en la suite completa | Sin RED posible: higiene de pruebas, sin cambio de aserciones | `npm test` 1381 de 1381 | Fallo forzado temporal (`throw` al inicio de la limpieza) en cada uno de los tres archivos: el archivo falla con ese error y `principal` queda en `SENA` (consulta directa). Se retiró el fallo forzado | No aplica |
+
+Pruebas: 1 caso nuevo en `reservaInvitadoCrear` (con el simulado `alBloquearTelefono`, que se dispara con el literal `(2,`) y 5 casos de `limitadorPublico` que ahora comprueban el instante posterior a la clave (reloj falso con `alBloquearTitular`). Sin funciones puras nuevas.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/limitadorPublico.test.ts tests/reservaInvitadoCrear.test.ts`: 73 de 73 |
+| Verificación en ejecución | `migrate deploy` (sin pendientes), `db seed` y `npm test` en `reservas_prueba`: 1381 de 1381 (69 archivos); después, `principal` sigue en `SENA` (consulta directa a la base) |
+| Cierre | `tsc` sin errores; `test:unit` (base inalcanzable) 1085 de 1085 (50 archivos); `git -c core.whitespace=cr-at-eol diff --check` sin avisos |
+| Límite de reversa | La firma y el instante de `bloquearTitular`, la llamada del invitado y los cambios de las cinco pruebas |
+
+Archivos (114 líneas: 89 altas y 25 bajas):
+
+- `backend/src/modules/bookings/bloqueoCancha.ts` (4)
+- `backend/src/modules/public/reservaInvitado.service.ts` (1)
+- `backend/tests/limitadorPublico.test.ts` (28)
+- `backend/tests/reservaInvitadoCrear.test.ts` (28; CRLF conservado)
+- `backend/tests/concurrenciaReservas.test.ts` (20), `liberarAlCrearReservaBase.test.ts` (22) e `integration.test.ts` (11)
+
+Decisiones de implementación:
+
+- `bloquearTitular` deja de recibir `ahora` y lo toma él mismo después de obtener la clave del titular. Corrige la nota de T3a ("mismo instante en la práctica"): con una espera larga, una `PENDING` vencida durante la espera contaba y daba un 429 espurio. Para T3c y T3e, la cuenta llama sin instante y su conteo de `FUTURAS` usa el mismo instante posterior a la clave 4, coherente con D5 y D6.
+- La política de `principal` se restaura en un `finally`, después de la limpieza, para no ocultar el error de la limpieza; se omite si el `beforeAll` falló antes de leer el negocio, para no ocultar el error original.
+
+Desvío: la firma de D5 cambió (sin `ahora`); `design.md` se actualizó en D5.

@@ -22,6 +22,7 @@ const {
   crearPreferencia,
   verificarMercadoPago,
   expirarPreferencia,
+  alBloquearTelefono,
 } = vi.hoisted(() => ({
   eventos: [] as string[],
   buscarCancha: vi.fn(),
@@ -33,6 +34,7 @@ const {
   crearPreferencia: vi.fn(),
   verificarMercadoPago: vi.fn(),
   expirarPreferencia: vi.fn(),
+  alBloquearTelefono: vi.fn(),
 }));
 
 vi.mock("../src/core/config/prisma.js", () => {
@@ -41,6 +43,9 @@ vi.mock("../src/core/config/prisma.js", () => {
       const sql = partes.join("?");
       if (sql.includes("pg_advisory_xact_lock")) {
         eventos.push(sql.includes("(2,") ? "bloqueo-telefono" : "bloqueo-cancha");
+        if (sql.includes("(2,")) {
+          alBloquearTelefono();
+        }
         void valores;
       }
       return 0;
@@ -165,6 +170,7 @@ describe("POST /negocios/:slug/bookings (RES-023 a RES-025, RES-030 a RES-032, P
       crearPreferencia,
       verificarMercadoPago,
       expirarPreferencia,
+      alBloquearTelefono,
     ]) {
       simulado.mockReset();
     }
@@ -414,6 +420,28 @@ describe("POST /negocios/:slug/bookings (RES-023 a RES-025, RES-030 a RES-032, P
       expect(contarPendientes.mock.calls[0][0].where.guestPhone).toBe(
         "5491155551234",
       );
+    });
+
+    it("cuenta las pendientes vigentes al instante posterior al bloqueo del teléfono", async () => {
+      // Si la espera del bloqueo es larga, una PENDING que vence mientras tanto ya no cuenta.
+      const ANTES_DEL_BLOQUEO = new Date("2031-03-01T12:00:00.000Z");
+      const DESPUES_DEL_BLOQUEO = new Date("2031-03-01T12:00:07.000Z");
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(ANTES_DEL_BLOQUEO);
+      alBloquearTelefono.mockImplementation(() => {
+        vi.setSystemTime(DESPUES_DEL_BLOQUEO);
+      });
+
+      try {
+        const respuesta = await request(app).post(RUTA).send(cuerpo());
+
+        expect(respuesta.status).toBe(201);
+        expect(contarPendientes.mock.calls[0][0].where.expiresAt).toEqual({
+          gt: DESPUES_DEL_BLOQUEO,
+        });
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

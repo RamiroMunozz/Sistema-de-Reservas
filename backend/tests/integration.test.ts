@@ -102,8 +102,15 @@ describe("Suite de Integración - API de Reservas", () => {
     });
 
     afterAll(async () => {
-      await borrarReservasDelTurno();
-      await fijarPoliticaDeCobro(idPrincipal, politicaAnterior);
+      try {
+        await borrarReservasDelTurno();
+      } finally {
+        // Se restaura aunque falle el borrado. Sin negocio leído (falló el beforeAll antes), no
+        // hay nada que restaurar y se conserva el error original.
+        if (idPrincipal) {
+          await fijarPoliticaDeCobro(idPrincipal, politicaAnterior);
+        }
+      }
     });
 
     it("debe crear una reserva confirmada con status 201", async () => {

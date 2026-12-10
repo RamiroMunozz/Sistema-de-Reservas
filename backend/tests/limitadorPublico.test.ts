@@ -5,15 +5,20 @@ import type { Titular } from "../src/modules/bookings/bloqueoCancha.js";
 import { filtroReservaFutura } from "../src/modules/bookings/filtrosReserva.js";
 import type { TipoDeTope } from "../src/modules/bookings/politicaCobro.js";
 
-const { eventos, contarPendientes } = vi.hoisted(() => ({
+const { eventos, contarPendientes, alBloquearTitular } = vi.hoisted(() => ({
   eventos: [] as string[],
   contarPendientes: vi.fn(),
+  alBloquearTitular: vi.fn(),
 }));
 
 vi.mock("../src/core/config/prisma.js", () => {
   const transaccion = {
     $executeRaw: async (partes: TemplateStringsArray, ...valores: unknown[]) => {
-      eventos.push(`sql:${partes.join("?")}:${valores.join(",")}`);
+      const sql = partes.join("?");
+      eventos.push(`sql:${sql}:${valores.join(",")}`);
+      if (/pg_advisory_xact_lock\((2|4),/.test(sql)) {
+        alBloquearTitular();
+      }
       return 0;
     },
     booking: { count: contarPendientes },
@@ -228,7 +233,18 @@ describe("limitadores públicos (RES-030)", () => {
 });
 
 describe("bloquearTitular: topes por titular (RES-031, RES-038, RES-039)", () => {
+  // El reloj avanza mientras se espera la clave del titular: el conteo debe usar el instante
+  // posterior (AHORA), no el previo al bloqueo.
+  const ANTES_DEL_BLOQUEO = new Date("2026-12-10T14:59:53.000Z");
+  const AHORA = new Date("2026-12-10T15:00:00.000Z");
+
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(ANTES_DEL_BLOQUEO);
+    alBloquearTitular.mockReset();
+    alBloquearTitular.mockImplementation(() => {
+      vi.setSystemTime(AHORA);
+    });
     eventos.length = 0;
     contarPendientes.mockReset();
     contarPendientes.mockImplementation(async () => {
@@ -238,12 +254,12 @@ describe("bloquearTitular: topes por titular (RES-031, RES-038, RES-039)", () =>
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
   });
 
   const ID_NEGOCIO = "negocio-1";
   const TELEFONO = "5491155551234";
-  const AHORA = new Date("2026-12-10T15:00:00.000Z");
   const telefono = (numero = TELEFONO): Titular => ({ tipo: "TELEFONO", telefono: numero });
   const cuenta: Titular = { tipo: "CUENTA", idUsuario: "usuario-1" };
 
@@ -256,7 +272,7 @@ describe("bloquearTitular: topes por titular (RES-031, RES-038, RES-039)", () =>
       "../src/modules/bookings/bloqueoCancha.js"
     );
     return conBloqueoDeCancha("cancha-1", (tx) =>
-      bloquearTitular(tx, idNegocio, titular, tope, AHORA),
+      bloquearTitular(tx, idNegocio, titular, tope),
     );
   };
 
@@ -294,7 +310,7 @@ describe("bloquearTitular: topes por titular (RES-031, RES-038, RES-039)", () =>
     expect(indiceConteo).toBeGreaterThan(indiceBloqueo);
   });
 
-  it("PENDIENTES del teléfono: solo PENDING no vencidas al instante recibido", async () => {
+  it("PENDIENTES del teléfono: solo PENDING no vencidas al instante posterior al bloqueo", async () => {
     await ejecutar();
 
     expect(filtroContado()).toEqual({
@@ -316,7 +332,7 @@ describe("bloquearTitular: topes por titular (RES-031, RES-038, RES-039)", () =>
     });
   });
 
-  it("FUTURAS usa filtroReservaFutura con el mismo instante, para cuenta y teléfono", async () => {
+  it("FUTURAS usa filtroReservaFutura con el instante posterior al bloqueo, para cuenta y teléfono", async () => {
     await ejecutar(cuenta, "FUTURAS");
     await ejecutar(telefono(), "FUTURAS");
 
