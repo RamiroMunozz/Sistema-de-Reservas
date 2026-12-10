@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 
 ## Estado
 
-- Completas: 0.1, 0.2 y 1.1 a 1.18 (20 tareas). 1.12 hecha por el usuario en `d9ee2a7`.
-- Pendiente inmediata: 1.19 (usuario): commit de T1c.
-- Siguiente tramo: T2 (2.1 a 2.5), sin empezar.
+- Completas: 0.1, 0.2, 1.1 a 1.19 y 2.1 a 2.4 (25 tareas). 1.12 hecha por el usuario en `d9ee2a7`; 1.19, en `c2cd315`.
+- Pendiente inmediata: 2.5 (usuario): commit de T2.
+- Siguiente tramo: T3a (3.1 a 3.4), sin empezar.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -113,3 +113,39 @@ Archivos (366 líneas: 351 altas y 15 bajas):
 - `backend/tests/aislamientoAdmin.test.ts`, `negociosPorSlug.test.ts`, `detalleCanchaPublico.test.ts` y `resolutorNegocio.test.ts`
 
 Desvíos: ninguno respecto de D15 y D16. Agregado menor: las rutas de la política responden 404 "Negocio no encontrado." si el negocio del token no existe, con `traducirNoEncontrado`.
+
+## T2: preferencia con cuenta (2.1 a 2.4, sobre `4c560ea`)
+
+Red de seguridad antes de editar: `preferenciaPago` y `politicaCobroDueno`, 47 de 47.
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 2.1 | `preferenciaPago.test.ts` | Unidad, HTTP | 32 de 32 | 11 fallan: lectura sin `include` de pagos; `unit_price` 1000 en lugar de 300; sin `expires`; seis rechazos y dos casos de orden con 503 en lugar de 409 (reservas de un negocio sin conexión). El 404 de la reserva ajena ya estaba cubierto | 51 de 51 con 2.2 | Seña (300), total online (1000) y transitoria (1000); con y sin vencimiento; vencida sin barrer, en el lugar, seña pagada, pago aceptado anterior, cobro registrado y confirmada a mano; tres pares de orden; pago reembolsado sí admite | No hizo falta |
+| 2.2 | `preferenciaPago.test.ts` | Unidad, HTTP | 32 de 32 | 2 fallan: la condición del reemplazo era `status in [PENDING, CONFIRMED]` (pendiente y transitoria) | Incluidas en las 51 | Pago durante la creación (relee `CONFIRMED`) y barrido (relee `EXPIRED`): ya pasaban por `reemplazarPreferenciaVigente`, quedan como resguardo | No hizo falta |
+| 2.3 | Las anteriores | Unidad | No aplica | No aplica | 51 de 51; `tsc` sin errores | No aplica | No aplica |
+| 2.4 | Suite completa | Unidad y base | No aplica | No aplica | `npm test` 1361 de 1361 | No aplica | Sin cambios: las guardas quedaron en la función `motivoNoPagable` desde el GREEN |
+
+Pruebas: 19 casos nuevos y 3 ajustados (la fixture de `reserva` ahora lleva política, seña, vencimiento, cobro y pagos; los casos `PENDING` usan una pendiente con seña). Sin funciones puras exportadas nuevas; `motivoNoPagable` y `esAdmisionTransitoria` son internas del servicio.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/preferenciaPago.test.ts`: 51 de 51 |
+| Verificación en ejecución | N/A: el SDK está simulado; el pago real con cuenta se prueba en T3c |
+| Cierre | `tsc` sin errores; `test:unit` (base inalcanzable) 1065 de 1065 (50 archivos); `migrate deploy` (sin pendientes), `db seed` y `npm test` en `reservas_prueba` 1361 de 1361 (69 archivos); `git -c core.whitespace=cr-at-eol diff --check` sin avisos |
+| Límite de reversa | `payment.service.ts` y `preferenciaPago.test.ts` |
+
+Archivos (394 líneas: 375 altas y 19 bajas):
+
+- `backend/src/modules/payments/payment.service.ts` (94)
+- `backend/tests/preferenciaPago.test.ts` (300)
+
+Decisiones de implementación:
+
+- Admisión transitoria: estado efectivo `CONFIRMED` y `politicaCobro` nula, sin pago válido ni cobro registrado; cobra `totalPrice` y la preferencia no vence. La condición del reemplazo exige lo mismo (`status: CONFIRMED`, `politicaCobro: null`, sin pago válido). Marcada como TRANSITORIO en dos comentarios; la tarea 3.17 la quita.
+- Una `PENDING` sin `depositAmount` o sin `expiresAt` responde "Esta reserva no se puede pagar." ya en T2 (ninguna reserva con cuenta nace así hoy: `createBooking` crea `CONFIRMED`).
+- Una reserva anterior al cambio con un pago aceptado ahora responde 409 "Esta reserva ya está pagada." (antes generaba otro link): es el motivo 3 de PAG-004.
+
+Desvíos y avisos:
+
+- La prueba del 404 en el `PATCH` de la política (sugerencia de la revisión de T1c) se escribió y se comprobó con una mutación (sin `traducirNoEncontrado` responde 500 en lugar de 404), pero se retiró del tramo: con ella sumaba 413 líneas y superaba el presupuesto de 400. Queda para el próximo tramo chico (T3a): en `politicaCobroDueno.test.ts`, `actualizarNegocio` rechaza con `P2025` y el `PATCH` responde 404 "Negocio no encontrado." sin el código interno. Es un resguardo: no puede tener RED genuino porque el comportamiento ya existe.
+- `payment.service.ts` está en CRLF en el repositorio: `git diff --check` marca cada línea agregada como espacio final (pasaba igual en `6d80298`). Se conservó CRLF y se verificó con `core.whitespace=cr-at-eol`.

@@ -3,8 +3,8 @@ import {
   InvalidWebhookSignatureError,
   WebhookSignatureValidator,
 } from "mercadopago";
-import { BookingStatus, PaymentMethod, Prisma, RefundReason } from "@prisma/client";
-import type { Booking } from "@prisma/client";
+import { BookingStatus, PaymentMethod, PoliticaCobro, Prisma, RefundReason } from "@prisma/client";
+import type { Booking, MedioCobro } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../core/config/prisma.js";
 import {
@@ -22,6 +22,8 @@ import {
 } from "../../core/integraciones/mercadoPago.js";
 import type { ClienteMercadoPago } from "../../core/integraciones/mercadoPago.js";
 import { conBloqueoDeCancha } from "../bookings/bloqueoCancha.js";
+import { estadoEfectivo, pagoValidoVigente } from "../bookings/estadoSena.js";
+import type { PagoDeReserva } from "../bookings/estadoSena.js";
 import { filtroOcupaTurno } from "../bookings/filtrosReserva.js";
 import {
   mensajeReservaNoPagable,
@@ -34,10 +36,63 @@ import { SinConexionMercadoPagoError } from "../mercadopago/errores.js";
 import { buscarPagoPropio } from "../negocios/pertenencia.js";
 import { armarVistaAdmin, incluirParaVistaAdmin } from "../bookings/vistaAdmin.js";
 
-const ESTADOS_PAGABLES: BookingStatus[] = [
-  BookingStatus.PENDING,
-  BookingStatus.CONFIRMED,
+// Estados efectivos que nunca se pagan, cualquiera sea la política (PAG-004, motivo 1).
+const ESTADOS_TERMINALES: BookingStatus[] = [
+  BookingStatus.CANCELLED,
+  BookingStatus.COMPLETED,
+  BookingStatus.EXPIRED,
 ];
+
+// Sin un pago aceptado y no reembolsado (PAG-026): también lo exige el reemplazo de la preferencia.
+const SIN_PAGO_VALIDO: Prisma.BookingPaymentListRelationFilter = {
+  none: { isValid: true, refundedAt: null },
+};
+
+interface ReservaParaPagar {
+  status: BookingStatus;
+  expiresAt: Date | null;
+  politicaCobro: PoliticaCobro | null;
+  medioCobroLugar: MedioCobro | null;
+  depositAmount: Prisma.Decimal | null;
+  payments: PagoDeReserva[];
+}
+
+/**
+ * TRANSITORIO (T2, se quita en la tarea 3.17): la reserva con cuenta todavía nace CONFIRMED
+ * sin fotografía de la política, y el botón "Pagar con Mercado Pago" pide su preferencia por
+ * totalPrice. Hasta T3 se admite esa reserva si no tiene pagos ni cobro registrado.
+ */
+const esAdmisionTransitoria = (reserva: ReservaParaPagar, estado: BookingStatus): boolean =>
+  estado === BookingStatus.CONFIRMED && reserva.politicaCobro === null;
+
+/**
+ * Motivo del 409 de una reserva con cuenta que no se puede pagar, con el primero que
+ * corresponda en el orden de PAG-004; null si se puede pagar. Usa el estado efectivo.
+ */
+const motivoNoPagable = (reserva: ReservaParaPagar, estado: BookingStatus): string | null => {
+  if (ESTADOS_TERMINALES.includes(estado)) {
+    return mensajeReservaNoPagable(estado);
+  }
+
+  if (reserva.politicaCobro === PoliticaCobro.EN_EL_LUGAR) {
+    return "Esta reserva se paga en el lugar.";
+  }
+
+  if (pagoValidoVigente(reserva.payments) !== null || reserva.medioCobroLugar !== null) {
+    return "Esta reserva ya está pagada.";
+  }
+
+  const pendienteEnLinea =
+    estado === BookingStatus.PENDING &&
+    reserva.depositAmount !== null &&
+    reserva.expiresAt !== null;
+
+  if (pendienteEnLinea || esAdmisionTransitoria(reserva, estado)) {
+    return null;
+  }
+
+  return "Esta reserva no se puede pagar.";
+};
 
 const EVENTOS_DE_PAGO = ["payment", "payment.created", "payment.updated"];
 
@@ -74,6 +129,9 @@ export class PaymentService {
       include: {
         court: true,
         user: true,
+        payments: {
+          select: { isValid: true, refundReason: true, refundedAt: true, amount: true },
+        },
       },
     });
 
@@ -81,8 +139,12 @@ export class PaymentService {
       throw new NotFoundError("Reserva no encontrada");
     }
 
-    if (!ESTADOS_PAGABLES.includes(booking.status)) {
-      throw new ConflictError(mensajeReservaNoPagable(booking.status));
+    const ahora = new Date();
+    const estado = estadoEfectivo(booking, ahora);
+    const motivo = motivoNoPagable(booking, estado);
+
+    if (motivo !== null) {
+      throw new ConflictError(motivo);
     }
 
     const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
@@ -99,10 +161,14 @@ export class PaymentService {
           idReserva: booking.id,
           titulo: `Reserva - ${booking.court.name}`,
           descripcion: `Turno para deporte: ${booking.court.sport}`,
-          monto: Number(booking.totalPrice),
+          // El monto en línea de la reserva, el mismo que espera el webhook (PAG-005, PAG-014).
+          // totalPrice solo queda para la admisión transitoria, sin seña.
+          monto: Number(booking.depositAmount ?? booking.totalPrice),
           // La reserva se buscó por el userId del token, así que la cuenta existe
           emailPagador: booking.user?.email,
           urlRetorno: `${frontendUrl}/mis-reservas`,
+          // El link vence con la reserva y un reintento no extiende el plazo (PAG-005).
+          venceEn: booking.expiresAt ?? undefined,
         }),
       );
     } catch (error) {
@@ -122,13 +188,21 @@ export class PaymentService {
       throw new Error("Mercado Pago no devolvió el id de la preferencia.");
     }
 
-    // La preferencia nueva pasa a ser la vigente y la anterior se vence (PAG-025).
+    // La preferencia nueva pasa a ser la vigente y la anterior se vence (PAG-025). Si la reserva
+    // venció o se pagó mientras se creaba, la nueva se vence y responde 409 (PAG-004).
     await reemplazarPreferenciaVigente({
       idReserva: booking.id,
       idNegocio: booking.negocioId,
       idAnterior: booking.mpPreferenceId,
       idNueva: preferencia.id,
-      condicion: { status: { in: ESTADOS_PAGABLES } },
+      condicion: esAdmisionTransitoria(booking, estado)
+        ? // TRANSITORIO (se quita en la tarea 3.17).
+          { status: BookingStatus.CONFIRMED, politicaCobro: null, payments: SIN_PAGO_VALIDO }
+        : {
+            status: BookingStatus.PENDING,
+            expiresAt: { gt: ahora },
+            payments: SIN_PAGO_VALIDO,
+          },
     });
 
     return {

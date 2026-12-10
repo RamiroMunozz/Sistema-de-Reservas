@@ -118,14 +118,14 @@ La reversa se hace con `git revert` en orden inverso. T1a se revierte al final y
 - [x] 1.16 RED en `backend/tests/negociosPorSlug.test.ts` y `backend/tests/detalleCanchaPublico.test.ts` (y ajuste de `backend/tests/resolutorNegocio.test.ts` si corresponde): la consulta por slug trae `politicaCobro` y nada interno; el complejo público trae `depositPercent` sin `negocioId`, en listado y detalle. (NEG-006, CAN-001, CAN-004) RED observado: 7 fallan (la respuesta por slug sin `politicaCobro`, el complejo sin `depositPercent` y la consulta del resolutor sin la columna).
 - [x] 1.17 GREEN en `backend/src/modules/negocios/negocio.service.ts`, `backend/src/modules/negocios/negocio.controller.ts` y `backend/src/modules/courts/court.service.ts`. GREEN: las cinco suites del tramo, 68 de 68.
 - [x] 1.18 REFACTOR y verificación. Sin refactor adicional. `tsc` sin errores, `test:unit` 1046 de 1046, `npm test` 1342 de 1342 (69 archivos); GET y PATCH verificados en el puerto 3100 contra `reservas_prueba`; 366 líneas (351 altas y 15 bajas), sin `openspec/`.
-- [ ] 1.19 (usuario) Commit de T1c.
+- [x] 1.19 (usuario) Commit de T1c. Hecho: `c2cd315`.
 
 ## Fase 2: T2, preferencia con cuenta (D9)
 
-- [ ] 2.1 RED en `backend/tests/preferenciaPago.test.ts`: `unit_price` igual a `depositAmount ?? totalPrice`; expiración igual a `expiresAt` cuando existe; `PENDING` vencida sin barrer responde 409; nacida `EN_EL_LUGAR`, con pago aceptado o con cobro registrado responden 409 en el orden de PAG-004, antes de verificar la conexión; reserva ajena 404 sin llamar a Mercado Pago. (PAG-001, PAG-004, PAG-005)
-- [ ] 2.2 RED en el mismo archivo: si la reserva vence o se paga mientras se crea la preferencia, se vence la nueva y responde 409; el flujo actual (`CONFIRMED` sin política ni pago) sigue admitido por `totalPrice` (transitorio, se quita en 3.17). (PAG-004, PAG-005)
-- [ ] 2.3 GREEN en `backend/src/modules/payments/payment.service.ts` (lectura con pagos, `estadoEfectivo`, guardas, monto, vencimiento y condición de `reemplazarPreferenciaVigente`), marcando la admisión transitoria con un comentario.
-- [ ] 2.4 REFACTOR y verificación.
+- [x] 2.1 RED en `backend/tests/preferenciaPago.test.ts`: `unit_price` igual a `depositAmount ?? totalPrice`; expiración igual a `expiresAt` cuando existe; `PENDING` vencida sin barrer responde 409; nacida `EN_EL_LUGAR`, con pago aceptado o con cobro registrado responden 409 en el orden de PAG-004, antes de verificar la conexión; reserva ajena 404 sin llamar a Mercado Pago. (PAG-001, PAG-004, PAG-005) RED observado: 11 fallan (sin `include` de pagos; `unit_price` 1000 en lugar de 300; sin `expires`; seis rechazos y dos casos de orden con 503 en lugar de 409, porque el negocio de esas reservas no tiene conexión); el 404 ya estaba cubierto y sigue pasando.
+- [x] 2.2 RED en el mismo archivo: si la reserva vence o se paga mientras se crea la preferencia, se vence la nueva y responde 409; el flujo actual (`CONFIRMED` sin política ni pago) sigue admitido por `totalPrice` (transitorio, se quita en 3.17). (PAG-004, PAG-005) RED observado: 2 fallan (la condición del reemplazo era `status in [PENDING, CONFIRMED]`); los casos de pago o vencimiento durante la creación ya pasaban por `reemplazarPreferenciaVigente` y quedan como resguardo.
+- [x] 2.3 GREEN en `backend/src/modules/payments/payment.service.ts` (lectura con pagos, `estadoEfectivo`, guardas, monto, vencimiento y condición de `reemplazarPreferenciaVigente`), marcando la admisión transitoria con un comentario. GREEN: `preferenciaPago` 51 de 51.
+- [x] 2.4 REFACTOR y verificación. Sin refactor adicional (las guardas quedaron en `motivoNoPagable` desde el GREEN). `tsc` sin errores, `test:unit` 1065 de 1065, `npm test` 1361 de 1361 (69 archivos); 394 líneas (375 altas y 19 bajas), sin `openspec/`.
 - [ ] 2.5 (usuario) Commit de T2.
 
 ## Fase 3: T3, reserva con cuenta según la política
