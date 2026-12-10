@@ -68,6 +68,9 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Concurrencia de reservas", () => {
 
   beforeAll(async () => {
     vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
+    // El mismo jugador reserva varias veces: el tope de futuras (RES-039) no debe convertir en
+    // 429 un pedido que estas pruebas esperan ver como 201 o 409.
+    vi.stubEnv("TOPE_FUTURAS_POR_TITULAR", "1000");
 
     const usuario = await prisma.user.create({
       data: {

@@ -10,6 +10,7 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - T3c (3.10 a 3.13) hecha sobre `0410188`; 3.14 queda abierta solo por el guion en el navegador (4173) y el pago de seña del usuario. Pendiente inmediata: esos dos pasos y el commit de T3c (3.15, usuario). T3c supera el presupuesto: 678 líneas, candidato a `size:exception`.
 - 3.15: T3c commiteada por el usuario en `989706b` (con `size:exception`). 3.14 sigue abierta por el guion en el navegador y el pago de seña.
 - T3d (3.16 y 3.17) hecha sobre `989706b`; falta el commit (3.18, usuario). Siguiente tramo: T3e (3.19 en adelante).
+- 3.18: T3d commiteada por el usuario en `7603a0e`. T3e (3.19 a 3.21) hecha sobre `7603a0e`; falta el commit (3.22, usuario). Siguiente tramo: T4 (4.1 en adelante). 3.14 sigue abierta (guion en el navegador y pago de seña del usuario).
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -367,3 +368,40 @@ Decisiones de implementación:
 - Los mensajes exportados viven en `payment.service.ts`. "Esta reserva no se puede pagar." sigue también en `mensajeReservaNoPagable` (`linkDePago.ts`), que no se tocó.
 
 Desvíos: el de la política en línea en la lectura (arriba). Sin otros respecto de D9.
+
+## T3e: topes por cuenta (3.19 a 3.21, sobre `7603a0e`)
+
+Red de seguridad antes de editar: `npm test` en `reservas_prueba` 1394 de 1394 (71 archivos).
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 3.19 | `topesPorTitular.test.ts` (nuevo) | Base, HTTP | 1394 de 1394 | 7 de 7 fallan: los 5 pedidos simultáneos creaban 5 (con seña y con pago en el lugar) y la tercera respondía 201 en lugar de 429 | Ver 3.20 | Pendientes (seña) y futuras (pago en el lugar); concurrencia en 5 canchas; tercera secuencial; reservas que no cuentan por tipo de tope (vencida, `EXPIRED`, `CONFIRMED`, `CANCELLED`, `COMPLETED`, iniciada, otro negocio, invitado con el teléfono de la cuenta); `PENDING` vigente nacida con seña cuenta como futura; cinco 503 sin conexión no consumen cupo | Ver 3.21 |
+| 3.20 | La misma y `liberarAlCrearReserva.test.ts` | Base y unidad | Incluida | Ver 3.19 | 7 de 7; `tsc` sin errores. Mutación: tope fijo `PENDIENTES` en lugar de `condiciones.tope` hace fallar los 3 casos de pago en el lugar | Ver 3.19 | No hizo falta |
+| 3.21 | `concurrenciaReservas.test.ts` | Base | Incluida | Sin RED (resguardo pedido por el plan: hoy ningún caso llega a 2 futuras a la vez) | Suite completa 1401 de 1401 | No aplica | Llamada a `bloquearTitular` en varias líneas; ayudante `insertarDelJugador` y líneas largas partidas en la prueba nueva; 7 de 7 después |
+
+Pruebas: 7 casos nuevos (todos con base) y 1 adaptado en `liberarAlCrearReserva.test.ts`: la simulación distingue la clave 4 (cuenta) de la de la cancha y el orden esperado de `POST /bookings` pasa a cancha, liberar, cuenta y crear (D6). Con la clave nueva el caso fallaba porque registraba un segundo bloqueo como si fuera de cancha. Sin funciones puras nuevas.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/topesPorTitular.test.ts` en `reservas_prueba`: 7 de 7; `tests/liberarAlCrearReserva.test.ts` (unidad): 2 de 2 |
+| Verificación en ejecución | Concurrencia real en `reservas_prueba`: 5 pedidos simultáneos del mismo jugador en 5 canchas, con seña y con pago en el lugar, crean 2 y responden 429 a 3 (dentro de `npm test`) |
+| Cierre | `tsc` sin errores; `test:unit` (base inalcanzable) 1094 de 1094 (51 archivos); `migrate deploy` (sin pendientes), `db seed` y `npm test` en `reservas_prueba` 1401 de 1401 (72 archivos); `principal` en `SENA` (consulta directa); `git -c core.whitespace=cr-at-eol diff --check` sin avisos; la prueba nueva sin espacios finales |
+| Límite de reversa | La llamada a `bloquearTitular` y su importación en `booking.service.ts`, la prueba nueva y su entrada en `archivosConBase.ts`, el `vi.stubEnv` de `concurrenciaReservas.test.ts` y el caso adaptado de `liberarAlCrearReserva.test.ts` |
+
+Archivos (390 líneas: 386 altas y 4 bajas, sin `openspec/`):
+
+- `backend/src/modules/bookings/booking.service.ts` (9)
+- `backend/tests/topesPorTitular.test.ts` (nuevo, 367)
+- `backend/tests/liberarAlCrearReserva.test.ts` (10)
+- `backend/tests/concurrenciaReservas.test.ts` (3)
+- `backend/tests/clasificacion/archivosConBase.ts` (1)
+
+Decisiones de implementación:
+
+- El tipo de tope sale de `condicionesDeCobro` (`PENDIENTES` con política en línea, `FUTURAS` con pago en el lugar), calculado con la política leída fuera de la transacción (D7).
+- La verificación de la conexión sigue antes de `conBloqueoDeCancha`: un 503 nunca llega a contar ni a escribir.
+- La prueba nueva fija los dos topes en 2 con `vi.stubEnv`, para no depender del entorno.
+- `docs/operacion/variables-entorno.md` y la skill `dominio-reservas` ya describían los topes por cuenta y la clave 4: quedan correctos sin cambios.
+- `aislamientoReservasPagos.test.ts` no necesitó cambios: la suite completa pasa.
+
+Desvíos: el caso adaptado de `liberarAlCrearReserva.test.ts`, que el plan no listaba. Sin otros respecto de D5, D6 y D8.

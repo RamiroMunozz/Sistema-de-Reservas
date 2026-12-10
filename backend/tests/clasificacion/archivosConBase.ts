@@ -25,6 +25,7 @@ export const ARCHIVOS_CON_BASE: readonly string[] = [
   "tests/rutasAdminReservas.test.ts",
   "tests/secretosJwt.test.ts",
   "tests/sesionPersistente.test.ts",
+  "tests/topesPorTitular.test.ts",
 ];
 
 // Marca que delata una prueba protegida por la base descartable.

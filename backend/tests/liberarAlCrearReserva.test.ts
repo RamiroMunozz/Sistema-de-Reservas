@@ -17,7 +17,11 @@ const { eventos, buscarCancha, liberarVencidas, crearReserva } = vi.hoisted(
 vi.mock("../src/core/config/prisma.js", () => {
   const transaccion = {
     $executeRaw: async (partes: TemplateStringsArray) => {
-      if (partes.join("?").includes("pg_advisory_xact_lock")) {
+      const sql = partes.join("?");
+      // La clave 4 es la de la cuenta (bloquearTitular); la de un solo entero, la de la cancha.
+      if (sql.includes("pg_advisory_xact_lock(4,")) {
+        eventos.push("bloqueo-titular");
+      } else if (sql.includes("pg_advisory_xact_lock")) {
         eventos.push("bloqueo-cancha");
       }
       return 0;
@@ -95,14 +99,14 @@ describe("Creación de reservas con cuenta: libera las vencidas bajo el bloqueo 
     });
   });
 
-  it("POST /bookings: bloquea la cancha, libera las vencidas y recién entonces crea", async () => {
+  it("POST /bookings: bloquea la cancha, libera las vencidas, bloquea la cuenta y recién entonces crea", async () => {
     const respuesta = await request(app)
       .post("/api/v1/bookings")
       .set(conToken("JUGADOR"))
       .send(cuerpo());
 
     expect(respuesta.status).toBe(201);
-    expect(eventos).toEqual(["bloqueo-cancha", "liberar", "crear"]);
+    expect(eventos).toEqual(["bloqueo-cancha", "liberar", "bloqueo-titular", "crear"]);
     expect(liberarVencidas.mock.calls[0][0].where.courtId).toBe(ID_CANCHA);
   });
 

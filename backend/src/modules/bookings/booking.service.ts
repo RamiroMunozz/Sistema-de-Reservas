@@ -4,7 +4,7 @@ import { AppError, ConflictError, NotFoundError } from "../../core/errors/AppErr
 import { verificarAplicacionConfigurada } from "../../core/integraciones/mercadoPago.js";
 import { horaDelNegocio } from "../../core/tiempo/horaNegocio.js";
 import { validarAnticipacion, type ReglaAnticipacion } from "./anticipacion.js";
-import { conBloqueoDeCancha } from "./bloqueoCancha.js";
+import { bloquearTitular, conBloqueoDeCancha } from "./bloqueoCancha.js";
 import { cancelarEnTransaccion } from "./cancelacionReserva.js";
 import { buscarReservaPropia } from "../negocios/pertenencia.js";
 import { filtroOcupaTurno } from "./filtrosReserva.js";
@@ -135,6 +135,13 @@ export class BookingService {
     return conBloqueoDeCancha(data.courtId, async (transaccion) => {
       // Una PENDING vencida no debe ocupar el turno aunque el barrido no corrió (RES-026).
       await liberarReservasVencidas(transaccion, data.courtId);
+      // Tope de la cuenta en el negocio, después de la cancha (RES-038, RES-039; orden de D6).
+      await bloquearTitular(
+        transaccion,
+        idNegocio,
+        { tipo: "CUENTA", idUsuario: userId },
+        condiciones.tope,
+      );
 
       const reserva = await transaccion.booking.create({
         data: {
