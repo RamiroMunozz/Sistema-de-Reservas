@@ -122,7 +122,7 @@ export class BookingService {
         include: incluirParaVistaJugador,
       });
 
-      return armarVistaJugador(reserva);
+      return armarVistaJugador(reserva, new Date());
     });
   }
 
@@ -135,7 +135,8 @@ export class BookingService {
       },
     });
 
-    return reservas.map(armarVistaJugador);
+    const ahora = new Date();
+    return reservas.map((reserva) => armarVistaJugador(reserva, ahora));
   }
 
   async cancelBooking(bookingId: string, userId: string) {
@@ -187,6 +188,7 @@ export class BookingService {
               where: { id: bookingId },
               include: incluirParaVistaJugador,
             }),
+            new Date(),
           ),
           idPreferencia: booking.mpPreferenceId,
           idNegocio: booking.negocioId,

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { conectarCualquierNegocioFalso } from "./ayudantes/conexionMercadoPagoFalsa.js";
@@ -26,6 +27,8 @@ vi.mock("../src/core/config/prisma.js", () => {
       findUniqueOrThrow: leerFinal,
       update: async () => ({}),
       create: crearReserva,
+      // El titular no tiene otras reservas: el tope nunca rechaza (RES-039).
+      count: async () => 0,
     },
     bookingPayment: { updateMany: async () => ({ count: 0 }) },
   };
@@ -83,7 +86,9 @@ const CLAVES_VISTA_JUGADOR = [
   "court",
   "courtId",
   "createdAt",
+  "depositAmount",
   "endTime",
+  "expiresAt",
   "id",
   "negocio",
   "paymentMethod",
@@ -200,7 +205,12 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
       id: ID_CANCHA,
       isActive: true,
       pricePerSlot: 25000,
-      complex: { negocioId: ID_NEGOCIO, depositPercent: 30 },
+      // Pago en el lugar: la reserva nace sin Mercado Pago (RES-037).
+      complex: {
+        negocioId: ID_NEGOCIO,
+        depositPercent: 30,
+        negocio: { politicaCobro: "EN_EL_LUGAR" },
+      },
     });
   });
 
@@ -246,6 +256,66 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
       expect(respuesta.body[1].negocio).toEqual(otroNegocio);
       expect(JSON.stringify(respuesta.body)).not.toContain(HASH);
       expect(JSON.stringify(respuesta.body)).not.toContain(PREFERENCIA);
+    });
+
+    it("informa la seña como número y el vencimiento de una pendiente vigente (RES-001)", async () => {
+      const vence = "2099-01-01T12:15:00.000Z";
+      listarReservas.mockResolvedValue([
+        filaConDatosPrivados({
+          status: "PENDING",
+          depositAmount: new Prisma.Decimal(300),
+          expiresAt: fecha(vence),
+        }),
+        filaConDatosPrivados(),
+      ]);
+
+      const respuesta = await pedirLista();
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body[0]).toMatchObject({
+        status: "PENDING",
+        depositAmount: 300,
+        expiresAt: vence,
+      });
+      expect(respuesta.body[1]).toMatchObject({
+        status: "CONFIRMED",
+        depositAmount: null,
+        expiresAt: null,
+      });
+    });
+
+    it("informa EXPIRED para una pendiente vencida que el barrido no pasó (RES-001)", async () => {
+      listarReservas.mockResolvedValue([
+        filaConDatosPrivados({
+          status: "PENDING",
+          depositAmount: new Prisma.Decimal(300),
+          expiresAt: fecha("2020-01-01T12:15:00.000Z"),
+        }),
+      ]);
+
+      const respuesta = await pedirLista();
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body[0].status).toBe("EXPIRED");
+      expect(respuesta.body[0].expiresAt).toBe("2020-01-01T12:15:00.000Z");
+    });
+
+    it("no expone la política ni el cobro en el lugar de la reserva (PAG-032)", async () => {
+      listarReservas.mockResolvedValue([
+        filaConDatosPrivados({
+          politicaCobro: "EN_EL_LUGAR",
+          medioCobroLugar: "EFECTIVO",
+          cobradoEnLugarEn: fecha("2031-03-10T19:05:00.000Z"),
+        }),
+      ]);
+
+      const respuesta = await pedirLista();
+
+      expect(respuesta.status).toBe(200);
+      expect(claves(respuesta.body[0])).toEqual(CLAVES_VISTA_JUGADOR);
+      expect(JSON.stringify(respuesta.body)).not.toContain("EFECTIVO");
+      expect(JSON.stringify(respuesta.body)).not.toContain("2031-03-10T19:05:00.000Z");
+      expect(JSON.stringify(respuesta.body)).not.toContain("EN_EL_LUGAR");
     });
 
     it("consulta solo las reservas del usuario, la más reciente primero, con cancha y negocio", async () => {

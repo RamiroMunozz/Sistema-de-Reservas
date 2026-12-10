@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
+import type { PoliticaCobro } from "@prisma/client";
 import request from "supertest";
 import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
-import { firmarToken } from "./ayudantes/negociosDePrueba.js";
+import { fijarPoliticaDeCobro, firmarToken } from "./ayudantes/negociosDePrueba.js";
 
 // Solo corre contra una base descartable: escribe y borra reservas.
 const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
@@ -21,6 +22,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
     const fin = new Date("2030-03-20T11:00:00.000Z");
 
     let idNegocio: string;
+    let politicaAnterior: PoliticaCobro = "SENA";
 
     // El dueño pertenece al negocio de los fixtures (`principal`): la cancha es suya.
     const conToken = (rol: RolDePrueba) => ({
@@ -53,7 +55,11 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
     beforeAll(async () => {
       vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
 
-      idNegocio = (await prisma.negocio.findUniqueOrThrow({ where: { slug: "principal" } })).id;
+      const principal = await prisma.negocio.findUniqueOrThrow({ where: { slug: "principal" } });
+      idNegocio = principal.id;
+      // Pago en el lugar: la reserva con cuenta nace CONFIRMED sin Mercado Pago (RES-037).
+      politicaAnterior = principal.politicaCobro;
+      await fijarPoliticaDeCobro(idNegocio, "EN_EL_LUGAR");
       await prisma.$executeRaw`
         INSERT INTO "users" ("id", "email", "password_hash", "first_name", "last_name", "updated_at")
         VALUES (${idUsuario}::uuid, ${`liberar-${idUsuario}@example.com`}, 'sin_uso', 'Cuenta', 'Prueba', now())`;
@@ -74,6 +80,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
       await prisma.$executeRaw`DELETE FROM "courts" WHERE "id" = ${idCancha}::uuid`;
       await prisma.$executeRaw`DELETE FROM "complexes" WHERE "id" = ${idComplejo}::uuid`;
       await prisma.$executeRaw`DELETE FROM "users" WHERE "id" = ${idUsuario}::uuid`;
+      // Los archivos comparten la base: `principal` vuelve a la política que tenía.
+      await fijarPoliticaDeCobro(idNegocio, politicaAnterior);
       await prisma.$disconnect();
       vi.unstubAllEnvs();
     });

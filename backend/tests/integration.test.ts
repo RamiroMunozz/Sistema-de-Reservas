@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import type { PoliticaCobro } from "@prisma/client";
 import request from "supertest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
+import { fijarPoliticaDeCobro } from "./ayudantes/negociosDePrueba.js";
 
 describe("Suite de Integración - API de Reservas", () => {
   let userToken: string;
@@ -86,8 +88,23 @@ describe("Suite de Integración - API de Reservas", () => {
         },
       });
 
-    beforeAll(borrarReservasDelTurno);
-    afterAll(borrarReservasDelTurno);
+    // Pago en el lugar: la reserva con cuenta nace CONFIRMED sin Mercado Pago (RES-037). Se
+    // restaura la política que tenía `principal`, porque los archivos comparten la base.
+    let idPrincipal = "";
+    let politicaAnterior: PoliticaCobro = "SENA";
+
+    beforeAll(async () => {
+      const principal = await prisma.negocio.findUniqueOrThrow({ where: { slug: "principal" } });
+      idPrincipal = principal.id;
+      politicaAnterior = principal.politicaCobro;
+      await fijarPoliticaDeCobro(idPrincipal, "EN_EL_LUGAR");
+      await borrarReservasDelTurno();
+    });
+
+    afterAll(async () => {
+      await borrarReservasDelTurno();
+      await fijarPoliticaDeCobro(idPrincipal, politicaAnterior);
+    });
 
     it("debe crear una reserva confirmada con status 201", async () => {
       const res = await request(app)

@@ -23,6 +23,8 @@ vi.mock("../src/core/config/prisma.js", () => {
     create: crearReserva,
     update: actualizarReserva,
     updateMany: async () => ({ count: 0 }),
+    // El titular no tiene otras reservas: el tope nunca rechaza (RES-039).
+    count: async () => 0,
     // Reserva completa: las vistas leen pagos, cancha, negocio y titular.
     findUniqueOrThrow: async () => filaDeReservaDePrueba({ status: "CANCELLED" }),
   };
@@ -82,7 +84,8 @@ const canchaActiva = {
   id: ID_CANCHA,
   isActive: true,
   pricePerSlot: 1000,
-  complex: { negocioId: randomUUID() },
+  // Pago en el lugar: la reserva nace CONFIRMED sin Mercado Pago, como hasta ahora (RES-037).
+  complex: { negocioId: randomUUID(), negocio: { politicaCobro: "EN_EL_LUGAR" } },
 };
 
 describe("Validación de reservas", () => {

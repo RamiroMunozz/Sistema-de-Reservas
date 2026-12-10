@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import type { PoliticaCobro } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import request from "supertest";
+import { fijarPoliticaDeCobro } from "./ayudantes/negociosDePrueba.js";
 import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import {
   afterAll,
@@ -30,6 +32,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Concurrencia de reservas", () => {
   let idNegocio: string;
   let idCancha: string;
   let idOtraCancha: string;
+  let politicaAnterior: PoliticaCobro = "SENA";
 
   const conToken = (rol: RolDePrueba = "JUGADOR") => ({
     Authorization: `Bearer ${jwt.sign(payloadDePrueba(rol, idUsuario, idNegocio), SECRETO_DE_PRUEBA)}`,
@@ -78,6 +81,9 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Concurrencia de reservas", () => {
 
     const negocio = await prisma.negocio.findUniqueOrThrow({ where: { slug: "principal" } });
     idNegocio = negocio.id;
+    // Pago en el lugar: la reserva con cuenta nace CONFIRMED sin Mercado Pago (RES-037).
+    politicaAnterior = negocio.politicaCobro;
+    await fijarPoliticaDeCobro(idNegocio, "EN_EL_LUGAR");
 
     const complejo = await prisma.complex.create({
       data: { name: "Complejo de prueba", address: "Sin dirección", negocioId: idNegocio },
@@ -96,6 +102,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Concurrencia de reservas", () => {
     await prisma.court.deleteMany({ where: { complexId: idComplejo } });
     await prisma.complex.delete({ where: { id: idComplejo } });
     await prisma.user.delete({ where: { id: idUsuario } });
+    // Los archivos comparten la base: `principal` vuelve a la política que tenía.
+    await fijarPoliticaDeCobro(idNegocio, politicaAnterior);
     await prisma.$disconnect();
     vi.unstubAllEnvs();
   });

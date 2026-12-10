@@ -25,6 +25,8 @@ vi.mock("../src/core/config/prisma.js", () => {
     booking: {
       updateMany: liberarVencidas,
       create: crearReserva,
+      // El titular no tiene otras reservas: el tope nunca rechaza (RES-039).
+      count: async () => 0,
     },
   };
 
@@ -80,7 +82,8 @@ describe("Creación de reservas con cuenta: libera las vencidas bajo el bloqueo 
       id: ID_CANCHA,
       isActive: true,
       pricePerSlot: 1000,
-      complex: { negocioId: randomUUID() },
+      // Pago en el lugar: la reserva nace sin Mercado Pago (RES-037).
+      complex: { negocioId: randomUUID(), negocio: { politicaCobro: "EN_EL_LUGAR" } },
     });
     liberarVencidas.mockImplementation(async () => {
       eventos.push("liberar");

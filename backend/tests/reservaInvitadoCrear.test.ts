@@ -120,7 +120,12 @@ const cuerpo = (cambios: Record<string, unknown> = {}) => ({
 });
 
 // Complejo de la cancha: el negocio y el porcentaje de seña viajan con ella (T-1.9).
-const complejo = (depositPercent = 30) => ({ negocioId: ID_NEGOCIO, depositPercent });
+// La política es la de seña, la que el invitado tiene hoy (RES-037).
+const complejo = (depositPercent = 30, negocioId = ID_NEGOCIO) => ({
+  negocioId,
+  depositPercent,
+  negocio: { politicaCobro: "SENA" },
+});
 
 const cancha = (cambios: Record<string, unknown> = {}) => ({
   id: ID_CANCHA,
@@ -514,7 +519,7 @@ describe("POST /negocios/:slug/bookings (RES-023 a RES-025, RES-030 a RES-032, P
     it("la preferencia del negocio B usa el token de B y le pide el cliente a B", async () => {
       conectarNegocioFalso(ID_OTRO_NEGOCIO);
       buscarCancha.mockResolvedValue(
-        cancha({ complex: { negocioId: ID_OTRO_NEGOCIO, depositPercent: 30 } }),
+        cancha({ complex: complejo(30, ID_OTRO_NEGOCIO) }),
       );
 
       await request(app).post(RUTA).send(cuerpo());

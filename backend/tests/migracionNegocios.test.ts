@@ -3,7 +3,11 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "../src/core/config/prisma.js";
 import { BookingService } from "../src/modules/bookings/booking.service.js";
 import { ReservaInvitadoService } from "../src/modules/public/reservaInvitado.service.js";
-import { borrarNegocioDePrueba, crearNegocioDePrueba } from "./ayudantes/negociosDePrueba.js";
+import {
+  borrarNegocioDePrueba,
+  crearNegocioDePrueba,
+  fijarPoliticaDeCobro,
+} from "./ayudantes/negociosDePrueba.js";
 import { conectarCualquierNegocioFalso } from "./ayudantes/conexionMercadoPagoFalsa.js";
 
 // La creación de invitado se prueba contra la base real; Mercado Pago, simulado.
@@ -256,6 +260,9 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Coherencia del negocio en las rutas de cre
   const prepararDatos = async (): Promise<void> => {
     const negocio = await crearNegocioDePrueba();
     idNegocio = negocio.id;
+    // Pago en el lugar: la reserva con cuenta nace CONFIRMED sin Mercado Pago (RES-037). El
+    // negocio es de esta prueba y se borra en `afterAll`, así que no hace falta restaurarla.
+    await fijarPoliticaDeCobro(idNegocio, "EN_EL_LUGAR");
     const complejo = await prisma.complex.create({
       data: { name: "Complejo coherencia", address: "Sin dirección", negocioId: idNegocio },
     });

@@ -4,9 +4,10 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 
 ## Estado
 
-- Completas: 0.1, 0.2, 1.1 a 1.19, 2.1 a 2.6 y 3.1 a 3.3 (30 tareas). 1.12 hecha por el usuario en `d9ee2a7`; 1.19, en `c2cd315`; 2.5, en `2ab5fd0`; 2.6 commiteada en `1ec0c9b`.
-- Pendiente inmediata: 3.4 (usuario): commit de T3a y `TOPE_FUTURAS_POR_TITULAR` en el archivo de ejemplo de variables de la raíz.
-- Siguiente tramo: T3b (3.5 en adelante), sin empezar.
+- Completas: 0.1, 0.2, 1.1 a 1.19, 2.1 a 2.6 y 3.1 a 3.8 (35 tareas). 1.12 hecha por el usuario en `d9ee2a7`; 1.19, en `c2cd315`; 2.5, en `2ab5fd0`; 2.6 commiteada en `1ec0c9b`; 3.4, en `ff261d6`.
+- Pendiente del usuario desde 3.4: agregar `TOPE_FUTURAS_POR_TITULAR` al archivo de ejemplo de variables de la raíz (no entró en `ff261d6`).
+- Pendiente inmediata: 3.9 (usuario): commit de T3b.
+- Siguiente tramo: T3c (3.10 en adelante), sin empezar.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -217,3 +218,42 @@ Decisiones de implementación:
 
 Desvíos: ninguno respecto de D5 y D6. El `.env.example` de la raíz no se tocó (3.4, del usuario).
 
+## T3b: vista del jugador y preparación de pruebas (3.5 a 3.8, sobre `ff261d6`)
+
+Red de seguridad antes de editar: `respuestasListaBlanca`, `validacionReservas`, `anticipacionReserva`, `liberarAlCrearReserva` y `reservaInvitadoCrear`, 137 de 137.
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 3.5 y 3.6 | `respuestasListaBlanca.test.ts` | Unidad, HTTP | 8 de 8 | 6 fallan: 4 por las claves de la vista (crear, listar, cancelar y el resguardo del cobro en el lugar), 1 sin `depositAmount` ni `expiresAt` y 1 con `PENDING` en lugar de `EXPIRED` | 11 de 11 | Pendiente vigente (seña 300 como número y vencimiento ISO) y confirmada sin seña (nulos); pendiente vencida sin barrer (`EXPIRED`); política, medio e instante del cobro en el lugar ausentes. Mutación: sin `Number` en `depositAmount` falla 1 caso | No hizo falta |
+| 3.7 | Cinco suites simuladas | Unidad | 137 de 137 | Sin RED: preparación sin cambio de comportamiento | 140 de 140 | No aplica | No aplica |
+| 3.8 | Cuatro suites con base | Base | Incluida en la suite completa | Sin RED: preparación sin cambio de comportamiento | `npm test` 1380 de 1380 | No aplica | No aplica |
+
+Pruebas: 3 casos nuevos y 4 ajustados por la lista de claves (con `depositAmount` y `expiresAt`). Sin funciones puras nuevas: `armarVistaJugador` reutiliza `estadoEfectivo`.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run` de las cinco suites simuladas: 140 de 140 |
+| Verificación en ejecución | `migrate deploy` (sin pendientes), `db seed` y `npm test` en `reservas_prueba`: 1380 de 1380 (69 archivos); después, `principal` sigue en `SENA` (consulta directa a la base) |
+| Cierre | `tsc` sin errores; `test:unit` (base inalcanzable) 1084 de 1084 (50 archivos); `git -c core.whitespace=cr-at-eol diff --check` sin avisos |
+| Límite de reversa | `vistaJugador.ts`, las tres llamadas en `booking.service.ts` y los cambios de las nueve pruebas |
+
+Archivos (183 líneas: 165 altas y 18 bajas):
+
+- `backend/src/modules/bookings/vistaJugador.ts` (22)
+- `backend/src/modules/bookings/booking.service.ts` (6)
+- `backend/tests/respuestasListaBlanca.test.ts` (72)
+- `backend/tests/validacionReservas.test.ts` (5), `anticipacionReserva.test.ts` (14), `liberarAlCrearReserva.test.ts` (5) y `reservaInvitadoCrear.test.ts` (9; CRLF conservado)
+- `backend/tests/integration.test.ts` (21), `concurrenciaReservas.test.ts` (8), `liberarAlCrearReservaBase.test.ts` (12) y `migracionNegocios.test.ts` (9)
+
+Decisiones de implementación:
+
+- `depositAmount` sale como número (como en la vista del dueño y la pública, y como lo tipa el frontend); `totalPrice` no cambia en la vista del jugador.
+- `armarVistaJugador(reserva, ahora)`: `ahora` lo toma el servicio con `new Date()`; el listado usa un mismo instante para todas las reservas.
+- La política simulada va en `complex.negocio.politicaCobro`, la forma que leerá `validarTurnoReservable` en T3c; el conteo simulado (`booking.count` en 0) prepara T3e.
+- En `principal` se lee la política antes de fijar `EN_EL_LUGAR` y se restaura esa misma, no un valor fijo.
+
+Desvíos:
+
+- 3.8 no tocó `rutasAdminReservas.test.ts`: ninguna de sus reservas con cuenta llega a leer la política (las rutas responden 400 porque la cancha no existe, y la vista del dueño usa filas insertadas por SQL).
+- 3.8 no tocó `aislamientoReservasPagos.test.ts`: sus negocios son propios, con `SENA` por defecto y conexión simulada, así que con T3c la reserva del jugador sigue respondiendo 201. Fijar `EN_EL_LUGAR` rompería las pruebas de la preferencia del invitado cuando T4 lea la política, y en T3e el jugador ya tiene tres futuras confirmadas en A (tope 2). Si T3c muestra otra cosa, se ajusta allí.
+- En `migracionNegocios.test.ts` el negocio es propio y se borra en `afterAll`: no se restaura la política.

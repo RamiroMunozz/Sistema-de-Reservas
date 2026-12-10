@@ -13,7 +13,12 @@ const { buscarCancha, crearReserva } = vi.hoisted(() => ({
 }));
 
 vi.mock("../src/core/config/prisma.js", () => {
-  const booking = { create: crearReserva, updateMany: async () => ({ count: 0 }) };
+  // `count`: el titular no tiene otras reservas, así que el tope nunca rechaza (RES-039).
+  const booking = {
+    create: crearReserva,
+    updateMany: async () => ({ count: 0 }),
+    count: async () => 0,
+  };
 
   return {
     prisma: {
@@ -136,7 +141,12 @@ describe("regla de anticipación por vía (RES-004, RES-005, RES-016, RES-019)",
       id: ID_CANCHA,
       isActive: true,
       pricePerSlot: 1000,
-      complex: { negocioId: randomUUID(), depositPercent: 30 },
+      // Pago en el lugar: la reserva nace sin Mercado Pago (RES-037).
+      complex: {
+        negocioId: randomUUID(),
+        depositPercent: 30,
+        negocio: { politicaCobro: "EN_EL_LUGAR" },
+      },
     });
     crearReserva.mockReset().mockResolvedValue(filaDeReservaDePrueba());
   });
