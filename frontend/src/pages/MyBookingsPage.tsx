@@ -2,46 +2,48 @@ import React, { useEffect, useState } from "react";
 import api from "../api/axios";
 import { isAxiosError } from "axios";
 import { Link } from "react-router-dom";
-import { Calendar, Clock, MapPin, AlertCircle, XCircle } from "lucide-react";
-import type { NegocioResumen } from "../types/index.js";
+import {
+  Calendar,
+  Clock,
+  MapPin,
+  AlertCircle,
+  XCircle,
+  CreditCard,
+} from "lucide-react";
+import type { BookingStatus, VistaReservaJugador } from "../types/index.js";
 import { horaDelNegocio } from "../utils/horaNegocio";
+import { mensajeDeError } from "../utils/mensajeDeError";
 
-interface Booking {
-  id: string;
-  startTime: string;
-  endTime: string;
-  status: "CONFIRMED" | "CANCELLED" | "PENDING" | "COMPLETED";
-  totalPrice: string | number;
-  paymentMethod: string;
-  // Negocio de la reserva (NEG-005): la cuenta de jugador es global.
-  negocio: NegocioResumen;
-  court: {
-    name: string;
-    sport: string;
-    complex?: {
-      name: string;
-    };
-  };
-}
-
-const ETIQUETAS_ESTADO: Record<Booking["status"], string> = {
+// El estado es el efectivo (RES-001): una PENDING vencida llega como EXPIRED.
+const ETIQUETAS_ESTADO: Record<BookingStatus, string> = {
   PENDING: "Pendiente",
   CONFIRMED: "Confirmada",
   CANCELLED: "Cancelada",
   COMPLETED: "Jugada",
+  EXPIRED: "Vencida",
 };
 
-const ESTILOS_ESTADO: Record<Booking["status"], string> = {
+const ESTILOS_ESTADO: Record<BookingStatus, string> = {
   PENDING: "bg-amber-500/20 text-amber-400 border border-amber-500/30",
   CONFIRMED: "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30",
   CANCELLED: "bg-red-500/20 text-red-400 border border-red-500/30",
   COMPLETED: "bg-slate-500/20 text-slate-300 border border-slate-500/30",
+  EXPIRED: "bg-slate-500/20 text-slate-400 border border-slate-500/30",
 };
 
+/** Hora `HH:MM` de una fecha en hora de reloj del negocio con rótulo UTC. */
+const horaConMinutos = (fecha: Date): string =>
+  `${fecha.getUTCHours().toString().padStart(2, "0")}:${fecha
+    .getUTCMinutes()
+    .toString()
+    .padStart(2, "0")}`;
+
 export const MyBookingsPage: React.FC = () => {
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookings, setBookings] = useState<VistaReservaJugador[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  // Reserva cuyo pago se está iniciando (PAG-019).
+  const [pagoEnCurso, setPagoEnCurso] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   // Instante de referencia; se renueva al cargar las reservas.
   const [ahora, setAhora] = useState<number>(() => Date.now());
@@ -51,7 +53,7 @@ export const MyBookingsPage: React.FC = () => {
 
     const loadBookings = async () => {
       try {
-        const res = await api.get<Booking[]>("/bookings/my-bookings");
+        const res = await api.get<VistaReservaJugador[]>("/bookings/my-bookings");
         if (isMounted) {
           setBookings(res.data);
           setAhora(Date.now());
@@ -106,6 +108,33 @@ export const MyBookingsPage: React.FC = () => {
     }
   };
 
+  // Retoma el pago de una reserva pendiente sin crear otra (PAG-019). El servidor
+  // decide si todavía se puede pagar: una vencida o ya pagada responde 409.
+  const handlePagar = async (bookingId: string) => {
+    setPagoEnCurso(bookingId);
+    setErrorMessage(null);
+
+    try {
+      const res = await api.post<{ initPoint: string | null }>(
+        "/payments/create-preference",
+        { bookingId },
+      );
+
+      if (res.data.initPoint) {
+        // `assign` y no `href =`: el botón se arma dentro del `map` del render y
+        // react-hooks/immutability rechaza la asignación (mismo efecto).
+        window.location.assign(res.data.initPoint);
+        return;
+      }
+      setErrorMessage("No se pudo obtener el link de pago de Mercado Pago.");
+    } catch (err: unknown) {
+      setErrorMessage(
+        mensajeDeError(err, "Error al iniciar el pago con Mercado Pago."),
+      );
+    }
+    setPagoEnCurso(null);
+  };
+
   // startTime es hora de reloj del negocio con rótulo UTC: `ahora` (instante
   // real) se convierte antes de comparar.
   const ahoraNegocio = horaDelNegocio(new Date(ahora)).getTime();
@@ -148,12 +177,16 @@ export const MyBookingsPage: React.FC = () => {
               year: "numeric",
               timeZone: "UTC",
             });
-            const hours = startDate.getUTCHours().toString().padStart(2, "0");
-            const minutes = startDate
-              .getUTCMinutes()
-              .toString()
-              .padStart(2, "0");
-            const timeStr = `${hours}:${minutes} hs`;
+            const timeStr = `${horaConMinutos(startDate)} hs`;
+
+            // Solo una PENDING con monto en línea ofrece pago (RES-021).
+            const montoEnLinea =
+              booking.status === "PENDING" ? booking.depositAmount : null;
+            // expiresAt es un instante real: se expresa en la hora del negocio.
+            const horaLimite =
+              montoEnLinea !== null && booking.expiresAt
+                ? horaConMinutos(horaDelNegocio(new Date(booking.expiresAt)))
+                : null;
 
             const puedeCancelar =
               (booking.status === "PENDING" ||
@@ -198,6 +231,12 @@ export const MyBookingsPage: React.FC = () => {
                       {booking.court.sport}
                     </span>
                   </div>
+
+                  {horaLimite && (
+                    <p className="mt-2 text-xs text-amber-400">
+                      Pago pendiente: vence a las {horaLimite} hs.
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between md:justify-end gap-6 pt-3 md:pt-0 border-t md:border-t-0 border-slate-800">
@@ -206,12 +245,35 @@ export const MyBookingsPage: React.FC = () => {
                     <span className="text-lg font-bold text-emerald-400">
                       ${Number(booking.totalPrice).toLocaleString("es-AR")}
                     </span>
+                    {montoEnLinea !== null && (
+                      <span className="block text-xs text-amber-400">
+                        A pagar en línea: $
+                        {montoEnLinea.toLocaleString("es-AR")}
+                      </span>
+                    )}
                   </div>
+
+                  {montoEnLinea !== null && (
+                    <button
+                      onClick={() => handlePagar(booking.id)}
+                      disabled={
+                        pagoEnCurso === booking.id ||
+                        actionLoading === booking.id
+                      }
+                      className="px-3 py-2 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-white border border-emerald-500/30 text-xs font-bold rounded-lg transition flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      <CreditCard className="w-4 h-4" />
+                      {pagoEnCurso === booking.id ? "Iniciando pago..." : "Pagar"}
+                    </button>
+                  )}
 
                   {puedeCancelar && (
                     <button
                       onClick={() => handleCancel(booking.id)}
-                      disabled={actionLoading === booking.id}
+                      disabled={
+                        actionLoading === booking.id ||
+                        pagoEnCurso === booking.id
+                      }
                       className="px-3 py-2 bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border border-red-500/30 text-xs font-bold rounded-lg transition flex items-center gap-1.5 disabled:opacity-50"
                     >
                       <XCircle className="w-4 h-4" />

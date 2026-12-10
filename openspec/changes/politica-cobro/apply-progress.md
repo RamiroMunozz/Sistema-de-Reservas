@@ -13,6 +13,7 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - 3.18: T3d commiteada por el usuario en `7603a0e`. T3e (3.19 a 3.21) hecha sobre `7603a0e`; falta el commit (3.22, usuario). Siguiente tramo: T4 (4.1 en adelante). 3.14 sigue abierta (guion en el navegador y pago de seña del usuario).
 - 3.22: T3e commiteada por el usuario en `86cbfba`. T4 (4.1 a 4.4) hecha sobre `86cbfba`; falta el commit (4.5, usuario). Siguiente tramo: T6a (6.1 en adelante). 3.14 sigue abierta (guion en el navegador y pago de seña del usuario).
 - 4.5: T4 commiteada por el usuario en `5b73b3e`. T6a (6.1 y 6.2) hecha sobre `5b73b3e`, con lint y build correctos; 6.3 abierta hasta que el orquestador corra el guion en el navegador; falta el commit (6.4, usuario). Siguiente tramo: T6b (6.5 en adelante). 3.14 sigue abierta (guion en el navegador y pago de seña).
+- 6.4: T6a commiteada por el usuario en `370c183`. T6b (6.5) hecha sobre `370c183`, con lint y build correctos; 6.6 abierta hasta que el orquestador corra el guion en el navegador (y el pago del usuario); falta el commit (6.7, usuario). Siguiente tramo: T6c (6.8 en adelante). 6.3 se marcó con el guion del orquestador. 3.14 sigue abierta (guion en el navegador y pago de seña).
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -482,3 +483,34 @@ Desvíos:
 
 - Los textos nuevos usan formas impersonales (español neutro); los textos existentes en voseo que se conservaron o trasladaron (429 y 503 por defecto, encabezados de la página) no se cambiaron.
 - El aviso del pago en el lugar con sesión sigue siendo un `alert` (como el puente de T3c), con el texto "Turno reservado. Se paga en el complejo.".
+
+## T6b: Mis reservas (6.5, sobre `370c183`)
+
+Modo: estándar. El TDD estricto rige solo el backend; el frontend no tiene pruebas hasta `calidad-ci`. Sin RED declarado.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | En `frontend`: `npm.cmd run lint` sin errores ni avisos; `npm.cmd run build` (sin `VITE_API_URL`) correcto (`tsc -b` y `vite build`) |
+| Verificación en ejecución | Pendiente: guion 6.6 en el navegador, a cargo del orquestador (pendiente vigente, vencida, confirmada sin monto, cancelación y error de la preferencia); pago real del usuario |
+| Cierre | `git -c core.whitespace=cr-at-eol diff --check` sin avisos; fin de línea LF conservado |
+| Límite de reversa | `frontend/src/pages/MyBookingsPage.tsx` |
+
+Archivos (124 líneas: 93 altas y 31 bajas, sin `openspec/`; dentro del pronóstico de 100 a 160):
+
+- `frontend/src/pages/MyBookingsPage.tsx` (124)
+
+Contratos leídos del backend (no supuestos): `GET /bookings/my-bookings` responde la vista del jugador (`armarVistaJugador` en `vistaJugador.ts`: `depositAmount` numérico o nulo, `expiresAt` instante real o nulo, estado efectivo); `POST /payments/create-preference` recibe `{ bookingId }` y responde `{ initPoint }`, como en `BookingsPage.tsx`.
+
+Decisiones de implementación:
+
+- La interfaz local `Booking` se reemplazó por `VistaReservaJugador` (`types/index.ts`); las etiquetas y estilos se indexan por `BookingStatus`, que incluye `EXPIRED` ("Vencida", gris).
+- El pago se ofrece solo si el estado informado es `PENDING` y `depositAmount` no es nulo; la página no compara `expiresAt` con el reloj del navegador: el servidor decide (una vencida o ya pagada responde 409 y se muestra su mensaje).
+- La hora límite es `horaDelNegocio(new Date(expiresAt))` leída con `getUTCHours()` y `getUTCMinutes()`; solo la hora (el vencimiento es 15 minutos después de la creación).
+- El monto en línea se muestra bajo el total ("A pagar en línea: $N").
+- Error de la preferencia: `mensajeDeError` (detail o message del servidor) con el texto por defecto "Error al iniciar el pago con Mercado Pago."; sin `initPoint`, "No se pudo obtener el link de pago de Mercado Pago." (PAG-019).
+- Mientras se inicia el pago de una reserva, sus botones "Pagar" y "Cancelar" quedan deshabilitados; tras la redirección el estado no se limpia (la página se abandona).
+- Al cancelar, el estado local pasa a `CANCELLED` y el botón de pago desaparece.
+
+Desvíos:
+
+- La redirección usa `window.location.assign(initPoint)` en lugar de `window.location.href = initPoint`: el manejador se invoca desde una flecha creada dentro del `map` del render y `react-hooks/immutability` rechazaba la asignación aun pasándolo directo a `onClick`. El efecto es el mismo.
