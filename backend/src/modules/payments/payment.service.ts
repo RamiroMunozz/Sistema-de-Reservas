@@ -57,18 +57,18 @@ interface ReservaParaPagar {
   payments: PagoDeReserva[];
 }
 
-/**
- * TRANSITORIO (T2, se quita en la tarea 3.17): la reserva con cuenta todavía nace CONFIRMED
- * sin fotografía de la política, y el botón "Pagar con Mercado Pago" pide su preferencia por
- * totalPrice. Hasta T3 se admite esa reserva: CONFIRMED y sin fotografía de la política. Este
- * predicado no mira pagos ni cobro registrado; motivoNoPagable los rechaza antes de consultarlo.
- */
-const esAdmisionTransitoria = (reserva: ReservaParaPagar, estado: BookingStatus): boolean =>
-  estado === BookingStatus.CONFIRMED && reserva.politicaCobro === null;
+// Políticas con cobro en línea: solo una reserva nacida con una de ellas se paga con un link (PAG-004).
+const POLITICAS_EN_LINEA: PoliticaCobro[] = [PoliticaCobro.TOTAL_ONLINE, PoliticaCobro.SENA];
+
+// Motivos del 409 propios de la reserva con cuenta (PAG-004, motivos 2 a 4).
+export const MENSAJE_EN_EL_LUGAR = "Esta reserva se paga en el lugar.";
+export const MENSAJE_YA_PAGADA = "Esta reserva ya está pagada.";
+export const MENSAJE_NO_PAGABLE = "Esta reserva no se puede pagar.";
 
 /**
  * Motivo del 409 de una reserva con cuenta que no se puede pagar, con el primero que
  * corresponda en el orden de PAG-004; null si se puede pagar. Usa el estado efectivo.
+ * condicionPagable es la misma regla para la escritura: si cambia una, cambia la otra.
  */
 const motivoNoPagable = (reserva: ReservaParaPagar, estado: BookingStatus): string | null => {
   if (ESTADOS_TERMINALES.includes(estado)) {
@@ -76,24 +76,37 @@ const motivoNoPagable = (reserva: ReservaParaPagar, estado: BookingStatus): stri
   }
 
   if (reserva.politicaCobro === PoliticaCobro.EN_EL_LUGAR) {
-    return "Esta reserva se paga en el lugar.";
+    return MENSAJE_EN_EL_LUGAR;
   }
 
   if (pagoValidoVigente(reserva.payments) !== null || reserva.medioCobroLugar !== null) {
-    return "Esta reserva ya está pagada.";
+    return MENSAJE_YA_PAGADA;
   }
 
   const pendienteEnLinea =
     estado === BookingStatus.PENDING &&
+    reserva.politicaCobro !== null &&
+    POLITICAS_EN_LINEA.includes(reserva.politicaCobro) &&
     reserva.depositAmount !== null &&
     reserva.expiresAt !== null;
 
-  if (pendienteEnLinea || esAdmisionTransitoria(reserva, estado)) {
-    return null;
-  }
-
-  return "Esta reserva no se puede pagar.";
+  return pendienteEnLinea ? null : MENSAJE_NO_PAGABLE;
 };
+
+/**
+ * La reserva que motivoNoPagable admite, como filtro de Prisma para la escritura condicional del
+ * reemplazo de la preferencia. Se evalúa con el instante de la escritura, no con el de la lectura:
+ * un vencimiento, un pago o un cobro en el lugar ocurridos mientras se creaba la preferencia
+ * impiden guardarla. Si cambia una de las dos reglas, cambia la otra (preferenciaPago.test.ts).
+ */
+const condicionPagable = (momentoDeEscritura: Date): Prisma.BookingWhereInput => ({
+  status: BookingStatus.PENDING,
+  politicaCobro: { in: POLITICAS_EN_LINEA },
+  medioCobroLugar: null,
+  depositAmount: { not: null },
+  expiresAt: { gt: momentoDeEscritura },
+  payments: SIN_PAGO_VALIDO,
+});
 
 const EVENTOS_DE_PAGO = ["payment", "payment.created", "payment.updated"];
 
@@ -144,9 +157,13 @@ export class PaymentService {
     const estado = estadoEfectivo(booking, ahora);
     const motivo = motivoNoPagable(booking, estado);
 
-    if (motivo !== null) {
-      throw new ConflictError(motivo);
+    // motivoNoPagable ya rechaza la reserva sin seña o sin vencimiento: repetirlo acota los tipos.
+    if (motivo !== null || booking.depositAmount === null || booking.expiresAt === null) {
+      throw new ConflictError(motivo ?? MENSAJE_NO_PAGABLE);
     }
+
+    const monto = Number(booking.depositAmount);
+    const venceEn = booking.expiresAt;
 
     const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
 
@@ -163,13 +180,12 @@ export class PaymentService {
           titulo: `Reserva - ${booking.court.name}`,
           descripcion: `Turno para deporte: ${booking.court.sport}`,
           // El monto en línea de la reserva, el mismo que espera el webhook (PAG-005, PAG-014).
-          // totalPrice solo queda para la admisión transitoria, sin seña.
-          monto: Number(booking.depositAmount ?? booking.totalPrice),
+          monto,
           // La reserva se buscó por el userId del token, así que la cuenta existe
           emailPagador: booking.user?.email,
           urlRetorno: `${frontendUrl}/mis-reservas`,
           // El link vence con la reserva y un reintento no extiende el plazo (PAG-005).
-          venceEn: booking.expiresAt ?? undefined,
+          venceEn,
         }),
       );
     } catch (error) {
@@ -189,6 +205,9 @@ export class PaymentService {
       throw new Error("Mercado Pago no devolvió el id de la preferencia.");
     }
 
+    // Tomado después de la llamada a Mercado Pago: `ahora` ya quedó viejo.
+    const momentoDeEscritura = new Date();
+
     // La preferencia nueva pasa a ser la vigente y la anterior se vence (PAG-025). Si la reserva
     // venció o se pagó mientras se creaba, la nueva se vence y responde 409 (PAG-004).
     await reemplazarPreferenciaVigente({
@@ -196,28 +215,7 @@ export class PaymentService {
       idNegocio: booking.negocioId,
       idAnterior: booking.mpPreferenceId,
       idNueva: preferencia.id,
-      // Repite las guardas de motivoNoPagable, con un instante tomado al escribir: un cobro en el
-      // lugar o un vencimiento ocurridos durante la llamada a Mercado Pago impiden guardarla.
-      condicion: esAdmisionTransitoria(booking, estado)
-        ? // TRANSITORIO (se quita en la tarea 3.17).
-          {
-            status: BookingStatus.CONFIRMED,
-            politicaCobro: null,
-            medioCobroLugar: null,
-            payments: SIN_PAGO_VALIDO,
-          }
-        : {
-            status: BookingStatus.PENDING,
-            // `not` excluye el nulo en SQL: la pendiente sin fotografía también se admite al leer.
-            OR: [
-              { politicaCobro: null },
-              { politicaCobro: { not: PoliticaCobro.EN_EL_LUGAR } },
-            ],
-            medioCobroLugar: null,
-            depositAmount: { not: null },
-            expiresAt: { gt: new Date() },
-            payments: SIN_PAGO_VALIDO,
-          },
+      condicion: condicionPagable(momentoDeEscritura),
     });
 
     return {

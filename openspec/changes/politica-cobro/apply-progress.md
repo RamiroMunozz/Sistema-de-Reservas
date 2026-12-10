@@ -8,7 +8,8 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - Pendiente del usuario desde 3.4: agregar `TOPE_FUTURAS_POR_TITULAR` al archivo de ejemplo de variables de la raíz (no entró en `ff261d6`).
 - 3.9a commiteada por el usuario en `0410188`.
 - T3c (3.10 a 3.13) hecha sobre `0410188`; 3.14 queda abierta solo por el guion en el navegador (4173) y el pago de seña del usuario. Pendiente inmediata: esos dos pasos y el commit de T3c (3.15, usuario). T3c supera el presupuesto: 678 líneas, candidato a `size:exception`.
-- Siguiente tramo: T3d (3.16 en adelante), sin empezar.
+- 3.15: T3c commiteada por el usuario en `989706b` (con `size:exception`). 3.14 sigue abierta por el guion en el navegador y el pago de seña.
+- T3d (3.16 y 3.17) hecha sobre `989706b`; falta el commit (3.18, usuario). Siguiente tramo: T3e (3.19 en adelante).
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -335,3 +336,34 @@ Desvíos:
 
 - No hizo falta tocar `rutasAdminReservas.test.ts` ni `aislamientoReservasPagos.test.ts`: la suite completa pasa sin cambios.
 - La reserva por API creada en `reservas_prueba` durante el guion (`a5b73544`, `CONFIRMED`) quedó en la base descartable; la próxima semilla la borra.
+
+## T3d: cierre de la admisión transitoria (3.16 y 3.17, sobre `989706b`)
+
+Incluye los pendientes asignados por las revisiones aprobadas (R2 de T2): reglas de lectura y escritura sin duplicar a mano, literales de los 409 extraídos, instante de la escritura con nombre, carrera simulada en la rama `PENDING` y vencimientos de la prueba independientes del reloj real. Red de seguridad antes de editar: `preferenciaPago` 57 de 57.
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 3.16 | `preferenciaPago.test.ts` | Unidad, HTTP | 57 de 57; después de pasar a una `PENDING` con seña las pruebas que usaban una `CONFIRMED` anterior como pagable (y quitar las 4 de la admisión transitoria), 53 de 53 sin tocar el servicio | 3 fallan: `CONFIRMED` anterior sin pago y `PENDING` sin política en línea respondían 503 en lugar de 409; la condición exacta del reemplazo tenía el `OR` con la política nula en lugar de `in: [TOTAL_ONLINE, SENA]`. La confirmada a mano y la reserva sin seña o sin vencimiento ya respondían 409 (resguardo de T2) | 57 de 57 | Seña (300) y total online (1000); `CONFIRMED` anterior, confirmada a mano, sin seña, sin vencimiento y sin política en línea (409). Mutaciones: sin `medioCobroLugar: null`, sin `payments` o sin `politicaCobro` en `condicionPagable`, falla la condición exacta y la carrera correspondiente | Ver 3.17 |
+| 3.17 | La misma | Unidad, HTTP | Incluida | Ver 3.16 | 57 de 57; `tsc` sin errores | Control: tres reservas que la lectura admite (seña, total online, pago reembolsado) cumplen la condición de la escritura simulada. Carreras en la rama `PENDING` (cobro en el lugar y pago aceptado durante la creación): 409 y la nueva vencida; sin RED posible (las guardas existían desde 2.6), comprobadas por mutación. Mutación: `condicionPagable(ahora)` en lugar de `momentoDeEscritura` hace fallar la carrera del vencimiento | `condicionPagable(momentoDeEscritura)` junto a `motivoNoPagable`, con comentarios cruzados y `POLITICAS_EN_LINEA` común; `MENSAJE_EN_EL_LUGAR`, `MENSAJE_YA_PAGADA` y `MENSAJE_NO_PAGABLE` exportados e importados por la prueba; reloj falso fijo en `AHORA` en cada prueba (`VENCE_EN` y `VENCIDA_EN` relativos a él); la simulación del `where` solo admite `in` (sin `OR` ni `not`). 57 de 57 después de cada paso |
+
+Pruebas: 4 casos nuevos (2 rechazos, 1 control y 1 carrera) y 4 quitados (los de la admisión transitoria: cobro de una `CONFIRMED` anterior, su monto por `totalPrice`, la preferencia sin vencimiento y su condición de escritura); la carrera del cobro en el lugar pasó de la rama transitoria a la `PENDING`. Sin funciones puras exportadas nuevas.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/preferenciaPago.test.ts`: 57 de 57 |
+| Verificación en ejecución | N/A según el plan (cubierto por pruebas; el SDK está simulado). Además, `npm test` en `reservas_prueba` incluye `cobroSegunPolitica` (preferencia de una `PENDING` real por 300) |
+| Cierre | `tsc` sin errores; `test:unit` (base inalcanzable) 1094 de 1094 (51 archivos); `migrate deploy` (sin pendientes), `db seed` y `npm test` en `reservas_prueba` 1394 de 1394 (71 archivos); `principal` en `SENA` (consulta directa); `git -c core.whitespace=cr-at-eol diff --check` sin avisos |
+| Límite de reversa | `payment.service.ts` (CRLF conservado) y `preferenciaPago.test.ts` |
+
+Archivos (292 líneas: 135 altas y 157 bajas):
+
+- `backend/src/modules/payments/payment.service.ts` (82)
+- `backend/tests/preferenciaPago.test.ts` (210)
+
+Decisiones de implementación:
+
+- La lectura exige además que la reserva haya nacido con una política en línea (`TOTAL_ONLINE` o `SENA`), como dice PAG-004 ("que haya nacido con una política online"); D9 no lo listaba. Una `PENDING` con política nula (hoy inexistente con cuenta) responde "Esta reserva no se puede pagar.". Así la escritura usa `politicaCobro: { in: POLITICAS_EN_LINEA }` sin el `OR` con el nulo, como anticipaba la nota de 2.6.
+- Después de `motivoNoPagable` el servicio repite el control de `depositAmount` y `expiresAt` nulos solo para acotar los tipos (sin `?? totalPrice` ni `?? undefined`); responde el mismo 409.
+- Los mensajes exportados viven en `payment.service.ts`. "Esta reserva no se puede pagar." sigue también en `mensajeReservaNoPagable` (`linkDePago.ts`), que no se tocó.
+
+Desvíos: el de la política en línea en la lectura (arriba). Sin otros respecto de D9.

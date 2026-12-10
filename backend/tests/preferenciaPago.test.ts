@@ -3,7 +3,12 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { leerRespetandoUsuario } from "./ayudantes/lecturaPorUsuario.js";
 import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  MENSAJE_EN_EL_LUGAR,
+  MENSAJE_NO_PAGABLE,
+  MENSAJE_YA_PAGADA,
+} from "../src/modules/payments/payment.service.js";
 import {
   conectarNegocioFalso,
   reiniciarConexionesFalsas,
@@ -119,9 +124,11 @@ const reserva = (
   user: { email: "dueno@example.com" },
 });
 
-// Instante real de vencimiento de las pendientes: en el futuro respecto de cada prueba.
-const VENCE_EN = new Date(Date.now() + 10 * 60 * 1000);
-const VENCIDA_EN = new Date(Date.now() - 60 * 1000);
+// Cada prueba corre con el reloj fijo en AHORA (beforeEach): los vencimientos no dependen de
+// cuándo se cargó el archivo ni de cuánto tarda la suite.
+const AHORA = new Date("2026-12-10T15:00:00.000Z");
+const VENCE_EN = new Date(AHORA.getTime() + 10 * 60 * 1000);
+const VENCIDA_EN = new Date(AHORA.getTime() - 60 * 1000);
 
 // Reserva con cuenta nacida con seña, todavía pendiente de pago (PAG-004).
 const pendienteConSena = (
@@ -148,12 +155,11 @@ interface FiltroDeReemplazo {
   id?: string;
   mpPreferenceId?: string | null;
   status?: string;
-  politicaCobro?: string | null | { not: string };
+  politicaCobro?: { in: string[] };
   medioCobroLugar?: null;
   depositAmount?: { not: null };
   expiresAt?: { gt: Date };
   payments?: typeof CONDICION_SIN_PAGO_VALIDO;
-  OR?: FiltroDeReemplazo[];
 }
 
 const CAMPOS_SIMULADOS = new Set([
@@ -165,13 +171,7 @@ const CAMPOS_SIMULADOS = new Set([
   "depositAmount",
   "expiresAt",
   "payments",
-  "OR",
 ]);
-
-const cumplePolitica = (valor: string | null, filtro: FiltroDeReemplazo["politicaCobro"]) =>
-  filtro === undefined ||
-  // Igual que en SQL, `not` no admite el nulo.
-  (typeof filtro === "object" && filtro !== null ? valor !== null && valor !== filtro.not : valor === filtro);
 
 // Evalúa el `where` del updateMany contra la fila tal como está al escribir, como lo haría Postgres.
 // Un filtro desconocido hace fallar la prueba, para que la simulación no apruebe por omisión.
@@ -185,14 +185,15 @@ const cumpleFiltro = (fila: ReservaSimulada, filtro: FiltroDeReemplazo): boolean
     (filtro.id === undefined || fila.id === filtro.id) &&
     (filtro.mpPreferenceId === undefined || fila.mpPreferenceId === filtro.mpPreferenceId) &&
     (filtro.status === undefined || fila.status === filtro.status) &&
-    cumplePolitica(fila.politicaCobro, filtro.politicaCobro) &&
+    // Igual que en SQL, `in` no admite el nulo.
+    (filtro.politicaCobro === undefined ||
+      (fila.politicaCobro !== null && filtro.politicaCobro.in.includes(fila.politicaCobro))) &&
     (filtro.medioCobroLugar === undefined || fila.medioCobroLugar === null) &&
     (filtro.depositAmount === undefined || fila.depositAmount !== null) &&
     (filtro.expiresAt === undefined ||
       (fila.expiresAt !== null && fila.expiresAt > filtro.expiresAt.gt)) &&
     (filtro.payments === undefined ||
-      !fila.payments.some((pago) => pago.isValid && pago.refundedAt === null)) &&
-    (filtro.OR === undefined || filtro.OR.some((alternativa) => cumpleFiltro(fila, alternativa)))
+      !fila.payments.some((pago) => pago.isValid && pago.refundedAt === null))
   );
 };
 
@@ -218,6 +219,8 @@ describe("POST /payments/create-preference", () => {
   });
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(AHORA);
     buscarReserva.mockReset();
     actualizarReservas.mockReset();
     crearPreferencia.mockReset();
@@ -236,8 +239,12 @@ describe("POST /payments/create-preference", () => {
     });
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("rechaza con 401 un pedido sin token y no genera el cobro", async () => {
-    buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
+    buscarReserva.mockResolvedValue(pendienteConSena());
 
     const respuesta = await request(app)
       .post(RUTA)
@@ -283,7 +290,7 @@ describe("POST /payments/create-preference", () => {
   );
 
   it("busca la reserva por id y por el usuario del token (PAG-003)", async () => {
-    buscarReserva.mockImplementation(leerRespetandoUsuario(reserva("CONFIRMED")));
+    buscarReserva.mockImplementation(leerRespetandoUsuario(pendienteConSena()));
 
     const respuesta = await request(app)
       .post(RUTA)
@@ -360,31 +367,25 @@ describe("POST /payments/create-preference", () => {
     expect(respuesta.status).toBe(400);
   });
 
-  it.each<[string, ReservaSimulada]>([
-    ["CONFIRMED anterior al cambio (admisión transitoria)", reserva("CONFIRMED")],
-    ["PENDING con seña", pendienteConSena()],
-  ])(
-    "genera el cobro para el dueño de una reserva %s",
-    async (_caso, fila) => {
-      buscarReserva.mockResolvedValue(fila);
+  it("genera el cobro para el dueño de una reserva PENDING con seña", async () => {
+    buscarReserva.mockResolvedValue(pendienteConSena());
 
-      const respuesta = await request(app)
-        .post(RUTA)
-        .set(conToken(ID_DUENO))
-        .send({ bookingId: ID_RESERVA });
+    const respuesta = await request(app)
+      .post(RUTA)
+      .set(conToken(ID_DUENO))
+      .send({ bookingId: ID_RESERVA });
 
-      expect(respuesta.status).toBe(200);
-      expect(respuesta.body).toEqual({
-        initPoint: "https://mp.test/pago",
-        sandboxInitPoint: "https://mp.test/sandbox",
-        preferenceId: "preferencia-1",
-      });
-      expect(crearPreferencia).toHaveBeenCalledOnce();
-    },
-  );
+    expect(respuesta.status).toBe(200);
+    expect(respuesta.body).toEqual({
+      initPoint: "https://mp.test/pago",
+      sandboxInitPoint: "https://mp.test/sandbox",
+      preferenceId: "preferencia-1",
+    });
+    expect(crearPreferencia).toHaveBeenCalledOnce();
+  });
 
   it("arma notification_url desde BACKEND_URL con el negocio de la reserva (PAG-006)", async () => {
-    buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
+    buscarReserva.mockResolvedValue(pendienteConSena());
 
     await request(app)
       .post(RUTA)
@@ -399,7 +400,7 @@ describe("POST /payments/create-preference", () => {
   it("no genera el cobro si falta BACKEND_URL", async () => {
     vi.stubEnv("BACKEND_URL", "");
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
+    buscarReserva.mockResolvedValue(pendienteConSena());
 
     const respuesta = await request(app)
       .post(RUTA)
@@ -420,7 +421,7 @@ describe("POST /payments/create-preference", () => {
     const valor = process.env[variable] ?? "";
     vi.stubEnv(variable, "");
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
+    buscarReserva.mockResolvedValue(pendienteConSena());
 
     const respuesta = await request(app)
       .post(RUTA)
@@ -436,19 +437,19 @@ describe("POST /payments/create-preference", () => {
 
   describe("token del negocio de la reserva (PAG-001, PAG-005, PAG-029)", () => {
     it("crea la preferencia con el monto, la referencia y el pagador de la reserva, sin comisión", async () => {
-      buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
+      buscarReserva.mockResolvedValue(pendienteConSena());
 
       await request(app).post(RUTA).set(conToken(ID_DUENO)).send({ bookingId: ID_RESERVA });
 
       const { items, external_reference, payer } = crearPreferencia.mock.calls[0][0].body;
-      expect(items[0].unit_price).toBe(1000);
+      expect(items[0].unit_price).toBe(300);
       expect(external_reference).toBe(ID_RESERVA);
       expect(payer).toEqual({ email: "dueno@example.com" });
       expect(JSON.stringify(crearPreferencia.mock.calls[0][0])).not.toContain("marketplace_fee");
     });
 
     it("usa el token del negocio de la reserva y le pide el cliente a ese negocio", async () => {
-      buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
+      buscarReserva.mockResolvedValue(pendienteConSena());
 
       await request(app).post(RUTA).set(conToken(ID_DUENO)).send({ bookingId: ID_RESERVA });
 
@@ -458,8 +459,8 @@ describe("POST /payments/create-preference", () => {
 
     it("con dos negocios conectados, cada preferencia usa su token y su notification_url", async () => {
       conectarNegocioFalso(ID_OTRO_NEGOCIO);
-      buscarReserva.mockResolvedValueOnce(reserva("CONFIRMED", null, ID_NEGOCIO));
-      buscarReserva.mockResolvedValueOnce(reserva("CONFIRMED", null, ID_OTRO_NEGOCIO));
+      buscarReserva.mockResolvedValueOnce(pendienteConSena());
+      buscarReserva.mockResolvedValueOnce(pendienteConSena({ negocioId: ID_OTRO_NEGOCIO }));
 
       await request(app).post(RUTA).set(conToken(ID_DUENO)).send({ bookingId: ID_RESERVA });
       await request(app).post(RUTA).set(conToken(ID_DUENO)).send({ bookingId: ID_RESERVA });
@@ -477,7 +478,7 @@ describe("POST /payments/create-preference", () => {
     });
 
     it("sin conexión responde 503 con el texto aprobado y no llama a Mercado Pago ni cambia la reserva", async () => {
-      buscarReserva.mockResolvedValue(reserva("CONFIRMED", null, ID_OTRO_NEGOCIO));
+      buscarReserva.mockResolvedValue(pendienteConSena({ negocioId: ID_OTRO_NEGOCIO }));
 
       const respuesta = await request(app)
         .post(RUTA)
@@ -492,7 +493,7 @@ describe("POST /payments/create-preference", () => {
 
     it("sin conexión no usa el token del entorno aunque esté definido", async () => {
       vi.stubEnv("MERCADOPAGO_ACCESS_TOKEN", "token_global_que_no_se_usa");
-      buscarReserva.mockResolvedValue(reserva("CONFIRMED", null, ID_OTRO_NEGOCIO));
+      buscarReserva.mockResolvedValue(pendienteConSena({ negocioId: ID_OTRO_NEGOCIO }));
 
       const respuesta = await request(app)
         .post(RUTA)
@@ -545,7 +546,6 @@ describe("POST /payments/create-preference", () => {
         pendienteConSena({ politicaCobro: "TOTAL_ONLINE", depositAmount: 1000 }),
         1000,
       ],
-      ["anterior al cambio (admisión transitoria): el totalPrice", reserva("CONFIRMED"), 1000],
     ])("cobra el monto en línea de la reserva %s", async (_caso, fila, monto) => {
       buscarReserva.mockResolvedValue(fila);
 
@@ -572,24 +572,10 @@ describe("POST /payments/create-preference", () => {
         mpPreferenceId: "preferencia-1",
       });
     });
-
-    it("sin expiresAt (admisión transitoria) la preferencia no vence", async () => {
-      buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
-
-      await pedirPreferencia();
-
-      const { expires, expiration_date_to } = crearPreferencia.mock.calls[0][0].body;
-      expect(expires).toBeUndefined();
-      expect(expiration_date_to).toBeUndefined();
-    });
   });
 
   // Las reservas de este bloque son de un negocio sin conexión: el 409 va antes que el 503 (PAG-001).
   describe("reservas no pagables, en el orden de PAG-004", () => {
-    const MENSAJE_NO_PAGABLE = "Esta reserva no se puede pagar.";
-    const MENSAJE_EN_EL_LUGAR = "Esta reserva se paga en el lugar.";
-    const MENSAJE_YA_PAGADA = "Esta reserva ya está pagada.";
-
     const sinConexion = (fila: ReservaSimulada): ReservaSimulada => ({
       ...fila,
       negocioId: ID_OTRO_NEGOCIO,
@@ -624,6 +610,12 @@ describe("POST /payments/create-preference", () => {
       ],
       ["PENDING sin depositAmount", pendienteConSena({ depositAmount: null }), MENSAJE_NO_PAGABLE],
       ["PENDING sin expiresAt", pendienteConSena({ expiresAt: null }), MENSAJE_NO_PAGABLE],
+      ["CONFIRMED anterior al cambio, sin pago", reserva("CONFIRMED"), MENSAJE_NO_PAGABLE],
+      [
+        "PENDING sin la política en línea con que nació",
+        pendienteConSena({ politicaCobro: null }),
+        MENSAJE_NO_PAGABLE,
+      ],
     ])(
       "rechaza con 409 una reserva %s, sin llamar a Mercado Pago (PAG-004)",
       async (_caso, fila, mensaje) => {
@@ -707,7 +699,7 @@ describe("POST /payments/create-preference", () => {
           id: ID_RESERVA,
           mpPreferenceId: null,
           status: "PENDING",
-          OR: [{ politicaCobro: null }, { politicaCobro: { not: "EN_EL_LUGAR" } }],
+          politicaCobro: { in: ["TOTAL_ONLINE", "SENA"] },
           medioCobroLugar: null,
           depositAmount: { not: null },
           expiresAt: { gt: expect.any(Date) },
@@ -718,32 +710,18 @@ describe("POST /payments/create-preference", () => {
       expect(actualizarPreferencia).not.toHaveBeenCalled();
     });
 
-    it("en la admisión transitoria guarda el id solo si la reserva sigue CONFIRMED, sin política, sin pago válido ni cobro registrado", async () => {
-      buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
-
-      const respuesta = await request(app)
-        .post(RUTA)
-        .set(conToken(ID_DUENO))
-        .send({ bookingId: ID_RESERVA });
-
-      expect(respuesta.status).toBe(200);
-      expect(actualizarReservas).toHaveBeenCalledWith({
-        where: {
-          id: ID_RESERVA,
-          mpPreferenceId: null,
-          status: "CONFIRMED",
-          politicaCobro: null,
-          medioCobroLugar: null,
-          payments: CONDICION_SIN_PAGO_VALIDO,
-        },
-        data: { mpPreferenceId: "preferencia-1" },
-      });
-    });
-
-    // Control de la simulación: sin cambios durante la creación, la misma escritura sí guarda.
+    // Toda reserva que la lectura admite cumple también la condición de la escritura: sin
+    // cambios durante la creación, la escritura condicional guarda la nueva.
     it.each<[string, ReservaSimulada]>([
       ["pendiente con seña", pendienteConSena()],
-      ["anterior al cambio (admisión transitoria)", reserva("CONFIRMED")],
+      [
+        "pendiente con total online",
+        pendienteConSena({ politicaCobro: "TOTAL_ONLINE", depositAmount: 1000 }),
+      ],
+      [
+        "pendiente con un pago reembolsado",
+        pendienteConSena({ payments: [{ ...pagoAceptado, refundedAt: VENCIDA_EN }] }),
+      ],
     ])("si la reserva %s no cambió, la escritura condicional guarda la nueva", async (_caso, fila) => {
       buscarReserva.mockResolvedValue(fila);
       escribirSobre(fila);
@@ -757,9 +735,13 @@ describe("POST /payments/create-preference", () => {
       expect(actualizarPreferencia).not.toHaveBeenCalled();
     });
 
-    it("si se registró un cobro en el lugar mientras se generaba el pago, vence la nueva y responde 409 (PAG-004)", async () => {
-      const leida = reserva("CONFIRMED");
-      const alEscribir = { ...leida, medioCobroLugar: "EFECTIVO" };
+    // La fila sigue PENDING al escribir: solo la guarda propia de cada cambio impide guardarla.
+    it.each<[string, Partial<ReservaSimulada>]>([
+      ["se registró un cobro en el lugar", { medioCobroLugar: "EFECTIVO" }],
+      ["se registró un pago aceptado", { payments: [pagoAceptado] }],
+    ])("si %s mientras se generaba el pago, vence la nueva y responde 409 (PAG-004)", async (_caso, cambio) => {
+      const leida = pendienteConSena();
+      const alEscribir = { ...leida, ...cambio };
       buscarReserva
         .mockResolvedValueOnce(leida)
         .mockResolvedValueOnce({ status: alEscribir.status });
@@ -771,38 +753,36 @@ describe("POST /payments/create-preference", () => {
         .send({ bookingId: ID_RESERVA });
 
       expect(respuesta.status).toBe(409);
+      expect(respuesta.body.detail).toBe(
+        "La reserva cambió mientras se generaba el pago. Intenta de nuevo.",
+      );
       expect(actualizarPreferencia).toHaveBeenCalledOnce();
       expect(actualizarPreferencia.mock.calls[0][0].id).toBe("preferencia-1");
     });
 
     // Sin barrido: la fila sigue PENDING, pero su expiresAt ya pasó cuando se escribe.
     it("si la pendiente venció mientras se generaba el pago, vence la nueva y responde 409 (PAG-004)", async () => {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      try {
-        const venceEn = new Date(Date.now() + 1000);
-        const fila = pendienteConSena({ expiresAt: venceEn });
-        buscarReserva.mockResolvedValueOnce(fila).mockResolvedValueOnce({ status: fila.status });
-        escribirSobre(fila);
-        crearPreferencia.mockImplementation(() => {
-          vi.setSystemTime(venceEn.getTime() + 1000);
-          return Promise.resolve({ id: "preferencia-1", init_point: "https://mp.test/pago" });
-        });
+      const venceEn = new Date(AHORA.getTime() + 1000);
+      const fila = pendienteConSena({ expiresAt: venceEn });
+      buscarReserva.mockResolvedValueOnce(fila).mockResolvedValueOnce({ status: fila.status });
+      escribirSobre(fila);
+      crearPreferencia.mockImplementation(() => {
+        vi.setSystemTime(venceEn.getTime() + 1000);
+        return Promise.resolve({ id: "preferencia-1", init_point: "https://mp.test/pago" });
+      });
 
-        const respuesta = await request(app)
-          .post(RUTA)
-          .set(conToken(ID_DUENO))
-          .send({ bookingId: ID_RESERVA });
+      const respuesta = await request(app)
+        .post(RUTA)
+        .set(conToken(ID_DUENO))
+        .send({ bookingId: ID_RESERVA });
 
-        expect(respuesta.status).toBe(409);
-        expect(actualizarPreferencia).toHaveBeenCalledOnce();
-        expect(actualizarPreferencia.mock.calls[0][0].id).toBe("preferencia-1");
-      } finally {
-        vi.useRealTimers();
-      }
+      expect(respuesta.status).toBe(409);
+      expect(actualizarPreferencia).toHaveBeenCalledOnce();
+      expect(actualizarPreferencia.mock.calls[0][0].id).toBe("preferencia-1");
     });
 
     it("guarda la preferencia nueva y vence la anterior", async () => {
-      buscarReserva.mockResolvedValue(reserva("CONFIRMED", "vieja"));
+      buscarReserva.mockResolvedValue(pendienteConSena({ mpPreferenceId: "vieja" }));
 
       const respuesta = await request(app)
         .post(RUTA)
@@ -818,7 +798,7 @@ describe("POST /payments/create-preference", () => {
     });
 
     it("vence la anterior con el token del negocio de la reserva", async () => {
-      buscarReserva.mockResolvedValue(reserva("CONFIRMED", "vieja"));
+      buscarReserva.mockResolvedValue(pendienteConSena({ mpPreferenceId: "vieja" }));
 
       await request(app).post(RUTA).set(conToken(ID_DUENO)).send({ bookingId: ID_RESERVA });
 
@@ -831,7 +811,7 @@ describe("POST /payments/create-preference", () => {
 
     it("entrega la preferencia nueva aunque falle al vencer la anterior", async () => {
       vi.spyOn(console, "error").mockImplementation(() => undefined);
-      buscarReserva.mockResolvedValue(reserva("CONFIRMED", "vieja"));
+      buscarReserva.mockResolvedValue(pendienteConSena({ mpPreferenceId: "vieja" }));
       actualizarPreferencia.mockRejectedValue(new Error("Mercado Pago caído"));
 
       const respuesta = await request(app)
@@ -900,7 +880,7 @@ describe("POST /payments/create-preference", () => {
 
     it("si la reserva se canceló mientras se generaba el pago, responde 409 con el mensaje de cancelada", async () => {
       buscarReserva
-        .mockResolvedValueOnce(reserva("CONFIRMED"))
+        .mockResolvedValueOnce(pendienteConSena())
         .mockResolvedValueOnce({ status: "CANCELLED" });
       actualizarReservas.mockResolvedValue({ count: 0 });
 
@@ -918,7 +898,7 @@ describe("POST /payments/create-preference", () => {
 
   describe("error del SDK al crear la preferencia (T-7.7 W1)", () => {
     it("responde 502 sin detalle y el error crudo no llega a ningún log, porque puede traer el token del negocio", async () => {
-      buscarReserva.mockResolvedValue(reserva("CONFIRMED"));
+      buscarReserva.mockResolvedValue(pendienteConSena());
       crearPreferencia.mockRejectedValue(
         Object.assign(new Error("fallo del SDK"), {
           status: 500,
