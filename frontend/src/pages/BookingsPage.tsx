@@ -23,12 +23,14 @@ import {
   type EstadoTemporalTurno,
 } from "../utils/horaNegocio";
 import type {
-  BookingStatus,
   Court,
   CrearReservaInvitadoPayload,
   EstadoNavegacionReserva,
+  NegocioPublico,
+  PoliticaCobro,
   ReservaInvitadoCreada,
   Sport,
+  VistaReservaJugador,
 } from "../types/index.js";
 
 interface SlotItem {
@@ -37,7 +39,67 @@ interface SlotItem {
   courtId: string;
   price: number | string;
   courtName: string;
+  /** Porcentaje de seña del complejo de la cancha; nulo si la lectura no lo trae. */
+  depositPercent: number | null;
 }
+
+/** Acción única de reserva según la política del negocio (RES-020). */
+const ACCION_SEGUN_POLITICA: Record<
+  PoliticaCobro,
+  { boton: string; enCurso: string; enLinea: boolean }
+> = {
+  TOTAL_ONLINE: {
+    boton: "Reservar y pagar el total en línea",
+    enCurso: "Generando link...",
+    enLinea: true,
+  },
+  SENA: {
+    boton: "Reservar y pagar la seña",
+    enCurso: "Generando link...",
+    enLinea: true,
+  },
+  EN_EL_LUGAR: {
+    boton: "Reservar y pagar en el lugar",
+    enCurso: "Reservando...",
+    enLinea: false,
+  },
+};
+
+/**
+ * Explica el cobro antes de reservar. Con seña muestra solo el porcentaje: el
+ * monto exacto lo calcula el servidor (D16).
+ */
+const descripcionDelCobro = (
+  politica: PoliticaCobro,
+  porcentajeSena: number | null,
+): string => {
+  switch (politica) {
+    case "TOTAL_ONLINE":
+      return "Se paga el total del turno por Mercado Pago. Hay 15 minutos para pagar.";
+    case "SENA":
+      return porcentajeSena === null
+        ? "Se paga una seña por Mercado Pago y el resto en el complejo. Hay 15 minutos para pagar."
+        : `Se paga una seña del ${porcentajeSena} % del precio por Mercado Pago y el resto en el complejo. Hay 15 minutos para pagar.`;
+    case "EN_EL_LUGAR":
+      return "El turno se paga en el complejo. No se paga nada en línea.";
+  }
+};
+
+/** Texto a mostrar si el servidor no envía mensaje de error (409, 429 y 503 traen el suyo). */
+const textoPorDefectoDeError = (err: unknown): string => {
+  if (isAxiosError(err)) {
+    if (err.response?.status === 409) {
+      return "El turno seleccionado ya fue reservado.";
+    }
+    if (err.response?.status === 429) {
+      return "Hiciste demasiados intentos. Esperá un momento y probá de nuevo.";
+    }
+    if (err.response?.status === 503) {
+      return "El servicio no está disponible por ahora. Probá más tarde.";
+    }
+  }
+  return "No se pudo completar la reserva.";
+};
 
 interface FormularioInvitado {
   nombre: string;
@@ -56,6 +118,9 @@ const FORMULARIO_VACIO: FormularioInvitado = {
 const CLASES_CAMPO =
   "w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500";
 
+const CLASES_ACCION =
+  "w-full py-3 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold rounded-xl transition text-sm flex items-center justify-center gap-2 disabled:opacity-50";
+
 export const BookingsPage: React.FC = () => {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -63,6 +128,8 @@ export const BookingsPage: React.FC = () => {
   const [formulario, setFormulario] =
     useState<FormularioInvitado>(FORMULARIO_VACIO);
   const [courts, setCourts] = useState<Court[]>([]);
+  // Política de cobro del negocio (NEG-006); decide la única acción de reserva.
+  const [politica, setPolitica] = useState<PoliticaCobro | null>(null);
   const [selectedSport, setSelectedSport] = useState<Sport | "ALL">("ALL");
   const [selectedDate, setSelectedDate] = useState<string>(() =>
     fechaDelNegocio(new Date()),
@@ -94,13 +161,16 @@ export const BookingsPage: React.FC = () => {
         setLoading(true);
         setNegocioNoEncontrado(false);
 
-        // 1. Obtener canchas si aún no se cargaron
-        const courtsRes = await api.get<Court[]>(
-          `/negocios/${encodeURIComponent(slug)}/courts`,
-        );
+        // 1. Obtener el negocio (política de cobro) y sus canchas; se releen con cada
+        // carga para no ofrecer una acción de una política ya cambiada.
+        const [negocioRes, courtsRes] = await Promise.all([
+          api.get<NegocioPublico>(`/negocios/${encodeURIComponent(slug)}`),
+          api.get<Court[]>(`/negocios/${encodeURIComponent(slug)}/courts`),
+        ]);
         const loadedCourts = courtsRes.data;
 
         if (!isMounted) return;
+        setPolitica(negocioRes.data.politicaCobro);
         setCourts(loadedCourts);
 
         // 2. Obtener disponibilidad para la fecha seleccionada
@@ -193,11 +263,12 @@ export const BookingsPage: React.FC = () => {
       price: Number(court.pricePerSlot),
       time,
       isAvailable: true,
+      depositPercent: court.complex?.depositPercent ?? null,
     });
     setBookingError(null);
   };
 
-  // Puente hasta T6 (PAG-019): la política del negocio decide el cobro, no el botón. Si la
+  // Reserva con sesión (RES-020, PAG-019): la política del negocio decide el cobro. Si la
   // reserva nace PENDING se pide la preferencia y se redirige; si nace CONFIRMED (pago en el
   // lugar), no se pide.
   const handleReservarConCuenta = async () => {
@@ -214,7 +285,7 @@ export const BookingsPage: React.FC = () => {
         .padStart(2, "0");
       const endTime = `${selectedDate}T${endHour}:00:00.000Z`;
 
-      const bookingRes = await api.post<{ id: string; status: BookingStatus }>(
+      const bookingRes = await api.post<VistaReservaJugador>(
         "/bookings",
         {
           courtId: selectedSlot.courtId,
@@ -225,7 +296,7 @@ export const BookingsPage: React.FC = () => {
       reservaCreada = true;
 
       if (bookingRes.data.status !== "PENDING") {
-        alert("¡Turno reservado con éxito! Se abona en el complejo.");
+        alert("Turno reservado. Se paga en el complejo.");
         setSelectedSlot(null);
         return;
       }
@@ -246,7 +317,7 @@ export const BookingsPage: React.FC = () => {
           err,
           reservaCreada
             ? "Error al iniciar el pago con Mercado Pago."
-            : "No se pudo completar la reserva.",
+            : textoPorDefectoDeError(err),
         ),
       );
     } finally {
@@ -257,7 +328,8 @@ export const BookingsPage: React.FC = () => {
     }
   };
 
-  // Reserva sin sesión (RES-020): crea la reserva de invitado y lleva a su página, donde se paga la seña.
+  // Reserva sin sesión (RES-020): crea la reserva de invitado y lleva a su página, donde se
+  // paga en línea si la política lo pide.
   const handleReservaInvitado = async (evento: React.FormEvent) => {
     evento.preventDefault();
     if (!selectedSlot) return;
@@ -294,33 +366,42 @@ export const BookingsPage: React.FC = () => {
         payload,
       );
 
+      // El invitado ve primero su enlace (RES-020) y desde ahí paga en línea. Un `initPoint`
+      // nulo es una reserva con pago en el lugar, no un error.
+      const destino = `/reserva/${encodeURIComponent(res.data.token)}`;
       if (res.data.initPoint) {
-        // El invitado ve primero su enlace (RES-020) y desde ahí paga la seña.
         const estado: EstadoNavegacionReserva = {
           initPoint: res.data.initPoint,
         };
-        navigate(`/reserva/${encodeURIComponent(res.data.token)}`, {
-          state: estado,
-        });
+        navigate(destino, { state: estado });
       } else {
-        setBookingError("No se pudo obtener el link de pago de Mercado Pago.");
+        navigate(destino);
       }
     } catch (err: unknown) {
-      let porDefecto = "No se pudo completar la reserva.";
-      if (isAxiosError(err)) {
-        if (err.response?.status === 409) {
-          porDefecto = "El turno seleccionado ya fue reservado.";
-        } else if (err.response?.status === 429) {
-          porDefecto = "Hiciste demasiados intentos. Esperá un momento y probá de nuevo.";
-        } else if (err.response?.status === 503) {
-          porDefecto = "El servicio no está disponible por ahora. Probá más tarde.";
-        }
-      }
-      setBookingError(mensajeDeError(err, porDefecto));
+      setBookingError(mensajeDeError(err, textoPorDefectoDeError(err)));
     } finally {
       setBookingLoading(false);
     }
   };
+
+  // Sin la política leída no se ofrece ninguna acción: el botón queda deshabilitado.
+  const accion = politica ? ACCION_SEGUN_POLITICA[politica] : null;
+
+  const accionDeshabilitada = bookingLoading || !accion;
+  const contenidoDeLaAccion = (
+    <>
+      {accion?.enLinea === false ? (
+        <Banknote className="w-4 h-4" />
+      ) : (
+        <CreditCard className="w-4 h-4" />
+      )}
+      {!accion
+        ? "Reservar"
+        : bookingLoading
+          ? accion.enCurso
+          : accion.boton}
+    </>
+  );
 
   if (negocioNoEncontrado) {
     return (
@@ -466,7 +547,7 @@ export const BookingsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Modal de Confirmación y Selección de Pago */}
+      {/* Modal de confirmación con la acción según la política */}
       {selectedSlot && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
@@ -485,14 +566,18 @@ export const BookingsPage: React.FC = () => {
               {selectedSlot.time} hs
             </p>
 
-            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 mb-6 flex justify-between items-center">
-              <span className="text-xs text-slate-400">
-                {isAuthenticated ? "Monto total a abonar:" : "Precio del turno:"}
-              </span>
+            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 mb-4 flex justify-between items-center">
+              <span className="text-xs text-slate-400">Precio del turno:</span>
               <span className="text-lg font-bold text-emerald-400">
                 ${Number(selectedSlot.price).toLocaleString("es-AR")}
               </span>
             </div>
+
+            {politica && (
+              <p className="text-xs text-slate-400 mb-6">
+                {descripcionDelCobro(politica, selectedSlot.depositPercent)}
+              </p>
+            )}
 
             {bookingError && (
               <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-2 text-red-400 text-xs">
@@ -504,8 +589,8 @@ export const BookingsPage: React.FC = () => {
             {!isAuthenticated ? (
               <form onSubmit={handleReservaInvitado} className="space-y-3">
                 <p className="text-xs text-slate-400">
-                  Reservás sin cuenta: completá tus datos y pagás la seña por
-                  Mercado Pago. Tenés 15 minutos para pagar.
+                  Reserva sin cuenta: nombre, apellido y teléfono son
+                  obligatorios.
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <input
@@ -562,39 +647,21 @@ export const BookingsPage: React.FC = () => {
                 />
                 <button
                   type="submit"
-                  disabled={bookingLoading}
-                  className="w-full py-3 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold rounded-xl transition text-sm flex items-center justify-center gap-2 disabled:opacity-50"
+                  disabled={accionDeshabilitada}
+                  className={CLASES_ACCION}
                 >
-                  <CreditCard className="w-4 h-4" />
-                  {bookingLoading
-                    ? "Generando link..."
-                    : "Reservar y pagar la seña"}
+                  {contenidoDeLaAccion}
                 </button>
               </form>
             ) : (
-            <div className="space-y-3">
               <button
+                type="button"
                 onClick={handleReservarConCuenta}
-                disabled={bookingLoading}
-                className="w-full py-3 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold rounded-xl transition text-sm flex items-center justify-center gap-2 disabled:opacity-50"
+                disabled={accionDeshabilitada}
+                className={CLASES_ACCION}
               >
-                <CreditCard className="w-4 h-4" />
-                {bookingLoading
-                  ? "Generando link..."
-                  : "Pagar con Mercado Pago"}
+                {contenidoDeLaAccion}
               </button>
-
-              <button
-                onClick={handleReservarConCuenta}
-                disabled={bookingLoading}
-                className="w-full py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl transition text-sm flex items-center justify-center gap-2 border border-slate-700 disabled:opacity-50"
-              >
-                <Banknote className="w-4 h-4" />
-                {bookingLoading
-                  ? "Guardando..."
-                  : "Abonar en Efectivo en el Club"}
-              </button>
-            </div>
             )}
           </div>
         </div>

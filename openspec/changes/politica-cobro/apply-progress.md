@@ -12,6 +12,7 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - T3d (3.16 y 3.17) hecha sobre `989706b`; falta el commit (3.18, usuario). Siguiente tramo: T3e (3.19 en adelante).
 - 3.18: T3d commiteada por el usuario en `7603a0e`. T3e (3.19 a 3.21) hecha sobre `7603a0e`; falta el commit (3.22, usuario). Siguiente tramo: T4 (4.1 en adelante). 3.14 sigue abierta (guion en el navegador y pago de seña del usuario).
 - 3.22: T3e commiteada por el usuario en `86cbfba`. T4 (4.1 a 4.4) hecha sobre `86cbfba`; falta el commit (4.5, usuario). Siguiente tramo: T6a (6.1 en adelante). 3.14 sigue abierta (guion en el navegador y pago de seña del usuario).
+- 4.5: T4 commiteada por el usuario en `5b73b3e`. T6a (6.1 y 6.2) hecha sobre `5b73b3e`, con lint y build correctos; 6.3 abierta hasta que el orquestador corra el guion en el navegador; falta el commit (6.4, usuario). Siguiente tramo: T6b (6.5 en adelante). 3.14 sigue abierta (guion en el navegador y pago de seña).
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -447,3 +448,37 @@ Desvíos:
 - Los casos del reintento (título y 409 en el lugar) van en `rutasPublicasToken.test.ts`, donde está la ruta del reintento; la tarea nombraba solo `reservaInvitadoCrear.test.ts`.
 - La tabla de estados de `.claude/skills/dominio-reservas/SKILL.md` sigue diciendo que la de invitado nace `PENDING`; la tarea 5.2 actualiza esa tabla.
 - `frontend/src/types/index.ts` todavía tipa `initPoint` como texto (lo corrige 6.1). Hasta T6a, un invitado que reserva en un negocio con pago en el lugar ve "No se pudo obtener el link de pago de Mercado Pago." en `BookingsPage.tsx` aunque la reserva se creó `CONFIRMED` (6.2: `initPoint` nulo sin error). Solo ocurre si el negocio ya tiene `EN_EL_LUGAR`, que hoy se fija únicamente por la API.
+
+## T6a: grilla (6.1 y 6.2, sobre `5b73b3e`)
+
+Modo: estándar. El TDD estricto rige solo el backend; el frontend no tiene pruebas hasta `calidad-ci` y se verifica con lint, build y guion en el navegador. Sin RED declarado.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | En `frontend`: `npm.cmd run lint` sin errores ni avisos; `npm.cmd run build` (sin `VITE_API_URL`) correcto (`tsc -b` y `vite build`) |
+| Verificación en ejecución | Pendiente: guion 6.3 en el navegador, a cargo del orquestador (tres políticas, con y sin sesión, 503, 429, "Pasado" y "Cerrado") |
+| Cierre | `git -c core.whitespace=cr-at-eol diff --check` sin avisos; fin de línea LF conservado en los dos archivos |
+| Límite de reversa | `frontend/src/types/index.ts` y `frontend/src/pages/BookingsPage.tsx` |
+
+Archivos (226 líneas: 166 altas y 60 bajas, sin `openspec/`; 6 por encima del pronóstico de 150 a 220, dentro del presupuesto de 400):
+
+- `frontend/src/types/index.ts` (43)
+- `frontend/src/pages/BookingsPage.tsx` (183)
+
+Contratos leídos del backend (no supuestos): `GET /negocios/:slug` responde `{ nombre, slug, politicaCobro }` (`negocio.controller.ts`); el complejo público de `GET /negocios/:slug/courts` trae `depositPercent` entero (`court.service.ts`, `SELECCION_COMPLEJO_PUBLICO`); `POST /bookings` responde la vista del jugador (`armarVistaJugador`: `depositAmount` numérico o nulo, `expiresAt`, estado efectivo); `POST /negocios/:slug/bookings` responde `{ token, initPoint: string | null }` (`reservaInvitado.service.ts`).
+
+Decisiones de implementación:
+
+- La página lee `GET /negocios/:slug` en paralelo con las canchas, en el mismo efecto y en cada carga (fecha o recarga tras reservar): la acción ofrecida sigue a la política vigente. Un 404 de cualquiera de las dos muestra "Negocio no encontrado", como antes.
+- Una sola acción por política (`ACCION_SEGUN_POLITICA`): "Reservar y pagar el total en línea", "Reservar y pagar la seña" o "Reservar y pagar en el lugar"; igual con y sin sesión. Sin la política leída, el botón queda deshabilitado.
+- Con seña se muestra "una seña del N % del precio" con el `depositPercent` del complejo de la cancha; el monto no se calcula en el navegador (D16). Si la lectura no trae el porcentaje, el texto omite el número.
+- Con sesión no se elige medio ni se envía `paymentMethod`; la decisión de pagar sale del estado devuelto (`PENDING` pide la preferencia, otro estado informa la reserva hecha), no de la política leída: el servidor es la autoridad si la política cambió entretanto.
+- El invitado con `initPoint` nulo va a `/reserva/<token>` sin estado de navegación (la página del invitado ya trata la ausencia de `initPoint`); antes mostraba "No se pudo obtener el link de pago de Mercado Pago.".
+- Los textos por defecto de 409, 429 y 503 (`textoPorDefectoDeError`) se comparten entre las dos vías; el mensaje del servidor tiene prioridad (`mensajeDeError`). Antes, con sesión, el 409, el 429 y el 503 sin mensaje caían en el texto genérico.
+- Los manejadores se pasan directo a `onClick`: pasarlos por una función que arma el botón durante el render hizo fallar `react-hooks/immutability` (asignación a `window.location.href`).
+- Rótulo del precio: "Precio del turno" con y sin sesión (antes, con sesión, "Monto total a abonar", falso con seña o en el lugar).
+
+Desvíos:
+
+- Los textos nuevos usan formas impersonales (español neutro); los textos existentes en voseo que se conservaron o trasladaron (429 y 503 por defecto, encabezados de la página) no se cambiaron.
+- El aviso del pago en el lugar con sesión sigue siendo un `alert` (como el puente de T3c), con el texto "Turno reservado. Se paga en el complejo.".

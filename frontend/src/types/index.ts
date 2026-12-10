@@ -14,12 +14,24 @@ export type RefundReason =
   | "DUPLICATE_PAYMENT"
   | "OWNER_DISCRETION";
 
+/** Política de cobro del negocio (NEG-024): rige las reservas del jugador y del invitado. */
+export type PoliticaCobro = "TOTAL_ONLINE" | "SENA" | "EN_EL_LUGAR";
+
+/** Consulta pública del negocio (`GET /negocios/:slug`, NEG-006). */
+export interface NegocioPublico {
+  nombre: string;
+  slug: string;
+  politicaCobro: PoliticaCobro;
+}
+
 export interface Complex {
   id: string;
   name: string;
   address: string;
   city: string;
   phone: string;
+  /** Porcentaje de seña del complejo; lo informa la lectura pública de canchas (CAN-001, CAN-004). */
+  depositPercent?: number;
 }
 
 export interface Court {
@@ -108,6 +120,30 @@ export interface Booking {
   negocio?: NegocioResumen;
 }
 
+/**
+ * Reserva tal como la recibe el jugador al crear, listar y cancelar (RES-001).
+ * El estado es el efectivo: una PENDING vencida llega como EXPIRED.
+ */
+export interface VistaReservaJugador {
+  id: string;
+  userId: string | null;
+  courtId: string;
+  /** Hora de reloj del negocio con rótulo UTC. */
+  startTime: string;
+  endTime: string;
+  totalPrice: string | number;
+  /** Monto a pagar en línea (seña o total); nulo con pago en el lugar. */
+  depositAmount: number | null;
+  /** Instante real del vencimiento del pago; nulo si no vence. */
+  expiresAt: string | null;
+  status: BookingStatus;
+  paymentMethod: string;
+  createdAt: string;
+  updatedAt: string;
+  court: { name: string; sport: Sport };
+  negocio: NegocioResumen;
+}
+
 /** Datos del invitado para `POST /negocios/:slug/bookings` (RES-020). */
 export interface DatosInvitado {
   guestFirstName: string;
@@ -123,10 +159,13 @@ export interface CrearReservaInvitadoPayload extends DatosInvitado {
   endTime: string;
 }
 
-/** Respuesta de `POST /negocios/:slug/bookings`. */
+/**
+ * Respuesta de `POST /negocios/:slug/bookings`. `initPoint` es nulo cuando la
+ * reserva se paga en el lugar (RES-020, RES-023): no es un error.
+ */
 export interface ReservaInvitadoCreada {
   token: string;
-  initPoint: string;
+  initPoint: string | null;
 }
 
 /** Estado de navegación hacia `/reserva/<token>` tras crear la reserva (RES-020). */
