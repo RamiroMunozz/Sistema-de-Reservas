@@ -119,7 +119,6 @@ describe("Validación de reservas", () => {
       ["courtId que no es UUID", { courtId: "abc" }],
       ["startTime inválido", { startTime: "mañana" }],
       ["endTime faltante", { endTime: undefined }],
-      ["paymentMethod desconocido", { paymentMethod: "BITCOIN" }],
     ])("responde 400 con %s y no crea la reserva", async (_caso, cambios) => {
       const respuesta = await request(app)
         .post(RUTA_RESERVAS)
@@ -193,7 +192,7 @@ describe("Validación de reservas", () => {
       expect(buscarCancha.mock.calls[0][0].where.complex).toEqual({ negocio: { activo: true } });
     });
 
-    it("usa CASH si no se indica el medio de pago", async () => {
+    it("no exige el medio de pago: sin él responde 201 y no lo escribe (RES-003)", async () => {
       const { paymentMethod: _omitido, ...datos } = reservaValida();
 
       const respuesta = await request(app)
@@ -202,7 +201,17 @@ describe("Validación de reservas", () => {
         .send(datos);
 
       expect(respuesta.status).toBe(201);
-      expect(crearReserva.mock.calls[0][0].data.paymentMethod).toBe("CASH");
+      expect(crearReserva.mock.calls[0][0].data).not.toHaveProperty("paymentMethod");
+    });
+
+    it("ignora un paymentMethod desconocido en lugar de rechazarlo (RES-003)", async () => {
+      const respuesta = await request(app)
+        .post(RUTA_RESERVAS)
+        .set(conToken())
+        .send({ ...reservaValida(), paymentMethod: "BITCOIN" });
+
+      expect(respuesta.status).toBe(201);
+      expect(crearReserva.mock.calls[0][0].data).not.toHaveProperty("paymentMethod");
     });
 
     it("no expone errores internos al cliente", async () => {

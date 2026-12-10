@@ -23,6 +23,7 @@ import {
   type EstadoTemporalTurno,
 } from "../utils/horaNegocio";
 import type {
+  BookingStatus,
   Court,
   CrearReservaInvitadoPayload,
   EstadoNavegacionReserva,
@@ -196,10 +197,15 @@ export const BookingsPage: React.FC = () => {
     setBookingError(null);
   };
 
-  const handleConfirmCashBooking = async () => {
+  // Puente hasta T6 (PAG-019): la política del negocio decide el cobro, no el botón. Si la
+  // reserva nace PENDING se pide la preferencia y se redirige; si nace CONFIRMED (pago en el
+  // lugar), no se pide.
+  const handleReservarConCuenta = async () => {
     if (!selectedSlot) return;
     setBookingLoading(true);
     setBookingError(null);
+
+    let reservaCreada = false;
 
     try {
       const startTime = `${selectedDate}T${selectedSlot.time}:00.000Z`;
@@ -208,28 +214,46 @@ export const BookingsPage: React.FC = () => {
         .padStart(2, "0");
       const endTime = `${selectedDate}T${endHour}:00:00.000Z`;
 
-      await api.post("/bookings", {
-        courtId: selectedSlot.courtId,
-        startTime,
-        endTime,
-        paymentMethod: "CASH",
-      });
+      const bookingRes = await api.post<{ id: string; status: BookingStatus }>(
+        "/bookings",
+        {
+          courtId: selectedSlot.courtId,
+          startTime,
+          endTime,
+        },
+      );
+      reservaCreada = true;
 
-      alert("¡Turno reservado con éxito! Se abona en efectivo en el complejo.");
-      setSelectedSlot(null);
-      setRefreshKey((prev) => prev + 1); // Dispara la actualización inmediata del efecto
-    } catch (err: unknown) {
-      if (isAxiosError<{ detail?: string; message?: string }>(err)) {
-        setBookingError(
-          err.response?.data?.detail ||
-            err.response?.data?.message ||
-            "No se pudo completar la reserva.",
-        );
-      } else {
-        setBookingError("Ocurrió un error inesperado.");
+      if (bookingRes.data.status !== "PENDING") {
+        alert("¡Turno reservado con éxito! Se abona en el complejo.");
+        setSelectedSlot(null);
+        return;
       }
+
+      const mpRes = await api.post<{ initPoint: string }>(
+        "/payments/create-preference",
+        { bookingId: bookingRes.data.id },
+      );
+
+      if (mpRes.data.initPoint) {
+        window.location.href = mpRes.data.initPoint;
+      } else {
+        setBookingError("No se pudo obtener el link de pago de Mercado Pago.");
+      }
+    } catch (err: unknown) {
+      setBookingError(
+        mensajeDeError(
+          err,
+          reservaCreada
+            ? "Error al iniciar el pago con Mercado Pago."
+            : "No se pudo completar la reserva.",
+        ),
+      );
     } finally {
       setBookingLoading(false);
+      // Dispara la actualización inmediata del efecto: la reserva creada ya ocupa el turno,
+      // aunque el pago no haya empezado.
+      if (reservaCreada) setRefreshKey((prev) => prev + 1);
     }
   };
 
@@ -293,52 +317,6 @@ export const BookingsPage: React.FC = () => {
         }
       }
       setBookingError(mensajeDeError(err, porDefecto));
-    } finally {
-      setBookingLoading(false);
-    }
-  };
-
-  const handlePayWithMercadoPago = async () => {
-    if (!selectedSlot) return;
-    setBookingLoading(true);
-    setBookingError(null);
-
-    try {
-      const startTime = `${selectedDate}T${selectedSlot.time}:00.000Z`;
-      const endHour = (parseInt(selectedSlot.time.split(":")[0], 10) + 1)
-        .toString()
-        .padStart(2, "0");
-      const endTime = `${selectedDate}T${endHour}:00:00.000Z`;
-
-      const bookingRes = await api.post<{ id: string }>("/bookings", {
-        courtId: selectedSlot.courtId,
-        startTime,
-        endTime,
-        paymentMethod: "TRANSFER",
-      });
-
-      const bookingId = bookingRes.data.id;
-
-      const mpRes = await api.post<{ initPoint: string }>(
-        "/payments/create-preference",
-        { bookingId },
-      );
-
-      if (mpRes.data.initPoint) {
-        window.location.href = mpRes.data.initPoint;
-      } else {
-        setBookingError("No se pudo obtener el link de pago de Mercado Pago.");
-      }
-    } catch (err: unknown) {
-      if (isAxiosError<{ detail?: string; message?: string }>(err)) {
-        setBookingError(
-          err.response?.data?.detail ||
-            err.response?.data?.message ||
-            "Error al iniciar el pago con Mercado Pago.",
-        );
-      } else {
-        setBookingError("Ocurrió un error inesperado al procesar el pago.");
-      }
     } finally {
       setBookingLoading(false);
     }
@@ -596,7 +574,7 @@ export const BookingsPage: React.FC = () => {
             ) : (
             <div className="space-y-3">
               <button
-                onClick={handlePayWithMercadoPago}
+                onClick={handleReservarConCuenta}
                 disabled={bookingLoading}
                 className="w-full py-3 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold rounded-xl transition text-sm flex items-center justify-center gap-2 disabled:opacity-50"
               >
@@ -607,7 +585,7 @@ export const BookingsPage: React.FC = () => {
               </button>
 
               <button
-                onClick={handleConfirmCashBooking}
+                onClick={handleReservarConCuenta}
                 disabled={bookingLoading}
                 className="w-full py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl transition text-sm flex items-center justify-center gap-2 border border-slate-700 disabled:opacity-50"
               >

@@ -4,10 +4,11 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 
 ## Estado
 
-- Completas: 0.1, 0.2, 1.1 a 1.19, 2.1 a 2.6, 3.1 a 3.9 y 3.9a (37 tareas). 1.12 hecha por el usuario en `d9ee2a7`; 1.19, en `c2cd315`; 2.5, en `2ab5fd0`; 2.6 commiteada en `1ec0c9b`; 3.4, en `ff261d6`; 3.9, en `b36d0a0`.
+- Completas: 0.1, 0.2, 1.1 a 1.19, 2.1 a 2.6, 3.1 a 3.9, 3.9a y 3.10 a 3.13 (41 tareas). 1.12 hecha por el usuario en `d9ee2a7`; 1.19, en `c2cd315`; 2.5, en `2ab5fd0`; 2.6 commiteada en `1ec0c9b`; 3.4, en `ff261d6`; 3.9, en `b36d0a0`.
 - Pendiente del usuario desde 3.4: agregar `TOPE_FUTURAS_POR_TITULAR` al archivo de ejemplo de variables de la raíz (no entró en `ff261d6`).
-- Pendiente inmediata: commit de 3.9a (usuario).
-- Siguiente tramo: T3c (3.10 en adelante), sin empezar.
+- 3.9a commiteada por el usuario en `0410188`.
+- T3c (3.10 a 3.13) hecha sobre `0410188`; 3.14 queda abierta solo por el guion en el navegador (4173) y el pago de seña del usuario. Pendiente inmediata: esos dos pasos y el commit de T3c (3.15, usuario). T3c supera el presupuesto: 678 líneas, candidato a `size:exception`.
+- Siguiente tramo: T3d (3.16 en adelante), sin empezar.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -290,3 +291,47 @@ Decisiones de implementación:
 - La política de `principal` se restaura en un `finally`, después de la limpieza, para no ocultar el error de la limpieza; se omite si el `beforeAll` falló antes de leer el negocio, para no ocultar el error original.
 
 Desvío: la firma de D5 cambió (sin `ahora`); `design.md` se actualizó en D5.
+
+## T3c: creación según la política y puente (3.10 a 3.14, sobre `0410188`)
+
+Red de seguridad antes de editar: `validacionReservas`, `respuestasListaBlanca`, `anticipacionReserva`, `liberarAlCrearReserva` y `reservaInvitadoCrear`, 141 de 141.
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 3.10 | `reservaCuentaSegunPolitica.test.ts` y `validacionReservas.test.ts` | Unidad, HTTP | 141 de 141 | 10 fallan: `include` sin `negocio.politicaCobro`; `CONFIRMED` en lugar de `PENDING` (seña, total y `DUENO`); sin fotografía; 201 en lugar de 503 (sin conexión y sin configuración); `paymentMethod` escrito; en `validacionReservas`, el medio desconocido daba 400 y sin medio se escribía `CASH`. "Turno inválido antes que 503" ya pasaba (resguardo) | 9 de 9; seis suites del tramo 150 de 150 | Seña (300), total (1000) y en el lugar (nulos, sin consultar la conexión); 503 sin conexión y sin configuración; `DUENO` como jugador; `TRANSFER` y `BITCOIN` ignorados. Mutación: consultar la conexión con cualquier política hace fallar 4 casos | No hizo falta |
+| 3.11 | `cobroSegunPolitica.test.ts` | Base | Incluida en la suite completa | 4 de 4 fallan: la reserva nacía `CONFIRMED`; la vencida no existía y el segundo pedido respondía 409 | 4 de 4 | Pago exacto (300, sin motivo, `MERCADOPAGO`) y por el total (`AMOUNT_MISMATCH`, sigue `PENDING`); vencida liberada (`EXPIRED`); política y porcentaje cambiados sin alterar la reserva, que genera la preferencia por 300 | No hizo falta |
+| 3.12 | Las anteriores | Unidad y base | No aplica | No aplica | 9 de 9, 4 de 4 y `tsc` sin errores | No aplica | No hizo falta |
+| 3.13 | Frontend sin pruebas | No aplica | No aplica | No aplica | `npm.cmd run lint` y `npm.cmd run build` correctos | No aplica | Un solo manejador para los dos botones |
+| 3.14 | Suite completa | Unidad y base | No aplica | No aplica | `test:unit` 1094 de 1094; `npm test` 1394 de 1394 | No aplica | Formato de una prueba; sin cambios de código |
+
+Pruebas: 13 casos nuevos (9 sin base y 4 con base) y 2 ajustados en `validacionReservas` (el medio desconocido pasa de la lista de 400 a un caso propio de 201; "usa CASH" pasa a "no lo escribe"). Sin funciones puras nuevas: `createBooking` usa `condicionesDeCobro`.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/reservaCuentaSegunPolitica.test.ts tests/validacionReservas.test.ts` (unidad): 73 de 73; `tests/cobroSegunPolitica.test.ts` en `reservas_prueba`: 4 de 4 |
+| Verificación en ejecución | Backend en el puerto 3100 contra `reservas_prueba`, por API con el jugador y el dueño de la semilla: con `SENA` y sin conexión, `POST /bookings` 503 "Este negocio todavía no tiene Mercado Pago conectado. No se pueden realizar pagos online."; con `EN_EL_LUGAR` y `paymentMethod` `TRANSFER`, 201 `CONFIRMED`, `depositAmount` y `expiresAt` nulos, guardada con `CASH` y política `EN_EL_LUGAR` (consulta directa); política restaurada a `SENA`. Se detuvo solo ese servidor. Pendiente: el guion en el navegador (4173), que este agente no pudo ejecutar sin herramienta de navegador, y el pago de seña con el vendedor de prueba (usuario) |
+| Cierre | `tsc` sin errores; `test:unit` (base inalcanzable) 1094 de 1094 (51 archivos); `migrate deploy` (sin pendientes), `db seed` y `npm test` en `reservas_prueba` 1394 de 1394 (71 archivos); `principal` en `SENA` (consulta directa); frontend: lint y build correctos (compilado sin `VITE_API_URL`); `git -c core.whitespace=cr-at-eol diff --check` sin avisos |
+| Límite de reversa | `createBooking` y `validarTurnoReservable` en `booking.service.ts`, `createBookingSchema` en `booking.dto.ts`, el manejador de `BookingsPage.tsx`, las dos pruebas nuevas, su entrada en `archivosConBase.ts` y los dos casos de `validacionReservas.test.ts` |
+
+Archivos (678 líneas: 597 altas y 81 bajas; `size:exception`, sin un corte limpio más según el plan):
+
+- `backend/src/modules/bookings/booking.service.ts` (53)
+- `backend/src/modules/bookings/booking.dto.ts` (4)
+- `frontend/src/pages/BookingsPage.tsx` (110: 44 altas y 66 bajas)
+- `backend/tests/reservaCuentaSegunPolitica.test.ts` (nuevo, 261)
+- `backend/tests/cobroSegunPolitica.test.ts` (nuevo, 234)
+- `backend/tests/validacionReservas.test.ts` (15)
+- `backend/tests/clasificacion/archivosConBase.ts` (1)
+
+Decisiones de implementación:
+
+- `validarTurnoReservable` devuelve `politicaCobro` (leída con la cancha); el invitado todavía no la usa (T4).
+- `createBooking` calcula las condiciones con `new Date()` antes de la verificación de la conexión, como el invitado; `BookingService` recibe `ConexionMercadoPagoService` por constructor con valor por defecto.
+- Todavía sin `bloquearTitular` para la cuenta: es la tarea 3.20 (T3e). Las pruebas con base usan un jugador por reserva para no depender del tope.
+- `crearReservaAdminSchema` sigue extendiendo `createBookingSchema` con `paymentMethod` obligatorio (hasta 5.19): el resultado es el mismo que declararlo con sus campos.
+- Puente: un solo manejador; con `PENDING` pide la preferencia y redirige; con otro estado avisa "Se abona en el complejo." y no la pide. Si la preferencia falla, muestra el mensaje del servidor y recarga la grilla (la reserva pendiente ya ocupa el turno).
+
+Desvíos:
+
+- No hizo falta tocar `rutasAdminReservas.test.ts` ni `aislamientoReservasPagos.test.ts`: la suite completa pasa sin cambios.
+- La reserva por API creada en `reservas_prueba` durante el guion (`a5b73544`, `CONFIRMED`) quedó en la base descartable; la próxima semilla la borra.

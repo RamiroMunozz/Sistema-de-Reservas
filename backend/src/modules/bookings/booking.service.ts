@@ -1,6 +1,7 @@
 import { BookingStatus, PaymentMethod } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { AppError, ConflictError, NotFoundError } from "../../core/errors/AppError.js";
+import { verificarAplicacionConfigurada } from "../../core/integraciones/mercadoPago.js";
 import { horaDelNegocio } from "../../core/tiempo/horaNegocio.js";
 import { validarAnticipacion, type ReglaAnticipacion } from "./anticipacion.js";
 import { conBloqueoDeCancha } from "./bloqueoCancha.js";
@@ -8,15 +9,16 @@ import { cancelarEnTransaccion } from "./cancelacionReserva.js";
 import { buscarReservaPropia } from "../negocios/pertenencia.js";
 import { filtroOcupaTurno } from "./filtrosReserva.js";
 import { invalidarLinkDePago } from "./linkDePago.js";
+import { condicionesDeCobro } from "./politicaCobro.js";
 import { liberarReservasVencidas } from "./vencimiento.js";
 import { armarVistaAdmin, incluirParaVistaAdmin } from "./vistaAdmin.js";
 import { armarVistaJugador, incluirParaVistaJugador } from "./vistaJugador.js";
+import { ConexionMercadoPagoService } from "../mercadopago/conexionMercadoPago.service.js";
 
 export interface CreateBookingInput {
   courtId: string;
   startTime: string | Date;
   endTime: string | Date;
-  paymentMethod?: PaymentMethod;
 }
 
 const validarHorario = (inicio: Date, fin: Date) => {
@@ -43,7 +45,8 @@ export const puedeTransicionar = (
  * Valida horario, existencia y disponibilidad de la cancha y la anticipación del
  * turno según la hora del negocio. Devuelve la cancha, las fechas ya convertidas,
  * el negocio del complejo de la cancha (la reserva lo hereda; nunca viene del
- * cliente) y el porcentaje de seña de ese complejo.
+ * cliente), el porcentaje de seña de ese complejo y la política de cobro de ese
+ * negocio (D7: se lee una sola vez, fuera de la transacción).
  *
  * `idNegocio` obligatorio, aunque admite `null`, para que cada llamada decida su alcance: con un
  * negocio, la cancha debe ser de ese negocio; con `null` (reserva del jugador), de cualquier
@@ -71,7 +74,15 @@ export const validarTurnoReservable = async (
         negocio: { activo: true },
       },
     },
-    include: { complex: { select: { negocioId: true, depositPercent: true } } },
+    include: {
+      complex: {
+        select: {
+          negocioId: true,
+          depositPercent: true,
+          negocio: { select: { politicaCobro: true } },
+        },
+      },
+    },
   });
 
   if (!court) {
@@ -90,19 +101,36 @@ export const validarTurnoReservable = async (
     end,
     idNegocio: court.complex.negocioId,
     depositPercent: court.complex.depositPercent,
+    politicaCobro: court.complex.negocio.politicaCobro,
   };
 };
 
 export class BookingService {
+  constructor(private readonly conexion = new ConexionMercadoPagoService()) {}
+
+  /**
+   * Reserva con cuenta según la política del negocio de la cancha (RES-037, D8). La reserva
+   * guarda la política con la que nació, que no cambia aunque el dueño la cambie después.
+   */
   async createBooking(data: CreateBookingInput, userId: string) {
     // null: el jugador reserva en cualquier negocio activo (cuenta global, D8).
-    const { court, start, end, idNegocio } = await validarTurnoReservable(
-      data.courtId,
-      data.startTime,
-      data.endTime,
-      null,
-      "PUBLICA",
+    const { court, start, end, idNegocio, depositPercent, politicaCobro } =
+      await validarTurnoReservable(data.courtId, data.startTime, data.endTime, null, "PUBLICA");
+
+    const condiciones = condicionesDeCobro(
+      politicaCobro,
+      depositPercent,
+      court.pricePerSlot,
+      new Date(),
     );
+
+    // Antes de escribir y de tomar el bloqueo de la cancha (D6): con una política online, sin
+    // aplicación configurada o sin conexión vigente del negocio responde 503. Con pago en el lugar
+    // no se consulta la conexión.
+    if (condiciones.requiereMercadoPago) {
+      verificarAplicacionConfigurada();
+      await this.conexion.obtenerCliente(idNegocio);
+    }
 
     return conBloqueoDeCancha(data.courtId, async (transaccion) => {
       // Una PENDING vencida no debe ocupar el turno aunque el barrido no corrió (RES-026).
@@ -116,8 +144,11 @@ export class BookingService {
           startTime: start,
           endTime: end,
           totalPrice: court.pricePerSlot,
-          paymentMethod: data.paymentMethod || PaymentMethod.CASH,
-          status: BookingStatus.CONFIRMED,
+          // Sin paymentMethod: queda el valor por defecto de la columna (RES-003).
+          status: condiciones.estadoInicial,
+          depositAmount: condiciones.montoOnline,
+          expiresAt: condiciones.venceEn,
+          politicaCobro,
         },
         include: incluirParaVistaJugador,
       });

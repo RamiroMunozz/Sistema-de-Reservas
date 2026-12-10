@@ -12,13 +12,15 @@ const fechaSchema = z
 
 const medioDePagoSchema = z.enum(["CASH", "TRANSFER"]);
 
+// Sin paymentMethod (RES-003): Zod descarta las claves desconocidas, así que un cliente que
+// todavía lo envíe no recibe error.
 export const createBookingSchema = z.object({
   courtId: uuidSchema("El courtId"),
   startTime: fechaHoraSchema("startTime"),
   endTime: fechaHoraSchema("endTime"),
-  paymentMethod: medioDePagoSchema.default("CASH"),
 });
 
+// La carga del dueño conserva el medio de pago obligatorio hasta la tarea 5.19.
 export const crearReservaAdminSchema = createBookingSchema.extend({
   paymentMethod: medioDePagoSchema,
 });
