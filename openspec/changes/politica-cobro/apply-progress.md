@@ -514,3 +514,33 @@ Decisiones de implementación:
 Desvíos:
 
 - La redirección usa `window.location.assign(initPoint)` en lugar de `window.location.href = initPoint`: el manejador se invoca desde una flecha creada dentro del `map` del render y `react-hooks/immutability` rechazaba la asignación aun pasándolo directo a `onClick`. El efecto es el mismo.
+
+## T6c: página del invitado (6.8, sobre `8489ecb`)
+
+Modo: estándar. El TDD estricto rige solo el backend; el frontend no tiene pruebas hasta `calidad-ci`. Sin RED declarado. T6b commiteado por el usuario en `8489ecb` (6.7).
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | En `frontend`: `npm.cmd run lint` sin errores ni avisos; `npm.cmd run build` (sin `VITE_API_URL`) correcto (`tsc -b` y `vite build`) |
+| Verificación en ejecución | Pendiente: guion 6.9 en el navegador, a cargo del orquestador (pago en el lugar, seña pendiente y total pendiente); pagos reales del usuario |
+| Cierre | `git -c core.whitespace=cr-at-eol diff --check` sin avisos; fin de línea LF conservado |
+| Límite de reversa | `frontend/src/pages/ReservaInvitadoPage.tsx` |
+
+Archivos (77 líneas: 59 altas y 18 bajas, sin `openspec/`; por debajo del pronóstico de 80 a 130):
+
+- `frontend/src/pages/ReservaInvitadoPage.tsx` (77)
+
+Contrato leído del backend (no supuesto): `GET /public/bookings/:codigo` responde `armarVistaPublica` (`public/vistaPublica.ts`): `totalPrice` y `depositAmount` numéricos (`depositAmount` nulo sin monto en línea), `depositStatus` nulo cuando `depositAmount` es nulo, `segundosRestantes` nulo salvo `PENDING` vigente y `refundAtOwnerDiscretion` solo con el pago vigente. Coincide con `VistaPublicaReserva` del frontend; el tipo no cambió.
+
+Decisiones de implementación:
+
+- `denominarMonto(vista)` devuelve la denominación de seña (`depositAmount < totalPrice`), la de pago del turno (igual) o `null` sin monto en línea. Cada denominación agrupa el rótulo, los estados del monto (concordancia: "Pagada" o "Pagado"), la cuenta regresiva, el botón, el aviso de vencimiento y la advertencia de devolución. Textos: "Seña" o "Pago del turno"; "Tiempo restante para pagar la seña" o "... el turno"; "Pagar la seña" o "Pagar el turno".
+- La confirmación de cancelación usa la misma advertencia de devolución que la reserva cancelada.
+- Sin denominación, `esPendienteVigente` es falso: una `PENDING` sin monto (no debería existir) no muestra cuenta regresiva ni botón de pago, pero sí la cancelación.
+- "El turno se paga en el lugar." solo en `CONFIRMED` sin monto en línea (RES-040: "mientras está `CONFIRMED`"); la cancelación no cambia.
+- El vencimiento sin denominación usa un texto genérico ("no se pagó a tiempo").
+- Sin cambios en la cuenta regresiva, el sondeo de 20 s, la separación de 10 s ni el uso de `initPoint` del estado de navegación.
+
+Desvíos:
+
+- Ninguno respecto del diseño. Los textos existentes en voseo que no se tocaron se conservan (como en T6a).

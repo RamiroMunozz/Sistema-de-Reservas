@@ -57,10 +57,41 @@ const ESTILOS_ESTADO: Record<BookingStatus, string> = {
   EXPIRED: "bg-slate-500/20 text-slate-400 border border-slate-500/30",
 };
 
-const ETIQUETAS_SENA: Record<EstadoSena, string> = {
-  PENDING: "Pendiente de pago",
-  PAID: "Pagada",
-  REFUNDED: "Reembolsada",
+// Textos del monto en línea según lo que se cobra (RES-040): la seña cuando es menor que el
+// precio y el pago del turno cuando es igual. Sin monto en línea no hay denominación.
+interface DenominacionMonto {
+  rotulo: string;
+  estados: Record<EstadoSena, string>;
+  cuentaRegresiva: string;
+  boton: string;
+  vencimiento: string;
+  devolucion: string;
+}
+
+const DENOMINACION_SENA: DenominacionMonto = {
+  rotulo: "Seña",
+  estados: { PENDING: "Pendiente de pago", PAID: "Pagada", REFUNDED: "Reembolsada" },
+  cuentaRegresiva: "Tiempo restante para pagar la seña",
+  boton: "Pagar la seña",
+  vencimiento: "La reserva venció porque no se pagó la seña a tiempo. El turno quedó libre.",
+  devolucion:
+    "La devolución de la seña queda a criterio del canchero o dueño y no es automática.",
+};
+
+const DENOMINACION_TOTAL: DenominacionMonto = {
+  rotulo: "Pago del turno",
+  estados: { PENDING: "Pendiente de pago", PAID: "Pagado", REFUNDED: "Reembolsado" },
+  cuentaRegresiva: "Tiempo restante para pagar el turno",
+  boton: "Pagar el turno",
+  vencimiento: "La reserva venció porque no se pagó el turno a tiempo. El turno quedó libre.",
+  devolucion:
+    "La devolución del pago del turno queda a criterio del canchero o dueño y no es automática.",
+};
+
+const denominarMonto = (vista: VistaPublicaReserva): DenominacionMonto | null => {
+  if (vista.depositAmount === null) return null;
+
+  return vista.depositAmount < vista.totalPrice ? DENOMINACION_SENA : DENOMINACION_TOTAL;
 };
 
 const dosDigitos = (numero: number): string => numero.toString().padStart(2, "0");
@@ -233,9 +264,11 @@ export const ReservaInvitadoPage: React.FC = () => {
   const manejarCancelacion = async () => {
     if (!vista) return;
 
-    const advertencia = vista.refundAtOwnerDiscretion
-      ? "\n\nAtención: la devolución de la seña queda a criterio del canchero o dueño y no es automática."
-      : "";
+    const denominacionActual = denominarMonto(vista);
+    const advertencia =
+      vista.refundAtOwnerDiscretion && denominacionActual
+        ? `\n\nAtención: ${denominacionActual.devolucion.charAt(0).toLowerCase()}${denominacionActual.devolucion.slice(1)}`
+        : "";
 
     if (!window.confirm(`¿Querés cancelar la reserva?${advertencia}`)) return;
 
@@ -342,7 +375,10 @@ export const ReservaInvitadoPage: React.FC = () => {
     );
   }
 
-  const esPendienteVigente = estado === "PENDING" && !vencidaEnPantalla;
+  const denominacion = denominarMonto(vista);
+  // Sin monto en línea no hay nada que pagar en la página: ni cuenta regresiva ni botón.
+  const esPendienteVigente =
+    estado === "PENDING" && !vencidaEnPantalla && denominacion !== null;
   const puedeCancelar =
     !vencidaEnPantalla && (estado === "PENDING" || estado === "CONFIRMED");
 
@@ -385,21 +421,27 @@ export const ReservaInvitadoPage: React.FC = () => {
             <dt className="text-slate-400">Precio del turno</dt>
             <dd className="text-slate-200">{formatearMonto(vista.totalPrice)}</dd>
           </div>
-          {vista.depositAmount !== null && (
+          {vista.depositAmount !== null && denominacion && (
             <div className="flex justify-between">
-              <dt className="text-slate-400">Seña</dt>
+              <dt className="text-slate-400">{denominacion.rotulo}</dt>
               <dd className="text-slate-200">
                 {formatearMonto(vista.depositAmount)}
                 {vista.depositStatus && (
                   <span className="text-slate-400">
                     {" "}
-                    ({ETIQUETAS_SENA[vista.depositStatus]})
+                    ({denominacion.estados[vista.depositStatus]})
                   </span>
                 )}
               </dd>
             </div>
           )}
         </dl>
+
+        {estado === "CONFIRMED" && denominacion === null && (
+          <p className="text-sm text-slate-300">
+            El turno se paga en el lugar.
+          </p>
+        )}
 
         {esPendienteVigente && initPointInicial && (
           <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 space-y-2">
@@ -428,7 +470,7 @@ export const ReservaInvitadoPage: React.FC = () => {
 
         {esPendienteVigente && expiraEn !== null && (
           <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-sm text-amber-300 flex justify-between items-center">
-            <span>Tiempo restante para pagar la seña</span>
+            <span>{denominacion.cuentaRegresiva}</span>
             <span className="font-mono font-bold">
               {formatearCuentaRegresiva(expiraEn - ahora)}
             </span>
@@ -437,17 +479,16 @@ export const ReservaInvitadoPage: React.FC = () => {
 
         {estado === "EXPIRED" && (
           <p className="text-sm text-slate-400">
-            La reserva venció porque no se pagó la seña a tiempo. El turno quedó
-            libre.
+            {denominacion?.vencimiento ??
+              "La reserva venció porque no se pagó a tiempo. El turno quedó libre."}
           </p>
         )}
 
         {estado === "CANCELLED" && (
           <div className="space-y-3">
-            {vista.refundAtOwnerDiscretion && (
+            {vista.refundAtOwnerDiscretion && denominacion && (
               <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-300">
-                La devolución de la seña queda a criterio del canchero o dueño
-                y no es automática.
+                {denominacion.devolucion}
               </div>
             )}
             <p className="text-sm text-slate-400">
@@ -472,7 +513,7 @@ export const ReservaInvitadoPage: React.FC = () => {
               className="w-full py-3 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold rounded-xl transition text-sm flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <CreditCard className="w-4 h-4" />
-              {accionEnCurso ? "Generando link..." : "Pagar la seña"}
+              {accionEnCurso ? "Generando link..." : denominacion.boton}
             </button>
           )}
 
