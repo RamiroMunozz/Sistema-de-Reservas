@@ -11,7 +11,7 @@ import {
   verificarAplicacionConfigurada,
 } from "../../core/integraciones/mercadoPago.js";
 import {
-  bloquearTelefono,
+  bloquearTitular,
   conBloqueoDeCancha,
 } from "../bookings/bloqueoCancha.js";
 import { validarTurnoReservable } from "../bookings/booking.service.js";
@@ -80,7 +80,13 @@ export class ReservaInvitadoService {
     const reserva = await conBloqueoDeCancha(court.id, async (transaccion) => {
       // Primera operación: una PENDING vencida deja de ocupar el turno (RES-026).
       await liberarReservasVencidas(transaccion, court.id);
-      await bloquearTelefono(transaccion, idNegocio, datos.guestPhone);
+      await bloquearTitular(
+        transaccion,
+        idNegocio,
+        { tipo: "TELEFONO", telefono: datos.guestPhone },
+        "PENDIENTES",
+        new Date(),
+      );
 
       return transaccion.booking.create({
         data: {

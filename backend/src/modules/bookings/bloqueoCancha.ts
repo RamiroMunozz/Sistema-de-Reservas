@@ -4,9 +4,11 @@ import { leerEnteroPositivo } from "../../core/config/entorno.js";
 import { prisma } from "../../core/config/prisma.js";
 import { AppError } from "../../core/errors/AppError.js";
 import { convertirReservaSolapada } from "../../core/errors/reservaSolapada.js";
+import { filtroReservaFutura } from "./filtrosReserva.js";
+import type { TipoDeTope } from "./politicaCobro.js";
 
 const OPCIONES_DE_TRANSACCION = { maxWait: 5000, timeout: 10000 };
-const TOPE_POR_DEFECTO_DE_PENDIENTES_POR_TELEFONO = 2;
+const TOPE_POR_DEFECTO = 2;
 
 /**
  * Serializa las escrituras que ocupan turnos de una misma cancha.
@@ -28,38 +30,65 @@ export const conBloqueoDeCancha = async <T>(
   }
 };
 
+export type Titular =
+  | { tipo: "CUENTA"; idUsuario: string }
+  | { tipo: "TELEFONO"; telefono: string };
+
+const MENSAJES_DE_TOPE: Record<Titular["tipo"], Record<TipoDeTope, string>> = {
+  TELEFONO: {
+    PENDIENTES:
+      "Este teléfono ya tiene reservas pendientes de pago. Completa el pago o espera a que venzan.",
+    FUTURAS: "Este teléfono ya tiene el máximo de reservas futuras en este negocio.",
+  },
+  CUENTA: {
+    PENDIENTES:
+      "Ya tienes reservas pendientes de pago en este negocio. Completa el pago o espera a que venzan.",
+    FUTURAS: "Ya tienes el máximo de reservas futuras en este negocio.",
+  },
+};
+
+const leerTope = (tope: TipoDeTope): number =>
+  tope === "PENDIENTES"
+    ? leerEnteroPositivo("TOPE_PENDIENTES_POR_TELEFONO", TOPE_POR_DEFECTO)
+    : leerEnteroPositivo("TOPE_FUTURAS_POR_TITULAR", TOPE_POR_DEFECTO);
+
 /**
- * Serializa las reservas de invitado de un mismo teléfono en un negocio y aplica el tope de
- * reservas PENDING vigentes de ese negocio (RES-031): el mismo teléfono en otro negocio no comparte
- * clave de bloqueo ni tope. Debe llamarse dentro de
- * conBloqueoDeCancha: el orden fijo (cancha y luego teléfono) evita deadlocks.
- * El primer entero de la clave (2) separa su espacio del de las canchas.
+ * Serializa las reservas públicas de un mismo titular en un negocio y aplica su tope
+ * (RES-031, RES-038 y RES-039): el mismo titular en otro negocio no comparte clave ni tope, y
+ * la cuenta y el teléfono de invitado se cuentan por separado aunque el número coincida.
+ * Debe llamarse dentro de conBloqueoDeCancha, después de liberarReservasVencidas: el orden fijo
+ * (cancha y luego titular) evita deadlocks. El primer entero de la clave separa los espacios:
+ * 2 para el teléfono y 4 para la cuenta (la 3 es de la conexión de Mercado Pago).
+ * PENDIENTES cuenta las PENDING no vencidas; FUTURAS, las PENDING no vencidas o CONFIRMED que
+ * todavía no empezaron (filtroReservaFutura), con cualquier política.
  */
-export const bloquearTelefono = async (
+export const bloquearTitular = async (
   transaccion: Prisma.TransactionClient,
   idNegocio: string,
-  telefono: string,
+  titular: Titular,
+  tope: TipoDeTope,
+  ahora: Date,
 ): Promise<void> => {
-  await transaccion.$executeRaw`SELECT pg_advisory_xact_lock(2, hashtext(${idNegocio} || ':' || ${telefono}))`;
+  // Claves literales: cada espacio queda visible en el SQL.
+  if (titular.tipo === "TELEFONO") {
+    await transaccion.$executeRaw`SELECT pg_advisory_xact_lock(2, hashtext(${idNegocio} || ':' || ${titular.telefono}))`;
+  } else {
+    await transaccion.$executeRaw`SELECT pg_advisory_xact_lock(4, hashtext(${idNegocio} || ':' || ${titular.idUsuario}))`;
+  }
 
-  const pendientes = await transaccion.booking.count({
-    where: {
-      negocioId: idNegocio,
-      guestPhone: telefono,
-      status: BookingStatus.PENDING,
-      expiresAt: { gt: new Date() },
-    },
+  const delTitular: Prisma.BookingWhereInput =
+    titular.tipo === "TELEFONO"
+      ? { negocioId: idNegocio, guestPhone: titular.telefono }
+      : { negocioId: idNegocio, userId: titular.idUsuario };
+
+  const reservas = await transaccion.booking.count({
+    where:
+      tope === "PENDIENTES"
+        ? { ...delTitular, status: BookingStatus.PENDING, expiresAt: { gt: ahora } }
+        : { ...delTitular, ...filtroReservaFutura(ahora) },
   });
 
-  const tope = leerEnteroPositivo(
-    "TOPE_PENDIENTES_POR_TELEFONO",
-    TOPE_POR_DEFECTO_DE_PENDIENTES_POR_TELEFONO,
-  );
-
-  if (pendientes >= tope) {
-    throw new AppError(
-      "Este teléfono ya tiene reservas pendientes de pago. Completa el pago o espera a que venzan.",
-      429,
-    );
+  if (reservas >= leerTope(tope)) {
+    throw new AppError(MENSAJES_DE_TOPE[titular.tipo][tope], 429);
   }
 };

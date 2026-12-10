@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 
 ## Estado
 
-- Completas: 0.1, 0.2, 1.1 a 1.19 y 2.1 a 2.6 (27 tareas). 1.12 hecha por el usuario en `d9ee2a7`; 1.19, en `c2cd315`; 2.5, en `2ab5fd0`.
-- Pendiente inmediata: commit del usuario de 2.6 (correcciones de la revisión de T2).
-- Siguiente tramo: T3a (3.1 a 3.4), sin empezar.
+- Completas: 0.1, 0.2, 1.1 a 1.19, 2.1 a 2.6 y 3.1 a 3.3 (30 tareas). 1.12 hecha por el usuario en `d9ee2a7`; 1.19, en `c2cd315`; 2.5, en `2ab5fd0`; 2.6 commiteada en `1ec0c9b`.
+- Pendiente inmediata: 3.4 (usuario): commit de T3a y `TOPE_FUTURAS_POR_TITULAR` en el archivo de ejemplo de variables de la raíz.
+- Siguiente tramo: T3b (3.5 en adelante), sin empezar.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -182,3 +182,38 @@ Decisiones de implementación:
 - Una pendiente que vence durante la creación, sin barrer, responde 409 "La reserva cambió mientras se generaba el pago. Intenta de nuevo." (`reemplazarPreferenciaVigente` relee solo el estado, que sigue `PENDING`); el reintento responde "Esta reserva no se puede pagar.". Lo mismo con un cobro en el lugar registrado durante la creación (sigue `CONFIRMED`).
 
 Pendientes de la revisión, fuera de este tramo (R2): extraer los literales de los 409 y unificar las reglas repetidas entre la lectura y la escritura. T3d quita la rama transitoria; conviene resolverlo allí.
+
+## T3a: tope por titular (3.1 a 3.3, sobre `1ec0c9b`)
+
+Red de seguridad antes de editar: `limitadorPublico` y `reservaInvitadoCrear`, 63 de 63.
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 3.1 y 3.2 | `limitadorPublico.test.ts` | Unidad | 63 de 63 | 17 fallan (`bloquearTitular is not a function`); los 12 de los limitadores pasan | 29 de 29; `reservaInvitadoCrear` 43 de 43 sin tocarla | Clave 2 y 4; conteo después del bloqueo; filtro exacto de `PENDIENTES` (teléfono y cuenta) y de `FUTURAS` (`filtroReservaFutura` con el mismo instante); otro negocio; cuatro mensajes; 1 no supera; las dos variables y su independencia; valor inválido. Mutaciones: `FUTURAS` leyendo `TOPE_PENDIENTES_POR_TELEFONO` (1 falla) y `PENDIENTES` con `new Date()` en lugar de `ahora` (2 fallan) | Claves literales en dos plantillas (la simulación de `reservaInvitadoCrear` reconoce `(2,`); sin otro cambio |
+| 3.3 | Documentos | No aplica | No aplica | No aplica | No aplica | Omitida: solo documentación | No aplica |
+
+Pruebas: las 8 de `bloquearTelefono` se reescribieron sobre `bloquearTitular` y quedaron 17 casos (9 netos nuevos). Sin funciones puras nuevas.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/limitadorPublico.test.ts tests/reservaInvitadoCrear.test.ts`: 72 de 72 |
+| Verificación en ejecución | `migrate deploy` (sin pendientes), `db seed` y `npm test` en `reservas_prueba`: 1377 de 1377 (69 archivos), incluidas las pruebas con base del tope por teléfono del invitado. La cuenta todavía no llama a `bloquearTitular` (T3c) |
+| Cierre | `tsc` sin errores; `test:unit` (base inalcanzable) 1081 de 1081 (50 archivos); `git -c core.whitespace=cr-at-eol diff --check` sin avisos |
+| Límite de reversa | `bloqueoCancha.ts`, la llamada en `reservaInvitado.service.ts`, `limitadorPublico.test.ts`, `variables-entorno.md` y la skill `dominio-reservas` |
+
+Archivos (256 líneas: 190 altas y 66 bajas):
+
+- `backend/src/modules/bookings/bloqueoCancha.ts` (81)
+- `backend/src/modules/public/reservaInvitado.service.ts` (10)
+- `backend/tests/limitadorPublico.test.ts` (159)
+- `docs/operacion/variables-entorno.md` (3)
+- `.claude/skills/dominio-reservas/SKILL.md` (3)
+
+Decisiones de implementación:
+
+- Mensajes del 429: teléfono y `PENDIENTES`, el de siempre; cuenta y `PENDIENTES`, "Ya tienes reservas pendientes de pago en este negocio. Completa el pago o espera a que venzan."; teléfono y `FUTURAS`, "Este teléfono ya tiene el máximo de reservas futuras en este negocio."; cuenta y `FUTURAS`, "Ya tienes el máximo de reservas futuras en este negocio.".
+- El invitado pasa `new Date()` como `ahora` en la llamada (antes se tomaba dentro del conteo): mismo instante en la práctica. T4 elige el tope según la política.
+- `TOPE_POR_DEFECTO_DE_PENDIENTES_POR_TELEFONO` pasó a `TOPE_POR_DEFECTO` (2), común a las dos variables.
+
+Desvíos: ninguno respecto de D5 y D6. El `.env.example` de la raíz no se tocó (3.4, del usuario).
+

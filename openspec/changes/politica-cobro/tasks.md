@@ -133,9 +133,9 @@ La reversa se hace con `git revert` en orden inverso. T1a se revierte al final y
 
 ### T3a: tope por titular (D5, D6)
 
-- [ ] 3.1 RED en `backend/tests/limitadorPublico.test.ts`: `bloquearTitular` usa la clave 2 para teléfono y 4 para cuenta; `PENDIENTES` cuenta solo `PENDING` vigentes; `FUTURAS` usa `filtroReservaFutura`; 429 con mensaje por tipo; `TOPE_PENDIENTES_POR_TELEFONO` y `TOPE_FUTURAS_POR_TITULAR` con valor 2 por defecto. (RES-031, RES-038, RES-039)
-- [ ] 3.2 GREEN: reemplazar `bloquearTelefono` en `backend/src/modules/bookings/bloqueoCancha.ts` y en `backend/src/modules/public/reservaInvitado.service.ts` (sin cambio de comportamiento: teléfono y `PENDIENTES`).
-- [ ] 3.3 Actualizar `docs/operacion/variables-entorno.md` y `.claude/skills/dominio-reservas/SKILL.md` (clave 4 y orden de bloqueos). Verificar.
+- [x] 3.1 RED en `backend/tests/limitadorPublico.test.ts`: `bloquearTitular` usa la clave 2 para teléfono y 4 para cuenta; `PENDIENTES` cuenta solo `PENDING` vigentes; `FUTURAS` usa `filtroReservaFutura`; 429 con mensaje por tipo; `TOPE_PENDIENTES_POR_TELEFONO` y `TOPE_FUTURAS_POR_TITULAR` con valor 2 por defecto. (RES-031, RES-038, RES-039) RED observado: 17 fallan (`bloquearTitular is not a function`), 12 pasan (limitadores).
+- [x] 3.2 GREEN: reemplazar `bloquearTelefono` en `backend/src/modules/bookings/bloqueoCancha.ts` y en `backend/src/modules/public/reservaInvitado.service.ts` (sin cambio de comportamiento: teléfono y `PENDIENTES`). GREEN: 29 de 29 en `limitadorPublico` y 43 de 43 en `reservaInvitadoCrear` (sin cambios). Mutaciones: `FUTURAS` con la variable de pendientes y `PENDIENTES` con `new Date()` hacen fallar 1 y 2 casos.
+- [x] 3.3 Actualizar `docs/operacion/variables-entorno.md` y `.claude/skills/dominio-reservas/SKILL.md` (clave 4 y orden de bloqueos). Verificar. `tsc` sin errores, `test:unit` 1081 de 1081, `npm test` 1377 de 1377 (69 archivos); 256 líneas (190 altas y 66 bajas), sin `openspec/`.
 - [ ] 3.4 (usuario) Commit de T3a y agregar `TOPE_FUTURAS_POR_TITULAR` al archivo de ejemplo de variables de la raíz.
 
 ### T3b: vista del jugador y preparación de pruebas (D15, D17)

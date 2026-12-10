@@ -1,6 +1,9 @@
 import express from "express";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Titular } from "../src/modules/bookings/bloqueoCancha.js";
+import { filtroReservaFutura } from "../src/modules/bookings/filtrosReserva.js";
+import type { TipoDeTope } from "../src/modules/bookings/politicaCobro.js";
 
 const { eventos, contarPendientes } = vi.hoisted(() => ({
   eventos: [] as string[],
@@ -224,7 +227,7 @@ describe("limitadores públicos (RES-030)", () => {
   });
 });
 
-describe("bloquearTelefono y tope por teléfono (RES-031)", () => {
+describe("bloquearTitular: topes por titular (RES-031, RES-038, RES-039)", () => {
   beforeEach(() => {
     eventos.length = 0;
     contarPendientes.mockReset();
@@ -239,18 +242,28 @@ describe("bloquearTelefono y tope por teléfono (RES-031)", () => {
   });
 
   const ID_NEGOCIO = "negocio-1";
+  const TELEFONO = "5491155551234";
+  const AHORA = new Date("2026-12-10T15:00:00.000Z");
+  const telefono = (numero = TELEFONO): Titular => ({ tipo: "TELEFONO", telefono: numero });
+  const cuenta: Titular = { tipo: "CUENTA", idUsuario: "usuario-1" };
 
-  const ejecutar = async (telefono: string, idNegocio = ID_NEGOCIO) => {
-    const { conBloqueoDeCancha, bloquearTelefono } = await import(
+  const ejecutar = async (
+    titular: Titular = telefono(),
+    tope: TipoDeTope = "PENDIENTES",
+    idNegocio = ID_NEGOCIO,
+  ) => {
+    const { conBloqueoDeCancha, bloquearTitular } = await import(
       "../src/modules/bookings/bloqueoCancha.js"
     );
     return conBloqueoDeCancha("cancha-1", (tx) =>
-      bloquearTelefono(tx, idNegocio, telefono),
+      bloquearTitular(tx, idNegocio, titular, tope, AHORA),
     );
   };
 
+  const filtroContado = () => contarPendientes.mock.calls[0][0].where;
+
   it("toma pg_advisory_xact_lock(2, hashtext(negocio || ':' || telefono)) después del bloqueo de cancha", async () => {
-    await ejecutar("5491155551234");
+    await ejecutar();
 
     const bloqueos = eventos.filter((e) => e.includes("pg_advisory_xact_lock"));
 
@@ -261,32 +274,67 @@ describe("bloquearTelefono y tope por teléfono (RES-031)", () => {
     expect(bloqueos[1]).toContain("negocio-1,5491155551234");
   });
 
-  it("cuenta las PENDING vigentes del teléfono después de tomar el bloqueo", async () => {
-    await ejecutar("5491155551234");
+  it("la cuenta toma la clave 4 con su id de usuario, no la del teléfono", async () => {
+    await ejecutar(cuenta);
 
-    const indiceBloqueo = eventos.findIndex((e) =>
-      e.includes("pg_advisory_xact_lock(2,"),
-    );
+    const bloqueos = eventos.filter((e) => e.includes("pg_advisory_xact_lock"));
+
+    expect(bloqueos).toHaveLength(2);
+    expect(bloqueos[1]).toContain("pg_advisory_xact_lock(4, hashtext(? || ':' || ?))");
+    expect(bloqueos[1]).toContain("negocio-1,usuario-1");
+  });
+
+  it("cuenta las reservas del titular después de tomar su bloqueo", async () => {
+    await ejecutar(cuenta, "FUTURAS");
+
+    const indiceBloqueo = eventos.findIndex((e) => e.includes("pg_advisory_xact_lock(4,"));
     const indiceConteo = eventos.indexOf("contar");
 
     expect(indiceBloqueo).toBeGreaterThan(-1);
     expect(indiceConteo).toBeGreaterThan(indiceBloqueo);
   });
 
-  it("solo cuenta las PENDING no vencidas del mismo teléfono", async () => {
-    await ejecutar("5491155551234");
+  it("PENDIENTES del teléfono: solo PENDING no vencidas al instante recibido", async () => {
+    await ejecutar();
 
-    const { where } = contarPendientes.mock.calls[0][0];
+    expect(filtroContado()).toEqual({
+      negocioId: ID_NEGOCIO,
+      guestPhone: TELEFONO,
+      status: "PENDING",
+      expiresAt: { gt: AHORA },
+    });
+  });
 
-    expect(where.negocioId).toBe(ID_NEGOCIO);
-    expect(where.guestPhone).toBe("5491155551234");
-    expect(where.status).toBe("PENDING");
-    expect(where.expiresAt.gt).toBeInstanceOf(Date);
+  it("PENDIENTES de la cuenta: cuenta por userId, sin mirar guestPhone", async () => {
+    await ejecutar(cuenta);
+
+    expect(filtroContado()).toEqual({
+      negocioId: ID_NEGOCIO,
+      userId: "usuario-1",
+      status: "PENDING",
+      expiresAt: { gt: AHORA },
+    });
+  });
+
+  it("FUTURAS usa filtroReservaFutura con el mismo instante, para cuenta y teléfono", async () => {
+    await ejecutar(cuenta, "FUTURAS");
+    await ejecutar(telefono(), "FUTURAS");
+
+    expect(contarPendientes.mock.calls[0][0].where).toEqual({
+      negocioId: ID_NEGOCIO,
+      userId: "usuario-1",
+      ...filtroReservaFutura(AHORA),
+    });
+    expect(contarPendientes.mock.calls[1][0].where).toEqual({
+      negocioId: ID_NEGOCIO,
+      guestPhone: TELEFONO,
+      ...filtroReservaFutura(AHORA),
+    });
   });
 
   it("el mismo teléfono en otro negocio toma otra clave de bloqueo y cuenta con su propio negocioId", async () => {
-    await ejecutar("5491155551234", "negocio-1");
-    await ejecutar("5491155551234", "negocio-2");
+    await ejecutar(telefono(), "PENDIENTES", "negocio-1");
+    await ejecutar(telefono(), "PENDIENTES", "negocio-2");
 
     const claves = eventos.filter((e) => e.includes("pg_advisory_xact_lock(2,"));
 
@@ -295,41 +343,80 @@ describe("bloquearTelefono y tope por teléfono (RES-031)", () => {
     expect(contarPendientes.mock.calls[1][0].where.negocioId).toBe("negocio-2");
   });
 
-  it("con 2 PENDING vigentes (tope por defecto) responde 429 con el mensaje del diseño", async () => {
+  it.each([
+    [
+      "teléfono con PENDIENTES",
+      telefono(),
+      "PENDIENTES",
+      "Este teléfono ya tiene reservas pendientes de pago. Completa el pago o espera a que venzan.",
+    ],
+    [
+      "cuenta con PENDIENTES",
+      cuenta,
+      "PENDIENTES",
+      "Ya tienes reservas pendientes de pago en este negocio. Completa el pago o espera a que venzan.",
+    ],
+    [
+      "teléfono con FUTURAS",
+      telefono(),
+      "FUTURAS",
+      "Este teléfono ya tiene el máximo de reservas futuras en este negocio.",
+    ],
+    [
+      "cuenta con FUTURAS",
+      cuenta,
+      "FUTURAS",
+      "Ya tienes el máximo de reservas futuras en este negocio.",
+    ],
+  ] as const)("%s: con 2 (tope por defecto) responde 429 con su mensaje", async (_caso, titular, tope, mensaje) => {
     contarPendientes.mockResolvedValue(2);
 
-    await expect(ejecutar("5491155551234")).rejects.toMatchObject({
+    await expect(ejecutar(titular, tope)).rejects.toMatchObject({
       statusCode: 429,
-      message:
-        "Este teléfono ya tiene reservas pendientes de pago. Completa el pago o espera a que venzan.",
+      message: mensaje,
     });
   });
 
-  it("con 1 PENDING vigente no supera el tope", async () => {
+  it.each(["PENDIENTES", "FUTURAS"] as const)("%s: con 1 no supera el tope por defecto", async (tope) => {
     contarPendientes.mockResolvedValue(1);
 
-    await expect(ejecutar("5491155551234")).resolves.toBeUndefined();
+    await expect(ejecutar(cuenta, tope)).resolves.toBeUndefined();
   });
 
-  it("lee el tope de TOPE_PENDIENTES_POR_TELEFONO", async () => {
+  it("PENDIENTES lee el tope de TOPE_PENDIENTES_POR_TELEFONO, también para la cuenta", async () => {
     vi.stubEnv("TOPE_PENDIENTES_POR_TELEFONO", "3");
     contarPendientes.mockResolvedValue(2);
 
-    await expect(ejecutar("5491155551234")).resolves.toBeUndefined();
+    await expect(ejecutar()).resolves.toBeUndefined();
+    await expect(ejecutar(cuenta)).resolves.toBeUndefined();
 
     contarPendientes.mockResolvedValue(3);
 
-    await expect(ejecutar("5491155551234")).rejects.toMatchObject({
-      statusCode: 429,
-    });
+    await expect(ejecutar()).rejects.toMatchObject({ statusCode: 429 });
+    await expect(ejecutar(cuenta)).rejects.toMatchObject({ statusCode: 429 });
   });
 
-  it("usa el tope por defecto si la variable no es un entero positivo", async () => {
-    vi.stubEnv("TOPE_PENDIENTES_POR_TELEFONO", "abc");
+  it("FUTURAS lee TOPE_FUTURAS_POR_TITULAR, con independencia del tope de pendientes", async () => {
+    vi.stubEnv("TOPE_PENDIENTES_POR_TELEFONO", "5");
     contarPendientes.mockResolvedValue(2);
 
-    await expect(ejecutar("5491155551234")).rejects.toMatchObject({
-      statusCode: 429,
-    });
+    await expect(ejecutar(cuenta, "FUTURAS")).rejects.toMatchObject({ statusCode: 429 });
+
+    vi.stubEnv("TOPE_FUTURAS_POR_TITULAR", "3");
+
+    await expect(ejecutar(cuenta, "FUTURAS")).resolves.toBeUndefined();
+    await expect(ejecutar(telefono(), "PENDIENTES")).resolves.toBeUndefined();
   });
+
+  it.each(["TOPE_PENDIENTES_POR_TELEFONO", "TOPE_FUTURAS_POR_TITULAR"] as const)(
+    "usa el tope por defecto si %s no es un entero positivo",
+    async (variable) => {
+      vi.stubEnv(variable, "abc");
+      contarPendientes.mockResolvedValue(2);
+      const tope: TipoDeTope =
+        variable === "TOPE_FUTURAS_POR_TITULAR" ? "FUTURAS" : "PENDIENTES";
+
+      await expect(ejecutar(telefono(), tope)).rejects.toMatchObject({ statusCode: 429 });
+    },
+  );
 });

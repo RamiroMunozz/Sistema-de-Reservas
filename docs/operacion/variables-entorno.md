@@ -24,7 +24,8 @@ Nota: `.env.example` no pudo leerse al redactar este documento; compare esta lis
 | `LIMITE_CREACION_PUBLICA_VENTANA_MS` | No | Ventana, en milisegundos, de los limitadores públicos. Por defecto `900000` (15 minutos). |
 | `LIMITE_LECTURA_PUBLICA_MAXIMO` | No | Máximo de consultas por token (`GET /api/v1/public/bookings/:token`) por IP y ventana. Por defecto `120`. Tiene su propio contador: el sondeo de la página del invitado no consume el cupo de cancelar y pagar. |
 | `LIMITE_CONSULTA_PUBLICA_MAXIMO` | No | Máximo de solicitudes por IP y ventana a la cancelación y el reintento de pago por token, que comparten contador. No cubre la consulta, a pesar del nombre. Por defecto `60`. |
-| `TOPE_PENDIENTES_POR_TELEFONO` | No | Máximo de reservas `PENDING` vigentes por teléfono de invitado; el exceso responde 429. Por defecto `2`. |
+| `TOPE_PENDIENTES_POR_TELEFONO` | No | Máximo de reservas `PENDING` vigentes por titular (cuenta o teléfono de invitado, contados por separado) y negocio, en un negocio con política online; el exceso responde 429. Por defecto `2`. A pesar del nombre, rige también para la cuenta. |
+| `TOPE_FUTURAS_POR_TITULAR` | No | Máximo de reservas futuras activas (`CONFIRMED` o `PENDING` no vencida que todavía no empezó) por titular y negocio, en un negocio con pago en el lugar; el exceso responde 429. Por defecto `2`. Independiente de `TOPE_PENDIENTES_POR_TELEFONO`. |
 
 ## Frontend (`frontend/.env`)
 

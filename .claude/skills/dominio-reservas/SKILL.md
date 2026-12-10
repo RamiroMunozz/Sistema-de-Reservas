@@ -45,7 +45,8 @@ El código es multi-tenant (ADR 0002, cambio `multi-tenant-negocios`).
 
 ## Mercado Pago por negocio: orden de bloqueos
 
-- Claves de `pg_advisory_xact_lock`: por cancha `hashtext(idCancha)` (`bloqueoCancha.ts`), por teléfono `(2, hashtext(negocio || ':' || telefono))` y por conexión `(3, hashtext(idNegocio))` (serializa la renovación de tokens, el guardado de la conexión, que consume el `state` de OAuth, y la desconexión).
+- Claves de `pg_advisory_xact_lock`: por cancha `hashtext(idCancha)` (`bloqueoCancha.ts`), por titular de una reserva pública (`bloquearTitular`, mismo archivo) `(2, hashtext(negocio || ':' || telefono))` para el teléfono de invitado y `(4, hashtext(negocio || ':' || idUsuario))` para la cuenta, y por conexión `(3, hashtext(idNegocio))` (serializa la renovación de tokens, el guardado de la conexión, que consume el `state` de OAuth, y la desconexión).
+- **Orden en la reserva pública:** cancha → `liberarReservasVencidas` → titular (`2` o `4`) → `INSERT`. Nadie toma un bloqueo de cancha después de una clave de titular. El titular cuenta sus reservas bajo su clave: `PENDIENTES` (las `PENDING` vigentes, tope `TOPE_PENDIENTES_POR_TELEFONO`) o `FUTURAS` (`filtroReservaFutura`, tope `TOPE_FUTURAS_POR_TITULAR`); cuenta y teléfono se cuentan por separado.
 - **Regla de orden:** nunca se obtiene un cliente ni se renueva el token dentro de una transacción de cancha. Los servicios obtienen el cliente antes de `conBloqueoDeCancha` y, si lo necesitan adentro (`releerMonto` del webhook), reciben el cliente ya resuelto. Así el bloqueo `(3, ...)` nunca se pide con el de la cancha tomado.
 - Un error del SDK nunca llega crudo al log ni a la respuesta (puede traer el token en los encabezados): se registra con `describirError` y se traduce a un `AppError` sin detalle.
 
