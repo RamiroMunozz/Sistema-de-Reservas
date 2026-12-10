@@ -486,6 +486,28 @@ describe("rutas públicas por token (RES-028, RES-029, PAG-021, PAG-023)", () =>
       expect(datos.urlRetorno).toBe(`${URL_FRONTEND}/reserva/${TOKEN}`);
     });
 
+    it("titula como seña la preferencia de una seña y como reserva la de un total en línea (PAG-020)", async () => {
+      await request(app).post(`${BASE}/${TOKEN}/payment`);
+      buscarPorToken.mockResolvedValue(reserva({ depositAmount: new Prisma.Decimal("1000") }));
+      await request(app).post(`${BASE}/${TOKEN}/payment`);
+
+      expect(crearPreferencia.mock.calls[0][2].titulo).toBe("Seña - Cancha 1");
+      expect(crearPreferencia.mock.calls[1][2].titulo).toBe("Reserva - Cancha 1");
+      expect(crearPreferencia.mock.calls[1][2].monto).toBe(1000);
+    });
+
+    it("responde 409 sin crear preferencia para una reserva con pago en el lugar (PAG-020)", async () => {
+      buscarPorToken.mockResolvedValue(
+        reserva({ status: "CONFIRMED", depositAmount: null, expiresAt: null, mpPreferenceId: null }),
+      );
+
+      const respuesta = await request(app).post(`${BASE}/${TOKEN}/payment`);
+
+      expect(respuesta.status).toBe(409);
+      expect(respuesta.body.detail).toBe("Esta reserva no se puede pagar.");
+      expect(crearPreferencia).not.toHaveBeenCalled();
+    });
+
     it("reemplaza la preferencia vigente solo si la reserva sigue pagable y vence la anterior", async () => {
       await request(app).post(`${BASE}/${TOKEN}/payment`);
 

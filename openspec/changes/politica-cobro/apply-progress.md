@@ -11,6 +11,7 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - 3.15: T3c commiteada por el usuario en `989706b` (con `size:exception`). 3.14 sigue abierta por el guion en el navegador y el pago de seña.
 - T3d (3.16 y 3.17) hecha sobre `989706b`; falta el commit (3.18, usuario). Siguiente tramo: T3e (3.19 en adelante).
 - 3.18: T3d commiteada por el usuario en `7603a0e`. T3e (3.19 a 3.21) hecha sobre `7603a0e`; falta el commit (3.22, usuario). Siguiente tramo: T4 (4.1 en adelante). 3.14 sigue abierta (guion en el navegador y pago de seña del usuario).
+- 3.22: T3e commiteada por el usuario en `86cbfba`. T4 (4.1 a 4.4) hecha sobre `86cbfba`; falta el commit (4.5, usuario). Siguiente tramo: T6a (6.1 en adelante). 3.14 sigue abierta (guion en el navegador y pago de seña del usuario).
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -405,3 +406,44 @@ Decisiones de implementación:
 - `aislamientoReservasPagos.test.ts` no necesitó cambios: la suite completa pasa.
 
 Desvíos: el caso adaptado de `liberarAlCrearReserva.test.ts`, que el plan no listaba. Sin otros respecto de D5, D6 y D8.
+
+## T4: invitado según la política (4.1 a 4.4, sobre `86cbfba`)
+
+Red de seguridad antes de editar: `reservaInvitadoCrear` y `rutasPublicasToken` 87 de 87 (unidad); `topesPorTitular` 7 de 7 en `reservas_prueba`.
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 4.1 | `reservaInvitadoCrear.test.ts` y `rutasPublicasToken.test.ts` | Unidad, HTTP | 87 de 87 | 8 fallan: monto 300 con total en línea; sin `politicaCobro` guardada; título "Seña" con seña del 100 %; `initPoint` no nulo en el lugar; 503 en el lugar sin conexión ni configuración; mensaje de pendientes en lugar del de futuras; 503 en lugar de 409 con turno ocupado en el lugar; reintento de un total en línea titulado "Seña". Resguardos que ya pasaban: 503 y 400 con total en línea sin conexión, `CANCELLED` ante la falla de la preferencia y 409 del pedido de link en el lugar | 98 de 98 | Seña (30 % y 100 %), total en línea y en el lugar; título por monto frente al total, en la creación y en el reintento; tope `FUTURAS` con el filtro de futuras. Mutaciones: título siempre "Seña" (3 fallan); verificar la conexión con cualquier política (2 fallan) | Formato de la desestructuración y de un `send` |
+| 4.2 | `topesPorTitular.test.ts` | Base, HTTP | 7 de 7 | 4 de 4 fallan: 5 simultáneos en el lugar con el mensaje de pendientes; 2 futuras del teléfono en otro formato no bloqueaban; `initPoint` no nulo; 2 `CONFIRMED` futuras con pago en el lugar no bloqueaban | 11 de 11 | Concurrencia en 5 canchas; formato con espacios y guiones; cuenta e invitado por separado en los dos sentidos; mismas 2 `CONFIRMED` futuras: 201 con seña y 429 en el lugar. Mutación: tope fijo `PENDIENTES` (5 fallan entre las dos suites) | No hizo falta |
+| 4.3 | Las anteriores | Unidad y base | Incluida | Ver 4.1 y 4.2 | 98 de 98 y 11 de 11; `tsc` sin errores | Ver 4.1 y 4.2 | Ver 4.4 |
+| 4.4 | Suite completa | Unidad y base | No aplica | No aplica | `test:unit` 1105 de 1105; `npm test` 1416 de 1416 | No aplica | Sin cambios de comportamiento |
+
+Pruebas: 15 casos nuevos (9 en `reservaInvitadoCrear`, 2 en `rutasPublicasToken` y 4 con base en `topesPorTitular`). Sin funciones puras exportadas nuevas; `textosDeLaPreferencia` es interna del servicio.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/reservaInvitadoCrear.test.ts tests/rutasPublicasToken.test.ts` (unidad): 98 de 98; `tests/topesPorTitular.test.ts` en `reservas_prueba`: 11 de 11 |
+| Verificación en ejecución | Backend en el puerto 3100 contra `reservas_prueba`: con `SENA` y sin conexión, alta de invitado 503 con el texto de PAG-007; con `EN_EL_LUGAR`, dos altas 201 `{ token, initPoint: null }` (consulta directa: `CONFIRMED`, sin seña ni vencimiento, política `EN_EL_LUGAR`, teléfono normalizado) y la tercera con el mismo teléfono 429 "Este teléfono ya tiene el máximo de reservas futuras en este negocio."; `POST /public/bookings/:token/payment` de una reserva en el lugar 409 "Esta reserva no se puede pagar."; política restaurada a `SENA`. Se detuvo solo ese servidor |
+| Cierre | `tsc` sin errores; `test:unit` (base inalcanzable) 1105 de 1105 (51 archivos); `migrate deploy` (sin pendientes), `db seed` y `npm test` en `reservas_prueba` 1416 de 1416 (72 archivos); `principal` en `SENA` (consulta directa); `git -c core.whitespace=cr-at-eol diff --check` sin avisos |
+| Límite de reversa | `reservaInvitado.service.ts` y los cambios de las tres pruebas |
+
+Archivos (392 líneas: 351 altas y 41 bajas, sin `openspec/`; dentro del presupuesto):
+
+- `backend/src/modules/public/reservaInvitado.service.ts` (90)
+- `backend/tests/reservaInvitadoCrear.test.ts` (143; CRLF conservado)
+- `backend/tests/rutasPublicasToken.test.ts` (22; CRLF conservado)
+- `backend/tests/topesPorTitular.test.ts` (137)
+
+Decisiones de implementación:
+
+- El título y la descripción de la preferencia dependen del monto frente al `totalPrice`, no de la política: una seña del 100 % se titula "Reserva - cancha" (PAG-020). La descripción pasa a "Pago del turno de <deporte>" cuando no es seña (la spec no la fija).
+- Con pago en el lugar no se llama a `verificarAplicacionConfigurada` ni se pide el cliente del negocio: una plataforma sin configurar no impide la reserva (D10).
+- `reintentarPago` no cambia de reglas: una reserva en el lugar nace `CONFIRMED` y responde 409 por estado.
+- Desaparecen `MINUTOS_DE_VENCIMIENTO` y `MS_POR_MINUTO` del servicio: el vencimiento sale de `condicionesDeCobro` (`MINUTOS_PARA_PAGAR`).
+- `topesPorTitular.test.ts` usa negocios propios: no toca la política de `principal`.
+
+Desvíos:
+
+- Los casos del reintento (título y 409 en el lugar) van en `rutasPublicasToken.test.ts`, donde está la ruta del reintento; la tarea nombraba solo `reservaInvitadoCrear.test.ts`.
+- La tabla de estados de `.claude/skills/dominio-reservas/SKILL.md` sigue diciendo que la de invitado nace `PENDING`; la tarea 5.2 actualiza esa tabla.
+- `frontend/src/types/index.ts` todavía tipa `initPoint` como texto (lo corrige 6.1). Hasta T6a, un invitado que reserva en un negocio con pago en el lugar ve "No se pudo obtener el link de pago de Mercado Pago." en `BookingsPage.tsx` aunque la reserva se creó `CONFIRMED` (6.2: `initPoint` nulo sin error). Solo ocurre si el negocio ya tiene `EN_EL_LUGAR`, que hoy se fija únicamente por la API.

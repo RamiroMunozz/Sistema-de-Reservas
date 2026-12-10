@@ -18,13 +18,16 @@ import {
 } from "./ayudantes/conexionMercadoPagoFalsa.js";
 import { payloadDePrueba } from "./ayudantes/tokens.js";
 
-// Topes por cuenta en la reserva del jugador (RES-038 y RES-039), contra la base: los pedidos
-// simultáneos se serializan con la clave del titular. Mercado Pago y la conexión del negocio se
-// simulan. Solo corre contra la base descartable.
+// Topes por titular en la reserva del jugador y en la del invitado (RES-031, RES-038 y RES-039),
+// contra la base: los pedidos simultáneos se serializan con la clave del titular. Mercado Pago y
+// la conexión del negocio se simulan. Solo corre contra la base descartable.
 
 vi.mock("../src/core/integraciones/mercadoPago.js", () => ({
   verificarAplicacionConfigurada: vi.fn(),
-  crearPreferencia: vi.fn(),
+  crearPreferencia: vi.fn(async () => ({
+    id: "preferencia-de-prueba",
+    initPoint: "https://mp.ejemplo.test/checkout/preferencia-de-prueba",
+  })),
   expirarPreferencia: vi.fn(),
   obtenerPago: vi.fn(),
   reembolsarPago: vi.fn(),
@@ -37,6 +40,11 @@ vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () =>
   return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
 });
 
+// El límite por IP de la reserva de invitado se lee al cargar la app: se sube para que no interfiera.
+vi.hoisted(() => {
+  process.env.LIMITE_CREACION_PUBLICA_MAXIMO = "1000";
+});
+
 const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const DIA = "2034-06-12";
@@ -44,6 +52,8 @@ const CANTIDAD_DE_CANCHAS = 5;
 const MENSAJE_PENDIENTES =
   "Ya tienes reservas pendientes de pago en este negocio. Completa el pago o espera a que venzan.";
 const MENSAJE_FUTURAS = "Ya tienes el máximo de reservas futuras en este negocio.";
+const MENSAJE_FUTURAS_TELEFONO =
+  "Este teléfono ya tiene el máximo de reservas futuras en este negocio.";
 const MENSAJE_SIN_CONEXION =
   "Este negocio todavía no tiene Mercado Pago conectado. No se pueden realizar pagos online.";
 const QUINCE_MINUTOS = 15 * 60 * 1000;
@@ -71,7 +81,7 @@ interface ReservaInsertada {
   startTime?: Date;
 }
 
-const TITULO = "Topes por cuenta en la reserva pública (RES-038, RES-039)";
+const TITULO = "Topes por titular en la reserva pública (RES-031, RES-038, RES-039)";
 
 describe.skipIf(!URL_BASE_DE_PRUEBA)(TITULO, () => {
   let negocio: NegocioDePrueba;
@@ -149,6 +159,29 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(TITULO, () => {
       status,
       ...extras,
     });
+
+  // Teléfono de invitado nuevo: normalizado para la base y escrito con espacios y guiones.
+  const nuevoTelefono = () => {
+    const ocho = String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
+    return {
+      normalizado: `54911${ocho}`,
+      escrito: `+54 9 11 ${ocho.slice(0, 4)}-${ocho.slice(4)}`,
+    };
+  };
+
+  const reservarComoInvitado = (telefono: string, idCancha: string, hora: number) =>
+    request(app)
+      .post(`/api/v1/negocios/${negocio.slug}/bookings`)
+      .send({
+        courtId: idCancha,
+        ...turno(hora),
+        guestFirstName: "Invitado",
+        guestLastName: "Topes",
+        guestPhone: telefono,
+      });
+
+  const reservasDelTelefono = (telefono: string) =>
+    prisma.booking.findMany({ where: { guestPhone: telefono, negocioId: negocio.id } });
 
   const reservasDelJugador = (jugador: Jugador) =>
     prisma.booking.count({ where: { userId: jugador.id, negocioId: negocio.id } });
@@ -362,6 +395,100 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(TITULO, () => {
       expect(respuesta.status).toBe(429);
       expect(respuesta.body.detail).toBe(MENSAJE_FUTURAS);
       expect(await reservasDelJugador(jugador)).toBe(2);
+    });
+  });
+
+  describe("invitado según la política (RES-031, RES-039)", () => {
+    it("con pago en el lugar, de 5 pedidos simultáneos del mismo teléfono crea 2 CONFIRMED y responde 429 a 3", async () => {
+      await fijarPoliticaDeCobro(negocio.id, "EN_EL_LUGAR");
+      const telefono = nuevoTelefono();
+
+      const respuestas = await Promise.all(
+        canchas.map((idCancha) => reservarComoInvitado(telefono.escrito, idCancha, 10)),
+      );
+
+      const estados = respuestas.map((respuesta) => respuesta.status);
+      expect(estados.filter((estado) => estado === 201)).toHaveLength(2);
+      expect(estados.filter((estado) => estado === 429)).toHaveLength(3);
+      for (const respuesta of respuestas.filter((r) => r.status === 429)) {
+        expect(respuesta.body.detail).toBe(MENSAJE_FUTURAS_TELEFONO);
+      }
+      const creadas = await reservasDelTelefono(telefono.normalizado);
+      expect(creadas.map((reserva) => reserva.status)).toEqual(["CONFIRMED", "CONFIRMED"]);
+    });
+
+    it("con pago en el lugar, 2 futuras del teléfono bloquean la tercera aunque cambie el formato del número", async () => {
+      await fijarPoliticaDeCobro(negocio.id, "EN_EL_LUGAR");
+      const telefono = nuevoTelefono();
+      for (const hora of [8, 9]) {
+        await insertarReserva({
+          negocioId: negocio.id,
+          courtId: canchas[0],
+          guestPhone: telefono.normalizado,
+          hora,
+          status: "CONFIRMED",
+          politicaCobro: "EN_EL_LUGAR",
+        });
+      }
+
+      const respuesta = await reservarComoInvitado(telefono.escrito, canchas[0], 10);
+
+      expect(respuesta.status).toBe(429);
+      expect(respuesta.body.detail).toBe(MENSAJE_FUTURAS_TELEFONO);
+      expect(await reservasDelTelefono(telefono.normalizado)).toHaveLength(2);
+    });
+
+    it("con pago en el lugar, la cuenta y el teléfono de invitado se cuentan por separado", async () => {
+      await fijarPoliticaDeCobro(negocio.id, "EN_EL_LUGAR");
+      const jugador = await crearJugador();
+      const telefono = nuevoTelefono();
+      for (const hora of [8, 9]) {
+        await insertarDelJugador(jugador, hora, "CONFIRMED", { politicaCobro: "EN_EL_LUGAR" });
+        await insertarReserva({
+          negocioId: negocio.id,
+          courtId: canchas[1],
+          guestPhone: telefono.normalizado,
+          hora,
+          status: "CONFIRMED",
+          politicaCobro: "EN_EL_LUGAR",
+        });
+      }
+
+      // La cuenta llegó a su tope, pero un invitado con su teléfono no; y a la inversa.
+      const delInvitado = await reservarComoInvitado(jugador.telefono, canchas[2], 10);
+      const deLaCuenta = await request(app)
+        .post("/api/v1/bookings")
+        .set(jugador.cabecera)
+        .send({ courtId: canchas[3], ...turno(10) });
+      const otroDelTelefono = await reservarComoInvitado(telefono.escrito, canchas[4], 10);
+
+      expect(delInvitado.status).toBe(201);
+      expect(delInvitado.body.initPoint).toBeNull();
+      expect(deLaCuenta.status).toBe(429);
+      expect(otroDelTelefono.status).toBe(429);
+    });
+
+    it("el tope de pendientes rige solo con política en línea: 2 CONFIRMED futuras no bloquean con seña", async () => {
+      const telefono = nuevoTelefono();
+      for (const hora of [8, 9]) {
+        await insertarReserva({
+          negocioId: negocio.id,
+          courtId: canchas[0],
+          guestPhone: telefono.normalizado,
+          hora,
+          status: "CONFIRMED",
+          politicaCobro: "SENA",
+        });
+      }
+
+      const conSena = await reservarComoInvitado(telefono.escrito, canchas[0], 10);
+      await fijarPoliticaDeCobro(negocio.id, "EN_EL_LUGAR");
+      const enElLugar = await reservarComoInvitado(telefono.escrito, canchas[0], 11);
+
+      expect(conSena.status).toBe(201);
+      expect(conSena.body.initPoint).toBe("https://mp.ejemplo.test/checkout/preferencia-de-prueba");
+      expect(enElLugar.status).toBe(429);
+      expect(enElLugar.body.detail).toBe(MENSAJE_FUTURAS_TELEFONO);
     });
   });
 });

@@ -125,11 +125,11 @@ const cuerpo = (cambios: Record<string, unknown> = {}) => ({
 });
 
 // Complejo de la cancha: el negocio y el porcentaje de seña viajan con ella (T-1.9).
-// La política es la de seña, la que el invitado tiene hoy (RES-037).
-const complejo = (depositPercent = 30, negocioId = ID_NEGOCIO) => ({
+// Sin otra indicación, la política es la de seña (RES-037).
+const complejo = (depositPercent = 30, negocioId = ID_NEGOCIO, politicaCobro = "SENA") => ({
   negocioId,
   depositPercent,
-  negocio: { politicaCobro: "SENA" },
+  negocio: { politicaCobro },
 });
 
 const cancha = (cambios: Record<string, unknown> = {}) => ({
@@ -317,6 +317,143 @@ describe("POST /negocios/:slug/bookings (RES-023 a RES-025, RES-030 a RES-032, P
       await request(app).post(RUTA).send(cuerpo());
 
       expect(crearPreferencia.mock.calls[0][2].emailPagador).toBeUndefined();
+    });
+  });
+
+  describe("según la política del negocio (RES-023, RES-032, RES-039, PAG-020)", () => {
+    const conPolitica = (politicaCobro: string, depositPercent = 30) =>
+      buscarCancha.mockResolvedValue(
+        cancha({ complex: complejo(depositPercent, ID_NEGOCIO, politicaCobro) }),
+      );
+
+    it("con total en línea nace PENDING por el total y la preferencia se titula como reserva", async () => {
+      conPolitica("TOTAL_ONLINE");
+
+      const respuesta = await request(app).post(RUTA).send(cuerpo());
+
+      expect(respuesta.status).toBe(201);
+      expect(respuesta.body.initPoint).toBe("https://mp.ejemplo.test/checkout/preferencia-1");
+      const datos = datosDeCreacion();
+      expect(datos.status).toBe("PENDING");
+      expect(datos.depositAmount.toFixed(2)).toBe("1000.00");
+      expect(datos.politicaCobro).toBe("TOTAL_ONLINE");
+      const preferencia = crearPreferencia.mock.calls[0][2];
+      expect(preferencia.monto).toBe(1000);
+      expect(preferencia.titulo).toBe("Reserva - Cancha 1");
+      expect(preferencia.venceEn).toEqual(datos.expiresAt);
+    });
+
+    it("con seña guarda la política y titula la preferencia como seña", async () => {
+      conPolitica("SENA");
+
+      await request(app).post(RUTA).send(cuerpo());
+
+      expect(datosDeCreacion().politicaCobro).toBe("SENA");
+      expect(crearPreferencia.mock.calls[0][2].titulo).toBe("Seña - Cancha 1");
+    });
+
+    it("con seña del 100 % el monto es el total y la preferencia se titula como reserva", async () => {
+      conPolitica("SENA", 100);
+
+      await request(app).post(RUTA).send(cuerpo());
+
+      expect(crearPreferencia.mock.calls[0][2].monto).toBe(1000);
+      expect(crearPreferencia.mock.calls[0][2].titulo).toBe("Reserva - Cancha 1");
+    });
+
+    it("con pago en el lugar nace CONFIRMED sin monto ni vencimiento y responde initPoint nulo", async () => {
+      conPolitica("EN_EL_LUGAR");
+
+      const respuesta = await request(app).post(RUTA).send(cuerpo());
+
+      expect(respuesta.status).toBe(201);
+      expect(respuesta.body.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(respuesta.body.initPoint).toBeNull();
+      const datos = datosDeCreacion();
+      expect(datos.status).toBe("CONFIRMED");
+      expect(datos.depositAmount).toBeNull();
+      expect(datos.expiresAt).toBeNull();
+      expect(datos.politicaCobro).toBe("EN_EL_LUGAR");
+      expect(datos.accessTokenHash).toBe(hashearToken(respuesta.body.token));
+    });
+
+    it("con pago en el lugar no consulta la conexión ni la configuración y no crea preferencia", async () => {
+      conPolitica("EN_EL_LUGAR");
+      reiniciarConexionesFalsas();
+      verificarMercadoPago.mockImplementation(() => {
+        throw new ServiceUnavailableError("Los pagos con Mercado Pago no están configurados.");
+      });
+
+      const respuesta = await request(app).post(RUTA).send(cuerpo());
+
+      expect(respuesta.status).toBe(201);
+      expect(verificarMercadoPago).not.toHaveBeenCalled();
+      expect(solicitudesDeConexionFalsa()).toHaveLength(0);
+      expect(crearPreferencia).not.toHaveBeenCalled();
+      expect(guardarPreferencia).not.toHaveBeenCalled();
+    });
+
+    it("con pago en el lugar cuenta las futuras del teléfono y responde 429 al llegar al tope", async () => {
+      conPolitica("EN_EL_LUGAR");
+      contarPendientes.mockResolvedValue(2);
+
+      const respuesta = await request(app).post(RUTA).send(cuerpo());
+
+      expect(respuesta.status).toBe(429);
+      expect(respuesta.body.detail).toBe(
+        "Este teléfono ya tiene el máximo de reservas futuras en este negocio.",
+      );
+      const { where } = contarPendientes.mock.calls[0][0];
+      expect(where.guestPhone).toBe("5491155551234");
+      expect(where.status).toEqual({ in: ["PENDING", "CONFIRMED"] });
+      expect(crearReserva).not.toHaveBeenCalled();
+    });
+
+    it("con pago en el lugar, un turno ocupado responde 409", async () => {
+      conPolitica("EN_EL_LUGAR");
+      reiniciarConexionesFalsas();
+      crearReserva.mockRejectedValue(
+        new Error('violates exclusion constraint "bookings_sin_solapamiento"'),
+      );
+
+      const respuesta = await request(app).post(RUTA).send(cuerpo());
+
+      expect(respuesta.status).toBe(409);
+      expect(respuesta.body.detail).toBe("El turno seleccionado ya fue reservado.");
+    });
+
+    it("con total en línea sin conexión, un turno ocupado responde 503 y uno pasado 400", async () => {
+      conPolitica("TOTAL_ONLINE");
+      reiniciarConexionesFalsas();
+      crearReserva.mockRejectedValue(
+        new Error('violates exclusion constraint "bookings_sin_solapamiento"'),
+      );
+
+      const ocupado = await request(app).post(RUTA).send(cuerpo());
+      const pasado = await request(app)
+        .post(RUTA)
+        .send(
+          cuerpo({
+            startTime: "2020-03-10T18:00:00.000Z",
+            endTime: "2020-03-10T19:00:00.000Z",
+          }),
+        );
+
+      expect(ocupado.status).toBe(503);
+      expect(ocupado.body.detail).toBe(MENSAJE_SIN_CONEXION);
+      expect(pasado.status).toBe(400);
+      expect(transaccionIniciada).not.toHaveBeenCalled();
+    });
+
+    it("con total en línea, si falla la preferencia cancela la reserva y responde 502", async () => {
+      conPolitica("TOTAL_ONLINE");
+      crearPreferencia.mockRejectedValue(Object.assign(new Error("caído"), { status: 500 }));
+
+      const respuesta = await request(app).post(RUTA).send(cuerpo());
+
+      expect(respuesta.status).toBe(502);
+      expect(JSON.stringify(respuesta.body)).not.toContain("token");
+      expect(eventos.slice(-2)).toEqual(["bloqueo-cancha", "estado-CANCELLED"]);
     });
   });
 

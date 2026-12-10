@@ -22,7 +22,7 @@ import {
   mensajeReservaNoPagable,
   reemplazarPreferenciaVigente,
 } from "../bookings/linkDePago.js";
-import { calcularSena } from "../bookings/politicaCobro.js";
+import { condicionesDeCobro } from "../bookings/politicaCobro.js";
 import { liberarReservasVencidas } from "../bookings/vencimiento.js";
 import { ConexionMercadoPagoService } from "../mercadopago/conexionMercadoPago.service.js";
 import { describirError } from "../mercadopago/descripcionDeError.js";
@@ -30,9 +30,6 @@ import type { CrearReservaInvitadoDTO } from "./public.dto.js";
 import { TOKEN_VALIDO, generarToken, hashearToken } from "./tokenAcceso.js";
 import { armarVistaPublica } from "./vistaPublica.js";
 import type { VistaPublicaReserva } from "./vistaPublica.js";
-
-const MINUTOS_DE_VENCIMIENTO = 15;
-const MS_POR_MINUTO = 60 * 1000;
 
 const MENSAJE_NO_ENCONTRADA = "Reserva no encontrada.";
 
@@ -49,8 +46,22 @@ const INCLUIR_PARA_VISTA_PUBLICA = {
 
 export interface ReservaInvitadoCreada {
   token: string;
-  initPoint: string;
+  /** Nulo con pago en el lugar: no se crea preferencia (RES-023). */
+  initPoint: string | null;
 }
+
+/**
+ * Textos de la preferencia (PAG-020): seña si el monto es menor que el total;
+ * si es igual, es el pago de la reserva y no se llama seña.
+ */
+const textosDeLaPreferencia = (
+  monto: Prisma.Decimal,
+  precioTotal: Prisma.Decimal,
+  cancha: { name: string; sport: string },
+) =>
+  monto.lessThan(precioTotal)
+    ? { titulo: `Seña - ${cancha.name}`, descripcion: `Seña del turno de ${cancha.sport}` }
+    : { titulo: `Reserva - ${cancha.name}`, descripcion: `Pago del turno de ${cancha.sport}` };
 
 export class ReservaInvitadoService {
   constructor(private readonly conexion = new ConexionMercadoPagoService()) {}
@@ -60,22 +71,31 @@ export class ReservaInvitadoService {
     datos: CrearReservaInvitadoDTO,
   ): Promise<ReservaInvitadoCreada> {
     // La cancha debe ser del negocio de la solicitud; ajena o inexistente responde igual.
-    const { court, start, end, idNegocio, depositPercent } = await validarTurnoReservable(
-      datos.courtId,
-      datos.startTime,
-      datos.endTime,
-      idNegocioSolicitado,
-      "PUBLICA",
+    const { court, start, end, idNegocio, depositPercent, politicaCobro } =
+      await validarTurnoReservable(
+        datos.courtId,
+        datos.startTime,
+        datos.endTime,
+        idNegocioSolicitado,
+        "PUBLICA",
+      );
+
+    // La misma regla que la reserva con cuenta (RES-037), con la política leída con la cancha.
+    const condiciones = condicionesDeCobro(
+      politicaCobro,
+      depositPercent,
+      court.pricePerSlot,
+      new Date(),
     );
 
-    // Antes de escribir y de tomar el bloqueo de la cancha (RES-023): sin conexión vigente del negocio
-    // responde 503 aunque el turno esté ocupado, y el teléfono no consume el tope de pendientes.
-    verificarAplicacionConfigurada();
-    await this.conexion.obtenerCliente(idNegocio);
+    // Solo con política en línea, antes de escribir y de tomar el bloqueo de la cancha (RES-023):
+    // sin conexión vigente responde 503 aunque el turno esté ocupado, y el teléfono no consume el tope.
+    if (condiciones.requiereMercadoPago) {
+      verificarAplicacionConfigurada();
+      await this.conexion.obtenerCliente(idNegocio);
+    }
 
-    const depositAmount = calcularSena(court.pricePerSlot, depositPercent);
     const token = generarToken();
-    const expiresAt = new Date(Date.now() + MINUTOS_DE_VENCIMIENTO * MS_POR_MINUTO);
 
     const reserva = await conBloqueoDeCancha(court.id, async (transaccion) => {
       // Primera operación: una PENDING vencida deja de ocupar el turno (RES-026).
@@ -84,7 +104,7 @@ export class ReservaInvitadoService {
         transaccion,
         idNegocio,
         { tipo: "TELEFONO", telefono: datos.guestPhone },
-        "PENDIENTES",
+        condiciones.tope,
       );
 
       return transaccion.booking.create({
@@ -94,29 +114,34 @@ export class ReservaInvitadoService {
           startTime: start,
           endTime: end,
           totalPrice: court.pricePerSlot,
-          status: BookingStatus.PENDING,
+          status: condiciones.estadoInicial,
           guestFirstName: datos.guestFirstName,
           guestLastName: datos.guestLastName,
           guestPhone: datos.guestPhone,
           guestEmail: datos.guestEmail,
-          expiresAt,
-          depositAmount,
+          expiresAt: condiciones.venceEn,
+          depositAmount: condiciones.montoOnline,
+          politicaCobro,
           accessTokenHash: hashearToken(token),
         },
         select: { id: true },
       });
     });
 
+    // Con pago en el lugar no hay nada que cobrar en línea ni preferencia que crear (PAG-020).
+    if (condiciones.montoOnline === null || condiciones.venceEn === null) {
+      return { token, initPoint: null };
+    }
+
     const initPoint = await this.generarLinkDePago({
       idReserva: reserva.id,
       idNegocio,
       idCancha: court.id,
-      nombreCancha: court.name,
-      deporte: court.sport,
-      monto: depositAmount.toNumber(),
+      ...textosDeLaPreferencia(condiciones.montoOnline, court.pricePerSlot, court),
+      monto: condiciones.montoOnline.toNumber(),
       emailPagador: datos.guestEmail,
       token,
-      venceEn: expiresAt,
+      venceEn: condiciones.venceEn,
     });
 
     return { token, initPoint };
@@ -169,7 +194,7 @@ export class ReservaInvitadoService {
     return vista;
   }
 
-  /** Reintento del pago de la seña por token (PAG-021). */
+  /** Reintento del pago en línea por token (PAG-021). */
   async reintentarPago(token: string): Promise<{ initPoint: string }> {
     const reserva = await this.buscarPorToken(token);
     const ahora = new Date();
@@ -194,8 +219,7 @@ export class ReservaInvitadoService {
       preferencia = await this.conexion.ejecutar(reserva.negocioId, ({ cliente }) =>
         crearPreferencia(cliente, reserva.negocioId, {
           idReserva: reserva.id,
-          titulo: `Seña - ${reserva.court.name}`,
-          descripcion: `Seña del turno de ${reserva.court.sport}`,
+          ...textosDeLaPreferencia(depositAmount, reserva.totalPrice, reserva.court),
           monto: depositAmount.toNumber(),
           emailPagador: reserva.guestEmail ?? undefined,
           urlRetorno: `${frontendUrl}/reserva/${token}`,
@@ -267,15 +291,15 @@ export class ReservaInvitadoService {
   }
 
   /**
-   * Crea la preferencia de seña y la guarda en la reserva. Si algo falla, la
+   * Crea la preferencia del monto en línea y la guarda en la reserva. Si algo falla, la
    * reserva pasa a CANCELLED para liberar el turno y no se devuelve el token (RES-032).
    */
   private async generarLinkDePago(datos: {
     idReserva: string;
     idNegocio: string;
     idCancha: string;
-    nombreCancha: string;
-    deporte: string;
+    titulo: string;
+    descripcion: string;
     monto: number;
     emailPagador: string | undefined;
     token: string;
@@ -289,8 +313,8 @@ export class ReservaInvitadoService {
       const preferencia = await this.conexion.ejecutar(datos.idNegocio, ({ cliente }) =>
         crearPreferencia(cliente, datos.idNegocio, {
           idReserva: datos.idReserva,
-          titulo: `Seña - ${datos.nombreCancha}`,
-          descripcion: `Seña del turno de ${datos.deporte}`,
+          titulo: datos.titulo,
+          descripcion: datos.descripcion,
           monto: datos.monto,
           emailPagador: datos.emailPagador,
           urlRetorno: `${frontendUrl}/reserva/${datos.token}`,
