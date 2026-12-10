@@ -196,7 +196,7 @@ La reversa se hace con `git revert` en orden inverso. T1a se revierte al final y
 
 - [x] 6.8 En `frontend/src/pages/ReservaInvitadoPage.tsx`: "seña" o "pago del turno" según el monto en cuenta regresiva, botón, vencimiento y devolución; sin monto, "se paga en el lugar" y cancelación. (RES-040) Hecho: `denominarMonto` elige la seña (`depositAmount` menor que `totalPrice`) o el pago del turno (igual) para el rótulo y su estado, la cuenta regresiva, el botón, el aviso de vencimiento y la advertencia de devolución (también en la confirmación de cancelación); sin `depositAmount` no hay cuenta regresiva ni botón de pago, y en `CONFIRMED` se muestra "El turno se paga en el lugar." con "Cancelar reserva". Contrato leído del backend (`public/vistaPublica.ts`).
 - [ ] 6.9 Lint, build y guion: pago en el lugar en 4173; (usuario) seña y total con el vendedor de prueba. Anotar el resultado. Lint y build correctos. Guion con chrome-devtools en 4173 contra `reservas_prueba` (backend en 3100), 2026-12-10, con tres reservas de invitado cargadas por SQL: en el lugar, "Confirmada" y "El turno se paga en el lugar." sin seña, cuenta regresiva ni botón de pago, y al cancelar queda "Cancelada" sin aviso de devolución; seña de $300 sobre $1.000, "Seña $300 (Pendiente de pago)", "Tiempo restante para pagar la seña" y "Pagar la seña", que sin conexión muestra el 503 del servidor; total en línea, "Pago del turno $1.000", "Pagar el turno" y ninguna mención de la seña. Frontend recompilado sin `VITE_API_URL`. Pendiente: seña y total con el vendedor de prueba (usuario).
-- [ ] 6.10 (usuario) Commit de T6c.
+- [x] 6.10 (usuario) Commit de T6c. Hecho en `e088950`.
 
 ## Fase 5: T5, cobro en el lugar, vista del dueño y recaudación
 
