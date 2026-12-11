@@ -400,11 +400,62 @@ describe("Validación de reservas", () => {
       expect(actualizarReserva).toHaveBeenCalledOnce();
     });
 
+    it("permite desmarcar jugado (COMPLETED a CONFIRMED) sin tocar el cobro registrado (RES-014)", async () => {
+      buscarReserva.mockResolvedValue({
+        courtId: ID_CANCHA,
+        status: "COMPLETED",
+        medioCobroLugar: "EFECTIVO",
+        cobradoEnLugarEn: new Date("2026-12-10T21:00:00.000Z"),
+      });
+      actualizarReserva.mockResolvedValue({ id: ID_RESERVA, status: "CONFIRMED" });
+
+      const respuesta = await request(app)
+        .patch(`${RUTA_RESERVAS}/admin/${ID_RESERVA}/status`)
+        .set(conToken("DUENO"))
+        .send({ status: "CONFIRMED" });
+
+      expect(respuesta.status).toBe(200);
+      // Solo cambia el estado: el cobro, los pagos, el monto y el horario se conservan.
+      expect(actualizarReserva).toHaveBeenCalledExactlyOnceWith({
+        where: { id: ID_RESERVA },
+        data: { status: "CONFIRMED" },
+      });
+    });
+
+    it("responde 404 igual que una inexistente al desmarcar una reserva de otro negocio (RES-014)", async () => {
+      const desmarcar = () =>
+        request(app)
+          .patch(`${RUTA_RESERVAS}/admin/${ID_RESERVA}/status`)
+          .set(conToken("DUENO"))
+          .send({ status: "CONFIRMED" });
+      const reservaAjena = {
+        courtId: ID_CANCHA,
+        status: "COMPLETED",
+        negocioId: randomUUID(),
+      };
+
+      buscarReserva.mockResolvedValue(null);
+      const inexistente = await desmarcar();
+      // La lectura respeta el negocio pedido: la reserva de otro negocio no aparece.
+      buscarReserva.mockImplementation(
+        async ({ where }: { where: { negocioId?: string } }) =>
+          where.negocioId === undefined || where.negocioId === reservaAjena.negocioId
+            ? reservaAjena
+            : null,
+      );
+      const ajena = await desmarcar();
+
+      expect(ajena.status).toBe(404);
+      expect(ajena.body).toEqual(inexistente.body);
+      expect(actualizarReserva).not.toHaveBeenCalled();
+    });
+
     it.each([
       ["CANCELLED", "COMPLETED"],
       ["CANCELLED", "CONFIRMED"],
       ["COMPLETED", "CANCELLED"],
-      ["COMPLETED", "CONFIRMED"],
+      ["COMPLETED", "PENDING"],
+      ["COMPLETED", "COMPLETED"],
       ["CONFIRMED", "PENDING"],
       ["CONFIRMED", "CONFIRMED"],
       ["PENDING", "COMPLETED"],
@@ -586,6 +637,7 @@ describe("Transiciones de estado de una reserva (RES-014, RES-035)", () => {
     ["PENDING", "CANCELLED"],
     ["CONFIRMED", "COMPLETED"],
     ["CONFIRMED", "CANCELLED"],
+    ["COMPLETED", "CONFIRMED"],
   ] as const)("permite pasar de %s a %s", (actual, nuevo) => {
     expect(puedeTransicionar(actual, nuevo)).toBe(true);
   });
@@ -605,9 +657,9 @@ describe("Transiciones de estado de una reserva (RES-014, RES-035)", () => {
     }
   });
 
-  it("COMPLETED sigue siendo terminal", () => {
+  it("desde COMPLETED solo se vuelve a CONFIRMED (desmarcar jugado)", () => {
     for (const destino of ESTADOS) {
-      expect(puedeTransicionar("COMPLETED", destino)).toBe(false);
+      expect(puedeTransicionar("COMPLETED", destino)).toBe(destino === "CONFIRMED");
     }
   });
 

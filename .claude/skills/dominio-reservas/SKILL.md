@@ -20,13 +20,13 @@ Glosario completo: `docs/producto/glosario.md`.
 
 ## Estados de reserva y pagos
 
-Estado en `desarrollo` (cambio `reserva-invitado`, entregas 1 y 2 ya hechas; el resto de los pagos está pendiente).
+Estado en `desarrollo` (cambio `politica-cobro` en curso: política de cobro aplicada a las reservas públicas y vuelta de `COMPLETED` a `CONFIRMED`; el cobro en el lugar todavía no existe).
 
 | Estado | Ocupa el turno | Notas |
 |---|---|---|
-| `PENDING` | Sí, mientras no venza | La de invitado nace así con `expiresAt` a 15 minutos. |
-| `CONFIRMED` | Sí | Pago aprobado o confirmación manual. |
-| `COMPLETED` | Sí | Terminal. |
+| `PENDING` | Sí, mientras no venza | La reserva pública (cuenta o invitado) nace así con política total en línea o seña, con `depositAmount` y `expiresAt` a 15 minutos (RES-037). |
+| `CONFIRMED` | Sí | Pago aprobado, confirmación manual, reserva pública con política de pago en el lugar, carga del dueño o turno desmarcado como jugado. |
+| `COMPLETED` | Sí | Turno jugado. Solo el dueño puede volverla a `CONFIRMED` (desmarcar "jugado", RES-014); la vuelta no toca el cobro registrado, los pagos, el monto ni el horario. El jugador no puede cancelarla. |
 | `CANCELLED` | No | Terminal. Nunca se reactiva, ni siquiera con un pago aprobado posterior. |
 | `EXPIRED` | No | Terminal. Solo lo produce el vencimiento de una `PENDING` impaga (barrido o `liberarReservasVencidas` bajo el bloqueo). No se puede fijar a mano (la API responde 400) y no es una cancelación. |
 

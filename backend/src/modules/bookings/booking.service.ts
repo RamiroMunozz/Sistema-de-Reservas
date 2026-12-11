@@ -31,7 +31,8 @@ const TRANSICIONES_PERMITIDAS: Record<BookingStatus, BookingStatus[]> = {
   [BookingStatus.PENDING]: [BookingStatus.CONFIRMED, BookingStatus.CANCELLED],
   [BookingStatus.CONFIRMED]: [BookingStatus.COMPLETED, BookingStatus.CANCELLED],
   [BookingStatus.CANCELLED]: [],
-  [BookingStatus.COMPLETED]: [],
+  // Desmarcar "jugado" (RES-014, D13): solo por la ruta del dueño; el cobro y los pagos no cambian.
+  [BookingStatus.COMPLETED]: [BookingStatus.CONFIRMED],
   // Solo la produce el vencimiento (RES-035); no se entra ni se sale por la API.
   [BookingStatus.EXPIRED]: [],
 };

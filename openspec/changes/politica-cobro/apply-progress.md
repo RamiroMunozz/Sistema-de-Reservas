@@ -14,6 +14,7 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - 3.22: T3e commiteada por el usuario en `86cbfba`. T4 (4.1 a 4.4) hecha sobre `86cbfba`; falta el commit (4.5, usuario). Siguiente tramo: T6a (6.1 en adelante). 3.14 sigue abierta (guion en el navegador y pago de seña del usuario).
 - 4.5: T4 commiteada por el usuario en `5b73b3e`. T6a (6.1 y 6.2) hecha sobre `5b73b3e`, con lint y build correctos; 6.3 abierta hasta que el orquestador corra el guion en el navegador; falta el commit (6.4, usuario). Siguiente tramo: T6b (6.5 en adelante). 3.14 sigue abierta (guion en el navegador y pago de seña).
 - 6.4: T6a commiteada por el usuario en `370c183`. T6b (6.5) hecha sobre `370c183`, con lint y build correctos; 6.6 abierta hasta que el orquestador corra el guion en el navegador (y el pago del usuario); falta el commit (6.7, usuario). Siguiente tramo: T6c (6.8 en adelante). 6.3 se marcó con el guion del orquestador. 3.14 sigue abierta (guion en el navegador y pago de seña).
+- 6.7 y 6.10: T6b y T6c commiteadas por el usuario en `8489ecb` y `e088950`. T5a (5.1 y 5.2) hecha sobre `db0a544`; falta el commit (5.3, usuario). Siguiente tramo: T5b (5.4 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 64 de 103 tareas marcadas.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -544,3 +545,36 @@ Decisiones de implementación:
 Desvíos:
 
 - Ninguno respecto del diseño. Los textos existentes en voseo que no se tocaron se conservan (como en T6a).
+
+## T5a: desmarcar jugado (5.1 y 5.2, sobre `db0a544`)
+
+Modo: TDD estricto. Red de seguridad antes de editar: `validacionReservas.test.ts` 64 de 64.
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 5.1 | `validacionReservas.test.ts` | Unidad (HTTP con Prisma simulado y regla pura) | 64 de 64 | 3 fallan: la ruta del dueño respondió 409 en lugar de 200 al pedir `CONFIRMED` sobre una `COMPLETED` con cobro en `EFECTIVO`; `puedeTransicionar("COMPLETED", "CONFIRMED")` dio falso en "permite pasar de COMPLETED a CONFIRMED" y en "desde COMPLETED solo se vuelve a CONFIRMED". 65 pasan, entre ellos los resguardos: ajena 404 igual que inexistente, `COMPLETED` a `CANCELLED`, `PENDING` y `COMPLETED` en 409, y la cancelación del jugador de una `COMPLETED` en 409 (caso existente) | No aplica | No aplica | No aplica |
+| 5.2 | `validacionReservas.test.ts` | Unidad | No aplica | Ver 5.1 | 68 de 68 | Ruta (200 con el cobro) frente a regla pura (todos los destinos desde `COMPLETED`); permitido frente a rechazados (`CANCELLED`, `PENDING`, `COMPLETED`) | No hizo falta: una entrada de la tabla `TRANSICIONES_PERMITIDAS` |
+
+Pruebas nuevas o cambiadas: 2 casos de ruta nuevos (desmarcar con el cobro intacto; ajena 404), 2 filas nuevas de 409 (`COMPLETED` a `PENDING` y a `COMPLETED`), 1 fila nueva permitida en la regla pura; se quitó `COMPLETED` a `CONFIRMED` de los 409 y "COMPLETED sigue siendo terminal" se sustituyó por "desde COMPLETED solo se vuelve a CONFIRMED". Total del archivo: 64 a 68.
+
+El cobro se conserva porque `updateBookingStatus` actualiza solo `{ status }`; la prueba lo fija con `toHaveBeenCalledExactlyOnceWith({ where: { id }, data: { status: "CONFIRMED" } })`.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/validacionReservas.test.ts`: 68 de 68 |
+| Verificación en ejecución | Backend en 3100 contra `reservas_prueba` (`tsx src/server.ts`, detenido al terminar): alta del dueño, PATCH a `COMPLETED` (200), cobro `EFECTIVO` cargado por SQL, PATCH a `CANCELLED` 409, PATCH a `CONFIRMED` 200, de nuevo a `CONFIRMED` 409 ("No se puede cambiar una reserva de CONFIRMED a CONFIRMED."); en la base quedó `CONFIRMED` con `medio_cobro_lugar`, `cobrado_en_lugar_en`, `total_price` y horario sin cambios. La reserva de prueba se borró después |
+| Cierre | `npx.cmd tsc --noEmit` sin errores; `test:unit` (base inalcanzable) 1109 de 1109 (51 archivos); `migrate deploy` (sin pendientes), `db seed` y `npm.cmd test` en `reservas_prueba`: 1420 de 1420 (72 archivos); `git -c core.whitespace=cr-at-eol diff --check` sin avisos; fin de línea LF conservado |
+| Límite de reversa | Entrada `COMPLETED` de `TRANSICIONES_PERMITIDAS` en `booking.service.ts`, casos de `validacionReservas.test.ts` y tabla de estados de la skill `dominio-reservas` |
+
+Archivos (69 líneas: 61 altas y 8 bajas, sin `openspec/`):
+
+- `backend/src/modules/bookings/booking.service.ts` (3)
+- `backend/tests/validacionReservas.test.ts` (58)
+- `.claude/skills/dominio-reservas/SKILL.md` (8)
+
+Decisiones de implementación:
+
+- La tabla de la skill también corrige las filas `PENDING` (la reserva pública nace según la política, RES-037; la bitácora lo asignaba a 5.2) y `CONFIRMED`, y el párrafo que fechaba el estado en `reserva-invitado`.
+- El caso "el jugador no puede cancelar una `COMPLETED`" ya existía (`PATCH /bookings/:id/cancel`, 409 sin actualizar); se conserva sin cambios porque `cancelBooking` no usa la tabla de transiciones.
+
+Desvíos: ninguno respecto de D13.
