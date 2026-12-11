@@ -34,7 +34,7 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Próximo paso
 
 1. Commitear esta bitácora y la hoja de ruta; luego, con la CI de `desarrollo` en verde, integrar `desarrollo` en `main` por fast-forward (`/cerrar-sesion`, paso 5).
-2. Arrancar el N.º 12 de la hoja de ruta (ver `docs/producto/hoja-de-ruta.md`) con `/gentle-sdd-new`.
+2. Arrancar el N.º 12, `panel-dueno-recaudacion` (intercalado el 2026-12-11; ver `docs/producto/hoja-de-ruta.md`), con `/gentle-sdd-new panel-dueno-recaudacion`. Decidido: el pago en línea se suma el día en que entra el dinero y lo cobrado en el lugar, al marcar el turno como jugado (`jugadoEn`). Pendiente de diseño: la sugerencia B (pago reembolsado después). Luego, el N.º 13 `pagina-publica-negocio` con el filtro de "Mis reservas".
 3. Decidir las dos sugerencias de spec de `politica-cobro` (`archive-report.md`): (A) las cargas manuales del dueño cuentan para su propio tope por cuenta si reserva como jugador (`bloqueoCancha.ts:84`); (B) la recaudación cuenta el precio completo tras un cobro aunque el pago en línea se reembolse después.
 4. Falta agregar `TOPE_FUTURAS_POR_TITULAR=2` al `.env.example` de la raíz (usuario).
 5. Antes de ofrecer el sistema, con una cuenta real: probar el reembolso directo (da 401 con el vendedor de prueba), comprobar que un pago recién creado nunca responda 404 de forma pasajera, verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.

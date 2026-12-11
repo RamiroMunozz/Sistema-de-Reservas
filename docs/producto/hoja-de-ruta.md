@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-Cambios SDD en orden de ejecución (el 2026-12-03 se intercalaron los N.º 7 a 10 y se corrieron los siguientes). Cada uno se desarrolla en `openspec/changes/<cambio>/`. Estados posibles: pendiente, en curso, hecho.
+Cambios SDD en orden de ejecución (el 2026-12-03 se intercalaron los N.º 7 a 10 y se corrieron los siguientes; el 2026-12-11 se intercaló el N.º 12). Cada uno se desarrolla en `openspec/changes/<cambio>/`. Estados posibles: pendiente, en curso, hecho.
 
 | N.º | Cambio | Estado | Objetivo |
 |---|---|---|---|
@@ -15,11 +15,12 @@ Cambios SDD en orden de ejecución (el 2026-12-03 se intercalaron los N.º 7 a 1
 | 9 | `registro-jugadores` | hecho | Página y botón para crear una cuenta de jugador desde la web. El registro no se ofrece a negocios reales hasta `politica-cobro` (N.º 11). Archivado en `openspec/changes/archive/2026-12-07-registro-jugadores/`. |
 | 10 | `edicion-canchas` | hecho | Editar todos los datos de una cancha desde el panel, desactivarla y reactivarla. Los horarios y la duración del turno quedan para un cambio posterior. Archivado en `openspec/changes/archive/2026-12-07-edicion-canchas/`. |
 | 11 | `politica-cobro` | hecho | Política de cobro por negocio: total online, seña o pago en el lugar. Parte de la seña que ya implementa `reserva-invitado`. Implementado con pagos reales verificados y archivado en `openspec/changes/archive/2026-12-11-politica-cobro/`. |
-| 12 | `pagina-publica-negocio` | pendiente | Página pública por slug con la marca del negocio. |
-| 13 | `panel-super-admin` | pendiente | Panel de la plataforma para gestionar negocios. |
-| 14 | `calidad-ci` | pendiente | Pruebas del frontend y su incorporación a la integración continua creada en `calidad-ci-backend`. |
-| 15 | `despliegue` | pendiente | Definir y documentar el despliegue en producción. Incluye la rotación de `MERCADOPAGO_CLAVE_CIFRADO`, cuando haya tokens reales (derivada de `correccion-mercadopago`): el prefijo `v1` de los tokens cifrados es la versión del formato y no identifica la clave, aunque NEG-014 dice "versión de la clave". |
-| 16 | `documentacion-tesis` | pendiente | Consolidar la documentación como material de la tesis. |
+| 12 | `panel-dueno-recaudacion` | pendiente | Panel del dueño (decidido el 2026-12-11, tras `politica-cobro`). Fase 1: la grilla del día escala con muchas canchas (columnas de igual ancho, horario fijo y scroll horizontal) y un campo de fecha reutilizable con el icono del calendario visible. Fase 2: la recaudación se suma cuando entra el dinero (pago en línea, el día del pago) o cuando se marca el turno como jugado (lo cobrado en el lugar, con un campo `jugadoEn`), con selector de mes y vista por día. Fase 3: filtros por día y mes en "Todas las reservas". Modifica ADM-004, ADM-006, ADM-007, ADM-008, ADM-011, ADM-012 y ADM-013. |
+| 13 | `pagina-publica-negocio` | pendiente | Página pública por slug con la marca del negocio. Suma el filtro por día de "Mis reservas" (RES-010 y RES-021) y el campo de fecha visible en `BookingsPage.tsx`. |
+| 14 | `panel-super-admin` | pendiente | Panel de la plataforma para gestionar negocios. |
+| 15 | `calidad-ci` | pendiente | Pruebas del frontend y su incorporación a la integración continua creada en `calidad-ci-backend`. Va después de los N.º 12 y 13 para cubrir los componentes nuevos. |
+| 16 | `despliegue` | pendiente | Definir y documentar el despliegue en producción. Incluye la rotación de `MERCADOPAGO_CLAVE_CIFRADO`, cuando haya tokens reales (derivada de `correccion-mercadopago`): el prefijo `v1` de los tokens cifrados es la versión del formato y no identifica la clave, aunque NEG-014 dice "versión de la clave". |
+| 17 | `documentacion-tesis` | pendiente | Consolidar la documentación como material de la tesis. |
 
 ## Correcciones previas al N.º 9
 
