@@ -23,7 +23,8 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - 5.20: T5f commiteada por el usuario en `3b57f9f` (revisión de Gentle AI aprobada sin hallazgos). T5g (5.21 a 5.24) hecha sobre `3b57f9f`; falta el commit (5.25, usuario). Con T5g termina la fase 5; siguiente tramo: T7a (7.1 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 87 de 103 tareas marcadas.
 - 5.25: T5g commiteada por el usuario en `1c51ec0` (revisión de Gentle AI omitida por el usuario). Fase 5 completa. T7a (7.1) hecha sobre `1c51ec0`, con lint y build correctos; guion 7.2 en el navegador corrido por el orquestador (2026-12-11, correcto). Siguiente tramo: T7b (7.4 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 89 de 103 tareas marcadas.
 - 7.2: T7a commiteada por el usuario en `fe6283d`; revisión de Gentle AI aprobada con una sugerencia, R3-001 (este archivo seguía dando el guion 7.2 por pendiente), corregida en T7b. T7b (7.4 y 7.5) hecha sobre `fe6283d`, con lint y build correctos y 394 líneas sin `openspec/`; 7.6 cerrada con el guion en el navegador corrido por el orquestador (2026-12-11, todos los escenarios correctos); falta el commit (7.7, usuario). Siguiente tramo: T7c (7.8 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 92 de 103 tareas marcadas.
-- 7.7: T7b commiteada por el usuario en `e6aa438`; revisión de Gentle AI aprobada con un aviso, R3-001 (la 7.6 de `tasks.md` y la sección de T7b de este archivo seguían dando el guion por pendiente), corregido en T7c. T7c (7.8) hecha sobre `e6aa438`, con lint y build correctos y 274 líneas sin `openspec/`; 7.9 hecha: guion en el navegador correcto (orquestador, 2026-12-11); commiteada por el usuario en `6f026df` (7.10); correcciones de su revisión hechas en la 7.10a, falta el commit del usuario. Siguiente: fase 8. Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 98 de 104 tareas marcadas.
+- 7.7: T7b commiteada por el usuario en `e6aa438`; revisión de Gentle AI aprobada con un aviso, R3-001 (la 7.6 de `tasks.md` y la sección de T7b de este archivo seguían dando el guion por pendiente), corregido en T7c. T7c (7.8) hecha sobre `e6aa438`, con lint y build correctos y 274 líneas sin `openspec/`; 7.9 hecha: guion en el navegador correcto (orquestador, 2026-12-11); commiteada por el usuario en `6f026df` (7.10); correcciones de su revisión hechas en la 7.10a, commiteadas por el usuario en `71723b0` (revisión de Gentle AI omitida por el usuario). Siguiente: fase 8. Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 98 de 104 tareas marcadas.
+- 7.10a: commiteada por el usuario en `71723b0`. Fase 8: 8.1 y 8.2 hechas sobre `71723b0` (ver la sección "Fase 8"). Queda 8.3 (usuario: publicar `desarrollo` y confirmar la CI). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 100 de 104 tareas marcadas.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -903,3 +904,49 @@ Revisión de Gentle AI de T7c (linaje `review-32e7203d2d09fb82`, un revisor de c
 - R3-003: probados en el navegador el fallo de la consulta de la conexión ("No se pudo verificar la conexión de Mercado Pago.") y el de la carga de la política ("No se pudo cargar la política de cobro."), forzando el pedido a fallar con un script de inicio.
 
 Verificación: `npm.cmd run lint` sin errores; `npm.cmd run build` correcto. 3 líneas de código (2 altas y 1 baja, más 1 de comentario).
+
+Commiteada por el usuario en `71723b0` (revisión de Gentle AI omitida por el usuario).
+
+## Fase 8: verificación final (8.1 y 8.2, sobre `71723b0`)
+
+Sin cambios de código ni de specs. Solo se actualizan `tasks.md` y este archivo.
+
+### 8.1: comandos (2026-12-11)
+
+| Comando | Resultado observado |
+|---|---|
+| `backend`: `npx.cmd tsc --noEmit` | Sin errores (salida 0) |
+| `backend`: `npm.cmd run test:unit` con `DATABASE_URL=postgresql://nadie:nadie@127.0.0.1:1/nada` | 1159 de 1159 (53 archivos), salida 0: las pruebas unitarias no tocan la base |
+| `backend`: `npx.cmd prisma migrate deploy` (`reservas_prueba`, 5434) | 10 migraciones encontradas, ninguna pendiente (salida 0) |
+| `backend`: `npx.cmd prisma db seed` (`reservas_prueba`) | Semilla cargada (salida 0) |
+| `backend`: `npm.cmd test` con `DATABASE_URL` y `DATABASE_URL_PRUEBA` en `reservas_prueba` | 1499 de 1499 (75 archivos), salida 0; `principal` en `SENA` al terminar |
+| `frontend`: `npm.cmd run lint` | Sin errores ni avisos (salida 0) |
+| `frontend`: `npm.cmd run build` sin `VITE_API_URL` | Correcto (`tsc -b` y `vite build`, 1890 módulos), salida 0 |
+
+Los números coinciden con los del último tramo de backend (5.24: 1159 y 1499); la fase 7 solo tocó el frontend.
+
+### 8.2: criterios de éxito de `proposal.md`
+
+Estados: cumplido, parcial, incumplido o pendiente (depende de una prueba que todavía no se hizo, no de código faltante).
+
+| # | Criterio | Estado | Evidencia |
+|---|---|---|---|
+| 1 | Ninguna reserva pública nueva (cuenta o invitado) nace `CONFIRMED` sin pago con política total en línea o seña | Cumplido | Cuenta: 3.10 a 3.12 (`reservaCuentaSegunPolitica.test.ts`: `PENDING` con seña o total; un `DUENO` como jugador también), 3.11 (`cobroSegunPolitica.test.ts`, con base), 3.16 y 3.17 (sin admisión transitoria); invitado: 4.1 y 4.3 (`reservaInvitadoCrear.test.ts`). Commits `989706b`, `7603a0e` y `5b73b3e` |
+| 2 | Con política en línea y sin Mercado Pago conectado, se rechaza antes de escribir (cuenta e invitado) | Cumplido | 3.10 (503 antes de escribir; turno inválido 400 antes que 503) y 3.19 (cinco 503 no consumen cupo); 4.1 (orden 400, 503 y 409 del invitado). Por la API en 3100: 3.14 (cuenta, 503 con el texto de PAG-007) y 4.4 (invitado). Navegador: 6.3 (503 con el texto del servidor, con y sin sesión) |
+| 3 | Una cuenta no supera 2 `PENDING` por negocio; con pago en el lugar, ni cuenta ni teléfono superan 2 futuras activas | Cumplido | 3.1 y 3.2 (`limitadorPublico.test.ts`, `bloquearTitular`), 3.19 y 3.20 (`topesPorTitular.test.ts`, 5 pedidos simultáneos crean 2, la tercera 429, con mutación), 4.2 y 4.3 (teléfono en distintos formatos, cuenta e invitado por separado); por la API 4.4 (tercera 429); navegador 6.3 (429 de futuras). Commits `ff261d6`, `86cbfba` y `5b73b3e` |
+| 4 | Un pago de seña o total de una reserva con cuenta, por el monto exacto, la confirma por webhook sin motivo de reembolso | Pendiente | Con Mercado Pago simulado: 3.11 (`cobroSegunPolitica.test.ts`: el pago exacto de la seña confirma sin motivo; el total sobre una seña queda `AMOUNT_MISMATCH`), 2.1 y 3.17 (`preferenciaPago.test.ts`: la preferencia cobra `depositAmount`, que con total en línea es igual a `totalPrice` por 1.8 y 3.10). El pago real con el vendedor de prueba sigue abierto: 3.14 (seña con cuenta) y 6.6 (pago desde "Mis reservas"); el total en línea con cuenta no tiene prueba con base propia, solo la regla pura y la del webhook por `depositAmount` |
+| 5 | Con pago en el lugar no hay forma de iniciar un pago en línea, ni desde la interfaz ni por la API | Cumplido | API: 2.1 (preferencia de una reserva nacida `EN_EL_LUGAR`, 409 antes de verificar la conexión), 3.16 y 3.17 (solo `PENDING` vigente con seña), 4.1 y 4.4 (invitado: `initPoint` nulo y pedido de link 409). Interfaz: 6.2 y 6.3 (en el lugar, `POST /bookings` sin pedir preferencia), 6.5 y 6.6 (confirmada sin monto, solo "Cancelar"), 6.8 y 6.9 (invitado sin botón de pago) |
+| 6 | El dueño puede ver y cambiar la política, y el cambio no altera reservas ya creadas | Cumplido | API: 1.13 a 1.15 (`politicaCobroDueno.test.ts`, `aislamientoAdmin.test.ts`, commit `c2cd315`); fotografía de la política (1.1 a 1.3, D2) y 3.11 (cambiar la política o el porcentaje no altera la reserva creada, que sigue pagable). Panel: 7.8 y 7.9 (guion), 7.10a (`71723b0`) |
+| 7 | Toda reserva nueva muestra su medio final una vez cobrada; las anteriores, "Mercado Pago" si se pagaron en línea por el total, el medio registrado o "sin registrar" | Cumplido | Regla: 1.9 (`politicaCobro.test.ts`: total en línea da Mercado Pago, sin cobro da nulo, `paymentMethod` heredado `CASH` no cuenta). API: 5.8 (registro también en una anterior al cambio) y 5.15 y 5.16 (`medioFinal` en agenda, listado y respuestas). Panel: 7.4 a 7.6 (guion: "Sin registrar", "Efectivo", "Mercado Pago" del total en línea y anterior `COMPLETED` con "Registrar cobro") |
+| 8 | La recaudación suma lo efectivamente cobrado en `CONFIRMED` y `COMPLETED` creadas desde el cambio; las anteriores sin cobro conservan el criterio actual | Cumplido | 5.21 a 5.24 (`recaudacion.test.ts`, `metricasAdmin.test.ts` y `cobroEnLugar.test.ts`, con mutaciones; métricas por la API en 3100: 0, 28000 y 0), commit `1c51ec0` |
+| 9 | `tsc`, lint, `test:unit` y `npm test` en verde; guiones manuales del frontend correctos; CI en verde | Parcial | Verde en la 8.1. Guiones correctos: 3.14 (parte), 6.3, 6.6 (parte), 6.9 (parte), 7.2, 7.6, 7.9 y 7.10a. Pendientes: la CI (8.3, usuario; última comprobada en verde `6561eba`, antes de este cambio) y los pasos de pago real de 3.14, 6.6 y 6.9 |
+
+Ningún criterio está incumplido. Para tachar los criterios 4 y 9 faltan los pagos reales con el vendedor de prueba (usuario, con ngrok) y la CI en verde tras publicar `desarrollo`.
+
+Fuera de los criterios, pendientes operativos que el cambio deja documentados: el reembolso directo por API con una cuenta real (fuera de alcance según la propuesta; hoy da 401 con el vendedor de prueba) y `TOPE_FUTURAS_POR_TITULAR=2` en el archivo de ejemplo de variables de la raíz (3.4, usuario).
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | Los siete comandos de la 8.1, todos con salida 0 |
+| Verificación en ejecución | N/A: fase de verificación sin cambios de comportamiento; los guiones en el navegador son los de las fases 3, 6 y 7 |
+| Límite de reversa | Solo `openspec/changes/politica-cobro/tasks.md` y este archivo |
