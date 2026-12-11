@@ -26,8 +26,15 @@ interface Aviso {
   mensaje: string;
 }
 
+interface SeccionMercadoPagoProps {
+  /** Avisa al panel que se desconectó, para actualizar el aviso de la política (ADM-024). */
+  onDesconectado?: () => void;
+}
+
 // Gestión de la conexión de Mercado Pago del negocio (ADM-020 a ADM-022).
-export const SeccionMercadoPago: React.FC = () => {
+export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
+  onDesconectado,
+}) => {
   const [parametros, setParametros] = useSearchParams();
   const [estado, setEstado] = useState<EstadoConexionMercadoPago | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -113,6 +120,7 @@ export const SeccionMercadoPago: React.FC = () => {
         "/negocio/mercadopago",
       );
       setEstado(res.data);
+      onDesconectado?.();
     } catch (err: unknown) {
       setAvisoAccion({
         tipo: "error",

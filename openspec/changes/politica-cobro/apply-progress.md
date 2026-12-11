@@ -22,7 +22,8 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - 5.17: T5e commiteada por el usuario en `8fe8664` (revisión de Gentle AI aprobada sin hallazgos). T5f (5.18 y 5.19) hecha sobre `8fe8664`; falta el commit (5.20, usuario). Siguiente tramo: T5g (5.21 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 82 de 103 tareas marcadas.
 - 5.20: T5f commiteada por el usuario en `3b57f9f` (revisión de Gentle AI aprobada sin hallazgos). T5g (5.21 a 5.24) hecha sobre `3b57f9f`; falta el commit (5.25, usuario). Con T5g termina la fase 5; siguiente tramo: T7a (7.1 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 87 de 103 tareas marcadas.
 - 5.25: T5g commiteada por el usuario en `1c51ec0` (revisión de Gentle AI omitida por el usuario). Fase 5 completa. T7a (7.1) hecha sobre `1c51ec0`, con lint y build correctos; guion 7.2 en el navegador corrido por el orquestador (2026-12-11, correcto). Siguiente tramo: T7b (7.4 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 89 de 103 tareas marcadas.
-- 7.2: T7a commiteada por el usuario en `fe6283d`; revisión de Gentle AI aprobada con una sugerencia, R3-001 (este archivo seguía dando el guion 7.2 por pendiente), corregida en T7b. T7b (7.4 y 7.5) hecha sobre `fe6283d`, con lint y build correctos y 394 líneas sin `openspec/`; 7.6 abierta hasta que el orquestador corra el guion en el navegador; falta el commit (7.7, usuario). Siguiente tramo: T7c (7.8 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 92 de 103 tareas marcadas.
+- 7.2: T7a commiteada por el usuario en `fe6283d`; revisión de Gentle AI aprobada con una sugerencia, R3-001 (este archivo seguía dando el guion 7.2 por pendiente), corregida en T7b. T7b (7.4 y 7.5) hecha sobre `fe6283d`, con lint y build correctos y 394 líneas sin `openspec/`; 7.6 cerrada con el guion en el navegador corrido por el orquestador (2026-12-11, todos los escenarios correctos); falta el commit (7.7, usuario). Siguiente tramo: T7c (7.8 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 92 de 103 tareas marcadas.
+- 7.7: T7b commiteada por el usuario en `e6aa438`; revisión de Gentle AI aprobada con un aviso, R3-001 (la 7.6 de `tasks.md` y la sección de T7b de este archivo seguían dando el guion por pendiente), corregido en T7c. T7c (7.8) hecha sobre `e6aa438`, con lint y build correctos y 274 líneas sin `openspec/`; 7.9 hecha: guion en el navegador correcto (orquestador, 2026-12-11); falta el commit (7.10, usuario). Siguiente: fase 8. Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 96 de 103 tareas marcadas.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -839,7 +840,7 @@ Modo: estándar. El TDD estricto rige solo el backend; el frontend no tiene prue
 | Evidencia de la unidad | Resultado |
 |---|---|
 | Prueba específica | En `frontend`: `npm.cmd run lint` sin errores ni avisos (salida 0); `npm.cmd run build` (sin `VITE_API_URL`) correcto (`tsc -b` y `vite build`, 1889 módulos) |
-| Verificación en ejecución | Pendiente: guion 7.6 en el navegador, a cargo del orquestador (ADM-025, ADM-012 y ADM-016, con invitado y cancha inactiva) |
+| Verificación en ejecución | Guion 7.6 corrido por el orquestador el 2026-12-11 con chrome-devtools en 4173 contra `reservas_prueba` (backend en 3100), con siete reservas del 20/12 cargadas por SQL: todos los escenarios de ADM-025, ADM-012 y ADM-016 correctos, incluidos la 7.3 ("COBRADO EN EL LUGAR $300" tras registrar), la cancha inactiva, "Todas las Reservas" reflejando el cobro sin recargar y el 409 visible bajo la reserva. Detalle en la 7.6 de `tasks.md`. Datos de prueba borrados, cancha reactivada y frontend recompilado sin `VITE_API_URL` |
 | Cierre | `git -c core.whitespace=cr-at-eol diff --check` sin avisos; fin de línea LF conservado (también en los dos archivos nuevos) |
 | Límite de reversa | `CobroReserva.tsx` y `cobroPanel.ts` (nuevos), los tres tipos nuevos de `types/index.ts` y, en `AdminDashboard.tsx`, el estado y los manejadores del cobro, `renderCobro` en la grilla y el historial, la etiqueta de seña con la 7.3 y el retiro de la etiqueta de `paymentMethod` |
 
@@ -863,3 +864,32 @@ Decisiones de implementación:
 - Las métricas del encabezado no se recalculan al registrar o borrar un cobro (ADM-025 no lo pide); se actualizan al recargar el panel.
 
 Desvíos: ninguno respecto de D11, D15, ADM-012, ADM-016 y ADM-025. Presupuesto: 394 líneas, dentro de 400 y en el borde superior del pronóstico.
+
+## T7c: política y aviso (7.8, sobre `e6aa438`)
+
+Modo: estándar. El TDD estricto rige solo el backend; el frontend no tiene pruebas hasta `calidad-ci` y se verifica con lint, build y guion en el navegador. Sin RED declarado.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | En `frontend`: `npm.cmd run lint` sin errores ni avisos (salida 0); `npm.cmd run build` (sin `VITE_API_URL`) correcto (`tsc -b` y `vite build`, 1890 módulos) |
+| Verificación en ejecución | Hecha por el orquestador (7.9): Guion con chrome-devtools en 4173 contra `reservas_prueba` (backend en 3100), 2026-12-11: sin conexión y con `SENA`, el aviso aparece al abrir el panel ("El negocio no tiene Mercado Pago conectado: ..."); "Pago en el lugar" se guarda con "Política de cobro actualizada.", pasa a "VIGENTE" y el aviso desaparece; "Total en línea" se guarda igual y el aviso vuelve, sin bloquear el cambio; con una conexión `CONECTADA` y `SENA`, sin aviso; con el backend apagado, "No se pudo guardar la política de cobro." y la selección vuelve a la vigente. `principal` restaurado a `SENA` sin conexión y frontend recompilado sin `VITE_API_URL`. |
+| Cierre | `git -c core.whitespace=cr-at-eol diff --check` sin avisos; fin de línea LF conservado (también en el archivo nuevo) |
+| Límite de reversa | `SeccionPoliticaCobro.tsx` (nuevo); en `AdminDashboard.tsx`, el estado `versionConexion`, la sección bajo las métricas y la prop de `SeccionMercadoPago`; en `SeccionMercadoPago.tsx`, la prop opcional `onDesconectado` |
+
+Archivos (274 líneas: 272 altas y 2 bajas, sin `openspec/`; pronóstico de 150 a 220):
+
+- `frontend/src/components/SeccionPoliticaCobro.tsx` (nuevo, 249)
+- `frontend/src/pages/AdminDashboard.tsx` (15: 14 altas y 1 baja)
+- `frontend/src/components/SeccionMercadoPago.tsx` (10: 9 altas y 1 baja)
+
+Contratos leídos del backend (no supuestos): `GET` y `PATCH /admin/politica-cobro` responden 200 con `{ politicaCobro }` sin envoltorio; el `PATCH` toma `{ politicaCobro: "TOTAL_ONLINE" | "SENA" | "EN_EL_LUGAR" }` (`politicaCobroSchema`); la consulta de la conexión es `GET /negocio/mercadopago` (NEG-018: `conectado` verdadero solo con `CONECTADA`). D15 la nombra `/admin/mercadopago`, pero la ruta real, la que usa la pestaña Mercado Pago, es `/negocio/mercadopago`.
+
+Decisiones de implementación:
+
+- Ubicación: la sección va debajo de las métricas y se ve en todas las pestañas. El escenario "Aviso sin Mercado Pago" de ADM-024 pide verlo "al abrir el panel", y la pestaña inicial es la grilla; una pestaña propia lo escondería.
+- Tres opciones con la vigente marcada ("Vigente") y "Guardar política", deshabilitado si la elección es la vigente o hay un guardado en curso. La respuesta del servidor fija la política mostrada. Ante un error se muestra el `detail` o `message` (`mensajeDeError`) y la elección vuelve a la política anterior.
+- El aviso sale de la política guardada (no de la elegida sin guardar): total en línea o seña con `conectado` falso. No deshabilita nada. Si la consulta de Mercado Pago falla, con política en línea se muestra "No se pudo verificar la conexión de Mercado Pago." en lugar del aviso.
+- Las dos cargas (política y conexión) fijan el estado dentro de la promesa, con la marca `isMounted`, igual que `SeccionMercadoPago`; nada se fija de forma síncrona en un efecto.
+- La conexión se vuelve a consultar cuando cambia `versionConexion`. El panel la incrementa cuando la pestaña Mercado Pago desconecta (`onDesconectado`, prop opcional nueva). Conectar navega a Mercado Pago y al volver el panel se carga de nuevo.
+
+Desvíos: `SeccionMercadoPago.tsx` no figuraba en la 7.8; se toca solo para avisar la desconexión, sin cambiar su comportamiento. Sin desvíos respecto de D15 y ADM-024. Presupuesto: 274 líneas, dentro de 400 y por encima del pronóstico; el exceso es la sección nueva (textos de las tres opciones y estados de carga y error).

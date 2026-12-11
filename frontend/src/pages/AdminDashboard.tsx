@@ -27,6 +27,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
+import { SeccionPoliticaCobro } from "../components/SeccionPoliticaCobro";
 import { CobroReserva } from "../components/CobroReserva";
 import {
   FormularioCancha,
@@ -320,6 +321,9 @@ export const AdminDashboard: React.FC = () => {
       ? "mercadopago"
       : "grid";
   });
+
+  // Política de cobro (ADM-024): vuelve a consultar Mercado Pago si la pestaña lo desconecta.
+  const [versionConexion, setVersionConexion] = useState(0);
 
   // Métricas
   const [metrics, setMetrics] = useState<MetricsSummary | null>(null);
@@ -1038,6 +1042,11 @@ export const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
+      {/* Política de cobro, visible en todas las pestañas para que el aviso se vea al abrir el panel (ADM-024) */}
+      <div className="mb-10">
+        <SeccionPoliticaCobro versionConexion={versionConexion} />
+      </div>
+
       {/* Aviso del alta de cancha */}
       {exitoAlta && (
         <div className="mb-6 p-4 rounded-xl flex items-center gap-3 border text-sm bg-emerald-500/10 border-emerald-500/30 text-emerald-400">
@@ -1561,7 +1570,11 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* 4. PESTAÑA: MERCADO PAGO */}
-      {activeTab === "mercadopago" && <SeccionMercadoPago />}
+      {activeTab === "mercadopago" && (
+        <SeccionMercadoPago
+          onDesconectado={() => setVersionConexion((version) => version + 1)}
+        />
+      )}
 
       {/* Modal Editar Cancha (CAN-018) */}
       {canchaEditada && (
