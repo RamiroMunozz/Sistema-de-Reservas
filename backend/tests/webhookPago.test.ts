@@ -106,6 +106,8 @@ const reserva = (status: string) => ({
   status,
   totalPrice: 1000,
   depositAmount: null,
+  medioCobroLugar: null,
+  cobradoEnLugarEn: null,
   startTime: new Date("2026-12-01T10:00:00.000Z"),
   endTime: new Date("2026-12-01T11:00:00.000Z"),
 });
@@ -480,6 +482,42 @@ describe("POST /payments/webhook", () => {
           data: expect.objectContaining({ isValid: true }),
         });
       });
+
+      // D12: con el cobro en el lugar registrado, todo pago posterior es de más (PAG-012, precedencia 2).
+      const conCobroEnElLugar = (estado: string) => ({
+        ...reserva(estado),
+        medioCobroLugar: "EFECTIVO",
+        cobradoEnLugarEn: new Date("2026-12-01T11:05:00.000Z"),
+      });
+
+      // CANCELLED incluida: la precedencia 2 va antes que PAID_AFTER_CANCEL.
+      it.each(["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"])(
+        "con un cobro en el lugar, un pago por el monto esperado en una %s guarda DUPLICATE_PAYMENT sin cambiar estado ni medio",
+        async (estado) => {
+          obtenerPago.mockResolvedValue(pago("approved"));
+          buscarReserva.mockResolvedValue(conCobroEnElLugar(estado));
+
+          const respuesta = await enviarFirmado();
+
+          expect(respuesta.status).toBe(200);
+          expect(crearPago).toHaveBeenCalledExactlyOnceWith(filaNoValida("DUPLICATE_PAYMENT"));
+          expect(actualizarReservas).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each(["PENDING", "CONFIRMED", "COMPLETED"])(
+        "con un cobro en el lugar, un monto distinto en una %s sigue siendo AMOUNT_MISMATCH",
+        async (estado) => {
+          obtenerPago.mockResolvedValue(pago("approved", 1));
+          buscarReserva.mockResolvedValue(conCobroEnElLugar(estado));
+
+          const respuesta = await enviarFirmado();
+
+          expect(respuesta.status).toBe(200);
+          expect(crearPago).toHaveBeenCalledExactlyOnceWith(filaNoValida("AMOUNT_MISMATCH", 1));
+          expect(actualizarReservas).not.toHaveBeenCalled();
+        },
+      );
 
       it("rama 8: una CANCELLED guarda PAID_AFTER_CANCEL y no se reactiva (PAG-012)", async () => {
         obtenerPago.mockResolvedValue(pago("approved"));

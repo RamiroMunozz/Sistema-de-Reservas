@@ -204,12 +204,12 @@ La reversa se hace con `git revert` en orden inverso. T1a se revierte al final y
 
 - [x] 5.1 RED en `backend/tests/validacionReservas.test.ts`: `COMPLETED` a `CONFIRMED` permitido (sustituye el caso "sigue siendo terminal"); el resto desde `COMPLETED` sigue en 409; ajena 404; el jugador no puede cancelar una `COMPLETED`; el cobro registrado se conserva. (RES-014) RED observado: 3 fallan (ruta: se esperaba 200 y respondió 409; `puedeTransicionar("COMPLETED", "CONFIRMED")` falso en los dos casos de la tabla) y 65 pasan; la ajena 404 y la cancelación del jugador (409, caso existente) pasan como resguardo.
 - [x] 5.2 GREEN en `backend/src/modules/bookings/booking.service.ts`; actualizar la tabla de estados en `.claude/skills/dominio-reservas/SKILL.md`. Verificar. GREEN: 68 de 68. `tsc` sin errores; `test:unit` 1109 de 1109 (51 archivos); `npm test` 1420 de 1420 (72 archivos) en `reservas_prueba`; PATCH por la API (3100): `COMPLETED` a `CONFIRMED` 200 con el cobro intacto, a `CANCELLED` 409. 69 líneas (61 altas y 8 bajas), sin `openspec/`.
-- [ ] 5.3 (usuario) Commit de T5a.
+- [x] 5.3 (usuario) Commit de T5a. Hecho: `76fcbaf`.
 
 ### T5b: guarda del webhook (D12)
 
-- [ ] 5.4 RED en `backend/tests/webhookPago.test.ts`: con cobro registrado, un pago por el monto esperado queda `DUPLICATE_PAYMENT` sin cambiar estado ni `paymentMethod`, en `PENDING`, `CONFIRMED` y `COMPLETED`; un monto distinto sigue siendo `AMOUNT_MISMATCH`. (PAG-012)
-- [ ] 5.5 GREEN en `backend/src/modules/payments/payment.service.ts`. Verificar.
+- [x] 5.4 RED en `backend/tests/webhookPago.test.ts`: con cobro registrado, un pago por el monto esperado queda `DUPLICATE_PAYMENT` sin cambiar estado ni `paymentMethod`, en `PENDING`, `CONFIRMED` y `COMPLETED`; un monto distinto sigue siendo `AMOUNT_MISMATCH`. (PAG-012) RED observado: 3 fallan (en `PENDING`, `CONFIRMED` y `COMPLETED` el pago se registró válido, `isValid: true` sin motivo) y 72 pasan; los 3 casos de `AMOUNT_MISMATCH` con cobro pasan como resguardo.
+- [x] 5.5 GREEN en `backend/src/modules/payments/payment.service.ts`. Verificar. GREEN: 75 de 75. `tsc` sin errores; `test:unit` 1115 de 1115 (51 archivos); `npm test` 1426 de 1426 (72 archivos) en `reservas_prueba`. 40 líneas (39 altas y 1 baja), sin `openspec/`.
 - [ ] 5.6 (usuario) Commit de T5b.
 
 ### T5c: registrar y cambiar el cobro (D11)

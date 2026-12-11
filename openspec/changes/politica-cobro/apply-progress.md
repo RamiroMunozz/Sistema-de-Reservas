@@ -15,6 +15,7 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - 4.5: T4 commiteada por el usuario en `5b73b3e`. T6a (6.1 y 6.2) hecha sobre `5b73b3e`, con lint y build correctos; 6.3 abierta hasta que el orquestador corra el guion en el navegador; falta el commit (6.4, usuario). Siguiente tramo: T6b (6.5 en adelante). 3.14 sigue abierta (guion en el navegador y pago de seña).
 - 6.4: T6a commiteada por el usuario en `370c183`. T6b (6.5) hecha sobre `370c183`, con lint y build correctos; 6.6 abierta hasta que el orquestador corra el guion en el navegador (y el pago del usuario); falta el commit (6.7, usuario). Siguiente tramo: T6c (6.8 en adelante). 6.3 se marcó con el guion del orquestador. 3.14 sigue abierta (guion en el navegador y pago de seña).
 - 6.7 y 6.10: T6b y T6c commiteadas por el usuario en `8489ecb` y `e088950`. T5a (5.1 y 5.2) hecha sobre `db0a544`; falta el commit (5.3, usuario). Siguiente tramo: T5b (5.4 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 64 de 103 tareas marcadas.
+- 5.3: T5a commiteada por el usuario en `76fcbaf`. Revisión de Gentle AI de T5a (linaje `review-21b4e3b3d89ec07d`) aprobada con un aviso no bloqueante, R3-001: la transición `COMPLETED` a `CONFIRMED` vive en la tabla compartida `TRANSICIONES_PERMITIDAS`; verificado que solo `updateBookingStatus` (ruta del dueño, `booking.service.ts:328`) usa `puedeTransicionar`, así que hoy no hay exposición. T5b (5.4 y 5.5) hecha sobre `76fcbaf` y revisada (aprobada); falta el commit (5.6, usuario). Siguiente tramo: T5c (5.7 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 67 de 103 tareas marcadas.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -578,3 +579,37 @@ Decisiones de implementación:
 - El caso "el jugador no puede cancelar una `COMPLETED`" ya existía (`PATCH /bookings/:id/cancel`, 409 sin actualizar); se conserva sin cambios porque `cancelBooking` no usa la tabla de transiciones.
 
 Desvíos: ninguno respecto de D13.
+
+## T5b: guarda del webhook (5.4 y 5.5, sobre `76fcbaf`)
+
+Modo: TDD estricto. `webhookPago.test.ts` es de unidad (Prisma simulado; no figura en `archivosConBase.ts`). Red de seguridad antes de editar: 69 de 69.
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 5.4 | `webhookPago.test.ts` | Unidad (HTTP con Prisma simulado) | 69 de 69 | 3 fallan: con `medioCobroLugar` `EFECTIVO`, un pago por el monto esperado se registró válido (`isValid: true`, sin motivo) en `PENDING`, `CONFIRMED` y `COMPLETED`. 72 pasan, entre ellos los 3 resguardos nuevos (monto distinto con cobro: `AMOUNT_MISMATCH`), que no cuentan como RED | No aplica | No aplica | No aplica |
+| 5.5 | `webhookPago.test.ts` | Unidad | No aplica | Ver 5.4 | 75 de 75 | Tres estados con monto esperado frente a monto distinto; sin cobro, las ramas 7 y 10 siguen registrando el pago válido | No hizo falta: una condición en `clasificarPago` |
+
+Pruebas nuevas: 6 (2 `it.each` de 3 estados). El ayudante `reserva()` ahora incluye `medioCobroLugar: null` y `cobradoEnLugarEn: null`, como la fila real; sin eso la guarda nueva (`!== null`) habría tratado el campo ausente como cobro registrado.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/webhookPago.test.ts`: 75 de 75 |
+| Verificación en ejecución | N/A: todavía no hay forma de registrar un cobro (llega en T5c); `npm.cmd test` completo en `reservas_prueba` sin regresiones |
+| Cierre | `npx.cmd tsc --noEmit` sin errores; `test:unit` 1115 de 1115 (51 archivos); `migrate deploy` (sin pendientes), `db seed` y `npm.cmd test` en `reservas_prueba`: 1426 de 1426 (72 archivos); `git -c core.whitespace=cr-at-eol diff --check` sin avisos; CRLF de `payment.service.ts` conservado |
+| Límite de reversa | Condición de la guarda de duplicado en `clasificarPago` y casos de `webhookPago.test.ts` |
+
+Archivos (40 líneas: 39 altas y 1 baja, sin `openspec/`):
+
+- `backend/src/modules/payments/payment.service.ts` (3)
+- `backend/tests/webhookPago.test.ts` (37)
+
+Decisiones de implementación:
+
+- La guarda se suma a la del pago válido (`pagoValido || reserva.medioCobroLugar !== null`), después de la comparación de monto y antes del `switch`, como pide D12; la consulta del pago válido se conserva para no cambiar el orden de las lecturas.
+
+Desvíos: ninguno respecto de D12.
+
+Revisión de Gentle AI (linaje `review-5ab3cf498dbf46be`, cuatro revisores): aprobada con dos avisos no bloqueantes.
+
+- R3-001: la guarda también cambia el resultado en una `CANCELLED` con cobro (de `PAID_AFTER_CANCEL` a `DUPLICATE_PAYMENT`), que es lo que pide PAG-012 (precedencia 2, "incluidas `COMPLETED` y `CANCELLED`"), pero no tenía prueba. El orquestador agregó `CANCELLED` al `it.each` del monto esperado en `webhookPago.test.ts`: 76 de 76, `tsc` sin errores.
+- R2-001: `!== null` trata un `medioCobroLugar` ausente como cobro registrado. Hoy la reserva se lee completa y el tipo de Prisma incluye el campo, así que no aplica; queda como aviso si una consulta futura usa `select`.

@@ -561,7 +561,8 @@ export class PaymentService {
       where: { bookingId: idReserva, isValid: true, refundedAt: null },
     });
 
-    if (pagoValido) {
+    // Con el cobro en el lugar registrado, el pago es de más y se devuelve (D12).
+    if (pagoValido || reserva.medioCobroLugar !== null) {
       await this.registrarNoValido(
         transaccion,
         idReserva,
