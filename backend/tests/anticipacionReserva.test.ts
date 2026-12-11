@@ -120,8 +120,8 @@ describe("regla de anticipación por vía (RES-004, RES-005, RES-016, RES-019)",
       .send({
         courtId: ID_CANCHA,
         startTime: inicio,
+        // Sin medio de pago: ninguna de las dos vías lo exige (RES-003).
         endTime: new Date(new Date(inicio).getTime() + 60 * 60 * 1000).toISOString(),
-        paymentMethod: "CASH",
       });
   };
 
@@ -203,6 +203,29 @@ describe("regla de anticipación por vía (RES-004, RES-005, RES-016, RES-019)",
 
       expect(respuesta.status).toBe(201);
       expect(crearReserva.mock.calls[0]?.[0].data.status).toBe("CONFIRMED");
+    });
+
+    it("con política total online y sin Mercado Pago crea CONFIRMED sin seña ni vencimiento (RES-006, RES-016)", async () => {
+      // El Prisma simulado no tiene la tabla de conexiones: pedir la conexión haría fallar el alta.
+      buscarCancha.mockResolvedValue({
+        id: ID_CANCHA,
+        isActive: true,
+        pricePerSlot: 1000,
+        complex: {
+          negocioId: randomUUID(),
+          depositPercent: 30,
+          negocio: { politicaCobro: "TOTAL_ONLINE" },
+        },
+      });
+
+      const respuesta = await pedirTurno(RUTA_DUENO, "DUENO", A_LAS_16_50, "2030-01-15T17:00:00.000Z");
+
+      expect(respuesta.status).toBe(201);
+      const datos = crearReserva.mock.calls[0]?.[0].data;
+      expect(datos.status).toBe("CONFIRMED");
+      expect(datos.depositAmount).toBeUndefined();
+      expect(datos.expiresAt).toBeUndefined();
+      expect(datos.politicaCobro).toBe("EN_EL_LUGAR");
     });
 
     it.each([

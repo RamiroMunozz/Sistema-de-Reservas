@@ -6,14 +6,21 @@ import { filaDeReservaDePrueba } from "./ayudantes/reservasDePrueba.js";
 import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { buscarCancha, buscarReserva, crearReserva, actualizarReserva, buscarUsuario } =
-  vi.hoisted(() => ({
-    buscarCancha: vi.fn(),
-    buscarReserva: vi.fn(),
-    crearReserva: vi.fn(),
-    actualizarReserva: vi.fn(),
-    buscarUsuario: vi.fn(),
-  }));
+const {
+  buscarCancha,
+  buscarReserva,
+  crearReserva,
+  actualizarReserva,
+  buscarUsuario,
+  contarReservas,
+} = vi.hoisted(() => ({
+  buscarCancha: vi.fn(),
+  buscarReserva: vi.fn(),
+  crearReserva: vi.fn(),
+  actualizarReserva: vi.fn(),
+  buscarUsuario: vi.fn(),
+  contarReservas: vi.fn(),
+}));
 
 vi.mock("../src/core/config/prisma.js", () => {
   const booking = {
@@ -23,8 +30,8 @@ vi.mock("../src/core/config/prisma.js", () => {
     create: crearReserva,
     update: actualizarReserva,
     updateMany: async () => ({ count: 0 }),
-    // El titular no tiene otras reservas: el tope nunca rechaza (RES-039).
-    count: async () => 0,
+    // Por defecto el titular no tiene otras reservas: el tope nunca rechaza (RES-039).
+    count: contarReservas,
     // Reserva completa: las vistas leen pagos, cancha, negocio y titular.
     findUniqueOrThrow: async () => filaDeReservaDePrueba({ status: "CANCELLED" }),
   };
@@ -107,9 +114,11 @@ describe("Validación de reservas", () => {
       crearReserva,
       actualizarReserva,
       buscarUsuario,
+      contarReservas,
     ]) {
       simulado.mockReset();
     }
+    contarReservas.mockResolvedValue(0);
     buscarCancha.mockResolvedValue(canchaActiva);
     crearReserva.mockResolvedValue(filaDeReservaDePrueba({ id: ID_RESERVA }));
   });
@@ -248,7 +257,7 @@ describe("Validación de reservas", () => {
       expect(crearReserva).not.toHaveBeenCalled();
     });
 
-    it("responde 400 si falta el medio de pago", async () => {
+    it("no exige el medio de pago: sin él responde 201 y no lo escribe (RES-003, RES-016)", async () => {
       const { paymentMethod: _omitido, ...datos } = reservaValida();
 
       const respuesta = await request(app)
@@ -256,8 +265,58 @@ describe("Validación de reservas", () => {
         .set(conToken("DUENO"))
         .send(datos);
 
-      expect(respuesta.status).toBe(400);
-      expect(crearReserva).not.toHaveBeenCalled();
+      expect(respuesta.status).toBe(201);
+      expect(crearReserva.mock.calls[0][0].data).not.toHaveProperty("paymentMethod");
+    });
+
+    it("ignora un paymentMethod desconocido en lugar de rechazarlo (RES-003)", async () => {
+      const respuesta = await request(app)
+        .post(`${RUTA_RESERVAS}/admin/create`)
+        .set(conToken("DUENO"))
+        .send({ ...reservaValida(), paymentMethod: "BITCOIN" });
+
+      expect(respuesta.status).toBe(201);
+      expect(crearReserva.mock.calls[0][0].data).not.toHaveProperty("paymentMethod");
+    });
+
+    it.each(["TOTAL_ONLINE", "SENA", "EN_EL_LUGAR"])(
+      "con política %s nace CONFIRMED sin seña ni vencimiento, con la marca EN_EL_LUGAR y sin el medio enviado (RES-003, RES-006, RES-016)",
+      async (politica) => {
+        // Sin conexión de Mercado Pago: el Prisma simulado no tiene la tabla de conexiones.
+        buscarCancha.mockResolvedValue({
+          ...canchaActiva,
+          complex: { ...canchaActiva.complex, depositPercent: 30, negocio: { politicaCobro: politica } },
+        });
+
+        const respuesta = await request(app)
+          .post(`${RUTA_RESERVAS}/admin/create`)
+          .set(conToken("DUENO"))
+          .send({ ...reservaValida(), paymentMethod: "TRANSFER" });
+
+        expect(respuesta.status).toBe(201);
+        const datos = crearReserva.mock.calls[0][0].data;
+        expect(datos.status).toBe("CONFIRMED");
+        expect(datos.depositAmount).toBeUndefined();
+        expect(datos.expiresAt).toBeUndefined();
+        expect(datos.politicaCobro).toBe("EN_EL_LUGAR");
+        expect(datos).not.toHaveProperty("paymentMethod");
+      },
+    );
+
+    it("no aplica el tope por titular aunque el dueño ya tenga reservas (RES-016)", async () => {
+      contarReservas.mockResolvedValue(99);
+      buscarCancha.mockResolvedValue({
+        ...canchaActiva,
+        complex: { ...canchaActiva.complex, depositPercent: 30, negocio: { politicaCobro: "SENA" } },
+      });
+
+      const respuesta = await request(app)
+        .post(`${RUTA_RESERVAS}/admin/create`)
+        .set(conToken("DUENO"))
+        .send(reservaValida());
+
+      expect(respuesta.status).toBe(201);
+      expect(contarReservas).not.toHaveBeenCalled();
     });
 
     it("responde 400 si el turno ya pasó", async () => {

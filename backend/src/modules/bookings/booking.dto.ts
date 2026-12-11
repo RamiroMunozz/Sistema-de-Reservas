@@ -10,8 +10,6 @@ const fechaSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha debe tener el formato YYYY-MM-DD")
   .refine(esFechaExistente, "La fecha no existe");
 
-const medioDePagoSchema = z.enum(["CASH", "TRANSFER"]);
-
 // Sin paymentMethod (RES-003): Zod descarta las claves desconocidas, así que un cliente que
 // todavía lo envíe no recibe error.
 export const createBookingSchema = z.object({
@@ -20,9 +18,12 @@ export const createBookingSchema = z.object({
   endTime: fechaHoraSchema("endTime"),
 });
 
-// La carga del dueño conserva el medio de pago obligatorio hasta la tarea 5.19.
-export const crearReservaAdminSchema = createBookingSchema.extend({
-  paymentMethod: medioDePagoSchema,
+// Carga del dueño (RES-016): esquema propio, también sin paymentMethod (RES-003). El panel que
+// todavía lo envía no recibe error porque Zod descarta las claves desconocidas.
+export const crearReservaAdminSchema = z.object({
+  courtId: uuidSchema("El courtId"),
+  startTime: fechaHoraSchema("startTime"),
+  endTime: fechaHoraSchema("endTime"),
 });
 
 export const idReservaSchema = z.object({

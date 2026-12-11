@@ -19,6 +19,7 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - 5.6: T5b commiteada por el usuario en `8285b72` (revisión aprobada). T5c (5.7 a 5.10) hecha sobre `8285b72`; falta el commit (5.11, usuario). T5c mide 678 líneas sin `openspec/` (589 de pruebas): candidato a `size:exception`, sin corte limpio según `tasks.md`. Siguiente tramo: T5d (5.12 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 72 de 103 tareas marcadas.
 - 5.11: T5c commiteada por el usuario en `35c0538` (con `size:exception`; revisión aprobada). T5d (5.12 y 5.13) hecha sobre `35c0538`; falta el commit (5.14, usuario). Siguiente tramo: T5e (5.15 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 75 de 103 tareas marcadas.
 - 5.14: T5d commiteada por el usuario en `6906a61` (revisión de Gentle AI aprobada dos veces; la sugerencia R3-001 se cubre en T5e). 7.3 decidida por el usuario (2026-12-11): ver la sección de T5e. T5e (5.15 y 5.16) hecha sobre `6906a61`; falta el commit (5.17, usuario). Siguiente tramo: T5f (5.18 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 79 de 103 tareas marcadas.
+- 5.17: T5e commiteada por el usuario en `8fe8664` (revisión de Gentle AI aprobada sin hallazgos). T5f (5.18 y 5.19) hecha sobre `8fe8664`; falta el commit (5.20, usuario). Siguiente tramo: T5g (5.21 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 82 de 103 tareas marcadas.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -730,3 +731,37 @@ Decisiones de implementación:
 - `depositStatus` no cambia (decisión de la 7.3).
 
 Desvíos: ninguno respecto de D4 y D15. Presupuesto: 251 líneas, dentro de 400 (pronóstico 170 a 250).
+
+## T5f: carga manual (5.18 y 5.19, sobre `8fe8664`)
+
+Modo: TDD estricto. Red de seguridad antes de editar: `validacionReservas.test.ts` y `anticipacionReserva.test.ts`, 88 de 88 (base inalcanzable). No hay archivos nuevos.
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 5.18 | `validacionReservas.test.ts` | Unidad (HTTP con Prisma simulado) | 88 de 88 junto con la otra | 5 fallan: sin `paymentMethod` y con `BITCOIN` responden 400 (esquema); con `TOTAL_ONLINE`, `SENA` y `EN_EL_LUGAR` (enviando `TRANSFER`) falta la marca `EN_EL_LUGAR` y se escribe el medio. Se reemplazó el caso "responde 400 si falta el medio de pago". Resguardo que pasa desde el inicio y no cuenta como RED: el tope (`count` simulado en 99, no se consulta). `count` pasa a ser `contarReservas` (vi.fn, 0 por defecto) | 94 de 94 | Tres políticas, sin medio, medio desconocido y medio válido distinto de `CASH` | No hizo falta |
+| 5.18 | `anticipacionReserva.test.ts` | Unidad (HTTP con Prisma simulado) | Ídem | 5 fallan: el pedido ya no envía `paymentMethod` y las cuatro altas del dueño existentes responden 400 por el esquema; el caso nuevo con `TOTAL_ONLINE` sin conexión (turno a 10 minutos), 400. Las del jugador pasan sin el medio desde T3c | 94 de 94 | Política en línea sin la tabla de conexiones en el simulado | No hizo falta |
+| 5.19 | Ambas | — | — | Ver 5.18 | `tsc` sin errores; 94 de 94 | Mutación: quitar `politicaCobro: EN_EL_LUGAR` del alta hace fallar 4 casos | No hizo falta |
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/validacionReservas.test.ts tests/anticipacionReserva.test.ts` (base inalcanzable): 94 de 94 (2 archivos) |
+| Verificación en ejecución | Backend en 3100 contra `reservas_prueba` (`tsx src/server.ts` con `JWT_SECRET` propio, detenido al terminar): `principal` pasado a `TOTAL_ONLINE` por la API (sin conexión de Mercado Pago); `POST /bookings/admin/create` con `paymentMethod` `TRANSFER`: 201, `CONFIRMED`, `paymentMethod` `CASH`, seña y vencimiento nulos, saldo 28000, medio final nulo; en la base, `politica_cobro` `EN_EL_LUGAR`. Política restaurada a `SENA` y reserva borrada |
+| Cierre | `npx.cmd tsc --noEmit` sin errores; `test:unit` (base inalcanzable) 1137 de 1137 (52 archivos); `migrate deploy` (sin pendientes), `db seed` y `npm.cmd test` en `reservas_prueba`: 1476 de 1476 (74 archivos); `git -c core.whitespace=cr-at-eol diff --check` sin avisos; LF conservado. Frontend sin tocar |
+| Límite de reversa | `crearReservaAdminSchema` en `booking.dto.ts`, el alta de `createAdminBooking` en `booking.service.ts` (firma e `INSERT`), el argumento de `createAdminBooking` en `migracionNegocios.test.ts` y los casos nuevos de las dos pruebas |
+
+Archivos (131 líneas: 108 altas y 23 bajas, sin `openspec/`; 112 de pruebas):
+
+- `backend/src/modules/bookings/booking.dto.ts` (11)
+- `backend/src/modules/bookings/booking.service.ts` (8)
+- `backend/tests/validacionReservas.test.ts` (85)
+- `backend/tests/anticipacionReserva.test.ts` (25)
+- `backend/tests/migracionNegocios.test.ts` (2)
+
+Decisiones de implementación:
+
+- `crearReservaAdminSchema` se declara con sus tres campos (D8) y ya no extiende `createBookingSchema`; se borra `medioDePagoSchema`, que quedó sin uso. Zod descarta `paymentMethod`, así que el panel actual (que lo sigue enviando hasta la 7.1) no recibe error.
+- `createAdminBooking` no llama a `condicionesDeCobro`, a la conexión ni a `bloquearTitular`: escribe `CONFIRMED` y `politicaCobro: EN_EL_LUGAR` (marca de D8 y D14), sin `depositAmount`, `expiresAt` ni `paymentMethod` (queda `CASH`, el valor por defecto de la columna). La marca va en `politicaCobro`, no en `paymentMethod`.
+- El controlador no cambia: pasa el DTO validado, que ya no tiene el medio.
+- `migracionNegocios.test.ts` llamaba al servicio con `paymentMethod: "CASH"`; se quitó porque la firma nueva no lo admite (`tsc`).
+
+Desvíos: ninguno respecto de D8. Presupuesto: 131 líneas, dentro de 400 (pronóstico 80 a 130).

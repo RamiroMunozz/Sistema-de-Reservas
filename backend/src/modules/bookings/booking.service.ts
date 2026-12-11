@@ -1,4 +1,4 @@
-import { BookingStatus, MedioCobro, PaymentMethod } from "@prisma/client";
+import { BookingStatus, MedioCobro, PoliticaCobro } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { AppError, ConflictError, NotFoundError } from "../../core/errors/AppError.js";
 import { verificarAplicacionConfigurada } from "../../core/integraciones/mercadoPago.js";
@@ -466,7 +466,6 @@ export class BookingService {
       courtId: string;
       startTime: string;
       endTime: string;
-      paymentMethod: PaymentMethod;
     },
     adminUserId: string,
   ) {
@@ -491,8 +490,11 @@ export class BookingService {
           startTime: start,
           endTime: end,
           totalPrice: court.pricePerSlot,
+          // La política del negocio no se aplica (RES-016, D8): sin conexión, seña, vencimiento ni
+          // tope. EN_EL_LUGAR es la marca de reserva creada desde este cambio (D14). Sin
+          // paymentMethod: queda el valor por defecto de la columna (RES-003).
           status: BookingStatus.CONFIRMED,
-          paymentMethod: data.paymentMethod,
+          politicaCobro: PoliticaCobro.EN_EL_LUGAR,
         },
         include: incluirParaVistaAdmin,
       });
