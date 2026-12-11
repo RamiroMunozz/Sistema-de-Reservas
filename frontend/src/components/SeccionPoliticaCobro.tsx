@@ -148,9 +148,10 @@ export const SeccionPoliticaCobro: React.FC<SeccionPoliticaCobroProps> = ({
   };
 
   const politicaEnLinea = politica !== null && esEnLinea(politica);
-  // El aviso no bloquea el cambio: solo informa (ADM-024).
+  // El aviso no bloquea el cambio: solo informa (ADM-024). Si la última consulta falló, el dato
+  // anterior ya no vale y solo se informa que no se pudo verificar.
   const sinMercadoPago =
-    politicaEnLinea && conexion !== null && !conexion.conectado;
+    politicaEnLinea && !errorConexion && conexion !== null && !conexion.conectado;
   const conexionDesconocida = politicaEnLinea && errorConexion;
 
   return (
