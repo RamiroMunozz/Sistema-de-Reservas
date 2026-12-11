@@ -1,4 +1,4 @@
-import { BookingStatus, PaymentMethod } from "@prisma/client";
+import { BookingStatus, MedioCobro, PaymentMethod } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { AppError, ConflictError, NotFoundError } from "../../core/errors/AppError.js";
 import { verificarAplicacionConfigurada } from "../../core/integraciones/mercadoPago.js";
@@ -9,7 +9,7 @@ import { cancelarEnTransaccion } from "./cancelacionReserva.js";
 import { buscarReservaPropia } from "../negocios/pertenencia.js";
 import { filtroOcupaTurno } from "./filtrosReserva.js";
 import { invalidarLinkDePago } from "./linkDePago.js";
-import { condicionesDeCobro } from "./politicaCobro.js";
+import { condicionesDeCobro, saldoPendiente } from "./politicaCobro.js";
 import { liberarReservasVencidas } from "./vencimiento.js";
 import { armarVistaAdmin, incluirParaVistaAdmin } from "./vistaAdmin.js";
 import { armarVistaJugador, incluirParaVistaJugador } from "./vistaJugador.js";
@@ -36,6 +36,12 @@ const TRANSICIONES_PERMITIDAS: Record<BookingStatus, BookingStatus[]> = {
   // Solo la produce el vencimiento (RES-035); no se entra ni se sale por la API.
   [BookingStatus.EXPIRED]: [],
 };
+
+// Estados en los que el dueño puede registrar o cambiar el cobro en el lugar (PAG-030, PAG-031).
+const ESTADOS_COBRABLES_EN_EL_LUGAR: BookingStatus[] = [
+  BookingStatus.CONFIRMED,
+  BookingStatus.COMPLETED,
+];
 
 export const puedeTransicionar = (
   actual: BookingStatus,
@@ -355,6 +361,62 @@ export class BookingService {
     await invalidarLinkDePago(idNegocio, idPreferencia);
 
     return armarVistaAdmin(actualizada, new Date());
+  }
+
+  /**
+   * Registra el cobro en el lugar por el saldo exacto, o cambia su medio si ya estaba registrado
+   * (PAG-030, PAG-031, D11). No toca el estado, los pagos ni `paymentMethod`. El instante es real
+   * y se renueva también al cambiar el medio.
+   */
+  async registrarCobroEnLugar(idNegocio: string, idReserva: string, medio: MedioCobro) {
+    // Una reserva de otro negocio responde igual que una inexistente (NEG-010).
+    const { courtId } = await buscarReservaPropia(idNegocio, idReserva);
+
+    // Bajo el bloqueo de la cancha, el mismo del webhook y de la cancelación: el orden es total (D12).
+    const { registrada, idPreferencia } = await conBloqueoDeCancha(
+      courtId,
+      async (transaccion) => {
+        // Una PENDING vencida pasa a EXPIRED antes de validar el estado.
+        await liberarReservasVencidas(transaccion, courtId);
+
+        const reserva = await transaccion.booking.findFirst({
+          where: { id: idReserva, negocioId: idNegocio },
+          include: { payments: true },
+        });
+
+        if (!reserva) {
+          throw new NotFoundError("Reserva no encontrada.");
+        }
+
+        if (!ESTADOS_COBRABLES_EN_EL_LUGAR.includes(reserva.status)) {
+          throw new ConflictError(
+            `No se puede registrar el cobro de una reserva ${reserva.status}.`,
+          );
+        }
+
+        // Con un cobro ya registrado el pedido es un cambio de medio, aunque el saldo sea 0.
+        const esCobroNuevo = reserva.medioCobroLugar === null;
+
+        if (esCobroNuevo && saldoPendiente(reserva, reserva.payments).lte(0)) {
+          throw new ConflictError("La reserva no tiene saldo pendiente.");
+        }
+
+        return {
+          registrada: await transaccion.booking.update({
+            where: { id: idReserva },
+            data: { medioCobroLugar: medio, cobradoEnLugarEn: new Date() },
+            include: incluirParaVistaAdmin,
+          }),
+          // Solo un cobro nuevo vence el link: al cambiar el medio ya se había vencido.
+          idPreferencia: esCobroNuevo ? reserva.mpPreferenceId : null,
+        };
+      },
+    );
+
+    // Después del commit y de mejor esfuerzo: un fallo de Mercado Pago no deshace el cobro (PAG-025).
+    await invalidarLinkDePago(idNegocio, idPreferencia);
+
+    return armarVistaAdmin(registrada, new Date());
   }
 
   async createAdminBooking(

@@ -33,6 +33,11 @@ export const actualizarEstadoSchema = z.object({
   status: z.enum(["PENDING", "CONFIRMED", "CANCELLED", "COMPLETED"]),
 });
 
+// Registro o cambio del cobro en el lugar (PAG-030, PAG-031): solo el medio; el monto es siempre el saldo.
+export const registrarCobroSchema = z.object({
+  medio: z.enum(["EFECTIVO", "MERCADOPAGO"]),
+});
+
 export const consultaDisponibilidadSchema = z.object({
   courtId: uuidSchema("El courtId"),
   date: fechaSchema,

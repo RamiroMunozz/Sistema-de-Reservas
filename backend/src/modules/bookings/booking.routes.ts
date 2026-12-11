@@ -11,6 +11,7 @@ router.get("/admin/daily", soloDueno, bookingController.getDailyAdmin);
 router.get("/admin/all", soloDueno, bookingController.getAllAdmin);
 router.patch("/admin/:id/status", soloDueno, bookingController.updateStatus);
 router.post("/admin/create", soloDueno, bookingController.createAdmin);
+router.put("/admin/:id/cobro", soloDueno, bookingController.registrarCobro);
 
 // 2. Rutas de usuario
 router.post("/", authenticate, bookingController.create);

@@ -16,6 +16,7 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - 6.4: T6a commiteada por el usuario en `370c183`. T6b (6.5) hecha sobre `370c183`, con lint y build correctos; 6.6 abierta hasta que el orquestador corra el guion en el navegador (y el pago del usuario); falta el commit (6.7, usuario). Siguiente tramo: T6c (6.8 en adelante). 6.3 se marcó con el guion del orquestador. 3.14 sigue abierta (guion en el navegador y pago de seña).
 - 6.7 y 6.10: T6b y T6c commiteadas por el usuario en `8489ecb` y `e088950`. T5a (5.1 y 5.2) hecha sobre `db0a544`; falta el commit (5.3, usuario). Siguiente tramo: T5b (5.4 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 64 de 103 tareas marcadas.
 - 5.3: T5a commiteada por el usuario en `76fcbaf`. Revisión de Gentle AI de T5a (linaje `review-21b4e3b3d89ec07d`) aprobada con un aviso no bloqueante, R3-001: la transición `COMPLETED` a `CONFIRMED` vive en la tabla compartida `TRANSICIONES_PERMITIDAS`; verificado que solo `updateBookingStatus` (ruta del dueño, `booking.service.ts:328`) usa `puedeTransicionar`, así que hoy no hay exposición. T5b (5.4 y 5.5) hecha sobre `76fcbaf` y revisada (aprobada); falta el commit (5.6, usuario). Siguiente tramo: T5c (5.7 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 67 de 103 tareas marcadas.
+- 5.6: T5b commiteada por el usuario en `8285b72` (revisión aprobada). T5c (5.7 a 5.10) hecha sobre `8285b72`; falta el commit (5.11, usuario). T5c mide 678 líneas sin `openspec/` (589 de pruebas): candidato a `size:exception`, sin corte limpio según `tasks.md`. Siguiente tramo: T5d (5.12 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 72 de 103 tareas marcadas.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -613,3 +614,45 @@ Revisión de Gentle AI (linaje `review-5ab3cf498dbf46be`, cuatro revisores): apr
 
 - R3-001: la guarda también cambia el resultado en una `CANCELLED` con cobro (de `PAID_AFTER_CANCEL` a `DUPLICATE_PAYMENT`), que es lo que pide PAG-012 (precedencia 2, "incluidas `COMPLETED` y `CANCELLED`"), pero no tenía prueba. El orquestador agregó `CANCELLED` al `it.each` del monto esperado en `webhookPago.test.ts`: 76 de 76, `tsc` sin errores.
 - R2-001: `!== null` trata un `medioCobroLugar` ausente como cobro registrado. Hoy la reserva se lee completa y el tipo de Prisma incluye el campo, así que no aplica; queda como aviso si una consulta futura usa `select`.
+
+## T5c: registrar y cambiar el cobro (5.7 a 5.10, sobre `8285b72`)
+
+Modo: TDD estricto. Red de seguridad antes de editar: `test:unit` 1116 de 1116 (51 archivos). Las dos pruebas son nuevas: `cobroEnLugarRutas.test.ts` (unidad, Prisma simulado) y `cobroEnLugar.test.ts` (base, agregada a `archivosConBase.ts`, con `describe.skipIf(!DATABASE_URL_PRUEBA)` y negocios propios, sin tocar `principal`).
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 5.7 | `cobroEnLugarRutas.test.ts` | Unidad (HTTP con Prisma simulado) | 1116 de 1116 | 8 de 8 fallan con 404 (la ruta no existía): sin token, `JUGADOR`, `SUPER_ADMIN`, medio `CASH`, `TRANSFER`, en minúsculas y ausente, e identificador no UUID. Aquí 401 y 403 sí son RED: `bookings` aplica `soloDueno` por ruta, no con `router.use` | 8 de 8 | Medios inválidos frente a identificador inválido (campo `medio` frente a `id`); 401 frente a 403 con dos roles | No hizo falta |
+| 5.8 | `cobroEnLugar.test.ts` | Base (`reservas_prueba`) | No aplica | 17 de 18 fallan con 404. Pasa como resguardo, sin contar como RED: ajena e inexistente con el mismo 404 | 18 de 18 | Saldo tras la seña, total de una `COMPLETED`, reserva anterior al cambio; 409 en `PENDING` vigente, `CANCELLED`, `EXPIRED`, `PENDING` vencida sin barrer y pagada por completo; cambio de medio frente a cancelada con cobro; link vencido, falla de Mercado Pago y sin conexión; webhook antes (seña y total) y después; cuatro carreras con la cancelación | Tabla de casos 409 en varias líneas |
+| 5.9 | Ambas | — | — | Ver 5.7 y 5.8 | `tsc` sin errores; 26 de 26 | — | — |
+
+GREEN encontró un defecto de la prueba, no del código: el simulado de `mercadoPago.js` no exportaba `estadoHttpDeMercadoPago`, que usa `describirError` al registrar la falla del vencimiento, y los dos casos de falla respondían 500. Se agregó la función real al simulado, como en `linkDePago.test.ts`.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/cobroEnLugarRutas.test.ts` 8 de 8 (sin base); `tests/cobroEnLugar.test.ts` 18 de 18 en `reservas_prueba` |
+| Verificación en ejecución | Backend en 3100 contra `reservas_prueba` (`tsx src/server.ts` con `JWT_SECRET` propio, detenido al terminar): reserva `CONFIRMED` del dueño de la semilla; PUT `CASH` 400; PUT `EFECTIVO` 200 (base: `CONFIRMED`, `EFECTIVO`, instante real, `paymentMethod` `CASH`); PUT `MERCADOPAGO` 200 con instante posterior; pasada a `CANCELLED`, PUT 409. Reserva de prueba borrada |
+| Cierre | `npx.cmd tsc --noEmit` sin errores; `test:unit` (base inalcanzable) 1124 de 1124 (52 archivos); `migrate deploy` (sin pendientes), `db seed` y `npm.cmd test` en `reservas_prueba`: 1453 de 1453 (74 archivos); `git -c core.whitespace=cr-at-eol diff --check` sin avisos; LF conservado |
+| Límite de reversa | Ruta PUT en `booking.routes.ts`, `registrarCobro` del controlador, `registrarCobroSchema`, `registrarCobroEnLugar` y `ESTADOS_COBRABLES_EN_EL_LUGAR` en `booking.service.ts`, las dos pruebas nuevas y su línea en `archivosConBase.ts` |
+
+Archivos (678 líneas: 676 altas y 2 bajas, sin `openspec/`; 589 de pruebas):
+
+- `backend/src/modules/bookings/booking.service.ts` (66)
+- `backend/src/modules/bookings/booking.controller.ts` (17)
+- `backend/src/modules/bookings/booking.dto.ts` (5)
+- `backend/src/modules/bookings/booking.routes.ts` (1)
+- `backend/tests/clasificacion/archivosConBase.ts` (1)
+- `backend/tests/cobroEnLugar.test.ts` (477, nuevo)
+- `backend/tests/cobroEnLugarRutas.test.ts` (111, nuevo)
+
+Decisiones de implementación:
+
+- `registrarCobroEnLugar(idNegocio, idReserva, medio)` sigue D11: `buscarReservaPropia` (404 igual), bloqueo de cancha, `liberarReservasVencidas`, relectura por `id` y negocio con los pagos, estado `CONFIRMED` o `COMPLETED` (si no, 409 "No se puede registrar el cobro de una reserva <estado>."), y con cobro nuevo exige `saldoPendiente > 0` (409 "La reserva no tiene saldo pendiente."). Escribe medio e instante también al cambiar el medio.
+- El link se vence después del `COMMIT` solo con un cobro nuevo; la prueba lo comprueba leyendo la reserva desde otra conexión dentro del simulado de `expirarPreferencia`.
+- La respuesta es `armarVistaAdmin`, que todavía no trae los datos del cobro (llegan en T5e, 5.16); las pruebas verifican el cobro en la base.
+- El controlador valida primero el identificador y después el cuerpo, como `updateStatus`.
+
+Desvíos: ninguno respecto de D11 y D12. Presupuesto: 678 líneas, por encima de 400 (pronóstico 300 a 390); 589 son pruebas de los escenarios de PAG-030, PAG-031 y PAG-012 y el código es de 90 líneas. `tasks.md` indica que T5c no tiene un corte limpio más: candidato a `size:exception` (decisión del usuario).
+
+Decisión del usuario (2026-12-11): T5c va en un solo commit con `size:exception` (678 líneas sin `openspec/`: 90 de código y 589 de pruebas), como T3c. No se recortan pruebas.
+
+Revisión de Gentle AI de T5c (linaje `review-abc81d230055b6e3`, un revisor de confiabilidad): aprobada con un aviso no bloqueante, R3-001, que no se sostiene en su primera parte. Decía que la prueba del cambio de medio (saldo 700) pasaría aunque se quitara `esCobroNuevo` de la guarda del saldo. Pero `saldoPendiente` devuelve 0 siempre que hay un cobro registrado (`politicaCobro.ts:91`), así que todo cambio de medio pasa por saldo 0 y esa prueba sí cubre la rama. Queda sin prueba el cambio de medio en una `COMPLETED`; se acepta.

@@ -210,14 +210,14 @@ La reversa se hace con `git revert` en orden inverso. T1a se revierte al final y
 
 - [x] 5.4 RED en `backend/tests/webhookPago.test.ts`: con cobro registrado, un pago por el monto esperado queda `DUPLICATE_PAYMENT` sin cambiar estado ni `paymentMethod`, en `PENDING`, `CONFIRMED` y `COMPLETED`; un monto distinto sigue siendo `AMOUNT_MISMATCH`. (PAG-012) RED observado: 3 fallan (en `PENDING`, `CONFIRMED` y `COMPLETED` el pago se registró válido, `isValid: true` sin motivo) y 72 pasan; los 3 casos de `AMOUNT_MISMATCH` con cobro pasan como resguardo.
 - [x] 5.5 GREEN en `backend/src/modules/payments/payment.service.ts`. Verificar. GREEN: 75 de 75. `tsc` sin errores; `test:unit` 1115 de 1115 (51 archivos); `npm test` 1426 de 1426 (72 archivos) en `reservas_prueba`. 40 líneas (39 altas y 1 baja), sin `openspec/`.
-- [ ] 5.6 (usuario) Commit de T5b.
+- [x] 5.6 (usuario) Commit de T5b. Hecho: `8285b72` (revisión aprobada).
 
 ### T5c: registrar y cambiar el cobro (D11)
 
-- [ ] 5.7 RED en `backend/tests/cobroEnLugarRutas.test.ts` (nuevo, sin base): 400 por medio o identificador inválidos (`CASH`, `TRANSFER`, ausente), 401 y 403. (PAG-030)
-- [ ] 5.8 RED con base en `backend/tests/cobroEnLugar.test.ts` (nuevo): registro del saldo y del total (incluida una anterior al cambio); 409 en `PENDING`, `CANCELLED`, `EXPIRED` o sin saldo; cambio de medio con instante nuevo; 404 igual para ajena e inexistente, sin cambios; link vencido después del `COMMIT` solo al registrar, y falla de Mercado Pago sin deshacer el cobro; cobro y webhook en los dos órdenes; registro y cancelación simultáneos. (PAG-030, PAG-031, PAG-012)
-- [ ] 5.9 GREEN: `registrarCobroSchema` en `backend/src/modules/bookings/booking.dto.ts`, método en `backend/src/modules/bookings/booking.service.ts`, y ruta PUT en `backend/src/modules/bookings/booking.controller.ts` y `backend/src/modules/bookings/booking.routes.ts` (antes de las rutas por id).
-- [ ] 5.10 REFACTOR y verificación.
+- [x] 5.7 RED en `backend/tests/cobroEnLugarRutas.test.ts` (nuevo, sin base): 400 por medio o identificador inválidos (`CASH`, `TRANSFER`, ausente), 401 y 403. (PAG-030) RED observado: 8 de 8 fallan con 404 (la ruta no existía). Aquí 401 y 403 sí cuentan como RED: las rutas de `bookings` aplican `soloDueno` por ruta, no con `router.use`.
+- [x] 5.8 RED con base en `backend/tests/cobroEnLugar.test.ts` (nuevo): registro del saldo y del total (incluida una anterior al cambio); 409 en `PENDING`, `CANCELLED`, `EXPIRED` o sin saldo; cambio de medio con instante nuevo; 404 igual para ajena e inexistente, sin cambios; link vencido después del `COMMIT` solo al registrar, y falla de Mercado Pago sin deshacer el cobro; cobro y webhook en los dos órdenes; registro y cancelación simultáneos. (PAG-030, PAG-031, PAG-012) RED observado en `reservas_prueba`: 17 de 18 fallan (404: la ruta no existía); el caso de pertenencia (404 igual para ajena e inexistente) pasa como resguardo y no cuenta como RED.
+- [x] 5.9 GREEN: `registrarCobroSchema` en `backend/src/modules/bookings/booking.dto.ts`, método en `backend/src/modules/bookings/booking.service.ts`, y ruta PUT en `backend/src/modules/bookings/booking.controller.ts` y `backend/src/modules/bookings/booking.routes.ts` (antes de las rutas por id). GREEN: 8 de 8 y 18 de 18 (el simulado de Mercado Pago de la prueba necesitó el `estadoHttpDeMercadoPago` real para registrar el error).
+- [x] 5.10 REFACTOR y verificación. REFACTOR: tabla de casos 409 de la prueba reescrita en varias líneas. `tsc` sin errores; `test:unit` 1124 de 1124 (52 archivos); `npm test` 1453 de 1453 (74 archivos) en `reservas_prueba`; PUT por la API (3100): `CASH` 400, `EFECTIVO` 200, `MERCADOPAGO` 200 con instante nuevo, en `CANCELLED` 409; reserva de prueba borrada. 678 líneas (676 altas y 2 bajas) sin `openspec/`, 589 de pruebas: supera el presupuesto, candidato a `size:exception`.
 - [ ] 5.11 (usuario) Commit de T5c.
 
 ### T5d: borrar el cobro

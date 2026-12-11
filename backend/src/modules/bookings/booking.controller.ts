@@ -6,6 +6,7 @@ import {
   createBookingSchema,
   crearReservaAdminSchema,
   idReservaSchema,
+  registrarCobroSchema,
 } from "./booking.dto.js";
 import { BookingService } from "./booking.service.js";
 import { obtenerIdNegocio } from "../../core/middlewares/negocio.js";
@@ -117,6 +118,22 @@ export class BookingController {
       );
 
       return res.status(200).json(updated);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  registrarCobro = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { id } = idReservaSchema.parse(req.params);
+      const { medio } = registrarCobroSchema.parse(req.body);
+      const reserva = await bookingService.registrarCobroEnLugar(
+        obtenerIdNegocio(req),
+        id,
+        medio,
+      );
+
+      return res.status(200).json(reserva);
     } catch (error) {
       next(error);
     }
