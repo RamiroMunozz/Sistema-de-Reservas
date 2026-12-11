@@ -10,12 +10,12 @@ Describe el comportamiento vigente (multi-tenant) del cobro online con Mercado P
 
 El sistema DEBE permitir que un usuario autenticado cree una preferencia de pago con `POST /api/v1/payments/create-preference` y cuerpo `{ bookingId }`, y DEBE responder 200 con `{ initPoint, sandboxInitPoint, preferenceId }` tomados de la respuesta de Mercado Pago. La preferencia DEBE crearse con la conexión de Mercado Pago del negocio de la reserva (PAG-029). Si el negocio de la reserva no tiene conexión vigente, DEBE responder 503 con el mensaje de negocio sin conexión de PAG-007, sin generar el cobro (decisión D10); esta verificación ocurre después de las de PAG-002, PAG-003 y PAG-004, de modo que una reserva inexistente o ajena (404) o no pagable (409) responde igual que antes de verificar la conexión.
 
-Motivo: una reserva ajena pasa a responder 404, igual que una inexistente.
-(Previously: una reserva ajena respondía 403.)
+Motivo: no toda reserva `PENDING` o `CONFIRMED` es pagable en línea.
+(Previously: el escenario de éxito aceptaba cualquier reserva `PENDING` o `CONFIRMED`.)
 
 #### Escenario: Preferencia creada
 
-- Dado el dueño de una reserva en estado `CONFIRMED` o `PENDING` y el negocio de la reserva con conexión vigente
+- Dado el titular de una reserva pagable (PAG-004) y el negocio de la reserva con conexión vigente
 - Cuando envía su `bookingId`
 - Entonces responde 200 con `initPoint`, `sandboxInitPoint` y `preferenceId`
 
@@ -92,10 +92,17 @@ Motivo: responder 403 revelaba que la reserva existe y contradecía la regla de 
 
 ### PAG-004: Estados pagables
 
-El sistema DEBE permitir crear la preferencia solo para reservas `PENDING` o `CONFIRMED`. DEBE responder 409 si la reserva está `CANCELLED`, con el mensaje "Esta reserva fue cancelada y no se puede pagar. Realiza una reserva nueva." (una reserva cancelada nunca se reactiva ni se paga; para pagar hay que reservar de nuevo), y 409 con "Esta reserva no se puede pagar." si está `COMPLETED` o `EXPIRED`. No se genera ningún cobro en ninguno de estos casos.
+El sistema DEBE permitir crear la preferencia solo para una reserva cuyo estado efectivo sea `PENDING` y que haya nacido con una política online (total online o seña). Una reserva `PENDING` vencida cuenta como `EXPIRED` aunque el barrido no la haya pasado. En cualquier otro caso DEBE responder 409, sin generar ningún cobro, con el primer mensaje que corresponda en este orden:
 
-Motivo: una reserva cancelada sin pago no se puede pagar después y el usuario necesita saber cómo seguir (regla única para cuenta e invitado, ver PAG-021). `EXPIRED` se incorpora como estado no pagable.
-(Previously: `CANCELLED` y `COMPLETED` respondían 409 con el mismo mensaje "Esta reserva no se puede pagar.", sin indicar hacer una reserva nueva, y `EXPIRED` no existía.)
+1. Reserva `CANCELLED`: "Esta reserva fue cancelada y no se puede pagar. Realiza una reserva nueva."; reserva `COMPLETED` o `EXPIRED`: "Esta reserva no se puede pagar.".
+2. Reserva nacida con pago en el lugar: un mensaje propio.
+3. Reserva ya pagada, es decir, con un pago aceptado (PAG-026) o un cobro en el lugar registrado: un mensaje propio. No hay segundo link para el saldo.
+4. Cualquier otra reserva `CONFIRMED`, incluidas las creadas antes del cambio y las que el dueño confirmó a mano: "Esta reserva no se puede pagar.".
+
+Rige la política con la que nació la reserva, no la vigente del negocio. Las reservas `CONFIRMED` anteriores se cobran con el registro del cobro en el lugar (PAG-030).
+
+Motivo: se podía pagar una reserva vencida aún no barrida o ya pagada, y solo una reserva pendiente de pago en línea necesita un link.
+(Previously: se validaba el estado guardado y se aceptaba cualquier `PENDING` o `CONFIRMED`.)
 
 #### Escenario: Reserva cancelada
 - Dada una reserva `CANCELLED` del usuario
@@ -107,22 +114,57 @@ Motivo: una reserva cancelada sin pago no se puede pagar después y el usuario n
 - Cuando crea la preferencia
 - Entonces responde 409 con "Esta reserva no se puede pagar." y no se genera el cobro
 
-#### Escenario: Reserva ya confirmada
-- Dada una reserva `CONFIRMED` del usuario
+#### Escenario: Pendiente vencida no barrida
+- Dada una reserva `PENDING` del usuario con `expiresAt` en el pasado
 - Cuando crea la preferencia
-- Entonces responde 200 (no se exige que la reserva esté pendiente de pago)
+- Entonces responde 409 con "Esta reserva no se puede pagar."
+
+#### Escenario: Nacida con pago en el lugar
+- Dada una reserva `CONFIRMED` nacida con pago en el lugar, de un negocio que después cambió a total online
+- Cuando su titular crea la preferencia
+- Entonces responde 409 y no se llama a Mercado Pago
+
+#### Escenario: Seña ya pagada
+- Dada una reserva `CONFIRMED` con la seña pagada
+- Cuando su titular crea la preferencia
+- Entonces responde 409 y no se genera ningún link por el saldo
+
+#### Escenario: Cobro registrado en el lugar
+- Dada una reserva `CONFIRMED` con un cobro en el lugar registrado
+- Cuando su titular crea la preferencia
+- Entonces responde 409
+
+#### Escenario: Confirmada anterior al cambio sin pago
+- Dada una reserva con cuenta `CONFIRMED` creada antes del cambio, sin pagos ni cobro registrado
+- Cuando crea la preferencia
+- Entonces responde 409 con "Esta reserva no se puede pagar." y no se genera el cobro
+
+#### Escenario: Confirmada a mano por el dueño
+- Dada una reserva con cuenta nacida `PENDING` con seña que el dueño pasó a `CONFIRMED` sin pago
+- Cuando su titular crea la preferencia
+- Entonces responde 409 y no se llama a Mercado Pago
 
 ### PAG-005: Contenido de la preferencia
 
-El sistema DEBE crear la preferencia de una reserva con cuenta (`POST /payments/create-preference`) con un único ítem de cantidad 1, `unit_price` igual al `totalPrice` de la reserva (leído de la base, nunca del cliente), `currency_id` `ARS`, título "Reserva - <nombre de la cancha>", `payer.email` igual al correo del usuario de la reserva y `external_reference` igual al `id` de la reserva, con el token del negocio de la reserva (PAG-029) y sin `marketplace_fee`. La preferencia de una reserva de invitado se rige por PAG-020 y cobra el `depositAmount`. Cada preferencia creada DEBE guardar su id en la reserva y vencer la anterior, si la había (PAG-025).
+El sistema DEBE crear la preferencia de una reserva con cuenta (`POST /payments/create-preference`) con un único ítem de cantidad 1, `unit_price` igual al `depositAmount` de la reserva (leído de la base, nunca del cliente), `currency_id` `ARS`, título "Reserva - <nombre de la cancha>", `payer.email` igual al correo del usuario de la reserva y `external_reference` igual al `id` de la reserva, con el token del negocio de la reserva (PAG-029) y sin `marketplace_fee`. DEBE fijar la expiración de la preferencia en el `expiresAt` de la reserva y NO DEBE extender ese plazo. La preferencia de una reserva de invitado se rige por PAG-020. Cada preferencia creada DEBE guardar su id en la reserva y vencer la anterior, si la había (PAG-025).
 
-Motivo: la reserva de invitado no tiene usuario ni correo obligatorio y cobra solo la seña, y una preferencia nueva no debe dejar vivo el link anterior; además, el cobro entra en la cuenta del negocio y no cobra comisión.
-(Previously: el requisito no indicaba con qué cuenta se creaba la preferencia, que era siempre la global.)
+Motivo: cobrar el `totalPrice` de una reserva con seña dejaría cada pago como `AMOUNT_MISMATCH`, y el link no debe sobrevivir a la reserva.
+(Previously: `unit_price` era siempre el `totalPrice` y la preferencia no vencía.)
 
 #### Escenario: Referencia y monto
-- Dada una reserva con `totalPrice` 1000
+- Dada una reserva con cuenta con `totalPrice` 1000 y `depositAmount` 300
 - Cuando se crea la preferencia
-- Entonces el ítem lleva `unit_price` 1000 en `ARS` y `external_reference` es el `id` de la reserva
+- Entonces el ítem lleva `unit_price` 300 en `ARS` y `external_reference` es el `id` de la reserva
+
+#### Escenario: Vencimiento
+- Dada una reserva con cuenta `PENDING` con `expiresAt` a las 15:15 UTC
+- Cuando se crea la preferencia
+- Entonces su fecha de expiración es las 15:15 UTC y `expiresAt` no cambia
+
+#### Escenario: Total online
+- Dada una reserva con cuenta `PENDING` con `totalPrice` y `depositAmount` 1000
+- Cuando se crea la preferencia
+- Entonces el ítem lleva `unit_price` 1000
 
 #### Escenario: Reserva de invitado
 - Dada una reserva de invitado con `depositAmount` 300
@@ -130,8 +172,8 @@ Motivo: la reserva de invitado no tiene usuario ni correo obligatorio y cobra so
 - Entonces el ítem lleva `unit_price` 300 (PAG-020)
 
 #### Escenario: Segunda preferencia de una reserva con cuenta
-- Dada una reserva con cuenta que ya tiene una preferencia guardada
-- Cuando su dueño crea otra preferencia
+- Dada una reserva con cuenta pagable que ya tiene una preferencia guardada
+- Cuando su titular crea otra preferencia
 - Entonces se guarda el id nuevo y la anterior se vence (PAG-025)
 
 #### Escenario: Sin comisión
@@ -308,26 +350,36 @@ El sistema DEBE consultar el pago en Mercado Pago y, si su `external_reference` 
 
 El sistema DEBE, ante un pago con estado `approved`, leer la reserva referenciada con sus pagos y validar la transición dentro del bloqueo de la cancha, y registrar el pago (PAG-026). Si ya existe un pago con ese `mpPaymentId`, NO DEBE hacer nada (PAG-013). El resultado depende de la reserva y del monto, con esta precedencia:
 1. Monto distinto del esperado (PAG-014), en cualquier estado (incluida `COMPLETED`) y aunque ya exista un pago válido: motivo `AMOUNT_MISMATCH`, sin cambio de estado.
-2. Monto esperado y la reserva ya tiene un pago válido sin reembolso, en cualquier estado (incluida `COMPLETED`): motivo `DUPLICATE_PAYMENT`, sin cambio de estado. Un pago ya reembolsado (`refundedAt` no nulo) NO cuenta como pago válido sin reembolso.
+2. Monto esperado y la reserva ya tiene un pago válido sin reembolso o un cobro en el lugar registrado (PAG-030), en cualquier estado (incluidas `COMPLETED` y `CANCELLED`): motivo `DUPLICATE_PAYMENT`, sin cambio de estado ni de `paymentMethod`. Un pago ya reembolsado (`refundedAt` no nulo) NO cuenta como pago válido sin reembolso.
 3. Monto esperado y reserva `COMPLETED` sin pago válido sin reembolso: el pago se registra como válido, sin motivo (cubre la reserva), y el estado no cambia.
 4. Monto esperado y reserva `PENDING` (vigente o vencida aún no pasada a `EXPIRED`): pasa a `CONFIRMED`, sin motivo (pago aceptado).
 5. Monto esperado y reserva `EXPIRED` (pago tardío): con el turno libre se reactiva a `CONFIRMED` (excepción deliberada a RES-014 y RES-035), sin motivo; con el turno ocupado el estado no cambia y el motivo es `SLOT_TAKEN` (PAG-015).
 6. Monto esperado y reserva `CANCELLED`: NO se reactiva; el estado no cambia y el motivo es `PAID_AFTER_CANCEL`. Esta regla es única para reservas con cuenta y de invitado: una reserva `CANCELLED` nunca se reactiva.
-7. Monto esperado y reserva `CONFIRMED` sin pago válido sin reembolso (por ejemplo, creada en efectivo, confirmada por el administrador o con un pago anterior ya reembolsado): el pago queda como pago aceptado, sin motivo.
+7. Monto esperado y reserva `CONFIRMED` sin pago válido sin reembolso (por ejemplo, anterior al cambio, confirmada por el administrador o con un pago anterior ya reembolsado): el pago queda como pago aceptado, sin motivo.
 El pago de una reserva `COMPLETED` se registra siempre y NUNCA cambia su estado. Queda fuera de alcance de este requisito un pago aprobado cuya `external_reference` no corresponde a ninguna reserva de este sistema: no es un pago de este sistema, NO se registra y solo emite una advertencia (PAG-011). Al confirmar o aceptar un pago sin motivo, DEBE fijar `paymentMethod` `MERCADOPAGO`. La actualización de estado DEBE ser condicional al estado leído (`where: { id, status: <estado leído> }`). Responde 200 en todos los casos no erróneos.
 
-Motivo: resuelve las observaciones 2, 4 y 5: la lectura y la validación ocurren bajo el bloqueo, el medio de pago refleja Mercado Pago (D5) y todo pago queda registrado con su clasificación, en lugar de perderse en el log.
-(Previously: la reserva se leía fuera del bloqueo, el medio de pago se fijaba en `TRANSFER`, no se guardaba el id del pago y una reserva `CANCELLED` con turno libre se reactivaba a `CONFIRMED`. Se quita esa reactivación: la propuesta (D3) la justifica solo para el pago tardío posterior al vencimiento, y reactivar una reserva que el propio usuario o invitado canceló (observación 6) contradice su decisión: quien cancela sin pagar y quiere pagar hace una reserva nueva.)
+Motivo: la reserva con cuenta puede cobrar solo la seña, y un pago en línea posterior al cobro en el lugar es un pago de más que hay que devolver.
+(Previously: el escenario de la reserva con cuenta usaba el `totalPrice` como monto esperado y no existía el cobro en el lugar.)
 
 #### Escenario: Reserva de invitado pendiente
 - Dado un pago aprobado con monto igual al `depositAmount` y una reserva de invitado `PENDING` vigente
 - Cuando se procesa
 - Entonces la reserva queda `CONFIRMED` con `paymentMethod` `MERCADOPAGO`, el pago queda registrado como válido y sin motivo, y responde 200
 
-#### Escenario: Reserva con cuenta pendiente o confirmada
-- Dado un pago aprobado con monto igual al `totalPrice` y una reserva con cuenta `PENDING` o `CONFIRMED` sin pago válido
+#### Escenario: Reserva con cuenta pendiente
+- Dada una reserva con cuenta `PENDING` vigente con `totalPrice` 1000 y `depositAmount` 300
+- Cuando llega un pago aprobado por 300
+- Entonces la reserva queda `CONFIRMED` y el pago queda aceptado sin motivo de reembolso
+
+#### Escenario: Reserva con cuenta con seña pagada por el total
+- Dada la misma reserva `PENDING` con `depositAmount` 300
+- Cuando llega un pago aprobado por 1000
+- Entonces la reserva sigue `PENDING` y el pago queda con motivo `AMOUNT_MISMATCH`
+
+#### Escenario: Reserva sin monto en línea
+- Dado un pago aprobado con monto igual al `totalPrice` y una reserva `CONFIRMED` sin `depositAmount` ni pago válido
 - Cuando se procesa
-- Entonces la reserva queda `CONFIRMED` con `paymentMethod` `MERCADOPAGO` y el pago registrado como aceptado
+- Entonces la reserva sigue `CONFIRMED` con `paymentMethod` `MERCADOPAGO` y el pago registrado como aceptado
 
 #### Escenario: Pago sobre una pendiente vencida no pasada a EXPIRED
 - Dada una reserva de invitado `PENDING` con `expiresAt` en el pasado que sigue `PENDING` y ninguna otra reserva activa en su turno
@@ -358,6 +410,16 @@ Motivo: resuelve las observaciones 2, 4 y 5: la lectura y la validación ocurren
 - Dada una reserva `CANCELLED` cuyo pago aceptado "111" pasó a `OWNER_DISCRETION`
 - Cuando llega un pago aprobado "222" por el monto esperado
 - Entonces la reserva sigue `CANCELLED` y el pago "222" queda con motivo `DUPLICATE_PAYMENT`
+
+#### Escenario: Pago después del cobro en el lugar
+- Dada una reserva `CONFIRMED` o `COMPLETED` con un cobro en el lugar registrado y sin pagos en línea
+- Cuando llega un pago aprobado por el monto esperado
+- Entonces la reserva y su cobro no cambian, y el pago queda registrado con motivo `DUPLICATE_PAYMENT` (reembolso obligatorio, PAG-023)
+
+#### Escenario: Cobro borrado después del pago duplicado
+- Dada una reserva con un pago `DUPLICATE_PAYMENT` recibido con el cobro registrado
+- Cuando el dueño borra el cobro
+- Entonces el pago conserva su motivo y sigue pendiente de reembolso
 
 #### Escenario: Reserva completada, primer pago válido
 - Dado un pago aprobado por el monto esperado y una reserva `COMPLETED` sin pago válido
@@ -586,39 +648,52 @@ Motivo: el escenario de error de negocio usaba la reserva ajena con el mensaje d
 
 ### PAG-019: Inicio del pago en el frontend
 
-La página `BookingsPage` DEBE, al pulsar "Pagar con Mercado Pago", crear primero la reserva con `POST /bookings` y `paymentMethod: "TRANSFER"` (una hora, en UTC), luego llamar a `POST /payments/create-preference` con el `id` de la reserva y redirigir el navegador a `initPoint`. DEBE mostrar el `detail` o `message` del servidor, o un texto genérico, si alguna llamada falla (incluido el 503 de negocio sin conexión, PAG-007, cuyo mensaje se muestra tal cual); y "No se pudo obtener el link de pago de Mercado Pago." si no hay `initPoint`.
+El frontend DEBE iniciar el pago en línea de una reserva con cuenta llamando a `POST /payments/create-preference` con su `id` y redirigiendo el navegador a `initPoint`, en dos casos: en `BookingsPage`, después de crear la reserva (`POST /bookings`, una hora en UTC y sin `paymentMethod`) cuando queda `PENDING`; y en `MyBookingsPage`, con el botón de pago de una reserva pendiente (RES-021), sin crear otra reserva. NO DEBE ofrecer ni iniciar el pago en línea de una reserva con pago en el lugar. DEBE mostrar el `detail` o `message` del servidor, o un texto genérico, si alguna llamada falla (incluido el 503 de negocio sin conexión, PAG-007, cuyo mensaje se muestra tal cual); y "No se pudo obtener el link de pago de Mercado Pago." si no hay `initPoint`.
 
-Motivo: un negocio sin conexión hace que `create-preference` responda 503 y la página debe mostrar su mensaje claro (D10).
-(Previously: el requisito no mencionaba el 503 de negocio sin conexión.)
+Motivo: el pago depende de la política y debe poder retomarse mientras la reserva está pendiente.
+(Previously: solo `BookingsPage` iniciaba el pago, con `paymentMethod` `TRANSFER`, y `MyBookingsPage` no tenía lógica de pago.)
 
-#### Escenario: Pago exitoso al iniciar
-- Dado un jugador con un horario libre elegido
-- Cuando confirma "Pagar con Mercado Pago"
+#### Escenario: Pago al reservar
+- Dado un jugador con un horario libre en un negocio con política online
+- Cuando confirma la reserva
 - Entonces se crea la reserva, se crea la preferencia y se redirige a `initPoint`
+
+#### Escenario: Pago desde Mis reservas
+- Dada una reserva `PENDING` vigente con monto en línea
+- Cuando el jugador pulsa el botón de pago
+- Entonces se crea la preferencia de esa reserva y se redirige a `initPoint`, sin crear otra reserva
 
 #### Escenario: Falla de la preferencia
 - Dado que `create-preference` responde un error
 - Cuando se confirma el pago
-- Entonces el modal muestra el mensaje de error del servidor y la reserva ya creada permanece
+- Entonces se muestra el mensaje de error del servidor y la reserva ya creada permanece pendiente
 
-#### Escenario: Negocio sin conexión
-- Dado que `create-preference` responde 503 con el mensaje de negocio sin conexión
-- Cuando el jugador confirma el pago
-- Entonces el modal muestra ese mensaje y la reserva ya creada permanece
+#### Escenario: Pago en el lugar
+- Dada una reserva creada que queda `CONFIRMED`
+- Cuando termina la creación
+- Entonces no se llama a `create-preference`
 
-`MyBookingsPage` no contiene lógica de pago; solo declara el campo `paymentMethod` en su tipo.
+### PAG-020: Preferencia de la reserva de invitado
 
-### PAG-020: Preferencia de seña de la reserva de invitado
+El sistema DEBE crear, al crearse una reserva de invitado con política online (RES-023), una preferencia de Mercado Pago con la conexión del negocio de la reserva (PAG-029), con un único ítem de cantidad 1, `unit_price` igual al `depositAmount` de la reserva (la seña o, en total online, el `totalPrice`; nunca un valor del cliente), `currency_id` `ARS`, título "Seña - <nombre de la cancha>" cuando el monto es menor que el `totalPrice` y "Reserva - <nombre de la cancha>" cuando es igual, y `external_reference` igual al `id` de la reserva, sin `marketplace_fee`. DEBE fijar la expiración de la preferencia en el `expiresAt` de la reserva, de modo que no pueda pagarse después. DEBE fijar `back_urls.success`, `failure` y `pending` en `<FRONTEND_URL>/reserva/<token>` y `notification_url` como en PAG-006. Si la reserva tiene `guestEmail`, DEBE enviarlo como `payer.email`; si no lo tiene, NO DEBE enviar `payer.email`. Las variables requeridas y los errores 503 siguen PAG-007; la falta de conexión del negocio se detecta antes de escribir la reserva (RES-023). Con pago en el lugar NO DEBE crearse ninguna preferencia.
 
-El sistema DEBE crear, al crearse una reserva de invitado (RES-023), una preferencia de Mercado Pago con la conexión del negocio de la reserva (PAG-029), con un único ítem de cantidad 1, `unit_price` igual al `depositAmount` de la reserva (nunca un valor del cliente), `currency_id` `ARS`, título "Seña - <nombre de la cancha>" y `external_reference` igual al `id` de la reserva, sin `marketplace_fee`. DEBE fijar la expiración de la preferencia en el `expiresAt` de la reserva, de modo que no pueda pagarse después. DEBE fijar `back_urls.success`, `failure` y `pending` en `<FRONTEND_URL>/reserva/<token>` y `notification_url` como en PAG-006. Si la reserva tiene `guestEmail`, DEBE enviarlo como `payer.email`; si no lo tiene, NO DEBE enviar `payer.email`. Las variables requeridas y los errores 503 siguen PAG-007; la falta de conexión del negocio se detecta antes de escribir la reserva (RES-023).
-
-Motivo: el cobro de la seña entra en la cuenta de Mercado Pago del negocio (D1).
-(Previously: la preferencia se creaba con la cuenta global.)
+Motivo: el invitado puede pagar el total o no pagar en línea.
+(Previously: toda reserva de invitado creaba una preferencia de seña con título "Seña - <cancha>".)
 
 #### Escenario: Monto y referencia
 - Dada una reserva de invitado con `totalPrice` 1000 y `depositAmount` 300
 - Cuando se crea la preferencia
 - Entonces el ítem lleva `unit_price` 300 en `ARS` y `external_reference` es el `id` de la reserva
+
+#### Escenario: Total online
+- Dada una reserva de invitado con `totalPrice` y `depositAmount` 1000
+- Cuando se crea la preferencia
+- Entonces el ítem lleva `unit_price` 1000 y su título no dice "Seña"
+
+#### Escenario: Pago en el lugar
+- Dada una reserva de invitado nacida con pago en el lugar
+- Cuando se crea, o se pide un nuevo link con su token (PAG-021)
+- Entonces no se crea ninguna preferencia y el pedido de link responde 409
 
 #### Escenario: Vencimiento de la preferencia
 - Dada una reserva con `expiresAt` a las 15:15 UTC
@@ -697,13 +772,16 @@ Motivo: quien cancela sin pagar y quiere pagar hace una reserva nueva (regla ún
 - Cuando el invitado solicita un nuevo link de pago
 - Entonces responde 503 con el mensaje de negocio sin conexión, no se crea ninguna preferencia y la reserva y su preferencia guardada no cambian
 
-### PAG-022: Cálculo de la seña
+### PAG-022: Cálculo del monto en línea
 
-El sistema DEBE calcular el `depositAmount` de una reserva de invitado como `totalPrice` multiplicado por `depositPercent` del complejo de la cancha y dividido por 100, redondeado a 2 decimales (mitad hacia arriba), y DEBE persistirlo al crear la reserva. Un cambio posterior de `depositPercent` NO DEBE modificar el `depositAmount` de las reservas ya creadas. Con `depositPercent` igual a 100 la seña es igual al `totalPrice`. Las reservas con cuenta NO DEBEN tener `depositAmount`.
+El sistema DEBE calcular el `depositAmount` de una reserva pública, con cuenta o de invitado, según la política del negocio al crearla (RES-037), y DEBE persistirlo: con seña, `totalPrice` multiplicado por `depositPercent` del complejo de la cancha y dividido por 100, redondeado a 2 decimales (mitad hacia arriba); con total online, el `totalPrice`; con pago en el lugar, nulo. Las reservas cargadas por el dueño NO DEBEN tener `depositAmount`. Un cambio posterior de `depositPercent` o de la política NO DEBE modificar el `depositAmount` de las reservas ya creadas. Con `depositPercent` igual a 100 la seña es igual al `totalPrice`.
+
+Motivo: la seña pasa a aplicarse también a las cuentas y existe el cobro del total.
+(Previously: solo las reservas de invitado tenían `depositAmount`.)
 
 #### Escenario: Porcentaje por defecto
-- Dado `totalPrice` 1000 y `depositPercent` 30 (valor por defecto)
-- Cuando un invitado crea la reserva
+- Dado `totalPrice` 1000, `depositPercent` 30 (valor por defecto) y política seña
+- Cuando un jugador o un invitado crea la reserva
 - Entonces `depositAmount` es 300.00
 
 #### Escenario: Redondeo
@@ -712,24 +790,29 @@ El sistema DEBE calcular el `depositAmount` de una reserva de invitado como `tot
 - Entonces `depositAmount` es 3.32
 
 #### Escenario: Cobro del precio completo
-- Dado `depositPercent` 100
-- Cuando un invitado crea la reserva
+- Dado `depositPercent` 100 con política seña, o la política total online con cualquier porcentaje
+- Cuando se crea la reserva
 - Entonces `depositAmount` es igual a `totalPrice`
 
-#### Escenario: Cambio posterior del porcentaje
-- Dada una reserva de invitado con `depositAmount` 300 y luego `depositPercent` modificado a 50
+#### Escenario: Pago en el lugar
+- Dada la política pago en el lugar
+- Cuando se crea la reserva
+- Entonces `depositAmount` es nulo
+
+#### Escenario: Cambio posterior
+- Dada una reserva con `depositAmount` 300 y luego el porcentaje o la política modificados
 - Cuando se consulta la reserva
 - Entonces `depositAmount` sigue en 300
 
 ### PAG-023: Estado de la seña y reembolso pendiente de la reserva
 
-El sistema DEBE derivar de los pagos registrados de la reserva (PAG-026), sin campos propios en la reserva, dos valores. `depositStatus`: `PAID` si existe un pago válido (`isValid`) sin reembolso; en otro caso `REFUNDED` si existe un pago válido y todos los pagos válidos fueron reembolsados; en otro caso `PENDING`. Un pago con motivo `AMOUNT_MISMATCH` NO cuenta como seña pagada. Las reservas sin `depositAmount` (con cuenta) DEBEN informar `depositStatus` nulo. `refundDue`: `REQUIRED` si existe algún pago sin reembolso con motivo de reembolso distinto de `OWNER_DISCRETION`; en otro caso `AT_DISCRETION` si los únicos pagos sin reembolso con motivo son `OWNER_DISCRETION` (el canchero decide, DP-11); en otro caso `null` (nada por reembolsar). Al pasar una reserva a `CANCELLED` por cualquier vía, DEBE registrar `depositPaidAtCancel`: verdadero si en ese momento tenía un pago válido aceptado (PAG-026), falso si no. Las reservas anteriores a este cambio NO tienen pagos registrados, porque el esquema anterior nunca guardó el id de pago de Mercado Pago y no hay nada que migrar: su `refundDue` es `null` y su `depositPaidAtCancel` no se usa para derivar nada.
+El sistema DEBE derivar de los pagos registrados de la reserva (PAG-026), sin campos propios en la reserva, dos valores. `depositStatus`: `PAID` si existe un pago válido (`isValid`) sin reembolso; en otro caso `REFUNDED` si existe un pago válido y todos los pagos válidos fueron reembolsados; en otro caso `PENDING`. Un pago con motivo `AMOUNT_MISMATCH` NO cuenta como seña pagada. Las reservas sin `depositAmount` (pago en el lugar, cargas del dueño y reservas con cuenta anteriores al cambio) DEBEN informar `depositStatus` nulo. El cobro en el lugar NO modifica `depositStatus` ni `refundDue`. `refundDue`: `REQUIRED` si existe algún pago sin reembolso con motivo de reembolso distinto de `OWNER_DISCRETION`; en otro caso `AT_DISCRETION` si los únicos pagos sin reembolso con motivo son `OWNER_DISCRETION` (el canchero decide, DP-11, también cuando se pagó el total); en otro caso `null` (nada por reembolsar). Al pasar una reserva a `CANCELLED` por cualquier vía, DEBE registrar `depositPaidAtCancel`: verdadero si en ese momento tenía un pago válido aceptado (PAG-026), falso si no. Las reservas sin pagos registrados anteriores a los pagos registrados tienen `refundDue` `null` y su `depositPaidAtCancel` no se usa para derivar nada.
 
-Motivo: una reserva cancelada sin pago ya no se puede pagar ni reactivar; si el pago llega igual debe reembolsarse sin que el canchero tenga que decidirlo, y un pago de monto incorrecto no debe contarse como seña pagada ni quedar sin rastro.
-(Previously: no existía; en la revisión anterior la seña y el reembolso se derivaban de un `mpPaymentId` único y de una marca en la reserva, reemplazados ahora por pagos registrados.)
+Motivo: las reservas con cuenta pueden tener monto en línea y el total pagado se devuelve con el mismo criterio.
+(Previously: se identificaba a las reservas sin `depositAmount` con las reservas con cuenta.)
 
 #### Escenario: Seña pendiente
-- Dada una reserva de invitado sin pagos registrados
+- Dada una reserva con `depositAmount` sin pagos registrados
 - Cuando se informa su estado
 - Entonces `depositStatus` es `PENDING` y `refundDue` es nulo
 
@@ -743,13 +826,13 @@ Motivo: una reserva cancelada sin pago ya no se puede pagar ni reactivar; si el 
 - Cuando se informa su estado
 - Entonces `depositStatus` es `REFUNDED` y `refundDue` es nulo
 
-#### Escenario: Reserva con cuenta
-- Dada una reserva con `userId` y sin `depositAmount`
+#### Escenario: Reserva sin monto en línea
+- Dada una reserva sin `depositAmount`
 - Cuando se informa su estado
 - Entonces `depositStatus` es nulo
 
 #### Escenario: Monto no coincide
-- Dada una reserva de invitado `PENDING` con un único pago con motivo `AMOUNT_MISMATCH` sin reembolso
+- Dada una reserva `PENDING` con un único pago con motivo `AMOUNT_MISMATCH` sin reembolso
 - Cuando se informa su estado
 - Entonces `depositStatus` es `PENDING` y `refundDue` es `REQUIRED`
 
@@ -779,7 +862,7 @@ Motivo: una reserva cancelada sin pago ya no se puede pagar ni reactivar; si el 
 - Entonces la primera queda con `depositPaidAtCancel` verdadero y la segunda con falso
 
 #### Escenario: Sin reembolso pendiente
-- Dada una reserva `CONFIRMED` con su pago válido aceptado, o una reserva anterior a este cambio sin pagos
+- Dada una reserva `CONFIRMED` con su pago válido aceptado, o una reserva sin pagos
 - Cuando se informa su estado
 - Entonces `refundDue` es nulo
 
@@ -1050,16 +1133,135 @@ El sistema DEBE usar, para crear preferencias, vencer preferencias, consultar pa
 - Cuando se crea una preferencia para un negocio sin conexión
 - Entonces responde 503 y no se usa el valor del entorno
 
+### PAG-030: Registro del cobro en el lugar
+
+El sistema DEBE permitir a un `DUENO` registrar que una reserva de su negocio se cobró en el lugar, indicando el medio: `EFECTIVO` o `MERCADOPAGO`. Solo DEBE aceptarlo en reservas `CONFIRMED` o `COMPLETED` con saldo pendiente (PAG-032), incluidas las creadas antes del cambio y las cargadas por el dueño. El registro cubre siempre el saldo exacto: NO DEBE aceptar un monto, descuentos ni pagos parciales. DEBE guardar el medio y el instante real del registro, y NO DEBE cambiar el estado, `paymentMethod`, `totalPrice`, `depositAmount` ni los pagos de la reserva, ni generar un link de pago. Si la reserva tiene un link de pago guardado, registrar el cobro DEBE vencerlo con la invalidación de mejor esfuerzo de PAG-025 (si Mercado Pago falla o no hay conexión vigente, el cobro queda registrado igual); es la única llamada a Mercado Pago que produce. Un pago que llegue igual se rige por PAG-012. Es una acción independiente de "Marcar como jugado". Una reserva tiene a lo sumo un cobro en el lugar. La validación del estado y del saldo DEBE hacerse de forma serializada con los demás cambios de la reserva (RES-008).
+
+DEBE responder 200 con la reserva en la vista del dueño (RES-016); 400 si el medio o el identificador son inválidos; 401 sin token; 403 para `JUGADOR` y `SUPER_ADMIN`; 404 si la reserva no existe o es de otro negocio, con la misma respuesta en ambos casos (NEG-010); y 409, sin registrar nada, si la reserva está `PENDING`, `CANCELLED` o `EXPIRED`, o no tiene saldo pendiente ni un cobro en el lugar. Sobre una reserva que ya tiene un cobro, el pedido es un cambio de medio (PAG-031).
+
+Motivo: el sistema no registraba con qué medio se cobraba el saldo o el total en la cancha.
+
+#### Escenario: Saldo después de la seña
+- Dada una reserva `CONFIRMED` con `totalPrice` 1000 y un pago aceptado de 300
+- Cuando el dueño registra el cobro en `EFECTIVO`
+- Entonces responde 200, el saldo pendiente pasa a 0, el medio final es `EFECTIVO` y la reserva sigue `CONFIRMED`
+
+#### Escenario: Total en el lugar de una reserva jugada
+- Dada una reserva `COMPLETED` sin pagos en línea con `totalPrice` 1000
+- Cuando el dueño registra el cobro en `MERCADOPAGO`
+- Entonces responde 200, queda cubierto el total y la reserva sigue `COMPLETED`
+
+#### Escenario: Reserva anterior al cambio
+- Dada una reserva `CONFIRMED` creada antes del cambio y sin pagos
+- Cuando el dueño registra el cobro
+- Entonces responde 200 y la reserva muestra el medio registrado
+
+#### Escenario: Link de pago vivo
+- Dada una reserva que el dueño confirmó a mano, con un link de pago guardado
+- Cuando el dueño registra el cobro
+- Entonces responde 200 y se pide a Mercado Pago que ese link expire en ese momento
+
+#### Escenario: Falla al vencer el link
+- Dada la misma reserva y Mercado Pago que falla al vencer el link
+- Cuando el dueño registra el cobro
+- Entonces responde 200, el cobro queda registrado y el error se registra en el log
+
+#### Escenario: Reserva pagada por completo en línea
+- Dada una reserva `CONFIRMED` con `totalPrice` 1000 y un pago aceptado de 1000
+- Cuando el dueño intenta registrar un cobro
+- Entonces responde 409 y no se registra nada
+
+#### Escenario: Estado no cobrable
+- Dada una reserva `PENDING`, `CANCELLED` o `EXPIRED`
+- Cuando el dueño intenta registrar el cobro
+- Entonces responde 409 y no se registra nada
+
+#### Escenario: Medio inválido
+- Dado un medio `TRANSFER`, `CASH` o ausente
+- Cuando el dueño envía el registro
+- Entonces responde 400 y no se registra nada
+
+#### Escenario: Reserva de otro negocio
+- Dada una reserva con saldo del negocio B
+- Cuando el dueño de A intenta registrar su cobro
+- Entonces responde 404, igual que para una reserva inexistente, y la reserva no cambia
+
+#### Escenario: Registro y cancelación simultáneos
+- Dados un registro de cobro y una cancelación simultáneos de la misma reserva
+- Cuando se procesan
+- Entonces se serializan y el registro solo prospera si ocurre antes de la cancelación
+
+### PAG-031: Corrección del cobro en el lugar
+
+El sistema DEBE permitir a un `DUENO`, en una reserva `CONFIRMED` o `COMPLETED` de su negocio con un cobro en el lugar, cambiar el medio (`EFECTIVO` o `MERCADOPAGO`) y borrar el cobro. Cambiar el medio NO DEBE crear un segundo cobro ni alterar el monto cubierto, y DEBE actualizar el instante del cobro, que es siempre el del último registro o cambio. Borrar el cobro DEBE dejar la reserva con el saldo pendiente otra vez, sin cobro ni medio registrado, de modo que pueda registrarse de nuevo. Ninguna corrección DEBE cambiar el estado, los pagos en línea ni llamar a Mercado Pago. Desmarcar "jugado" (RES-014) y corregir el cobro son acciones independientes. Rigen los permisos y el aislamiento de PAG-030; borrar cuando no hay cobro registrado, o corregir en una reserva `CANCELLED` o `EXPIRED`, DEBE responder 409 sin cambios. Cancelar una reserva con cobro registrado NO DEBE borrarlo.
+
+Motivo: el dueño debe poder corregir un cobro cargado por error.
+
+#### Escenario: Cambiar el medio
+- Dada una reserva con un cobro registrado en `EFECTIVO`
+- Cuando el dueño lo cambia a `MERCADOPAGO`
+- Entonces responde 200 y la reserva tiene un único cobro, con medio `MERCADOPAGO` y el instante del cambio
+
+#### Escenario: Borrar el cobro
+- Dada una reserva `COMPLETED` con `totalPrice` 1000, un pago aceptado de 300 y un cobro en el lugar
+- Cuando el dueño borra el cobro
+- Entonces responde 200, el saldo pendiente vuelve a 700, no hay medio final y la reserva sigue `COMPLETED`
+
+#### Escenario: Borrar sin cobro registrado
+- Dada una reserva sin cobro en el lugar
+- Cuando el dueño intenta borrarlo
+- Entonces responde 409
+
+#### Escenario: Corrección en una cancelada
+- Dada una reserva con cobro registrado que luego se canceló
+- Cuando el dueño intenta cambiar o borrar el cobro
+- Entonces responde 409 y el cobro se conserva
+
+#### Escenario: Corrección de otro negocio
+- Dada una reserva con cobro del negocio B
+- Cuando el dueño de A intenta cambiarlo o borrarlo
+- Entonces responde 404 y no cambia nada
+
+### PAG-032: Saldo pendiente y medio de cobro final
+
+El sistema DEBE derivar para toda reserva, sin usar `paymentMethod`:
+
+- **Saldo pendiente**: 0 si hay un cobro en el lugar registrado; en otro caso, `totalPrice` menos lo cobrado en línea, nunca menor que 0.
+- **Medio de cobro final**: `MERCADOPAGO` si lo cobrado en línea cubre el `totalPrice`; en otro caso, el medio del cobro en el lugar si está registrado; en otro caso, nulo ("sin registrar").
+
+La vista del dueño (agenda RES-013, listado ADM-008 y las respuestas de alta, cambio de estado, reembolso y registro o corrección del cobro) DEBE incluir lo cobrado en línea, el saldo pendiente, el cobro en el lugar (medio e instante, o nulo) y el medio de cobro final. La vista del jugador y la vista pública del invitado NO DEBEN incluir el cobro en el lugar.
+
+Motivo: en toda reserva debe figurar con qué medio se pagó al final.
+
+#### Escenario: Total pagado en línea
+- Dada una reserva con `totalPrice` 1000 y un pago aceptado de 1000
+- Cuando el dueño la consulta
+- Entonces el saldo es 0 y el medio final es `MERCADOPAGO`
+
+#### Escenario: Seña sin saldo cobrado
+- Dada una reserva con `totalPrice` 1000 y un pago aceptado de 300
+- Cuando el dueño la consulta
+- Entonces el saldo es 700 y el medio final es nulo
+
+#### Escenario: Pago reembolsado
+- Dada una reserva cuyo único pago fue reembolsado y sin cobro en el lugar
+- Cuando el dueño la consulta
+- Entonces el saldo es `totalPrice` y el medio final es nulo
+
+#### Escenario: Dato heredado
+- Dada una reserva anterior al cambio con `paymentMethod` `CASH`, sin pagos ni cobro registrado
+- Cuando el dueño la consulta
+- Entonces el medio final es nulo
+
 ## Fuera de alcance
 
-- Creación, cancelación y transiciones de estado de reservas, y el pago en efectivo (dominio `reservas`).
+- Creación, cancelación y transiciones de estado de reservas (dominio `reservas`).
 - Autenticación y emisión de tokens (dominio `autenticacion`).
-- Política de cobro por negocio (objetivo, no implementado).
 - Retorno del usuario desde Mercado Pago: la página `/mis-reservas` no procesa parámetros de retorno.
 
 ## Observaciones
 
-1. Las reservas nacen `CONFIRMED` antes del pago (ver `reservas`, RES-006): quien inicia el pago ya ocupa el turno aunque nunca pague. El flujo de `BookingsPage` crea la reserva y luego la preferencia; si el usuario abandona Mercado Pago, la reserva queda `CONFIRMED` sin cobro.
+1. **Resuelta por `politica-cobro` para las reservas creadas desde el cambio**. Las reservas nacen `CONFIRMED` antes del pago (ver `reservas`, RES-006): quien inicia el pago ya ocupa el turno aunque nunca pague. El flujo de `BookingsPage` crea la reserva y luego la preferencia; si el usuario abandona Mercado Pago, la reserva queda `CONFIRMED` sin cobro.
 2. **Resuelta**: el webhook ya no reconfirma reservas `CANCELLED` ni cancela por un pago rechazado, y los cambios de estado por un pago aprobado se hacen bajo el bloqueo de cancha (PAG-012, PAG-015 y PAG-016; RES-014). Antes, el webhook cambiaba estados (a `CONFIRMED` y a `CANCELLED`) sin pasar por `TRANSICIONES_PERMITIDAS`: reconfirmaba reservas `CANCELLED`, transición que `reservas` RES-014 prohíbe. La cancelación por pago rechazado no usaba el bloqueo de cancha; la confirmación sí.
 3. **Resuelta**: un pago `rejected` o `cancelled` ya no cancela ninguna reserva (PAG-016). Antes, cancelaba también una reserva `CONFIRMED` que pudo haberse pagado con otro intento, o una creada con `CASH`, ya que solo se filtra por referencia. No hay prueba de ese caso; no se pudo confirmar si es intencional.
 4. El webhook fija `paymentMethod` en `TRANSFER` al aprobarse, aunque se pague con Mercado Pago: `MERCADOPAGO` existe en el enum `PaymentMethod` y en el tipo de `AdminDashboard.tsx`, pero ninguna ruta lo escribe ni acepta.
@@ -1068,14 +1270,14 @@ El sistema DEBE usar, para crear preferencias, vencer preferencias, consultar pa
 7. Si el turno ya está ocupado al reconfirmar, se responde 200 y solo se emite una advertencia de consola: el pago queda cobrado sin reserva y sin mecanismo de aviso ni reembolso (revisión manual).
 8. Una diferencia de monto responde 200 sin reintento y solo con advertencia de consola; el pago cobrado queda sin vincular a una reserva confirmada. Si `transaction_amount` es `undefined` también cuenta como diferencia.
 9. Se pueden crear varias preferencias por la misma reserva sin límite, y no se guarda `preferenceId` ni el pago en el modelo (`Booking` no tiene campos de pago aparte de `paymentMethod` y `totalPrice`).
-10. `createPaymentPreference` no restringe el medio de pago de la reserva: una reserva `CASH` también puede pagarse online.
+10. **Resuelta por `politica-cobro`**. `createPaymentPreference` no restringe el medio de pago de la reserva: una reserva `CASH` también puede pagarse online.
 11. Los estados de pago intermedios (`pending`, `in_process`, `authorized`, etc.) se ignoran sin cambios; no existe un estado de reserva "pago en curso".
 12. La firma se valida antes de comprobar el tipo de evento, por lo que los eventos ajenos sin firma válida reciben 401 y los firmados reciben 200.
 13. `BACKEND_URL` ausente produce 500 genérico (`Error` plano), mientras que las otras dos variables producen 503; la validación al arrancar (`server.ts`) solo advierte por las variables de Mercado Pago y no por `BACKEND_URL`.
 14. Se desactiva `auto_return` para evitar un error 400 en localhost (según comentario del código); el usuario vuelve a `/mis-reservas` solo si pulsa el enlace, y la página no consulta el resultado del pago.
 15. El 401 del controlador de preferencias usa `{ message }`, distinto del formato `detail` del resto de errores.
 16. No se ejecutaron las pruebas para esta spec. `preferenciaPago.test.ts` y `webhookPago.test.ts` simulan Prisma y el SDK de Mercado Pago (el webhook usa el validador de firma real). No hay pruebas del aviso de arranque, del 503 por token ausente en el webhook, ni del frontend.
-17. En `BookingsPage` el nombre de la función (`handlePayWithMercadoPago`) y el valor enviado (`TRANSFER`) evidencian que `TRANSFER` se usa como sinónimo de Mercado Pago, contradiciendo su significado en el glosario (transferencia).
+17. **Resuelta por `politica-cobro`**. En `BookingsPage` el nombre de la función (`handlePayWithMercadoPago`) y el valor enviado (`TRANSFER`) evidencian que `TRANSFER` se usa como sinónimo de Mercado Pago, contradiciendo su significado en el glosario (transferencia).
 18. Un invitado que pagó con un link de la cuenta anterior (el negocio reconectó otra cuenta de Mercado Pago, NEG-020) ve su reserva `PENDING` vencer, y el pago solo queda en el registro del servidor como advertencia de revisión manual: no hay aviso al dueño ni al invitado, ni tabla o panel de pagos en revisión, ni reconciliación (decisión D9, consecuencia aceptada).
 
 ## Evidencia

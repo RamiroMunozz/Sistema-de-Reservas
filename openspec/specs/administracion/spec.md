@@ -197,50 +197,60 @@ Motivo: `EXPIRED` no es una cancelación y se excluye de las métricas (ADM-004)
 
 ### ADM-006: Recaudación de las métricas
 
-El sistema DEBE calcular `totalRevenueARS` como la suma, como número, de lo cobrado por las reservas `CONFIRMED` del período: el `amount` de su pago válido sin reembolso (lo cobrado online, PAG-026) para las reservas de invitado, y el `totalPrice` para las reservas con cuenta, que siguen contándose como hasta ahora hasta el cambio `politica-cobro`. Una reserva de invitado `CONFIRMED` sin pago válido (por ejemplo, confirmada a mano por el administrador) o cuyo pago fue reembolsado suma 0. Los pagos con motivo `AMOUNT_MISMATCH` o `DUPLICATE_PAYMENT` no suman. NO DEBE incluir en la suma las reservas `CANCELLED`, `EXPIRED`, `PENDING` ni `COMPLETED`.
+El sistema DEBE calcular `totalRevenueARS` como la suma, como número, de lo efectivamente cobrado por las reservas del período. Para las reservas creadas desde este cambio, incluidas las cargadas por el dueño (RES-016), y para las anteriores que tengan un cobro en el lugar registrado, DEBE sumar, si están `CONFIRMED` o `COMPLETED`, lo cobrado en línea (pagos aceptados sin reembolso, PAG-026) más el saldo cubierto por el cobro en el lugar (`totalPrice` menos lo cobrado en línea, PAG-030), si está registrado. Una reserva creada desde este cambio sin pagos ni cobro registrado suma 0. Las reservas creadas antes del cambio y sin cobro registrado conservan el criterio anterior: solo si están `CONFIRMED`, suman lo cobrado en línea cuando tienen `depositAmount` y el `totalPrice` cuando no lo tienen. Los pagos con motivo `AMOUNT_MISMATCH` o `DUPLICATE_PAYMENT` no suman. NO DEBE incluir las reservas `CANCELLED`, `EXPIRED` ni `PENDING`.
 
-Motivo: el invitado paga online solo la seña, y la recaudación debe reflejar lo efectivamente cobrado y no reembolsado, no el precio del turno ni la seña teórica. La recaudación sigue el criterio de ADM-004 y ADM-005 para las reservas vencidas.
-(Previously: la recaudación sumaba el `totalPrice` de toda reserva `CONFIRMED`; en la revisión anterior, el `depositAmount` para invitados.)
+Motivo: la recaudación debe sumar lo cobrado en el lugar y reflejar lo realmente cobrado.
+(Previously: sumaba solo reservas `CONFIRMED`, con el `totalPrice` para las reservas con cuenta.)
 
-#### Escenario: Solo confirmadas
-- Dadas una reserva `CONFIRMED` con cuenta de 25000 y una `CANCELLED` de 30000 en el período
+#### Escenario: Seña más saldo en el lugar
+- Dada una reserva `CONFIRMED` nueva de 25000 con un pago aceptado de 7500 y el cobro en el lugar registrado
 - Cuando se consultan las métricas
 - Entonces `totalRevenueARS` es 25000
 
-#### Escenario: Reserva completada
-- Dada una reserva `COMPLETED` de 25000 y ninguna `CONFIRMED`
-- Cuando se consultan las métricas
-- Entonces `totalRevenueARS` es 0
-
-#### Escenario: Reserva de invitado
-- Dada una reserva de invitado `CONFIRMED` con `totalPrice` 25000 y un pago válido de 7500 sin reembolso
-- Cuando se consultan las métricas
-- Entonces `totalRevenueARS` es 7500
-
-#### Escenario: Mezcla de cuenta e invitado
-- Dadas una reserva `CONFIRMED` con cuenta de 25000 y una de invitado `CONFIRMED` con `totalPrice` 25000 y un pago válido de 7500 sin reembolso
-- Cuando se consultan las métricas
-- Entonces `totalRevenueARS` es 32500
-
-#### Escenario: Seña del 100 por ciento
-- Dada una reserva de invitado `CONFIRMED` con `depositPercent` 100 y su pago válido de 25000
+#### Escenario: Reserva completada y cobrada
+- Dada una reserva `COMPLETED` nueva de 25000, sin pagos en línea y con el cobro registrado
 - Cuando se consultan las métricas
 - Entonces `totalRevenueARS` es 25000
 
-#### Escenario: Reserva de invitado confirmada a mano sin pago
-- Dada una reserva de invitado confirmada por el administrador sin ningún pago registrado
+#### Escenario: Confirmada sin cobrar
+- Dada una reserva `CONFIRMED` nueva con pago en el lugar, sin cobro registrado
 - Cuando se consultan las métricas
-- Entonces suma 0 a `totalRevenueARS`
+- Entonces suma 0
+
+#### Escenario: Solo la seña
+- Dada una reserva `CONFIRMED` nueva de 25000 con un pago aceptado de 7500 y sin cobro registrado
+- Cuando se consultan las métricas
+- Entonces suma 7500
+
+#### Escenario: Carga manual del dueño
+- Dada una reserva de 25000 cargada por el dueño después del cambio
+- Cuando se consultan las métricas antes y después de registrar su cobro
+- Entonces suma 0 antes y 25000 después
+
+#### Escenario: Cobro borrado
+- Dada una reserva nueva cuyo cobro en el lugar se borró y no tiene pagos
+- Cuando se consultan las métricas
+- Entonces suma 0
+
+#### Escenario: Anterior sin cobro registrado
+- Dadas, creadas antes del cambio y sin cobro registrado, una reserva con cuenta `CONFIRMED` de 25000 y otra `COMPLETED` de 25000
+- Cuando se consultan las métricas
+- Entonces `totalRevenueARS` es 25000
+
+#### Escenario: Anterior con cobro registrado
+- Dada una reserva con cuenta `COMPLETED` de 25000 anterior al cambio, con el cobro registrado
+- Cuando se consultan las métricas
+- Entonces suma 25000, una sola vez
 
 #### Escenario: Pagos que no suman
-- Dada una reserva de invitado `CONFIRMED` con su pago válido de 7500 y otro pago `DUPLICATE_PAYMENT` de 7500
+- Dada una reserva `CONFIRMED` con un pago aceptado de 7500, otro `DUPLICATE_PAYMENT` de 7500 y sin cobro registrado
 - Cuando se consultan las métricas
-- Entonces `totalRevenueARS` es 7500
+- Entonces suma 7500
 
-#### Escenario: Reservas pendientes y vencidas
-- Dadas una reserva de invitado `PENDING` y una `EXPIRED` en el período
+#### Escenario: Canceladas, pendientes y vencidas
+- Dadas una reserva `CANCELLED` con cobro registrado, una `PENDING` y una `EXPIRED`
 - Cuando se consultan las métricas
-- Entonces no suman a `totalRevenueARS`
+- Entonces ninguna suma
 
 ### ADM-007: Detalle de las métricas
 
@@ -384,16 +394,22 @@ Motivo: el panel obtiene sus canchas con `GET /admin/complexes`.
 
 ### ADM-012: Grilla del día del panel
 
-La pestaña "Grilla del Día" DEBE pedir `GET /bookings/admin/daily?date=<fecha elegida>` (fecha inicial: el día actual del negocio, `America/Argentina/Buenos_Aires`, sin depender de la zona horaria del navegador) y mostrar una tabla con una fila por cada hora de 08:00 a 22:00 y una columna por cada cancha activa del negocio, más una columna por cada cancha inactiva que tenga alguna reserva no cancelada ni vencida en la fecha elegida (las que devuelve la agenda, RES-013). La columna de una cancha inactiva DEBE rotularse "Inactiva"; una cancha inactiva sin reservas en esa fecha NO DEBE tener columna. La carga de un turno manual DEBE partir de esa misma fecha inicial y su selector de cancha DEBE ofrecer, y preseleccionar, únicamente canchas activas. Cada celda DEBE mostrar la reserva cuya cancha coincide y cuya hora de inicio en UTC (`getUTCHours()`, `getUTCMinutes()`) coincide con la fila, ignorando las reservas `CANCELLED`; si no hay ninguna, DEBE mostrar "Libre" en una cancha activa y "No disponible" en una inactiva. La reserva DEBE mostrar el nombre del usuario (`firstName` y `lastName`, o la parte local del correo, o "Cliente"), la etiqueta "Transferencia" si el medio de pago es `TRANSFER` (en cualquier otro caso "Efectivo") y el precio formateado `es-AR`. La operación sobre esas reservas, también en canchas inactivas, y la carga de turnos manuales se rigen por `reservas` (RES-016 y RES-022).
+La pestaña "Grilla del Día" DEBE pedir `GET /bookings/admin/daily?date=<fecha elegida>` (fecha inicial: el día actual del negocio, `America/Argentina/Buenos_Aires`, sin depender de la zona horaria del navegador) y mostrar una tabla con una fila por cada hora de 08:00 a 22:00 y una columna por cada cancha activa del negocio, más una columna por cada cancha inactiva que tenga alguna reserva no cancelada ni vencida en la fecha elegida (las que devuelve la agenda, RES-013). La columna de una cancha inactiva DEBE rotularse "Inactiva"; una cancha inactiva sin reservas en esa fecha NO DEBE tener columna. La carga de un turno manual DEBE partir de esa misma fecha inicial y su selector de cancha DEBE ofrecer, y preseleccionar, únicamente canchas activas. Cada celda DEBE mostrar la reserva cuya cancha coincide y cuya hora de inicio en UTC (`getUTCHours()`, `getUTCMinutes()`) coincide con la fila, ignorando las reservas `CANCELLED`; si no hay ninguna, DEBE mostrar "Libre" en una cancha activa y "No disponible" en una inactiva. La reserva DEBE mostrar el nombre del usuario (`firstName` y `lastName`, o la parte local del correo, o "Cliente"), los datos de cobro de ADM-025 y el precio formateado `es-AR`. NO DEBE mostrar una etiqueta de pago derivada de `paymentMethod`. La operación sobre esas reservas, también en canchas inactivas, y la carga de turnos manuales se rigen por `reservas` (RES-016 y RES-022).
 
-Motivo: las reservas de una cancha desactivada seguían vigentes pero desaparecían de la grilla.
-(Previously: había una columna por cancha cargada, solo las activas, y no se indicaba qué canchas ofrecía el turno manual.)
+Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mostraba "Efectivo" para Mercado Pago.
+(Previously: la celda mostraba "Transferencia" si el medio de pago era `TRANSFER` y "Efectivo" en cualquier otro caso.)
 
 #### Escenario: Turno ocupado
 
 - Dada una reserva `CONFIRMED` de una cancha a las 18:00 UTC
 - Cuando se muestra la grilla de ese día
-- Entonces la celda de esa cancha en la fila "18:00 hs" muestra a su usuario, el medio de pago y el precio
+- Entonces la celda de esa cancha en la fila "18:00 hs" muestra a su usuario, los datos de cobro y el precio
+
+#### Escenario: Pago por Mercado Pago
+
+- Dada una reserva con el total pagado en línea
+- Cuando se muestra la grilla
+- Entonces la celda dice "Mercado Pago" y no "Efectivo"
 
 #### Escenario: Reserva cancelada
 
@@ -566,15 +582,25 @@ Motivo: la operación por id de complejo no verificaba a quién pertenece (S5).
 
 ### ADM-016: Reservas de invitado en el panel
 
-El panel `AdminDashboard` DEBE mostrar, en la "Grilla del Día" y en "Todas las Reservas", las reservas de invitado con una marca de invitado, el nombre y el apellido del invitado (en lugar del usuario), su teléfono, el estado de la seña (`depositStatus`: pendiente, pagada o reembolsada) y el monto de la seña. DEBE ofrecer un botón de contacto que abra un enlace `https://wa.me/<teléfono>?text=<mensaje>`, con el teléfono reducido a solo dígitos y un mensaje armado y codificado en URL que incluya al menos el nombre del titular, la cancha, y la fecha y la hora del turno en UTC. NO DEBE usar la API de WhatsApp Business (DP-13). Las reservas con cuenta se muestran según ADM-012 y ADM-013, sin marca de invitado y, cuando el usuario tiene teléfono, DEBEN mostrar además ese teléfono y el mismo botón de contacto; sin teléfono NO DEBEN mostrar teléfono ni botón. En una reserva cuyo titular es el propio dueño autenticado (RES-016), el panel NO DEBE mostrar teléfono ni botón de contacto. Una reserva `PENDING` vencida o `EXPIRED` NO DEBE aparecer en la grilla (RES-013). En "Todas las Reservas" una reserva `EXPIRED` DEBE mostrarse con el estado "Vencida" y sin el botón "Cancelar" (ADM-013).
+El panel `AdminDashboard` DEBE mostrar, en la "Grilla del Día" y en "Todas las Reservas", las reservas de invitado con una marca de invitado, el nombre y el apellido del invitado (en lugar del usuario), su teléfono y, cuando la reserva tiene monto en línea, el estado de ese pago (`depositStatus`: pendiente, pagado o reembolsado) y el monto. El estado y el monto en línea DEBEN mostrarse del mismo modo en las reservas con cuenta que lo tengan. Una reserva sin monto en línea NO DEBE mostrar un estado de seña. DEBE ofrecer un botón de contacto que abra un enlace `https://wa.me/<teléfono>?text=<mensaje>`, con el teléfono reducido a solo dígitos y un mensaje armado y codificado en URL que incluya al menos el nombre del titular, la cancha, y la fecha y la hora del turno en UTC. NO DEBE usar la API de WhatsApp Business (DP-13). Las reservas con cuenta se muestran según ADM-012 y ADM-013, sin marca de invitado y, cuando el usuario tiene teléfono, DEBEN mostrar además ese teléfono y el mismo botón de contacto; sin teléfono NO DEBEN mostrar teléfono ni botón. En una reserva cuyo titular es el propio dueño autenticado (RES-016), el panel NO DEBE mostrar teléfono ni botón de contacto. Una reserva `PENDING` vencida o `EXPIRED` NO DEBE aparecer en la grilla (RES-013). En "Todas las Reservas" una reserva `EXPIRED` DEBE mostrarse con el estado "Vencida" y sin el botón "Cancelar" (ADM-013).
 
-Motivo: las reservas con cuenta no ofrecían ninguna forma de contacto.
-(Previously: solo las reservas de invitado mostraban teléfono y botón de contacto.)
+Motivo: las reservas con cuenta también pueden tener seña o pago total, y las de pago en el lugar no tienen ninguno.
+(Previously: solo las reservas de invitado mostraban el estado y el monto de la seña, y todas las de invitado los tenían.)
 
 #### Escenario: Reserva de invitado en la grilla
 - Dada una reserva de invitado `CONFIRMED` con seña pagada a las 18:00 UTC
 - Cuando se muestra la grilla de ese día
 - Entonces la celda muestra la marca de invitado, su nombre, su teléfono y la seña como pagada
+
+#### Escenario: Reserva con cuenta con seña
+- Dada una reserva con cuenta `PENDING` vigente con `depositAmount` 300
+- Cuando se muestra en la grilla
+- Entonces figura el monto de 300 como pendiente
+
+#### Escenario: Invitado con pago en el lugar
+- Dada una reserva de invitado sin monto en línea
+- Cuando se muestra en el panel
+- Entonces no figura ningún estado de seña
 
 #### Escenario: Enlace de contacto
 - Dado un invitado con `guestPhone` "5491155551234"
@@ -810,6 +836,99 @@ El panel DEBE, cuando se abre con el parámetro `?mercadopago=conectado` o `?mer
 - Cuando se carga el panel
 - Entonces no se muestra ningún aviso y la pestaña activa es "Grilla del Día"
 
+### ADM-023: Configuración de la política de cobro
+
+El sistema DEBE permitir a un `DUENO` consultar y modificar la política de cobro de su propio negocio (NEG-024), identificado siempre por su token. DEBE aceptar solo total online, seña o pago en el lugar, y responder 400 con la lista `errors` ante cualquier otro valor o su ausencia, sin modificar nada. DEBE aceptar una política online aunque el negocio no tenga Mercado Pago conectado. DEBE responder 200 con la política vigente, 401 sin token y 403 para `JUGADOR` y `SUPER_ADMIN`. El cambio solo afecta a las reservas creadas después.
+
+Motivo: cada negocio elige cómo cobra sus reservas.
+
+#### Escenario: Consulta inicial
+- Dado un dueño cuyo negocio nunca cambió la política
+- Cuando la consulta
+- Entonces responde 200 con la seña
+
+#### Escenario: Cambio válido
+- Dado un dueño autenticado
+- Cuando fija pago en el lugar
+- Entonces responde 200 con ese valor y las reservas públicas nuevas siguen esa política
+
+#### Escenario: Valor inválido
+- Dado un valor fuera de las tres políticas, o un cuerpo sin política
+- Cuando se envía el cambio
+- Entonces responde 400 y la política no cambia
+
+#### Escenario: Sin permisos
+- Dado un token de `JUGADOR` o `SUPER_ADMIN`
+- Cuando intenta consultar o modificar la política
+- Entonces responde 403 y nada cambia
+
+#### Escenario: Solo el propio negocio
+- Dados los negocios A y B
+- Cuando el dueño de A cambia la política, aunque el pedido incluya un identificador de B
+- Entonces solo puede cambiar la de A y la de B no se modifica
+
+### ADM-024: Política de cobro en el panel
+
+El panel DEBE mostrar la política vigente del negocio y permitir cambiarla entre las tres opciones, mediante ADM-023. Cuando la política es online (total online o seña) y el negocio no tiene una conexión de Mercado Pago vigente (NEG-018), DEBE mostrar un aviso visible de que las reservas públicas se rechazan hasta conectar Mercado Pago o elegir pago en el lugar; el aviso NO DEBE impedir el cambio. Ante un error del servidor DEBE mostrar el `detail` o `message` y conservar la política anterior. El ajuste del porcentaje de seña sigue en ADM-018.
+
+Motivo: sin aviso, el dueño no sabría por qué su negocio dejó de recibir reservas.
+
+#### Escenario: Cambio desde el panel
+- Dado un dueño con la política seña
+- Cuando elige pago en el lugar y guarda
+- Entonces el panel muestra pago en el lugar
+
+#### Escenario: Aviso sin Mercado Pago
+- Dado un negocio con política seña y sin conexión vigente
+- Cuando el dueño abre el panel
+- Entonces ve el aviso de que las reservas públicas se rechazan
+
+#### Escenario: Sin aviso
+- Dado un negocio conectado, o con política pago en el lugar
+- Cuando el dueño abre el panel
+- Entonces no ve el aviso
+
+#### Escenario: Error al guardar
+- Dado que el servidor responde un error
+- Cuando el dueño cambia la política
+- Entonces se muestra el mensaje y la política mostrada es la anterior
+
+### ADM-025: Cobro y medio final en el panel
+
+El panel DEBE mostrar, en la "Grilla del Día" y en "Todas las Reservas", para cada reserva `CONFIRMED` o `COMPLETED` (PAG-032): la seña o el monto cobrado en línea, si lo hay, el saldo pendiente y el medio de cobro final ("Efectivo", "Mercado Pago" o "Sin registrar"). En las reservas `CONFIRMED` o `COMPLETED` con saldo pendiente DEBE ofrecer "Registrar cobro", que pide elegir el medio (efectivo o Mercado Pago), sin campo de monto, e invoca PAG-030. En las que tienen un cobro en el lugar DEBE permitir cambiar el medio y borrar el cobro, esto último con confirmación (PAG-031). El registro del cobro NO DEBE marcar la reserva como jugada, ni marcarla DEBE registrar el cobro. Tras una respuesta correcta DEBE reflejar los datos devueltos por el servidor sin recargar la página; ante un error DEBE mostrar el `detail` o `message` y conservar lo anterior.
+
+Motivo: el dueño marca el cobro en la cancha y necesita ver con qué medio se pagó cada reserva.
+
+#### Escenario: Registrar el saldo
+- Dada una reserva `CONFIRMED` de 1000 con seña pagada de 300 en la grilla
+- Cuando el dueño registra el cobro en efectivo
+- Entonces la reserva muestra saldo 0 y medio "Efectivo", y sigue sin estar marcada como jugada
+
+#### Escenario: Sin saldo pendiente
+- Dada una reserva con el total pagado en línea
+- Cuando se muestra en el panel
+- Entonces indica "Mercado Pago" y no ofrece "Registrar cobro"
+
+#### Escenario: Corregir el medio
+- Dada una reserva con cobro registrado en efectivo
+- Cuando el dueño lo cambia a Mercado Pago
+- Entonces la reserva muestra "Mercado Pago"
+
+#### Escenario: Borrar el cobro
+- Dada una reserva con cobro registrado
+- Cuando el dueño lo borra y confirma
+- Entonces vuelve a mostrar saldo pendiente, "Sin registrar" y "Registrar cobro"
+
+#### Escenario: Reserva anterior al cambio
+- Dada una reserva `COMPLETED` anterior al cambio, sin pagos ni cobro
+- Cuando se muestra en el historial
+- Entonces figura "Sin registrar" y ofrece "Registrar cobro"
+
+#### Escenario: Estados sin cobro
+- Dada una reserva `PENDING`, `CANCELLED` o `EXPIRED`
+- Cuando se muestra en el panel
+- Entonces no ofrece "Registrar cobro" ni correcciones
+
 ## Fuera de alcance
 
 - Alta y modificación de canchas (`POST` y `PATCH /admin/courts`) y su pestaña en el panel: dominio `canchas` (CAN-009 a CAN-011 y CAN-014).
@@ -824,14 +943,14 @@ El panel DEBE, cuando se abre con el parámetro `?mercadopago=conectado` o `?mer
 3. La administración está dividida en dos prefijos: `/api/v1/admin` (canchas y métricas, módulo `admin`) y `/api/v1/bookings/admin/*` (agenda, listado, estado y alta de reservas, módulo `bookings`). No existe un módulo único de administración.
 4. `GET /bookings/admin/all` no figura en ningún requisito de `reservas` (RES-013 a RES-017 cubren las otras tres rutas admin), por lo que se documenta aquí (ADM-008). Devuelve todas las reservas sin paginación ni límite.
 5. Las métricas filtran por `createdAt` y no por la fecha del turno. La tarjeta "Recaudación del Mes" suma así lo reservado durante el mes (turnos que pueden ser de meses futuros) y no lo jugado en el mes. Ver ADM-004.
-6. La recaudación excluye las reservas `COMPLETED`: marcar un turno como jugado lo saca de `confirmedCount` y de `totalRevenueARS`. Como el panel permite pasar `CONFIRMED` a `COMPLETED`, la "Recaudación del Mes" disminuye al completar turnos. Ver ADM-006.
-7. Las métricas no distinguen si la reserva fue pagada: una reserva `CONFIRMED` con `MERCADOPAGO` sin acreditar se suma a la recaudación (las reservas nacen `CONFIRMED` antes del pago; ver `reservas`, observación 1).
+6. **Resuelta por `politica-cobro` para las reservas creadas desde el cambio (ADM-006)**; las anteriores sin cobro registrado conservan el criterio previo. La recaudación excluye las reservas `COMPLETED`: marcar un turno como jugado lo saca de `confirmedCount` y de `totalRevenueARS`. Como el panel permite pasar `CONFIRMED` a `COMPLETED`, la "Recaudación del Mes" disminuye al completar turnos. Ver ADM-006.
+7. **Resuelta por `politica-cobro` para las reservas creadas desde el cambio (ADM-006)**; las anteriores sin cobro registrado conservan el criterio previo. Las métricas no distinguen si la reserva fue pagada: una reserva `CONFIRMED` con `MERCADOPAGO` sin acreditar se suma a la recaudación (las reservas nacen `CONFIRMED` antes del pago; ver `reservas`, observación 1).
 8. **Resuelta por `deuda-auditoria` (2026-11-18): el tipo se infiere de la consulta de Prisma y la recaudación se suma con `Prisma.Decimal`.** `getMetrics` convierte la respuesta de Prisma con `as unknown as BookingMetricItem[]`, y el tipo declara `totalPrice: any` (`admin.service.ts:15`), lo que contradice la regla de "cero `any`" de `AGENTS.md`.
 9. **Resuelta por `deuda-auditoria` (2026-11-18), ver ADM-003.** Una fecha con formato `YYYY-MM-DD` pero inexistente pasa la validación del esquema. Verificado con Node: un día que no existe en el mes y no supera 31 (por ejemplo `2026-02-31`) se desborda en silencio al mes siguiente (`2026-03-03T00:00:00.000Z`), así que las métricas usan otro rango sin avisar. Un mes mayor que 12 o un día mayor que 31 (por ejemplo `2026-13-01` o `2026-02-32`) producen `Invalid Date`. En ese caso es probable que Prisma rechace la consulta y la respuesta sea 500, pero no se ejecutó contra la base ni hay prueba que lo cubra.
 10. El `details` de las métricas no define `orderBy`, por lo que el orden depende de la base y no está garantizado. No incluye usuario ni medio de pago; el panel solo usa `summary`.
 11. El panel no consume `details` ni `period` de las métricas, y las tarjetas solo se piden al montar: cambiar el estado desde la "Grilla del Día" (marcar jugado o cancelar) no las actualiza. Solo la cancelación desde el historial ajusta los contadores y únicamente `confirmedCount` y `cancelledCount`, no la recaudación (ADM-014), y la reserva puede ser de otro mes.
 12. Si `GET /admin/metrics` o `GET /admin/complexes` fallan, `Promise.all` descarta también la otra respuesta: la lista de canchas queda vacía y la grilla no tiene columnas, sin ningún aviso al administrador (ADM-011).
-13. En la grilla del día la etiqueta de pago muestra "Efectivo" para `MERCADOPAGO` y cualquier valor distinto de `TRANSFER`.
+13. **Resuelta por `politica-cobro` (ADM-012 y ADM-025)**. En la grilla del día la etiqueta de pago muestra "Efectivo" para `MERCADOPAGO` y cualquier valor distinto de `TRANSFER`.
 14. **Parcialmente resuelta por `edicion-canchas` (2026-12-07): las canchas inactivas con reservas ese día ya tienen columna (ADM-012).** Sigue vigente que la grilla usa una lista fija de horas (08:00 a 22:00) sin relación con `CourtSchedule`: una reserva fuera de esas horas no se ve en la grilla, aunque la agenda del backend la devuelva.
 15. **Obsoleta**: el rol del panel es `DUENO` (ADM-001 y ADM-009), no `ADMIN`; lo siguiente describe el texto anterior. El rol se compara en el frontend sin distinguir mayúsculas (`toUpperCase()`), mientras el backend compara exactamente `"ADMIN"` (`role.middleware.ts:10`). La coherencia depende de que el rol del token sea siempre `ADMIN`; no hay prueba que lo cubra.
 16. **Resuelta por `correccion-pertenencia-invitado`**: métricas, listado y agenda se limitan al negocio del dueño (ADM-002, ADM-008 y RES-013).

@@ -10,12 +10,20 @@ Define el negocio como unidad de aislamiento de la plataforma: su modelo (`nombr
 
 ### NEG-001: Modelo del negocio
 
-El sistema DEBE persistir cada negocio con un identificador, un `nombre`, un `slug` único y un indicador `activo` (por defecto verdadero). Un negocio DEBE tener uno o varios complejos (relación 1:N); cada complejo DEBE pertenecer a exactamente un negocio y NO DEBE existir un complejo sin negocio. Las canchas pertenecen al negocio de su complejo, y cada reserva pertenece al negocio de su cancha (RES-036). Todo dato de negocio pertenece a un negocio.
+El sistema DEBE persistir cada negocio con un identificador, un `nombre`, un `slug` único, un indicador `activo` (por defecto verdadero) y una política de cobro (NEG-024, por defecto la seña). Un negocio DEBE tener uno o varios complejos (relación 1:N); cada complejo DEBE pertenecer a exactamente un negocio y NO DEBE existir un complejo sin negocio. Las canchas pertenecen al negocio de su complejo, y cada reserva pertenece al negocio de su cancha (RES-036). Todo dato de negocio pertenece a un negocio.
+
+Motivo: la política de cobro es un atributo del negocio.
+(Previously: el negocio no tenía política de cobro.)
 
 #### Escenario: Negocio nuevo activo por defecto
 - Dado un alta de negocio sin indicar `activo`
 - Cuando se persiste
 - Entonces el negocio queda con `activo` verdadero
+
+#### Escenario: Negocio nuevo con política por defecto
+- Dado un alta de negocio
+- Cuando se persiste
+- Entonces el negocio queda con la política seña
 
 #### Escenario: Complejo sin negocio
 - Dado un alta directa en la base de un complejo sin negocio
@@ -117,12 +125,20 @@ El sistema DEBE resolver el negocio de las operaciones públicas que lo reciben 
 
 ### NEG-006: Consulta pública del negocio
 
-El sistema DEBE devolver con `GET /api/v1/negocios/:slug` (sin autenticación) el `nombre` y el `slug` del negocio activo, y NO DEBE exponer su identificador interno, `activo`, los datos del dueño ni ninguna reserva. Para un slug inexistente o un negocio inactivo se rige por NEG-005.
+El sistema DEBE devolver con `GET /api/v1/negocios/:slug` (sin autenticación) el `nombre`, el `slug` y la política de cobro (NEG-024) del negocio activo, y NO DEBE exponer su identificador interno, `activo`, los datos del dueño, el estado de su conexión de Mercado Pago ni ninguna reserva. Para un slug inexistente o un negocio inactivo se rige por NEG-005.
+
+Motivo: la grilla pública necesita la política para saber qué acción ofrecer (RES-020).
+(Previously: devolvía solo `nombre` y `slug`.)
 
 #### Escenario: Negocio activo
-- Dado un negocio activo `Negocio principal` con slug `principal`
+- Dado un negocio activo `Negocio principal` con slug `principal` y la política seña
 - Cuando se llama a `GET /api/v1/negocios/principal` sin token
-- Entonces responde 200 con `nombre` "Negocio principal" y `slug` "principal", y sin datos del dueño
+- Entonces responde 200 con `nombre` "Negocio principal", `slug` "principal" y la política seña, y sin datos del dueño
+
+#### Escenario: Política vigente
+- Dado un negocio cuyo dueño cambió la política a pago en el lugar
+- Cuando se consulta el negocio por su slug
+- Entonces la respuesta informa pago en el lugar
 
 #### Escenario: Sin autenticación
 - Dado un cliente sin cabecera `Authorization`
@@ -136,10 +152,10 @@ El sistema DEBE devolver con `GET /api/v1/negocios/:slug` (sin autenticación) e
 
 ### NEG-007: Alta de un negocio y su dueño por SUPER_ADMIN
 
-El sistema DEBE permitir a un `SUPER_ADMIN` crear, en una sola operación, un negocio y la cuenta de su dueño. La operación DEBE recibir el `nombre` del negocio (tras recortar espacios, de 2 a 150 caracteres), su `slug` (NEG-002, NEG-003 y NEG-004) y los datos del dueño: correo con formato válido, normalizado a minúsculas; contraseña con las mismas reglas del registro (AUT-002), incluido el máximo de 72 bytes en UTF-8; `firstName` y `lastName` de 2 a 100 caracteres, guardados sin espacios en los extremos; y `phone` opcional, de como máximo 30 caracteres, sin otra validación. El teléfono obligatorio y su formato, el máximo del correo y el recorte previo a la validación que AUT-002 fija para el registro NO se exigen en esta operación. DEBE crear el negocio activo y la cuenta del dueño con rol `DUENO` vinculada a ese negocio, almacenando la contraseña según AUT-003, y responder 201 con el negocio y el dueño sin `passwordHash`. La operación DEBE ser atómica: si falla cualquier parte (validación, slug repetido o reservado, correo ya registrado), NO DEBE quedar creado ni el negocio ni el dueño. Un correo ya registrado DEBE responder 409 con el detalle de AUT-001. Solo el alta existe en este cambio: NO DEBE haber operaciones para editar, renombrar, suspender, reactivar o eliminar un negocio, ni para cambiar su dueño.
+El sistema DEBE permitir a un `SUPER_ADMIN` crear, en una sola operación, un negocio y la cuenta de su dueño. La operación DEBE recibir el `nombre` del negocio (tras recortar espacios, de 2 a 150 caracteres), su `slug` (NEG-002, NEG-003 y NEG-004) y los datos del dueño: correo con formato válido, normalizado a minúsculas; contraseña con las mismas reglas del registro (AUT-002), incluido el máximo de 72 bytes en UTF-8; `firstName` y `lastName` de 2 a 100 caracteres, guardados sin espacios en los extremos; y `phone` opcional, de como máximo 30 caracteres, sin otra validación. El teléfono obligatorio y su formato, el máximo del correo y el recorte previo a la validación que AUT-002 fija para el registro NO se exigen en esta operación. DEBE crear el negocio activo, con la política de cobro por defecto (NEG-024), y la cuenta del dueño con rol `DUENO` vinculada a ese negocio, almacenando la contraseña según AUT-003, y responder 201 con el negocio y el dueño sin `passwordHash`. La operación DEBE ser atómica: si falla cualquier parte (validación, slug repetido o reservado, correo ya registrado), NO DEBE quedar creado ni el negocio ni el dueño. Un correo ya registrado DEBE responder 409 con el detalle de AUT-001. Sobre un negocio existente, la única modificación disponible es el cambio de la política de cobro por su dueño (ADM-023): NO DEBE haber operaciones para editar sus otros datos, renombrarlo, suspenderlo, reactivarlo o eliminarlo, ni para cambiar su dueño.
 
-Motivo: la contraseña del dueño también se crea en esta operación y el hash solo usa los primeros 72 bytes; además, las reglas nuevas del registro del jugador no se extienden al alta.
-(Previously: los datos del dueño remitían a todas las reglas de AUT-002, que no fijaban un máximo para la contraseña.)
+Motivo: el dueño pasa a poder modificar un dato de su negocio, la política de cobro.
+(Previously: no existía ninguna operación para modificar un negocio.)
 
 #### Escenario: Alta correcta
 - Dado un `SUPER_ADMIN` autenticado, un slug válido y libre y un correo no registrado
@@ -181,10 +197,10 @@ Motivo: la contraseña del dueño también se crea en esta operación y el hash 
 - Cuando llama a la operación de alta
 - Entonces responde 401
 
-#### Escenario: Sin operaciones de edición
+#### Escenario: Sin operaciones de plataforma sobre un negocio existente
 - Dado un negocio existente
-- Cuando un `SUPER_ADMIN` intenta editarlo, suspenderlo o cambiar su dueño
-- Entonces no existe ninguna operación para hacerlo
+- Cuando un `SUPER_ADMIN` intenta editarlo, suspenderlo o cambiar su dueño o su política de cobro
+- Entonces no puede hacerlo
 
 ### NEG-008: Alcance del SUPER_ADMIN
 
@@ -684,11 +700,41 @@ El sistema DEBE marcar la conexión como `REVOCADA` (borrando los tokens y guard
 - Cuando se procesa
 - Entonces la conexión no se marca revocada
 
+### NEG-024: Política de cobro del negocio
+
+Cada negocio DEBE tener exactamente una política de cobro, con uno de tres valores: total online, seña o pago en el lugar. La política por defecto es la seña: la reciben los negocios existentes al aplicar el cambio y los negocios nuevos. La política rige igual para las reservas del jugador con cuenta y del invitado (RES-037) y NO DEBE aplicarse a la carga manual del dueño (RES-016). El porcentaje de seña sigue siendo un dato de cada complejo (ADM-015). El dueño PUEDE elegir una política online (total online o seña) aunque el negocio no tenga Mercado Pago conectado; mientras no lo conecte, las reservas públicas se rechazan (RES-037). Cambiar la política NO DEBE modificar ninguna reserva ya creada: cada reserva conserva el estado, el monto en línea, el vencimiento y las posibilidades de pago que le dio la política vigente al crearla.
+
+Motivo: el negocio no podía elegir cómo cobrar y las reservas con cuenta ocupaban turnos sin compromiso.
+
+#### Escenario: Negocios existentes
+- Dada una base con negocios anteriores al cambio
+- Cuando se aplica el cambio
+- Entonces cada negocio tiene la política seña y ninguna reserva existente se modifica
+
+#### Escenario: Una política por negocio
+- Dado un negocio con dos complejos
+- Cuando el dueño fija la política pago en el lugar
+- Entonces la política rige para las canchas de los dos complejos
+
+#### Escenario: Política online sin Mercado Pago
+- Dado un negocio sin conexión de Mercado Pago
+- Cuando su dueño fija la política total online
+- Entonces el cambio se acepta
+
+#### Escenario: Cambio con reservas ya creadas
+- Dada una reserva `PENDING` vigente nacida con la política seña
+- Cuando el dueño cambia la política a pago en el lugar
+- Entonces la reserva sigue `PENDING`, con el mismo monto y vencimiento, y se puede pagar en línea
+
+#### Escenario: Políticas independientes
+- Dados los negocios A y B
+- Cuando el dueño de A cambia su política
+- Entonces la política de B no cambia
+
 ## Fuera de alcance
 
 - Editar, renombrar, suspender o reactivar un negocio, gestionar `activo` y cambiar de dueño; interfaz de plataforma (`panel-super-admin`, N.º 9).
 - Marca, página pública y personalización por negocio (`pagina-publica-negocio`, N.º 8).
-- Política de cobro por negocio (`politica-cobro`, N.º 7).
 - Prefijo telefónico `549` configurable (deuda conocida).
 - Empleados u otros roles por negocio; cobro de la plataforma a los negocios.
 - Seguridad a nivel de fila (RLS) de PostgreSQL y claves foráneas compuestas.

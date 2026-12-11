@@ -8,15 +8,20 @@ Describe el catálogo de canchas tal como está implementado hoy (multi-tenant):
 
 ### CAN-001: Listado público de canchas activas
 
-El sistema DEBE devolver, sin autenticación y dentro del negocio indicado por su slug, las canchas con `isActive = true` cuyo complejo pertenece a ese negocio, ordenadas por `pricePerSlot` ascendente, y DEBE incluir en cada una su complejo (`complex`) limitado a `id`, `name`, `address` y `phone`. Responde 200 con un arreglo. NO DEBE devolver canchas inactivas ni canchas de otros negocios: no existe un catálogo que mezcle negocios. Para un slug inexistente o un negocio inactivo se rige por NEG-005 (404).
+El sistema DEBE devolver, sin autenticación y dentro del negocio indicado por su slug, las canchas con `isActive = true` cuyo complejo pertenece a ese negocio, ordenadas por `pricePerSlot` ascendente, y DEBE incluir en cada una su complejo (`complex`) limitado a `id`, `name`, `address`, `phone` y `depositPercent`. Responde 200 con un arreglo. NO DEBE devolver canchas inactivas ni canchas de otros negocios: no existe un catálogo que mezcle negocios. Para un slug inexistente o un negocio inactivo se rige por NEG-005 (404).
 
-Motivo: aislamiento por negocio y resolución por slug (D2).
-(Previously: `GET /api/v1/courts` devolvía las canchas activas de todo el sistema.)
+Motivo: la grilla pública informa el porcentaje de seña antes de reservar.
+(Previously: `complex` se limitaba a `id`, `name`, `address` y `phone`.)
 
 #### Escenario: Listado con canchas activas
 - Dado un negocio con canchas activas de distintos `pricePerSlot`
 - Cuando se consulta su catálogo sin token
 - Entonces responde 200 con un arreglo ordenado de menor a mayor `pricePerSlot`, y cada elemento tiene la propiedad `complex`
+
+#### Escenario: Porcentaje de seña
+- Dada una cancha activa de un complejo con `depositPercent` 30
+- Cuando se consulta el catálogo
+- Entonces su `complex` contiene `depositPercent` 30 y no contiene `negocioId`
 
 #### Escenario: Cancha inactiva excluida
 - Dada una cancha del negocio con `isActive = false`
@@ -84,10 +89,10 @@ Motivo: los escenarios citaban una ruta inexistente; el comportamiento no cambia
 
 ### CAN-004: Detalle de una cancha
 
-El sistema DEBE devolver con `GET /api/v1/negocios/:slug/courts/:id`, sin autenticación y dentro del negocio indicado por su slug, la cancha con su complejo (`complex`) limitado a `id`, `name`, `address` y `phone`, como en el listado (CAN-001), y sus horarios (`schedules`) ordenados por `dayOfWeek` ascendente. NO DEBE exponer ningún otro dato del complejo; en particular, `negocioId` ni `depositPercent`. DEBE responder 404 con "La cancha solicitada no existe o se encuentra inactiva" si la cancha no existe, tiene `isActive = false` o pertenece a otro negocio, con la misma respuesta en los tres casos (NEG-010).
+El sistema DEBE devolver con `GET /api/v1/negocios/:slug/courts/:id`, sin autenticación y dentro del negocio indicado por su slug, la cancha con su complejo (`complex`) limitado a `id`, `name`, `address`, `phone` y `depositPercent`, como en el listado (CAN-001), y sus horarios (`schedules`) ordenados por `dayOfWeek` ascendente. NO DEBE exponer ningún otro dato del complejo; en particular, `negocioId`. DEBE responder 404 con "La cancha solicitada no existe o se encuentra inactiva" si la cancha no existe, tiene `isActive = false` o pertenece a otro negocio, con la misma respuesta en los tres casos (NEG-010).
 
-Motivo: el detalle público exponía el complejo completo, con datos internos del negocio.
-(Previously: devolvía la cancha con su complejo completo.)
+Motivo: el detalle sigue la misma forma del complejo que el listado.
+(Previously: `complex` no incluía `depositPercent`.)
 
 #### Escenario: Cancha activa
 
@@ -99,7 +104,7 @@ Motivo: el detalle público exponía el complejo completo, con datos internos de
 
 - Dada una cancha activa de un complejo con `depositPercent` 30
 - Cuando se consulta su detalle
-- Entonces `complex` contiene solo `id`, `name`, `address` y `phone`, sin `negocioId` ni `depositPercent`
+- Entonces `complex` contiene solo `id`, `name`, `address`, `phone` y `depositPercent`, sin `negocioId`
 
 #### Escenario: Cancha inactiva o inexistente
 
@@ -112,7 +117,6 @@ Motivo: el detalle público exponía el complejo completo, con datos internos de
 - Dada una cancha activa del negocio B
 - Cuando se consulta su detalle con el slug del negocio A
 - Entonces responde 404 con "La cancha solicitada no existe o se encuentra inactiva", igual que para una cancha inexistente
-
 ### CAN-005: Generación de turnos de la disponibilidad
 
 El sistema DEBE devolver con `GET /api/v1/negocios/:slug/courts/:id/availability?date=YYYY-MM-DD` (sin autenticación) un objeto con `courtId`, `courtName`, `pricePerSlot`, `date` y `slots`, donde cada slot tiene `startTime` y `endTime` (ISO 8601 en UTC) e `isAvailable`. Los slots DEBEN generarse de forma consecutiva desde la hora de apertura hasta la hora de cierre del `CourtSchedule` correspondiente al día de la semana UTC de `date`, con la duración `slotDurationMinutes`. Si la cancha no tiene horario para ese día, DEBE usar 08:00 a 23:00 con turnos de 60 minutos.
