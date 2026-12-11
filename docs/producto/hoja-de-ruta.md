@@ -1,6 +1,6 @@
 # Hoja de ruta
 
-Cambios SDD en orden de ejecución (el 2026-12-03 se intercalaron los N.º 7 a 10 y se corrieron los siguientes; el 2026-12-11 se intercaló el N.º 12). Cada uno se desarrolla en `openspec/changes/<cambio>/`. Estados posibles: pendiente, en curso, hecho.
+Cambios SDD en orden de ejecución (el 2026-12-03 se intercalaron los N.º 7 a 10 y se corrieron los siguientes; el 2026-12-11 se intercalaron los N.º 12 a 14). Cada uno se desarrolla en `openspec/changes/<cambio>/`. Estados posibles: pendiente, en curso, hecho.
 
 | N.º | Cambio | Estado | Objetivo |
 |---|---|---|---|
@@ -16,11 +16,13 @@ Cambios SDD en orden de ejecución (el 2026-12-03 se intercalaron los N.º 7 a 1
 | 10 | `edicion-canchas` | hecho | Editar todos los datos de una cancha desde el panel, desactivarla y reactivarla. Los horarios y la duración del turno quedan para un cambio posterior. Archivado en `openspec/changes/archive/2026-12-07-edicion-canchas/`. |
 | 11 | `politica-cobro` | hecho | Política de cobro por negocio: total online, seña o pago en el lugar. Parte de la seña que ya implementa `reserva-invitado`. Implementado con pagos reales verificados y archivado en `openspec/changes/archive/2026-12-11-politica-cobro/`. |
 | 12 | `panel-dueno-recaudacion` | pendiente | Panel del dueño (decidido el 2026-12-11, tras `politica-cobro`). Fase 1: la grilla del día escala con muchas canchas (columnas de igual ancho, horario fijo y scroll horizontal) y un campo de fecha reutilizable con el icono del calendario visible. Fase 2: la recaudación se suma cuando entra el dinero (pago en línea, el día del pago) o cuando se marca el turno como jugado (lo cobrado en el lugar, con un campo `jugadoEn`), con selector de mes y vista por día. Fase 3: filtros por día y mes en "Todas las reservas". Modifica ADM-004, ADM-006, ADM-007, ADM-008, ADM-011, ADM-012 y ADM-013. |
-| 13 | `pagina-publica-negocio` | pendiente | Página pública por slug con la marca del negocio. Suma el filtro por día de "Mis reservas" (RES-010 y RES-021) y el campo de fecha visible en `BookingsPage.tsx`. |
-| 14 | `panel-super-admin` | pendiente | Panel de la plataforma para gestionar negocios. |
-| 15 | `calidad-ci` | pendiente | Pruebas del frontend y su incorporación a la integración continua creada en `calidad-ci-backend`. Va después de los N.º 12 y 13 para cubrir los componentes nuevos. |
-| 16 | `despliegue` | pendiente | Definir y documentar el despliegue en producción. Incluye la rotación de `MERCADOPAGO_CLAVE_CIFRADO`, cuando haya tokens reales (derivada de `correccion-mercadopago`): el prefijo `v1` de los tokens cifrados es la versión del formato y no identifica la clave, aunque NEG-014 dice "versión de la clave". |
-| 17 | `documentacion-tesis` | pendiente | Consolidar la documentación como material de la tesis. |
+| 13 | `horarios-por-cancha` | pendiente | El dueño elige los horarios de cada cancha (apertura, cierre y duración del turno por día de la semana). Hoy `CourtSchedule` solo lo crea el seed (08:00 a 23:00, 60 minutos) y las reservas no se validan contra él. Valida los turnos de jugador, invitado y dueño contra el horario de la cancha, y la grilla del panel y la del jugador usan los horarios reales (filas por la unión de los horarios, celdas fuera de horario atenuadas, columnas simétricas). Modifica CAN-005, RES-004 y ADM-012. Fuera de alcance: precios por franja y feriados. |
+| 14 | `bloqueo-de-turnos` | pendiente | El dueño bloquea tantos turnos como quiera, para un cliente fijo o por cualquier eventualidad: estado `BLOCKED` sobre `Booking` con nota, carga en lote (rango de horas, varias canchas y fechas, repetición semanal) y liberación por turno o por serie. No suma a métricas, recaudación ni topes; el jugador lo ve como ocupado, sin la nota. Va después del N.º 13 para respetar los horarios reales. Modifica RES-016, ADM-012 y ADM-013. |
+| 15 | `pagina-publica-negocio` | pendiente | Página pública por slug con la marca del negocio: el nombre del negocio en el navbar y en la página (hoy el navbar dice "ReservaCanchas" fijo), edición del nombre por el dueño y, a decidir en el diseño, edición del slug con redirección desde el anterior. Suma el filtro por día de "Mis reservas" (RES-010 y RES-021) y el campo de fecha visible en `BookingsPage.tsx`. Modifica NEG-005 a NEG-007 y ADM-009. |
+| 16 | `panel-super-admin` | pendiente | Panel de la plataforma para gestionar negocios. |
+| 17 | `calidad-ci` | pendiente | Pruebas del frontend y su incorporación a la integración continua creada en `calidad-ci-backend`. Va después de los N.º 12 a 15 para cubrir los componentes nuevos. |
+| 18 | `despliegue` | pendiente | Definir y documentar el despliegue en producción. Incluye la rotación de `MERCADOPAGO_CLAVE_CIFRADO`, cuando haya tokens reales (derivada de `correccion-mercadopago`): el prefijo `v1` de los tokens cifrados es la versión del formato y no identifica la clave, aunque NEG-014 dice "versión de la clave". |
+| 19 | `documentacion-tesis` | pendiente | Consolidar la documentación como material de la tesis. |
 
 ## Correcciones previas al N.º 9
 
@@ -34,3 +36,20 @@ Pendientes de revisiones y verificaciones, agrupados en tres cambios (decidido e
 | 4 | `correccion-mercadopago` | hecho | Carrera entre `desconectar` y el callback OAuth, tope de `state` y webhook ante un 404; los pagos de la cuenta anterior quedan aceptados (D9). La rotación de la clave de cifrado pasa a `despliegue`. Con exploración, propuesta, delta specs, diseño y tareas (2026-12-07). La regla del 404 se verificó contra Mercado Pago y se implementó. Archivado el 2026-12-07 en `openspec/changes/archive/2026-12-07-correccion-mercadopago/`. |
 
 Estado de la fundación (Fase 0): estructura `openspec/`, `docs/`, skills, comandos y agentes de proyecto.
+
+## Brechas frente a ATC (Alquila Tu Cancha)
+
+Relevadas el 2026-12-11 en fuentes públicas de ATC (su sitio, notas de prensa y un resumen de 2025; las cifras son de fechas distintas y no se verificaron con el proveedor). ATC declara más de 1.000 clubes y 14 países, y planes desde 33 USD por mes con un mes de prueba gratis, además de una comisión por pagos en línea según su resumen.
+
+Ventajas nuestras: reserva sin cuenta con link privado y seña, política de cobro por negocio (total, seña o en el lugar) con registro del cobro en el lugar, Mercado Pago propio de cada negocio sin comisión de la plataforma, y anti-overbooking verificado en la base (`EXCLUDE`, bloqueos por cancha y pruebas de concurrencia).
+
+Brechas, de mayor a menor valor (candidatas a futuras entradas; las tres primeras ya están en la tabla):
+
+1. Horarios por cancha (N.º 13) y bloqueo y turnos fijos (N.º 14).
+2. Marca del negocio en el navbar y la página pública (N.º 15).
+3. Precios por día de la semana y por franja horaria.
+4. Empleados con roles y permisos (hoy, una cuenta de dueño por negocio).
+5. WhatsApp automático (confirmaciones, recordatorios, reventa de turnos).
+6. Consumos del bar, caja y stock; estadísticas y reportes más completos.
+7. Torneos, clases y partidos "falta 1".
+8. App o PWA para jugadores.
