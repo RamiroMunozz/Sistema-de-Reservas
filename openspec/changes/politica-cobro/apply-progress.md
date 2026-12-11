@@ -20,6 +20,7 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - 5.11: T5c commiteada por el usuario en `35c0538` (con `size:exception`; revisión aprobada). T5d (5.12 y 5.13) hecha sobre `35c0538`; falta el commit (5.14, usuario). Siguiente tramo: T5e (5.15 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 75 de 103 tareas marcadas.
 - 5.14: T5d commiteada por el usuario en `6906a61` (revisión de Gentle AI aprobada dos veces; la sugerencia R3-001 se cubre en T5e). 7.3 decidida por el usuario (2026-12-11): ver la sección de T5e. T5e (5.15 y 5.16) hecha sobre `6906a61`; falta el commit (5.17, usuario). Siguiente tramo: T5f (5.18 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 79 de 103 tareas marcadas.
 - 5.17: T5e commiteada por el usuario en `8fe8664` (revisión de Gentle AI aprobada sin hallazgos). T5f (5.18 y 5.19) hecha sobre `8fe8664`; falta el commit (5.20, usuario). Siguiente tramo: T5g (5.21 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 82 de 103 tareas marcadas.
+- 5.20: T5f commiteada por el usuario en `3b57f9f` (revisión de Gentle AI aprobada sin hallazgos). T5g (5.21 a 5.24) hecha sobre `3b57f9f`; falta el commit (5.25, usuario). Con T5g termina la fase 5; siguiente tramo: T7a (7.1 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 87 de 103 tareas marcadas.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -765,3 +766,40 @@ Decisiones de implementación:
 - `migracionNegocios.test.ts` llamaba al servicio con `paymentMethod: "CASH"`; se quitó porque la firma nueva no lo admite (`tsc`).
 
 Desvíos: ninguno respecto de D8. Presupuesto: 131 líneas, dentro de 400 (pronóstico 80 a 130).
+
+## T5g: recaudación (5.21 a 5.24, sobre `3b57f9f`)
+
+Modo: TDD estricto. Red de seguridad antes de editar: `metricasAdmin.test.ts` y `cobroEnLugar.test.ts` en `reservas_prueba`, 48 de 48 (20 y 28). Archivos nuevos: `backend/src/modules/admin/recaudacion.ts` y `backend/tests/recaudacion.test.ts` (proyecto `unit`: función pura, no se agrega a `archivosConBase.ts`).
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 5.21 | `recaudacion.test.ts` | Unidad (función pura) | N/A (archivo nuevo) | El archivo no carga: `admin/recaudacion.js` no existe | 21 de 21 | Criterio anterior (CONFIRMED sin seña, con seña pagada y sin pago; COMPLETED con y sin seña), criterio nuevo (seña más cobro, COMPLETED cobrada, en el lugar sin cobrar, solo la seña en CONFIRMED y COMPLETED, total en línea, carga manual antes y después, cobro borrado, anterior con cobro una sola vez), pagos excluidos con los dos criterios y estados que no suman | No hizo falta |
+| 5.22 | `metricasAdmin.test.ts` | Unidad (HTTP con Prisma simulado) | 20 de 20 | 2 de 21 fallan: la mezcla de ocho reservas suma 65000 en lugar de 107500, y la consulta de pagos trae solo `amount`. Preparación sin RED: los ayudantes declaran `politicaCobro` y `medioCobroLugar` nulos (reservas anteriores) y los pagos con `isValid`, `refundReason` y `refundedAt` | 21 de 21 | Ocho reservas: anteriores CONFIRMED y COMPLETED sin cobro, anterior COMPLETED con cobro, nuevas con seña y cobro, jugada cobrada, en el lugar sin cobrar, solo la seña y CANCELLED con cobro | No hizo falta |
+| 5.22 | `cobroEnLugar.test.ts` | Base (`reservas_prueba`) | 28 de 28 | 1 de 29 falla: la carga manual suma 1000 antes del cobro (se esperaba 0) | 29 de 29 | Antes del cobro, después del registro y después del borrado, con un negocio propio borrado en `finally` | No hizo falta |
+| 5.23 | Las tres | — | — | Ver 5.21 y 5.22 | `tsc` sin errores; 71 de 71 | Mutaciones: tratar como anterior toda reserva sin fotografía hace fallar 3 casos; no sumar `COMPLETED` en el criterio nuevo, 5; no filtrar los pagos del criterio anterior, 1 | No hizo falta |
+| 5.24 | Documento | No aplica | No aplica | No aplica | No aplica | No aplica | No hizo falta |
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/recaudacion.test.ts tests/metricasAdmin.test.ts` (base inalcanzable): 42 de 42; `npx.cmd vitest run tests/cobroEnLugar.test.ts` en `reservas_prueba`: 29 de 29 |
+| Verificación en ejecución | Backend en 3100 contra `reservas_prueba` (`tsx src/server.ts` con `JWT_SECRET` propio, detenido al terminar): métricas de `principal` de diciembre de 2026 en 0; `POST /bookings/admin/create` de 28000: 201 `CONFIRMED`; métricas 0; PUT `EFECTIVO` 200, métricas 28000; PATCH a `COMPLETED` 200, métricas 28000 (`confirmedCount` 0); DELETE 200, métricas 0. Reserva borrada; `principal` sigue en `SENA` |
+| Cierre | `npx.cmd tsc --noEmit` sin errores; `test:unit` (base inalcanzable) 1159 de 1159 (53 archivos); `migrate deploy` (sin pendientes), `db seed` y `npm.cmd test` en `reservas_prueba`: 1499 de 1499 (75 archivos); `git -c core.whitespace=cr-at-eol diff --check` sin avisos; LF conservado. Frontend sin tocar |
+| Límite de reversa | `recaudacion.ts` y su prueba (archivos nuevos), la suma y el `select` de pagos de `getMetrics` en `admin.service.ts`, los casos y ayudantes nuevos de `metricasAdmin.test.ts`, el bloque "recaudación de la carga manual" de `cobroEnLugar.test.ts` y las filas del glosario |
+
+Archivos (396 líneas: 380 altas y 16 bajas, sin `openspec/`; 314 de pruebas):
+
+- `backend/src/modules/admin/recaudacion.ts` (nuevo, 57)
+- `backend/src/modules/admin/admin.service.ts` (13)
+- `backend/tests/recaudacion.test.ts` (nuevo, 160)
+- `backend/tests/metricasAdmin.test.ts` (88)
+- `backend/tests/cobroEnLugar.test.ts` (66)
+- `docs/producto/glosario.md` (12)
+
+Decisiones de implementación:
+
+- `recaudacionDeReserva(reserva, pagos)` (D14) aplica el criterio anterior cuando la reserva no tiene fotografía ni cobro registrado: solo `CONFIRMED`, `totalPrice` sin seña y la suma de los pagos válidos sin reembolso con seña (igual que antes del cambio). En otro caso usa `montoCobrado` de `politicaCobro.ts` para `CONFIRMED` y `COMPLETED`, y 0 para los demás estados (una `CANCELLED` conserva el cobro y no suma).
+- `getMetrics` suma `recaudacionDeReserva` sobre todas las reservas del período (ya no solo las confirmadas); `confirmedCount` y `cancelledCount` no cambian. El `select` de los pagos agrega `isValid`, `refundReason` y `refundedAt` para cumplir `PagoDeReserva`; el filtro (`isValid: true, refundedAt: null`) se conserva, y la función pura vuelve a filtrar por robustez.
+- El caso con base usa un negocio propio con su dueño en la base (la carga manual lo guarda como titular) y lo borra en `finally`, para no contaminar la suma con las reservas de los demás casos.
+- El glosario marca `paymentMethod` como dato heredado (no informa cómo se cobró) y remite al medio final.
+
+Desvíos: ninguno respecto de D14 y ADM-006. Presupuesto: 396 líneas, dentro de 400 pero por encima del pronóstico (230 a 320); el exceso son pruebas (314).

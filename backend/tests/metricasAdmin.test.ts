@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
-import { Prisma } from "@prisma/client";
+import { MedioCobro, PoliticaCobro, Prisma } from "@prisma/client";
 import request from "supertest";
 import { ID_NEGOCIO_DE_PRUEBA, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -144,6 +144,8 @@ describe("Métricas de administración", () => {
         status: estado,
         totalPrice: new Prisma.Decimal(precio),
         depositAmount: null,
+        politicaCobro: null,
+        medioCobroLugar: null,
         payments: [],
         startTime: inicio,
         court: { name: "Cancha 1", sport: "PADEL" },
@@ -217,22 +219,33 @@ describe("Métricas de administración", () => {
         .query({ startDate: "2031-08-01", endDate: "2031-08-31" })
         .set(tokenAdmin);
 
+    // Sin `politica` ni `cobro`, la reserva es anterior al cambio y no tiene cobro registrado.
     const reserva = (datos: {
       estado: "CONFIRMED" | "PENDING" | "CANCELLED" | "EXPIRED" | "COMPLETED";
       precio: string;
       seña: string | null;
       pagos: string[];
+      politica?: PoliticaCobro;
+      cobro?: MedioCobro;
     }) => ({
       id: randomUUID(),
       status: datos.estado,
       totalPrice: new Prisma.Decimal(datos.precio),
       depositAmount: datos.seña === null ? null : new Prisma.Decimal(datos.seña),
-      payments: datos.pagos.map((monto) => ({ amount: new Prisma.Decimal(monto) })),
+      politicaCobro: datos.politica ?? null,
+      medioCobroLugar: datos.cobro ?? null,
+      // La consulta trae solo los pagos válidos sin reembolso.
+      payments: datos.pagos.map((monto) => ({
+        amount: new Prisma.Decimal(monto),
+        isValid: true,
+        refundReason: null,
+        refundedAt: null,
+      })),
       startTime: INICIO,
       court: { name: "Cancha 1", sport: "PADEL" },
     });
 
-    it("consulta con filtroNoVencida y trae solo los pagos válidos sin reembolso", async () => {
+    it("consulta con filtroNoVencida, la fotografía, el cobro y solo los pagos válidos sin reembolso", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2031-08-15T00:00:00.000Z"));
       try {
@@ -248,7 +261,7 @@ describe("Métricas de administración", () => {
       });
       expect(consulta.include.payments).toEqual({
         where: { isValid: true, refundedAt: null },
-        select: { amount: true },
+        select: { amount: true, isValid: true, refundReason: true, refundedAt: true },
       });
     });
 
@@ -318,7 +331,7 @@ describe("Métricas de administración", () => {
       });
     });
 
-    it("ADM-006: una reserva COMPLETED no aporta a la recaudación ni a las confirmadas", async () => {
+    it("ADM-006: una reserva COMPLETED anterior al cambio no aporta a la recaudación ni a las confirmadas", async () => {
       buscarReservas.mockResolvedValue([
         reserva({ estado: "COMPLETED", precio: "25000.00", seña: null, pagos: [] }),
         reserva({ estado: "COMPLETED", precio: "300.00", seña: "90.00", pagos: ["90.00"] }),
@@ -330,6 +343,71 @@ describe("Métricas de administración", () => {
         totalBookings: 2,
         confirmedCount: 0,
         totalRevenueARS: 0,
+      });
+    });
+
+    it("ADM-006: mezcla de reservas anteriores y nuevas suma lo efectivamente cobrado", async () => {
+      buscarReservas.mockResolvedValue([
+        // Anteriores sin cobro: solo la CONFIRMED suma su total.
+        reserva({ estado: "CONFIRMED", precio: "25000.00", seña: null, pagos: [] }),
+        reserva({ estado: "COMPLETED", precio: "25000.00", seña: null, pagos: [] }),
+        // Anterior jugada con cobro registrado: suma el total una sola vez.
+        reserva({
+          estado: "COMPLETED",
+          precio: "25000.00",
+          seña: null,
+          pagos: [],
+          cobro: "EFECTIVO",
+        }),
+        // Nuevas: seña más saldo en el lugar, jugada y cobrada, y en el lugar sin cobrar.
+        reserva({
+          estado: "CONFIRMED",
+          precio: "25000.00",
+          seña: "7500.00",
+          pagos: ["7500.00"],
+          politica: "SENA",
+          cobro: "EFECTIVO",
+        }),
+        reserva({
+          estado: "COMPLETED",
+          precio: "25000.00",
+          seña: null,
+          pagos: [],
+          politica: "EN_EL_LUGAR",
+          cobro: "MERCADOPAGO",
+        }),
+        reserva({
+          estado: "CONFIRMED",
+          precio: "25000.00",
+          seña: null,
+          pagos: [],
+          politica: "EN_EL_LUGAR",
+        }),
+        // Solo la seña cobrada, y una cancelada con cobro que lo conserva sin sumar.
+        reserva({
+          estado: "CONFIRMED",
+          precio: "25000.00",
+          seña: "7500.00",
+          pagos: ["7500.00"],
+          politica: "SENA",
+        }),
+        reserva({
+          estado: "CANCELLED",
+          precio: "25000.00",
+          seña: null,
+          pagos: [],
+          politica: "EN_EL_LUGAR",
+          cobro: "EFECTIVO",
+        }),
+      ]);
+
+      const respuesta = await consultar();
+
+      expect(respuesta.body.summary).toEqual({
+        totalBookings: 8,
+        confirmedCount: 4,
+        cancelledCount: 1,
+        totalRevenueARS: 107500,
       });
     });
 

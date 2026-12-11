@@ -14,6 +14,7 @@ import {
   PorcentajeSenaDTO,
   CambioPoliticaCobroDTO,
 } from "./admin.dto.js";
+import { recaudacionDeReserva } from "./recaudacion.js";
 
 const MENSAJE_NEGOCIO_NO_ENCONTRADO = "Negocio no encontrado.";
 
@@ -159,7 +160,7 @@ export class AdminService {
         // Pagos que efectivamente cuentan: válidos y sin reembolso
         payments: {
           where: { isValid: true, refundedAt: null },
-          select: { amount: true },
+          select: { amount: true, isValid: true, refundReason: true, refundedAt: true },
         },
       },
     });
@@ -172,14 +173,10 @@ export class AdminService {
       (b) => b.status === "CANCELLED",
     );
 
-    // Un invitado (con seña) aporta lo cobrado online; una reserva con cuenta, su
-    // precio total hasta que exista la política de cobro.
-    const totalRevenue = confirmedBookings
+    // Lo efectivamente cobrado por reserva, con el criterio anterior o el nuevo (ADM-006, D14).
+    const totalRevenue = bookings
       .reduce(
-        (acc, b) =>
-          b.depositAmount === null
-            ? acc.plus(b.totalPrice)
-            : b.payments.reduce((suma, pago) => suma.plus(pago.amount), acc),
+        (acc, b) => acc.plus(recaudacionDeReserva(b, b.payments)),
         new Prisma.Decimal(0),
       )
       .toNumber();

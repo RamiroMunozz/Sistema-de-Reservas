@@ -4,6 +4,7 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
+import { horaDelNegocio } from "../src/core/tiempo/horaNegocio.js";
 import { derivarMedioFinal, saldoPendiente } from "../src/modules/bookings/politicaCobro.js";
 import { generarToken, hashearToken } from "../src/modules/public/tokenAcceso.js";
 import {
@@ -54,6 +55,7 @@ const SECRETO_WEBHOOK = "secreto_webhook_cobro_en_lugar";
 const COLECTOR = "444000444";
 const PRECIO = 1000;
 const MS_POR_HORA = 60 * 60 * 1000;
+const MS_POR_DIA = 24 * MS_POR_HORA;
 
 interface ReservaACrear {
   status: BookingStatus;
@@ -656,6 +658,70 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
       expect(despues.payments[0].isValid).toBe(true);
       expect(despues.payments[0].refundReason).toBeNull();
       expect(saldoPendiente(despues, despues.payments).toNumber()).toBe(PRECIO - 300);
+    });
+  });
+
+  describe("recaudación de la carga manual (ADM-006)", () => {
+    // Período de las métricas: del día anterior al siguiente del negocio, para cubrir el createdAt
+    // de la reserva recién cargada aunque la prueba cruce la medianoche.
+    const periodoAlrededorDeHoy = () => {
+      const hoy = horaDelNegocio(new Date()).getTime();
+      const fecha = (instante: number) => new Date(instante).toISOString().slice(0, 10);
+      return { startDate: fecha(hoy - MS_POR_DIA), endDate: fecha(hoy + MS_POR_DIA) };
+    };
+
+    it("suma 0 antes del cobro, el total después y 0 otra vez al borrarlo", async () => {
+      // Negocio propio: las reservas de los demás casos alterarían la suma.
+      const negocio = await crearNegocioDePrueba();
+      try {
+        const cancha = await crearCancha(negocio.id);
+        // La carga manual guarda al dueño como titular: debe existir en la base.
+        const dueno = await prisma.user.create({
+          data: {
+            email: `${randomUUID()}@prueba.test`,
+            passwordHash: "hash",
+            firstName: "Dueño",
+            lastName: "Recaudación",
+            role: "DUENO",
+            negocioId: negocio.id,
+          },
+        });
+        const token = {
+          Authorization: `Bearer ${firmarToken(
+            SECRETO_DE_PRUEBA,
+            payloadDePrueba("DUENO", dueno.id, negocio.id),
+          )}`,
+        };
+        const recaudacion = async (): Promise<number> => {
+          const respuesta = await request(app)
+            .get("/api/v1/admin/metrics")
+            .query(periodoAlrededorDeHoy())
+            .set(token);
+          expect(respuesta.status).toBe(200);
+          return respuesta.body.summary.totalRevenueARS;
+        };
+
+        const alta = await request(app)
+          .post("/api/v1/bookings/admin/create")
+          .set(token)
+          .send({
+            courtId: cancha,
+            startTime: "2035-02-10T10:00:00.000Z",
+            endTime: "2035-02-10T11:00:00.000Z",
+          });
+        expect(alta.status).toBe(201);
+        expect(alta.body.status).toBe("CONFIRMED");
+
+        expect(await recaudacion()).toBe(0);
+
+        expect((await registrarCobro(alta.body.id, "EFECTIVO", negocio.id)).status).toBe(200);
+        expect(await recaudacion()).toBe(PRECIO);
+
+        expect((await borrarCobro(alta.body.id, negocio.id)).status).toBe(200);
+        expect(await recaudacion()).toBe(0);
+      } finally {
+        await borrarNegocioDePrueba(negocio.id);
+      }
     });
   });
 
