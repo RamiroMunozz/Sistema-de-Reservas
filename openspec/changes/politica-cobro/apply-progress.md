@@ -956,4 +956,5 @@ Fuera de los criterios, pendientes operativos que el cambio deja documentados: e
 - 8.3: CI en verde en `87dfffb` (corrida 48831378763) y en `6887e49` (corrida 48832485206), 2026-12-11.
 - `sdd-verify` sobre `87dfffb`: sin críticos, 2 avisos y 6 sugerencias (`verify-report.md`, commit `6887e49`). El aviso 2 (CI sin comprobar) queda resuelto por la 8.3.
 - Decisión (2026-12-11): archivar después de los pagos reales de 3.14, 6.6 y 6.9, para corregir dentro del cambio si aparece un defecto.
-- Abiertas: 3.14, 6.6 y 6.9 (pago real con el vendedor de prueba, usuario). 101 de 104 tareas marcadas.
+- 3.14, 6.6 y 6.9 cumplidas el 2026-12-11 con pagos reales del vendedor de prueba, verificados en la base: seña con cuenta (194702248540, $5.400), pago desde "Mis reservas" (193586027179, $5.400), seña de invitado (193587008121, $11.400) y total de invitado (194717716888, $38.000); todos válidos, sin motivo de devolución, reservas `CONFIRMED`. `principal` restaurada a `SENA`.
+- 104 de 104 tareas marcadas. Siguiente: archivar el cambio.
