@@ -22,6 +22,7 @@ import {
   ShieldAlert,
   MessageCircle,
   Undo2,
+  RotateCcw,
   Percent,
   CreditCard,
 } from "lucide-react";
@@ -333,9 +334,6 @@ export const AdminDashboard: React.FC = () => {
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
   const [manualCourtId, setManualCourtId] = useState("");
   const [manualTime, setManualTime] = useState("18:00");
-  const [manualPayment, setManualPayment] = useState<"CASH" | "TRANSFER">(
-    "CASH",
-  );
   const [manualLoading, setManualLoading] = useState(false);
   const [manualError, setManualError] = useState<string | null>(null);
   // Cancha efectiva del turno manual: la elegida solo si sigue activa; si no, la primera activa (ADM-012).
@@ -617,7 +615,9 @@ export const AdminDashboard: React.FC = () => {
       setRefreshGridKey((prev) => prev + 1);
     } catch (err: unknown) {
       console.error("Error al actualizar estado:", err);
-      alert("No se pudo actualizar el estado de la reserva.");
+      alert(
+        mensajeDeError(err, "No se pudo actualizar el estado de la reserva."),
+      );
     }
   };
 
@@ -640,7 +640,6 @@ export const AdminDashboard: React.FC = () => {
         courtId: canchaManual,
         startTime,
         endTime,
-        paymentMethod: manualPayment,
       });
 
       setIsManualModalOpen(false);
@@ -1131,6 +1130,21 @@ export const AdminDashboard: React.FC = () => {
                                         <CheckCircle2 className="w-3.5 h-3.5" />
                                       </button>
                                     )}
+                                    {booking.status === "COMPLETED" && (
+                                      <button
+                                        onClick={() =>
+                                          handleDailyStatusChange(
+                                            booking.id,
+                                            "CONFIRMED",
+                                          )
+                                        }
+                                        className="p-1 hover:bg-slate-500/30 text-slate-300 rounded transition"
+                                        title="Desmarcar jugado"
+                                        aria-label="Desmarcar jugado"
+                                      >
+                                        <RotateCcw className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
                                     {sePuedeCancelar(booking.status) && (
                                       <button
                                         onClick={() =>
@@ -1587,36 +1601,6 @@ export const AdminDashboard: React.FC = () => {
                     </option>
                   ))}
                 </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">
-                  Método de Pago
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setManualPayment("CASH")}
-                    className={`py-2 rounded-xl text-xs font-bold border transition ${
-                      manualPayment === "CASH"
-                        ? "bg-emerald-500/20 border-emerald-500 text-emerald-400"
-                        : "bg-slate-950 border-slate-800 text-slate-400"
-                    }`}
-                  >
-                    Efectivo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setManualPayment("TRANSFER")}
-                    className={`py-2 rounded-xl text-xs font-bold border transition ${
-                      manualPayment === "TRANSFER"
-                        ? "bg-sky-500/20 border-sky-500 text-sky-400"
-                        : "bg-slate-950 border-slate-800 text-slate-400"
-                    }`}
-                  >
-                    Transferencia / MP
-                  </button>
-                </div>
               </div>
 
               <div className="flex gap-2 pt-2">

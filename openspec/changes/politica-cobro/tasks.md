@@ -244,14 +244,14 @@ La reversa se hace con `git revert` en orden inverso. T1a se revierte al final y
 - [x] 5.22 RED en `backend/tests/metricasAdmin.test.ts` y `backend/tests/cobroEnLugar.test.ts`: mezcla de reservas anteriores y nuevas, y carga manual antes y después del cobro. (ADM-006) RED observado: sin base, 2 de 21 fallan (la mezcla suma 65000 en lugar de 107500; la consulta de pagos trae solo `amount`); con base en `reservas_prueba`, 1 de 29 falla (la carga manual suma 1000 antes del cobro en lugar de 0).
 - [x] 5.23 GREEN: crear `backend/src/modules/admin/recaudacion.ts` y usarlo en `backend/src/modules/admin/admin.service.ts`. GREEN: 21 de 21, 21 de 21 y 29 de 29. Mutaciones: tratar como anterior toda reserva sin fotografía (aunque tenga cobro) hace fallar 3 casos; no sumar `COMPLETED` en el criterio nuevo, 5; no filtrar los pagos del criterio anterior, 1.
 - [x] 5.24 Actualizar `docs/producto/glosario.md` (política, fotografía, cobro en el lugar, saldo y medio final frente a `paymentMethod`). REFACTOR y verificación. Glosario con política, fotografía, cobro en el lugar, cobrado en línea, saldo, medio final, recaudación y `paymentMethod` como dato heredado. REFACTOR: no hizo falta. `tsc` sin errores; `test:unit` 1159 de 1159 (53 archivos); `npm test` 1499 de 1499 (75 archivos) en `reservas_prueba`; métricas por la API (3100) de `principal` con una carga manual de 28000: 0 antes del cobro, 28000 tras el PUT y al pasar a `COMPLETED`, 0 tras el DELETE; reserva borrada. 396 líneas (380 altas y 16 bajas), sin `openspec/`.
-- [ ] 5.25 (usuario) Commit de T5g.
+- [x] 5.25 (usuario) Commit de T5g. Hecho: `1c51ec0` (revisión de Gentle AI omitida por el usuario).
 
 ## Fase 7: T7, panel del dueño
 
 ### T7a: desmarcar jugado y turno manual
 
-- [ ] 7.1 En `frontend/src/pages/AdminDashboard.tsx`: "Desmarcar jugado" solo en `COMPLETED` y turno manual sin selector ni `paymentMethod`. (RES-022)
-- [ ] 7.2 Lint, build y guion de los escenarios de RES-022. (usuario) Commit de T7a.
+- [x] 7.1 En `frontend/src/pages/AdminDashboard.tsx`: "Desmarcar jugado" solo en `COMPLETED` y turno manual sin selector ni `paymentMethod`. (RES-022) Hecho: botón "Desmarcar jugado" (ícono `RotateCcw`) solo en `COMPLETED`, que usa `handleDailyStatusChange(id, "CONFIRMED")` y recarga la grilla; el error del cambio de estado muestra el `detail` del servidor (`mensajeDeError`). Formulario del turno manual sin el bloque "Método de Pago" ni el estado `manualPayment`; el `POST /bookings/admin/create` envía solo `courtId`, `startTime` y `endTime`.
+- [ ] 7.2 Lint, build y guion de los escenarios de RES-022. (usuario) Commit de T7a. Sobre `1c51ec0` con 7.1: `npm.cmd run lint` sin errores ni avisos; `npm.cmd run build` (sin `VITE_API_URL`) correcto. 54 líneas (19 altas y 35 bajas), sin `openspec/`. Guion con chrome-devtools en 4173 contra `reservas_prueba` (backend en 3100), 2026-12-11: el formulario de turno manual solo pide cancha y horario; `POST /bookings/admin/create` con `courtId`, `startTime` y `endTime`, 201 `CONFIRMED`; "Marcar como jugado" deja solo "Desmarcar jugado"; "Desmarcar jugado" manda `PATCH` 200 y vuelven "Marcar como jugado" y "Cancelar turno"; el mismo horario otra vez muestra el 409 "El turno seleccionado ya fue reservado." en el formulario. Reserva de prueba borrada y frontend recompilado sin `VITE_API_URL`. Pendiente: commit del usuario.
 
 ### T7b: cobro y medio final
 

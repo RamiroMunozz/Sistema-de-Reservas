@@ -21,6 +21,7 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - 5.14: T5d commiteada por el usuario en `6906a61` (revisión de Gentle AI aprobada dos veces; la sugerencia R3-001 se cubre en T5e). 7.3 decidida por el usuario (2026-12-11): ver la sección de T5e. T5e (5.15 y 5.16) hecha sobre `6906a61`; falta el commit (5.17, usuario). Siguiente tramo: T5f (5.18 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 79 de 103 tareas marcadas.
 - 5.17: T5e commiteada por el usuario en `8fe8664` (revisión de Gentle AI aprobada sin hallazgos). T5f (5.18 y 5.19) hecha sobre `8fe8664`; falta el commit (5.20, usuario). Siguiente tramo: T5g (5.21 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 82 de 103 tareas marcadas.
 - 5.20: T5f commiteada por el usuario en `3b57f9f` (revisión de Gentle AI aprobada sin hallazgos). T5g (5.21 a 5.24) hecha sobre `3b57f9f`; falta el commit (5.25, usuario). Con T5g termina la fase 5; siguiente tramo: T7a (7.1 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 87 de 103 tareas marcadas.
+- 5.25: T5g commiteada por el usuario en `1c51ec0` (revisión de Gentle AI omitida por el usuario). Fase 5 completa. T7a (7.1) hecha sobre `1c51ec0`, con lint y build correctos; 7.2 abierta hasta que el orquestador corra el guion en el navegador y el usuario haga el commit. Siguiente tramo: T7b (7.4 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 89 de 103 tareas marcadas.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -803,3 +804,29 @@ Decisiones de implementación:
 - El glosario marca `paymentMethod` como dato heredado (no informa cómo se cobró) y remite al medio final.
 
 Desvíos: ninguno respecto de D14 y ADM-006. Presupuesto: 396 líneas, dentro de 400 pero por encima del pronóstico (230 a 320); el exceso son pruebas (314).
+
+## T7a: desmarcar jugado y turno manual (7.1, sobre `1c51ec0`)
+
+Modo: estándar. El TDD estricto rige solo el backend; el frontend no tiene pruebas hasta `calidad-ci` y se verifica con lint, build y guion en el navegador. Sin RED declarado.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | En `frontend`: `npm.cmd run lint` sin errores ni avisos (salida 0); `npm.cmd run build` (sin `VITE_API_URL`) correcto (`tsc -b` y `vite build`, 1887 módulos) |
+| Verificación en ejecución | Pendiente: guion 7.2 en el navegador, a cargo del orquestador (desmarcar una `COMPLETED`, acciones por estado y turno manual sin medio de pago) |
+| Cierre | `git -c core.whitespace=cr-at-eol diff --check` sin avisos; fin de línea LF conservado |
+| Límite de reversa | `frontend/src/pages/AdminDashboard.tsx`: botón "Desmarcar jugado", mensaje de error del cambio de estado, estado `manualPayment` y bloque "Método de Pago" del formulario |
+
+Archivos (54 líneas: 19 altas y 35 bajas, sin `openspec/`; dentro del pronóstico de 50 a 90):
+
+- `frontend/src/pages/AdminDashboard.tsx` (54)
+
+Contratos leídos del backend (no supuestos): `PATCH /bookings/admin/:id/status` admite `COMPLETED` a `CONFIRMED` (T5a, D13); `POST /bookings/admin/create` toma solo `courtId`, `startTime` y `endTime` (T5f, D8; Zod descarta claves desconocidas).
+
+Decisiones de implementación:
+
+- "Desmarcar jugado" (ícono `RotateCcw`, con `title` y `aria-label`) aparece solo en `COMPLETED` y reutiliza `handleDailyStatusChange(id, "CONFIRMED")`: envía `{ status: "CONFIRMED" }` y recarga la grilla, como pide RES-022 para "Marcar como jugado". No se agrega otro manejador.
+- El error del cambio de estado (marcar, desmarcar y cancelar desde la grilla) sigue siendo un `alert`, ahora con el `detail` del servidor (`mensajeDeError`) y el texto anterior por defecto.
+- Se quitan el estado `manualPayment` y el bloque "Método de Pago" del formulario; el pedido ya no envía `paymentMethod`. El manejo del error del alta (muestra `detail`) no cambia.
+- La etiqueta "Efectivo" o "Transferencia" derivada de `paymentMethod` en la grilla y el tipo `AdminBooking.paymentMethod` quedan para la 7.5 (T7b), fuera de este tramo.
+
+Desvíos: ninguno respecto de D8, D13 y RES-022.
