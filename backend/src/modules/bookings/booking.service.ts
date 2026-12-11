@@ -37,7 +37,7 @@ const TRANSICIONES_PERMITIDAS: Record<BookingStatus, BookingStatus[]> = {
   [BookingStatus.EXPIRED]: [],
 };
 
-// Estados en los que el dueño puede registrar o cambiar el cobro en el lugar (PAG-030, PAG-031).
+// Estados en los que el dueño puede registrar, cambiar o borrar el cobro en el lugar (PAG-030, PAG-031).
 const ESTADOS_COBRABLES_EN_EL_LUGAR: BookingStatus[] = [
   BookingStatus.CONFIRMED,
   BookingStatus.COMPLETED,
@@ -417,6 +417,47 @@ export class BookingService {
     await invalidarLinkDePago(idNegocio, idPreferencia);
 
     return armarVistaAdmin(registrada, new Date());
+  }
+
+  /**
+   * Borra el cobro en el lugar y deja el saldo pendiente otra vez (PAG-031, D11). No toca el
+   * estado ni los pagos, y no llama a Mercado Pago: un pago ya clasificado conserva su motivo (D12).
+   */
+  async borrarCobroEnLugar(idNegocio: string, idReserva: string) {
+    // Una reserva de otro negocio responde igual que una inexistente (NEG-010).
+    const { courtId } = await buscarReservaPropia(idNegocio, idReserva);
+
+    // El mismo bloqueo que el registro y el webhook: el orden entre ellos es total (D12).
+    const borrada = await conBloqueoDeCancha(courtId, async (transaccion) => {
+      await liberarReservasVencidas(transaccion, courtId);
+
+      const reserva = await transaccion.booking.findFirst({
+        where: { id: idReserva, negocioId: idNegocio },
+      });
+
+      if (!reserva) {
+        throw new NotFoundError("Reserva no encontrada.");
+      }
+
+      // Una CANCELLED o EXPIRED conserva el cobro como registro.
+      if (!ESTADOS_COBRABLES_EN_EL_LUGAR.includes(reserva.status)) {
+        throw new ConflictError(
+          `No se puede borrar el cobro de una reserva ${reserva.status}.`,
+        );
+      }
+
+      if (reserva.medioCobroLugar === null) {
+        throw new ConflictError("La reserva no tiene un cobro en el lugar registrado.");
+      }
+
+      return transaccion.booking.update({
+        where: { id: idReserva },
+        data: { medioCobroLugar: null, cobradoEnLugarEn: null },
+        include: incluirParaVistaAdmin,
+      });
+    });
+
+    return armarVistaAdmin(borrada, new Date());
   }
 
   async createAdminBooking(

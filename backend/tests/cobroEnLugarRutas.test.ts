@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { JwtPayload } from "../src/core/config/security.js";
 import { payloadDePrueba } from "./ayudantes/tokens.js";
 
-// Ruta del cobro en el lugar (PAG-030): control de acceso y validación del pedido, sin base.
+// Ruta del cobro en el lugar (PAG-030, PAG-031): control de acceso y validación del pedido, sin base.
 // Ninguno de estos pedidos debe llegar a la base: Prisma se simula para comprobarlo.
 
 const { buscarReserva, ejecutarEnTransaccion } = vi.hoisted(() => ({
@@ -42,7 +42,7 @@ const noTocoLaBase = () => {
   expect(ejecutarEnTransaccion).not.toHaveBeenCalled();
 };
 
-describe("Ruta del cobro en el lugar (PAG-030)", () => {
+describe("Ruta del cobro en el lugar (PAG-030, PAG-031)", () => {
   beforeAll(() => {
     vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
   });
@@ -102,6 +102,34 @@ describe("Ruta del cobro en el lugar (PAG-030)", () => {
         .put(rutaCobro("no-es-un-uuid"))
         .set(dueno())
         .send({ medio: "EFECTIVO" });
+
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body.errors).toEqual([expect.objectContaining({ field: "id" })]);
+      noTocoLaBase();
+    });
+  });
+
+  // Borrar el cobro (PAG-031) rige con los mismos permisos que registrarlo.
+  describe("borrado", () => {
+    it("sin token responde 401 y no toca la base", async () => {
+      const respuesta = await request(app).delete(rutaCobro(randomUUID()));
+
+      expect(respuesta.status).toBe(401);
+      noTocoLaBase();
+    });
+
+    it.each(sinPermiso)("$rol recibe 403 y no toca la base", async ({ payload }) => {
+      const respuesta = await request(app)
+        .delete(rutaCobro(randomUUID()))
+        .set(conToken(payload));
+
+      expect(respuesta.status).toBe(403);
+      expect(respuesta.body.detail).toBe(MENSAJE_PROHIBIDO);
+      noTocoLaBase();
+    });
+
+    it("un identificador que no es UUID responde 400 y no borra nada", async () => {
+      const respuesta = await request(app).delete(rutaCobro("no-es-un-uuid")).set(dueno());
 
       expect(respuesta.status).toBe(400);
       expect(respuesta.body.errors).toEqual([expect.objectContaining({ field: "id" })]);

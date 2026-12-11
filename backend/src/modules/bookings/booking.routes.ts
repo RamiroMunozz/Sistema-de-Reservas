@@ -12,6 +12,7 @@ router.get("/admin/all", soloDueno, bookingController.getAllAdmin);
 router.patch("/admin/:id/status", soloDueno, bookingController.updateStatus);
 router.post("/admin/create", soloDueno, bookingController.createAdmin);
 router.put("/admin/:id/cobro", soloDueno, bookingController.registrarCobro);
+router.delete("/admin/:id/cobro", soloDueno, bookingController.borrarCobro);
 
 // 2. Rutas de usuario
 router.post("/", authenticate, bookingController.create);

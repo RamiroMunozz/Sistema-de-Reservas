@@ -4,6 +4,7 @@ import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
+import { derivarMedioFinal, saldoPendiente } from "../src/modules/bookings/politicaCobro.js";
 import {
   borrarNegocioDePrueba,
   crearNegocioDePrueba,
@@ -17,7 +18,7 @@ import {
 } from "./ayudantes/conexionMercadoPagoFalsa.js";
 import { payloadDePrueba } from "./ayudantes/tokens.js";
 
-// Registro y cambio del cobro en el lugar (PAG-030, PAG-031) y su orden frente al webhook
+// Registro, cambio y borrado del cobro en el lugar (PAG-030, PAG-031) y su orden frente al webhook
 // (PAG-012, D12), contra la base. Mercado Pago y la conexión del negocio se simulan. Solo corre
 // contra la base descartable; usa negocios propios, nunca `principal`.
 
@@ -157,6 +158,11 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
       .set(tokenDueno(idNegocio))
       .send({ medio });
 
+  const borrarCobro = (idReserva: string, idNegocio = negocioA.id) =>
+    request(app)
+      .delete(`/api/v1/bookings/admin/${idReserva}/cobro`)
+      .set(tokenDueno(idNegocio));
+
   const enviarPagoAprobado = (idReserva: string, monto: number) => {
     const idPagoMp = idDePagoMp();
     obtenerPago.mockReset().mockResolvedValue({
@@ -191,6 +197,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
     reiniciarConexionesFalsas();
     conectarNegocioFalso(negocioA.id, { mpUserId: COLECTOR });
     expirarPreferencia.mockReset().mockResolvedValue(undefined);
+    obtenerPago.mockClear();
   });
 
   afterAll(async () => {
@@ -322,6 +329,83 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
     });
   });
 
+  describe("borrado (PAG-031)", () => {
+    it("devuelve el saldo sin cambiar el estado ni los pagos, sin Mercado Pago, y permite registrar de nuevo", async () => {
+      const id = await crearReserva({
+        status: "COMPLETED",
+        depositAmount: 300,
+        pagoValido: 300,
+        mpPreferenceId: `preferencia-${randomUUID()}`,
+        medioCobroLugar: "EFECTIVO",
+      });
+      const antes = await leerReserva(id);
+
+      const respuesta = await borrarCobro(id);
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.id).toBe(id);
+      expect(respuesta.body.status).toBe("COMPLETED");
+      const despues = await leerReserva(id);
+      expect(despues.medioCobroLugar).toBeNull();
+      expect(despues.cobradoEnLugarEn).toBeNull();
+      expect(saldoPendiente(despues, despues.payments).toNumber()).toBe(700);
+      expect(derivarMedioFinal(despues, despues.payments)).toBeNull();
+      expect(despues.status).toBe("COMPLETED");
+      expect(despues.paymentMethod).toBe(antes.paymentMethod);
+      expect(despues.payments).toEqual(antes.payments);
+      expect(expirarPreferencia).not.toHaveBeenCalled();
+      expect(obtenerPago).not.toHaveBeenCalled();
+
+      expect((await registrarCobro(id, "MERCADOPAGO")).status).toBe(200);
+      expect((await leerReserva(id)).medioCobroLugar).toBe("MERCADOPAGO");
+    });
+
+    it("sin cobro registrado responde 409 y no cambia nada", async () => {
+      const id = await crearReserva({ status: "CONFIRMED", depositAmount: 300, pagoValido: 300 });
+
+      const respuesta = await borrarCobro(id);
+
+      expect(respuesta.status).toBe(409);
+      const despues = await leerReserva(id);
+      expect(despues.medioCobroLugar).toBeNull();
+      expect(despues.status).toBe("CONFIRMED");
+    });
+
+    it.each(["CANCELLED", "EXPIRED"] satisfies BookingStatus[])(
+      "en una reserva %s con cobro responde 409 y conserva el cobro",
+      async (estado) => {
+        const id = await crearReserva({ status: estado, medioCobroLugar: "EFECTIVO" });
+        const antes = await leerReserva(id);
+
+        const respuesta = await borrarCobro(id);
+
+        expect(respuesta.status).toBe(409);
+        const despues = await leerReserva(id);
+        expect(despues.medioCobroLugar).toBe("EFECTIVO");
+        expect(despues.cobradoEnLugarEn).toEqual(antes.cobradoEnLugarEn);
+        expect(despues.status).toBe(estado);
+      },
+    );
+
+    it("un pago que llegó con el cobro registrado conserva DUPLICATE_PAYMENT al borrarlo (D12)", async () => {
+      const id = await crearReserva({ status: "CONFIRMED", depositAmount: 300 });
+      expect((await registrarCobro(id, "EFECTIVO")).status).toBe(200);
+      expect((await enviarPagoAprobado(id, 300)).status).toBe(200);
+      obtenerPago.mockClear();
+
+      const respuesta = await borrarCobro(id);
+
+      expect(respuesta.status).toBe(200);
+      const despues = await leerReserva(id);
+      expect(despues.medioCobroLugar).toBeNull();
+      expect(despues.payments).toHaveLength(1);
+      expect(despues.payments[0].isValid).toBe(false);
+      expect(despues.payments[0].refundReason).toBe("DUPLICATE_PAYMENT");
+      expect(saldoPendiente(despues, despues.payments).toNumber()).toBe(PRECIO);
+      expect(obtenerPago).not.toHaveBeenCalled();
+    });
+  });
+
   describe("pertenencia (NEG-010)", () => {
     it("una reserva de otro negocio responde igual que una inexistente y no cambia", async () => {
       const ajena = await crearReserva({ status: "CONFIRMED" }, canchaB, negocioB.id);
@@ -336,6 +420,25 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
       expect(despues.medioCobroLugar).toBeNull();
       expect(despues.cobradoEnLugarEn).toBeNull();
       expect(expirarPreferencia).not.toHaveBeenCalled();
+    });
+
+    it("borrar el cobro de otro negocio responde igual que una inexistente y lo conserva", async () => {
+      const ajena = await crearReserva(
+        { status: "CONFIRMED", medioCobroLugar: "EFECTIVO" },
+        canchaB,
+        negocioB.id,
+      );
+      const antes = await leerReserva(ajena);
+
+      const conAjena = await borrarCobro(ajena);
+      const conInexistente = await borrarCobro(randomUUID());
+
+      expect(conAjena.status).toBe(404);
+      expect(conInexistente.status).toBe(404);
+      expect(sinInstancia(conAjena.body)).toEqual(sinInstancia(conInexistente.body));
+      const despues = await leerReserva(ajena);
+      expect(despues.medioCobroLugar).toBe("EFECTIVO");
+      expect(despues.cobradoEnLugarEn).toEqual(antes.cobradoEnLugarEn);
     });
   });
 

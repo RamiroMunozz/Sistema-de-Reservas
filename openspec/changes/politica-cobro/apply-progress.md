@@ -17,6 +17,7 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - 6.7 y 6.10: T6b y T6c commiteadas por el usuario en `8489ecb` y `e088950`. T5a (5.1 y 5.2) hecha sobre `db0a544`; falta el commit (5.3, usuario). Siguiente tramo: T5b (5.4 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 64 de 103 tareas marcadas.
 - 5.3: T5a commiteada por el usuario en `76fcbaf`. Revisión de Gentle AI de T5a (linaje `review-21b4e3b3d89ec07d`) aprobada con un aviso no bloqueante, R3-001: la transición `COMPLETED` a `CONFIRMED` vive en la tabla compartida `TRANSICIONES_PERMITIDAS`; verificado que solo `updateBookingStatus` (ruta del dueño, `booking.service.ts:328`) usa `puedeTransicionar`, así que hoy no hay exposición. T5b (5.4 y 5.5) hecha sobre `76fcbaf` y revisada (aprobada); falta el commit (5.6, usuario). Siguiente tramo: T5c (5.7 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 67 de 103 tareas marcadas.
 - 5.6: T5b commiteada por el usuario en `8285b72` (revisión aprobada). T5c (5.7 a 5.10) hecha sobre `8285b72`; falta el commit (5.11, usuario). T5c mide 678 líneas sin `openspec/` (589 de pruebas): candidato a `size:exception`, sin corte limpio según `tasks.md`. Siguiente tramo: T5d (5.12 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 72 de 103 tareas marcadas.
+- 5.11: T5c commiteada por el usuario en `35c0538` (con `size:exception`; revisión aprobada). T5d (5.12 y 5.13) hecha sobre `35c0538`; falta el commit (5.14, usuario). Siguiente tramo: T5e (5.15 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 75 de 103 tareas marcadas.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -656,3 +657,39 @@ Desvíos: ninguno respecto de D11 y D12. Presupuesto: 678 líneas, por encima de
 Decisión del usuario (2026-12-11): T5c va en un solo commit con `size:exception` (678 líneas sin `openspec/`: 90 de código y 589 de pruebas), como T3c. No se recortan pruebas.
 
 Revisión de Gentle AI de T5c (linaje `review-abc81d230055b6e3`, un revisor de confiabilidad): aprobada con un aviso no bloqueante, R3-001, que no se sostiene en su primera parte. Decía que la prueba del cambio de medio (saldo 700) pasaría aunque se quitara `esCobroNuevo` de la guarda del saldo. Pero `saldoPendiente` devuelve 0 siempre que hay un cobro registrado (`politicaCobro.ts:91`), así que todo cambio de medio pasa por saldo 0 y esa prueba sí cubre la rama. Queda sin prueba el cambio de medio en una `COMPLETED`; se acepta.
+
+## T5d: borrar el cobro (5.12 y 5.13, sobre `35c0538`)
+
+Modo: TDD estricto. Red de seguridad antes de editar: `test:unit` 1124 de 1124 (52 archivos). Se amplían las dos pruebas de T5c; no hay archivos nuevos.
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 5.12 | `cobroEnLugarRutas.test.ts` (bloque "borrado") | Unidad (HTTP con Prisma simulado) | 1124 de 1124 | 4 de 12 fallan con 404 (la ruta DELETE no existía): sin token, `JUGADOR`, `SUPER_ADMIN` e identificador no UUID. 401 y 403 cuentan como RED: `soloDueno` va por ruta | 12 de 12 | 401 frente a 403 con dos roles; identificador inválido | No hizo falta |
+| 5.12 | `cobroEnLugar.test.ts` (bloque "borrado" y caso nuevo de pertenencia) | Base (`reservas_prueba`) | No aplica | 5 de 24 fallan con 404: borrado de una `COMPLETED` (saldo 700, sin medio final, sin llamadas a Mercado Pago y nuevo registro 200), 409 sin cobro, 409 en `CANCELLED` y `EXPIRED` con cobro, `DUPLICATE_PAYMENT` conservado. Pasa como resguardo, sin contar como RED: ajena igual que inexistente (el 404 de la ruta ausente es idéntico) | 24 de 24 | Borrado con pago válido frente a pago duplicado (saldo 700 frente a 1000); sin cobro frente a estado no cobrable con cobro | No hizo falta |
+| 5.13 | Ambas | — | — | Ver 5.12 | `tsc` sin errores; 36 de 36 | — | Comentario de `ESTADOS_COBRABLES_EN_EL_LUGAR` actualizado (también rige el borrado) |
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/cobroEnLugar.test.ts tests/cobroEnLugarRutas.test.ts` en `reservas_prueba`: 36 de 36 (2 archivos) |
+| Verificación en ejecución | Backend en 3100 contra `reservas_prueba` (`tsx src/server.ts` con `JWT_SECRET` propio, detenido al terminar): reserva `CONFIRMED` de `principal` insertada por SQL; DELETE sin cobro 409; PUT `EFECTIVO` 200; DELETE 200 (base: `CONFIRMED`, medio e instante nulos); identificador inválido 400; inexistente 404; sin token 401. Reserva de prueba borrada |
+| Cierre | `npx.cmd tsc --noEmit` sin errores; `test:unit` (base inalcanzable) 1128 de 1128 (52 archivos); `migrate deploy` (sin pendientes), `db seed` y `npm.cmd test` en `reservas_prueba`: 1463 de 1463 (74 archivos); `git -c core.whitespace=cr-at-eol diff --check` sin avisos; LF conservado |
+| Límite de reversa | Ruta DELETE en `booking.routes.ts`, `borrarCobro` del controlador, `borrarCobroEnLugar` en `booking.service.ts` (y el comentario de `ESTADOS_COBRABLES_EN_EL_LUGAR`), y los bloques "borrado" y el caso de pertenencia del borrado en las dos pruebas |
+
+Archivos (192 líneas: 188 altas y 4 bajas, sin `openspec/`; 137 de pruebas):
+
+- `backend/src/modules/bookings/booking.service.ts` (43)
+- `backend/src/modules/bookings/booking.controller.ts` (11)
+- `backend/src/modules/bookings/booking.routes.ts` (1)
+- `backend/tests/cobroEnLugar.test.ts` (105)
+- `backend/tests/cobroEnLugarRutas.test.ts` (32)
+
+Decisiones de implementación:
+
+- `borrarCobroEnLugar(idNegocio, idReserva)` sigue D11: `buscarReservaPropia` (404 igual), bloqueo de cancha (D12), `liberarReservasVencidas`, relectura por `id` y negocio, estado `CONFIRMED` o `COMPLETED` (si no, 409 "No se puede borrar el cobro de una reserva <estado>."), cobro registrado (si no, 409 "La reserva no tiene un cobro en el lugar registrado."), y pone `medioCobroLugar` y `cobradoEnLugarEn` en nulo. El estado se valida antes que el cobro: una `CANCELLED` sin cobro también responde 409.
+- No llama a Mercado Pago ni toca los pagos: un pago ya clasificado `DUPLICATE_PAYMENT` lo conserva (D12) y el dueño lo reembolsa a mano.
+- La respuesta es `armarVistaAdmin`, todavía sin los datos del cobro (T5e); las pruebas verifican el saldo y el medio final con `saldoPendiente` y `derivarMedioFinal` sobre la reserva leída de la base.
+- `beforeEach` de `cobroEnLugar.test.ts` limpia también las llamadas de `obtenerPago`, para comprobar que el borrado no lo consulta.
+
+Desvíos: ninguno respecto de D11 y D12. Presupuesto: 192 líneas, dentro de 400 (pronóstico 110 a 170; el exceso son pruebas).
+
+Revisión de Gentle AI de T5d (linaje `review-c3e05cca06eac8d0`, un revisor de confiabilidad): aprobada con una sugerencia no bloqueante, R3-001. Falta probar el orden "borrar el cobro y después llega el webhook": el pago debería quedar válido y bajar el saldo. El orden inverso (pago con el cobro registrado, `DUPLICATE_PAYMENT`) ya tiene prueba. Queda como pendiente menor; se puede sumar en T5e, que toca `cobroEnLugar.test.ts`.

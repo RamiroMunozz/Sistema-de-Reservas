@@ -139,6 +139,17 @@ export class BookingController {
     }
   };
 
+  borrarCobro = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { id } = idReservaSchema.parse(req.params);
+      const reserva = await bookingService.borrarCobroEnLugar(obtenerIdNegocio(req), id);
+
+      return res.status(200).json(reserva);
+    } catch (error) {
+      next(error);
+    }
+  };
+
   createAdmin = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const idAdmin = req.user?.userId;
