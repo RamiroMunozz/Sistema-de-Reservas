@@ -5,17 +5,17 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. Al cerrar el 2026-12-10 (tarde): `desarrollo` y `origin/desarrollo` en `e088950`; `main` y `origin/main` en `4c560ea`. Sin commitear en ese momento: esta bitácora. `main` no recibe más de `politica-cobro` hasta terminar su fase 8.
-- **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 36, autenticacion 31, administracion 22, canchas 19, pagos 29, negocios 23), con `registro-jugadores` fusionado (AUT-001, AUT-002, AUT-012, AUT-031, NEG-007, ADM-008, ADM-016, RES-013 y RES-016). Con `edicion-canchas` fusionado (CAN-002, CAN-003, CAN-005, CAN-009, CAN-010, CAN-014 a CAN-019 y ADM-012).
+- **Rama activa:** `desarrollo`. Al cerrar el 2026-12-11: `desarrollo` en `87b529e` (archivo de `politica-cobro`); `main` y `origin/main` en `4c560ea` hasta la integración de este cierre. Sin commitear en ese momento: esta bitácora y la hoja de ruta.
+- **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 40, autenticacion 31, administracion 25, canchas 19, pagos 32, negocios 24), con `registro-jugadores`, `edicion-canchas` y `politica-cobro` fusionados. `politica-cobro` agregó RES-037 a RES-040, PAG-030 a PAG-032, ADM-023 a ADM-025 y NEG-024, y modificó otros 25 requisitos (más CAN-001 y CAN-004). El archivo usó el puente de formato de `edicion-canchas` (la composición nativa no acepta `### ID:` ni `## AGREGADO`).
 - **Cambios SDD:**
-  - En curso: `politica-cobro` (`openspec/changes/politica-cobro/`). Hechas las fases 0 a 4 y 6: T1a a T1c, T2 (`2ab5fd0`), 2.6 (`1ec0c9b`), T3a (`ff261d6`), T3b (`b36d0a0`), 3.9a (`0410188`), T3c (`989706b`), T3d (`7603a0e`), T3e (`86cbfba`), T4 (`5b73b3e`), T6a (`370c183`), T6b (`8489ecb`) y T6c (`e088950`); 62 de 103 tareas marcadas. Abiertas solo por el pago real con el vendedor de prueba (usuario): 3.14, 6.6 y 6.9. Sigue la fase 5 (T5a, 5.1). Orden de fases: 0, 1, 2, 3, 4, 6, 5, 7 y 8.
-  - Archivados en `openspec/changes/archive/`: `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `specs-base`, `anticipacion-reserva` y `sesion-persistente` (2026-12-03), `correccion-sesion` y `correccion-pertenencia-invitado` (2026-12-04), `correccion-pruebas-sesion`, `correccion-mercadopago`, `registro-jugadores` y `edicion-canchas` (2026-12-07).
+  - En curso: ninguno. Siguiente de la hoja de ruta: N.º 12 (ver "Próximo paso").
+  - Archivados en `openspec/changes/archive/`: `politica-cobro` (2026-12-11), `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `specs-base`, `anticipacion-reserva` y `sesion-persistente` (2026-12-03), `correccion-sesion` y `correccion-pertenencia-invitado` (2026-12-04), `correccion-pruebas-sesion`, `correccion-mercadopago`, `registro-jugadores` y `edicion-canchas` (2026-12-07).
 - **Bases de datos:**
-  - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): `principal` reconectado a Mercado Pago el 2026-12-07; migración `20261208163641_politica_cobro` aplicada el 2026-12-08.
+  - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): `principal` conectado al vendedor de prueba `3674981056`, con política `SENA`; migración `20261208163641_politica_cobro` aplicada el 2026-12-08. Quedan allí las reservas de los pagos reales del 2026-12-11.
   - Base descartable `reservas_prueba` (puerto 5434): encendida, con la migración `politica_cobro` aplicada y la semilla recargada.
-- **Pruebas:** 2026-12-10, informado por los agentes sobre `5b73b3e` antes del commit: `tsc` sin errores, `test:unit` 1105 de 1105 y `npm test` 1416 de 1416 contra `reservas_prueba`. Lint y build del frontend correctos sobre `e088950`. `tsc` comprobado por el orquestador sobre T4.
-- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. Última verificada en verde: `6561eba` (corrida 47952987855); desde `b527ec2` no se comprobó.
-- **Revisión de Gentle AI:** aprobados T1a a T3e (incluidos 2.6 y 3.9a) y los rangos acumulados hasta `7603a0e`. Omitidos por el usuario: T4, T6a, T6b, T6c y los rangos acumulados desde `86cbfba`. Avisos no bloqueantes pendientes: nombre de `TOPE_PENDIENTES_POR_TELEFONO` (rige también para la cuenta), "Esta reserva no se puede pagar." en `payment.service.ts` y `linkDePago.ts`, y restauración de la política en `finally` sin `$disconnect` si falla. La planificación (`b527ec2`) quedó sin revisar por exceder el presupuesto del revisor.
+- **Pruebas:** 2026-12-11, sobre `87dfffb` (fase 8): `tsc` sin errores, `test:unit` 1159 de 1159, `migrate deploy` y semilla correctos y `npm test` 1499 de 1499 contra `reservas_prueba`; lint y build del frontend correctos. Los commits posteriores son solo documentos. Los guiones del navegador (7.2, 7.6, 7.9, 7.10a, 6.3, 6.6 y 6.9) corrieron correctos.
+- **CI:** `.github/workflows/ci.yml` en cada push a `desarrollo` y a mano. Verificada en verde el 2026-12-11 en `87dfffb` (corrida 48831378763) y `6887e49` (corrida 48832485206).
+- **Revisión de Gentle AI:** `politica-cobro`: aprobados T1a a T3e (incluidos 2.6 y 3.9a), T5a a T5f, T7a a T7c y los rangos acumulados hasta `7603a0e`. Omitidos por el usuario: T4, T6a a T6c, T5g, 7.10a, los documentos de verificación y archivo, y todos los rangos acumulados desde `86cbfba`. El rango acumulado desde `main` (50 archivos, 6.708 líneas) siempre falla con `lens_context_budget_exceeded`: se omite. Avisos no bloqueantes aceptados: nombre de `TOPE_PENDIENTES_POR_TELEFONO` (rige también para la cuenta), "Esta reserva no se puede pagar." duplicado en `payment.service.ts` y `linkDePago.ts`, restauración de la política en `finally` sin `$disconnect` si falla, y el cambio de medio de cobro sobre una `COMPLETED` sin prueba.
 - **Hora del negocio:** `startTime` y `endTime` son hora de reloj de Buenos Aires rotulada UTC; `createdAt`, `expiresAt` y `refundedAt` son instantes reales. Se convierten con `core/tiempo/horaNegocio.ts` (copia parcial en `frontend/src/utils/horaNegocio.ts`).
 - **Mercado Pago:**
   - Túnel: ngrok 3.39.13 con el dominio fijo `crock-lasso-reawake.ngrok-free.dev` hacia el puerto 3000; `BACKEND_URL` ya apunta ahí. No está en el `PATH`: `& "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\Ngrok.Ngrok_Microsoft.Winget.Source_8wekyb3d8bbwe\ngrok.exe" http --url=crock-lasso-reawake.ngrok-free.dev 3000`.
@@ -23,23 +23,23 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
   - Conexión de `principal`: `CONECTADA` con el vendedor de prueba `3674981056`. Los pagos anteriores son del vendedor `2723328872`. R1 y R2 verificadas.
   - Consultar un pago de otra cuenta, o uno inexistente, responde 404 `Payment not found` (verificado el 2026-12-07); el webhook responde 200 con aviso de revisión manual.
   - Pagos 191815764021 (dinero en cuenta) y 191822663631 (tarjeta `APRO`) confirmados por webhook y devueltos desde Mercado Pago. El reembolso directo por API da 401 (`unauthorized`, causa 7): pendiente aceptado, se prueba con una cuenta real.
+  - Pagos reales del 2026-12-11 con el vendedor `3674981056`, confirmados por webhook y verificados en la base: seña con cuenta 194702248540 ($5.400), pago desde "Mis reservas" 193586027179 ($5.400), seña de invitado 193587008121 ($11.400 de $38.000) y total de invitado 194717716888 ($38.000). Todos válidos y sin motivo de devolución.
   - Secretos expuestos en el chat y `JWT_SECRET`: el usuario confirmó que los renovó. La clave de cifrado tiene respaldo fuera del repositorio, según el usuario.
   - Una `MERCADOPAGO_CLAVE_CIFRADO=` vacía se trata como ausente (`security.ts:41`, `|| undefined`): la nota anterior de que impedía el arranque estaba desactualizada.
   - `MERCADOPAGO_ACCESS_TOKEN` se retiró del código; el `.env.example` de la raíz lo actualiza el usuario a mano (`backend/.env.example` no existe ni estuvo versionado).
 - **Entorno local:** a Git for Windows (`D:\Git`, 2.56.0) le falta `usr/bin/env.exe`, así que en Git Bash fallan los scripts con `#!/usr/bin/env` (`npm`, `npx`, `docker`, `code`, `docker-compose`, `gga`). Arreglo provisorio en `~/.bashrc` y `~/.bash_profile` (funciones para `npm`, `npx`, `docker` y `code`); desde los agentes, usar `npm.cmd`, `npx.cmd` y `docker.exe`. El definitivo es reinstalar Git y borrar esos dos archivos. CodeGraph actualizado a v1.6.7; este repositorio no tiene índice (`.codegraph/`).
 - **Flujo de trabajo:** solo SDD, con los comandos globales `/gentle-sdd-*` y sus agentes. No se crean comandos ni agentes SDD propios del proyecto.
-- **Código:** multi-tenant (ADR 0002). Los jugadores crean su cuenta en `/registro` (teléfono obligatorio, que el dueño ve con enlace a WhatsApp salvo en sus propias cargas). Cada negocio conecta su Mercado Pago por OAuth (módulo `backend/src/modules/mercadopago/`: conexión cifrada AES-256-GCM y flujo OAuth del dueño). Renovación, guardado de la conexión y desconexión comparten `pg_advisory_xact_lock(3, hashtext(idNegocio))`; el `state` se consume al guardar y cada negocio conserva como máximo 5. Cobros, vencimiento del link, reembolso y webhook (`?negocio=`, `collector_id`) usan el token del negocio. Pestaña "Mercado Pago" en el panel del dueño. Los errores del SDK se registran con `describirError` y responden 502 sin detalle, salvo el 404 de la consulta del pago. El dueño edita, desactiva y reactiva canchas desde el panel; `GET /admin/complexes` devuelve también las inactivas con `reservasFuturas`, y la grilla las muestra solo los días con reservas.
+- **Código:** multi-tenant (ADR 0002). Los jugadores crean su cuenta en `/registro` (teléfono obligatorio, que el dueño ve con enlace a WhatsApp salvo en sus propias cargas). Cada negocio conecta su Mercado Pago por OAuth (módulo `backend/src/modules/mercadopago/`: conexión cifrada AES-256-GCM y flujo OAuth del dueño). Renovación, guardado de la conexión y desconexión comparten `pg_advisory_xact_lock(3, hashtext(idNegocio))`; el `state` se consume al guardar y cada negocio conserva como máximo 5. Cobros, vencimiento del link, reembolso y webhook (`?negocio=`, `collector_id`) usan el token del negocio. Pestaña "Mercado Pago" en el panel del dueño. Los errores del SDK se registran con `describirError` y responden 502 sin detalle, salvo el 404 de la consulta del pago. El dueño edita, desactiva y reactiva canchas desde el panel; `GET /admin/complexes` devuelve también las inactivas con `reservasFuturas`, y la grilla las muestra solo los días con reservas. Cada negocio tiene una política de cobro (`TOTAL_ONLINE`, `SENA` o `EN_EL_LUGAR`), guardada como instantánea en cada reserva; el dueño la cambia en la sección "Política de cobro" del panel. Con política en línea y sin Mercado Pago conectado, la reserva responde 503 antes de escribir. Topes por titular: 2 pendientes o 2 futuras (teléfono del invitado o cuenta). El dueño registra, cambia o borra el cobro en el lugar (efectivo o Mercado Pago) y puede desmarcar un turno jugado; un pago en línea posterior al cobro queda como `DUPLICATE_PAYMENT`. La recaudación suma lo efectivamente cobrado.
 
 ## Próximo paso
 
-1. Commitear esta bitácora y publicar `desarrollo`. No integrar en `main` mientras `politica-cobro` esté a medias.
-2. Continuar `politica-cobro` con `/gentle-sdd-apply politica-cobro`: fase 5, T5a (5.1 a 5.3, desmarcar un turno jugado). Orden restante: T5a a T5g, T7a a T7c y fase 8.
-3. Con ngrok y el vendedor de prueba (usuario): pago de seña con cuenta (3.14), pago desde "Mis reservas" (6.6) y seña y total del invitado (6.9); luego marcar esas tres tareas.
-4. Los commits los hace el usuario, uno por tramo. Falta agregar `TOPE_FUTURAS_POR_TITULAR=2` al `.env.example` de la raíz (de la 3.4).
-5. Antes de la tarea 5.16 (a más tardar antes de 7.5), decidir la 7.3: una `PENDING` con seña confirmada a mano y cobrada en el lugar mostraría saldo 0 y "seña pendiente".
-6. Antes de ofrecer el sistema, con una cuenta real: probar el reembolso directo, comprobar que un pago recién creado nunca responda 404 de forma pasajera, verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
-7. Pendientes menores: prueba de `user.phone` en los listados del dueño; alta de negocio (nombres medidos antes de recortar y correo sin máximo); mensaje de correo en uso duplicado; teléfonos antiguos sin normalizar; aviso de `StateNoDisponibleError`. Para `calidad-ci`: `canchasPanel.ts`. Para `panel-super-admin`: W7. Para `despliegue`: rotación de la clave de cifrado, verificación de correo y CAPTCHA.
-8. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile`. Decidir si se borra la rama `respaldo-be522a4`.
+1. Commitear esta bitácora y la hoja de ruta; luego, con la CI de `desarrollo` en verde, integrar `desarrollo` en `main` por fast-forward (`/cerrar-sesion`, paso 5).
+2. Arrancar el N.º 12 de la hoja de ruta (ver `docs/producto/hoja-de-ruta.md`) con `/gentle-sdd-new`.
+3. Decidir las dos sugerencias de spec de `politica-cobro` (`archive-report.md`): (A) las cargas manuales del dueño cuentan para su propio tope por cuenta si reserva como jugador (`bloqueoCancha.ts:84`); (B) la recaudación cuenta el precio completo tras un cobro aunque el pago en línea se reembolse después.
+4. Falta agregar `TOPE_FUTURAS_POR_TITULAR=2` al `.env.example` de la raíz (usuario).
+5. Antes de ofrecer el sistema, con una cuenta real: probar el reembolso directo (da 401 con el vendedor de prueba), comprobar que un pago recién creado nunca responda 404 de forma pasajera, verificar `expires_in` y revisar los textos de `SeccionMercadoPago.tsx`.
+6. Pendientes menores: prueba de `user.phone` en los listados del dueño; alta de negocio (nombres medidos antes de recortar y correo sin máximo); mensaje de correo en uso duplicado; teléfonos antiguos sin normalizar; aviso de `StateNoDisponibleError`; secciones "Indicaciones para el archivo" heredadas dentro de requisitos (reservas dos, pagos una). Para `calidad-ci`: `canchasPanel.ts`, el nombre `TOPE_PENDIENTES_POR_TELEFONO` y el texto duplicado de pago. Para `panel-super-admin`: W7. Para `despliegue`: rotación de la clave de cifrado, verificación de correo y CAPTCHA.
+7. Reinstalar Git en `D:\Git` y borrar `~/.bashrc` y `~/.bash_profile`. Decidir si se borra la rama `respaldo-be522a4`.
 
 ## Configuración vigente
 
@@ -51,6 +51,28 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Registro de sesiones
 
 La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se resumen en una línea al final.
+
+### 2026-12-11: T5a a fase 8, pagos reales y archivo de `politica-cobro`
+
+- **Objetivo:** terminar `politica-cobro` (fases 5, 7 y 8), probar con pagos reales y archivarlo.
+- **Hecho:**
+  - Fase 5 con TDD estricto: desmarcar un turno jugado (T5a), guarda de `DUPLICATE_PAYMENT` tras un cobro (T5b), cobro en el lugar `PUT` y `DELETE /admin/:id/cobro` con el bloqueo de cancha compartido con el webhook (T5c y T5d), saldo y medio final en la vista del dueño (T5e), carga manual sin medio de pago (T5f) y recaudación por lo cobrado (T5g).
+  - Fase 7 del panel: desmarcar jugado y carga sin medio (T7a), registrar y corregir el cobro (T7b) y sección "Política de cobro" en todas las pestañas (T7c, más la corrección 7.10a del aviso de Mercado Pago).
+  - Fase 8: `tsc`, `test:unit` 1159 de 1159, `npm test` 1499 de 1499, lint y build; CI en verde en `87dfffb` y `6887e49`; `sdd-verify` sin críticos (2 avisos, 6 sugerencias; el aviso de CI quedó resuelto).
+  - Pagos reales 3.14, 6.6 y 6.9 con el vendedor de prueba, verificados en la base (ver "Mercado Pago"). Cambio archivado con las specs fusionadas (reservas 40, pagos 32, administracion 25, negocios 24).
+- **Decisiones:**
+  - 7.3: con un cobro registrado, el panel muestra "Cobrado en el lugar" en vez de "seña pendiente"; la API y la spec no cambian.
+  - Archivar después de los pagos reales, para poder corregir dentro del cambio si aparecía un defecto.
+  - Puente de formato autorizado para fusionar las specs, como en `edicion-canchas`.
+  - Las revisiones de Gentle AI de T5g, 7.10a y de todos los rangos acumulados se omitieron (el rango desde `main` supera el presupuesto del revisor).
+- **Hallazgos:**
+  - Un guion en el navegador y el registro de tareas deben actualizarse juntos (`tasks.md` y `apply-progress.md`): un `apply-progress` desactualizado generó hallazgos falsos en T7a y T7b.
+  - `fill` de chrome-devtools no cambia un `input` de fecha: se usa el setter nativo con eventos `input` y `change`.
+  - En SQL de prueba, `booking_payments.id` no tiene valor por defecto (`gen_random_uuid()`) y una conexión `CONECTADA` falsa necesita tokens y vencimiento ficticios por una restricción.
+  - Los argumentos de revisión con archivos nuevos van con `--untracked-scope=select --intended-untracked=<ruta> --expected-untracked-inventory=<sha>`; la forma JSON da `invalid_request`.
+  - Un commit del usuario con una consulta de consentimiento abierta deja la omisión en `stale_target_identity`; no queda nada abierto.
+  - `sdd-archive-compose` rechaza el formato de encabezados del proyecto y, en pagos, los títulos modificados (PAG-020 y PAG-022): hace falta el puente.
+- **Commits:** del usuario, `76fcbaf`, `8285b72`, `35c0538`, `6906a61`, `8fe8664`, `3b57f9f`, `1c51ec0`, `fe6283d`, `e6aa438`, `6f026df`, `71723b0`, `87dfffb`, `6887e49`, `61d532f`, `0a916a6` y `87b529e`.
 
 ### 2026-12-10 (tarde): 3.9a, T3c a T4 y fase 6 de `politica-cobro`
 
@@ -212,31 +234,7 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - El gancho de revisión se repite por cada candidato nuevo, incluidos los rangos acumulados de solo documentación; el usuario los omitió todos.
 - **Commits:** del usuario, `48ebda7`, `f9e97c7` y `dba1ff2`.
 
-### 2026-12-07: `correccion-pruebas-sesion` completo
-
-- **Objetivo:** generar las tareas del cambio y aplicarlas hasta archivarlo.
-- **Hecho:**
-  - Tareas (33, en 5 fases) y compuerta 3.0: delta de RES-034, D7 y pregunta abierta del diseño alineados con el límite de 10 s en los botones.
-  - T1 sesión: pruebas de `lock_timeout` y AUT-023, borrado del `orderBy` redundante y nota de orden de bloqueos. Revisión de Gentle AI aprobada con cuatro revisores; se tomaron dos sugerencias como comentarios.
-  - T2a: 9 pruebas `db` (barrido de vencidas, semilla, slug repetido, seña posterior, cancha inactiva); revisión aprobada sin hallazgos. T2b: casos `COMPLETED`, S5 y rótulos NEG corregidos.
-  - T3: separación de 10 s también en "Actualizar estado" y "Reintentar" (`solicitarConsultaManual`); prueba manual en el navegador con DevTools, correcta.
-  - T4: `npm audit fix` sin `--force`, de 4 a 0 vulnerabilidades en backend y de 12 a 0 en frontend.
-  - `sdd-verify` sin críticos, deltas fusionadas, observaciones marcadas y cambio archivado.
-- **Decisiones:**
-  - Estrategia de cadena `stacked-to-main` (commits secuenciales en `desarrollo`, sin PR).
-  - Los botones "Actualizar estado" y "Reintentar" respetan los 10 s; la carga inicial y la recarga siguen exentas.
-  - El usuario omitió la revisión de T2b, T3, T4 y de los rangos acumulados desde `99ca62d`.
-- **Hallazgos:**
-  - Bajo Prisma 5.22, `lock_timeout` da `P2010` con `meta.code` `55P03`, y `23505` por `$executeRaw` no trae el nombre del índice.
-  - La alteración de no vacuidad propuesta para 1.3 (retener la sesión revocada) no hacía fallar la prueba: el `deleteMany` también espera esa fila; se usó una fila ajena.
-  - La aserción nueva de 2.9 no tiene alteración propia que la haga fallar (el 400 ya implica que no se creó la reserva); quedó documentada.
-  - Una reserva extra en un negocio compartido contamina las pruebas de métricas y de listado completo; se borra en un `finally`.
-  - `react-hooks/refs` impide leer la referencia al renderizar, así que los botones se deshabilitan solo tras un clic ignorado.
-  - El gancho de revisión exige un preflight por cada candidato, incluido el rango acumulado; con candidatos ya revisados conviene omitirlo. El START se rechaza si las opciones del preflight SDD (Artifacts) no van en el orden OpenSpec, Engram, Both.
-  - `tasks.md` se commiteó con fin de línea CRLF; conservarlo al editar para no reescribir el archivo entero.
-  - Los espejos de Engram de spec, diseño y tareas del cambio quedaron desfasados (#149, #150, #152) y hay un conflicto de `mem_judge` sin resolver contra #152, #133 y #145. Los archivos del archivo son la fuente de verdad.
-- **Commits:** del usuario, `1a6657c`, `e6ae452`, `04737d0`, `0a93f29`, `1ac7f1f`, `eade540` y `5d83eaf`.
-
+- 2026-12-07: `correccion-pruebas-sesion` completo (pruebas de bloqueo y barrido, separación de 10 s en los botones, `npm audit fix` en 0; commits de `1a6657c` a `5d83eaf`).
 - 2026-12-04 (noche): cierre de `correccion-pertenencia-invitado` y planificación de `correccion-pruebas-sesion` (commits de `79194a8` a `99ca62d`; la revisión con archivos nuevos pide `--intended-untracked-selection`).
 - 2026-12-04 (siesta): U1 de `correccion-pertenencia-invitado` (vista del jugador con campos permitidos; commit `c8fcf0d`).
 - 2026-12-04 (tarde): integración de `correccion-sesion` y planificación de `correccion-pertenencia-invitado` (commit `82092af`).
