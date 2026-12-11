@@ -950,3 +950,10 @@ Fuera de los criterios, pendientes operativos que el cambio deja documentados: e
 | Prueba específica | Los siete comandos de la 8.1, todos con salida 0 |
 | Verificación en ejecución | N/A: fase de verificación sin cambios de comportamiento; los guiones en el navegador son los de las fases 3, 6 y 7 |
 | Límite de reversa | Solo `openspec/changes/politica-cobro/tasks.md` y este archivo |
+
+## 8.3 y verificación
+
+- 8.3: CI en verde en `87dfffb` (corrida 48831378763) y en `6887e49` (corrida 48832485206), 2026-12-11.
+- `sdd-verify` sobre `87dfffb`: sin críticos, 2 avisos y 6 sugerencias (`verify-report.md`, commit `6887e49`). El aviso 2 (CI sin comprobar) queda resuelto por la 8.3.
+- Decisión (2026-12-11): archivar después de los pagos reales de 3.14, 6.6 y 6.9, para corregir dentro del cambio si aparece un defecto.
+- Abiertas: 3.14, 6.6 y 6.9 (pago real con el vendedor de prueba, usuario). 101 de 104 tareas marcadas.
