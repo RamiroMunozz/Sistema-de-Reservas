@@ -27,6 +27,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
+import { CobroReserva } from "../components/CobroReserva";
 import {
   FormularioCancha,
   type ValoresFormularioCancha,
@@ -41,6 +42,9 @@ import type {
   EstadoSena,
   RefundReason,
   BookingPayment,
+  CobroReservaAdmin,
+  MedioCobro,
+  RegistrarCobroPayload,
 } from "../types/index.js";
 import { armarEnlaceWhatsApp, formatearTurnoUTC } from "../utils/whatsapp";
 import { mensajeDeError } from "../utils/mensajeDeError";
@@ -52,6 +56,13 @@ import {
   reemplazarCancha,
   textoConfirmacionDesactivar,
 } from "../utils/canchasPanel";
+import {
+  estadoSenaPanel,
+  formatearMonto,
+  reemplazarReserva,
+  textoConfirmacionBorrarCobro,
+  type EstadoSenaPanel,
+} from "../utils/cobroPanel";
 
 interface MetricsSummary {
   totalBookings: number;
@@ -60,14 +71,15 @@ interface MetricsSummary {
   totalRevenueARS: number;
 }
 
-interface AdminBooking {
+// Vista del dueño (RES-016) con los datos de cobro (PAG-032). `paymentMethod`
+// no se declara: es un dato heredado que no informa cómo se cobró (ADM-012).
+interface AdminBooking extends CobroReservaAdmin {
   id: string;
   courtId: string;
   startTime: string;
   endTime: string;
   status: BookingStatus;
   totalPrice: string | number;
-  paymentMethod: "CASH" | "TRANSFER" | "MERCADOPAGO";
   court: {
     id?: string;
     name: string;
@@ -113,16 +125,19 @@ const CLASES_ESTADO: Record<BookingStatus, string> = {
 const sePuedeCancelar = (estado: BookingStatus): boolean =>
   estado === "PENDING" || estado === "CONFIRMED";
 
-const ETIQUETAS_SENA: Record<EstadoSena, string> = {
+// Decisión de la 7.3: con un cobro en el lugar, la seña pendiente figura como cobrada.
+const ETIQUETAS_SENA: Record<EstadoSenaPanel, string> = {
   PENDING: "Seña pendiente",
   PAID: "Seña pagada",
   REFUNDED: "Seña reembolsada",
+  COBRADO_EN_LUGAR: "Cobrado en el lugar",
 };
 
-const CLASES_SENA: Record<EstadoSena, string> = {
+const CLASES_SENA: Record<EstadoSenaPanel, string> = {
   PENDING: "bg-amber-500/20 text-amber-400",
   PAID: "bg-emerald-500/20 text-emerald-400",
   REFUNDED: "bg-slate-500/20 text-slate-300",
+  COBRADO_EN_LUGAR: "bg-emerald-500/20 text-emerald-400",
 };
 
 const esInvitado = (reserva: AdminBooking): boolean => !reserva.user;
@@ -166,9 +181,6 @@ const VALORES_ALTA_CANCHA: ValoresFormularioCancha = {
   isIndoor: false,
 };
 
-const formatearMonto = (monto: number): string =>
-  `$${monto.toLocaleString("es-AR")}`;
-
 const EtiquetaInvitado: React.FC = () => (
   <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-violet-500/20 text-violet-300">
     Invitado
@@ -176,16 +188,20 @@ const EtiquetaInvitado: React.FC = () => (
 );
 
 const EtiquetaSena: React.FC<{ reserva: AdminBooking }> = ({ reserva }) => {
-  if (!reserva.depositStatus) return null;
+  const estado = estadoSenaPanel(
+    reserva.depositStatus,
+    reserva.medioCobroLugar,
+  );
+  if (!estado) return null;
   const monto =
     reserva.depositAmount != null
       ? ` ${formatearMonto(reserva.depositAmount)}`
       : "";
   return (
     <span
-      className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${CLASES_SENA[reserva.depositStatus]}`}
+      className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${CLASES_SENA[estado]}`}
     >
-      {ETIQUETAS_SENA[reserva.depositStatus]}
+      {ETIQUETAS_SENA[estado]}
       {monto}
     </span>
   );
@@ -348,6 +364,13 @@ export const AdminDashboard: React.FC = () => {
 
   // Reembolso manual por pago (ADM-017)
   const [reembolsando, setReembolsando] = useState<string | null>(null);
+
+  // Cobro en el lugar (ADM-025): reserva con una acción en curso y último error.
+  const [cobroEnCurso, setCobroEnCurso] = useState<string | null>(null);
+  const [errorCobro, setErrorCobro] = useState<{
+    idReserva: string;
+    mensaje: string;
+  } | null>(null);
   const [avisoReembolso, setAvisoReembolso] = useState<{
     type: "success" | "error";
     message: string;
@@ -603,6 +626,65 @@ export const AdminDashboard: React.FC = () => {
       setReembolsando(null);
     }
   };
+
+  // Registrar, cambiar o borrar el cobro en el lugar (ADM-025). La respuesta es la
+  // vista del dueño: se aplica en la grilla y en el historial sin recargar. Ante un
+  // error se muestra el `detail` y se conserva lo anterior.
+  const aplicarCambioDeCobro = async (
+    idReserva: string,
+    pedido: () => Promise<AdminBooking>,
+    porDefecto: string,
+  ) => {
+    setCobroEnCurso(idReserva);
+    setErrorCobro(null);
+    try {
+      const actualizada = await pedido();
+      setDailyBookings((prev) => reemplazarReserva(prev, actualizada));
+      setAllBookings((prev) => reemplazarReserva(prev, actualizada));
+    } catch (err: unknown) {
+      setErrorCobro({ idReserva, mensaje: mensajeDeError(err, porDefecto) });
+    } finally {
+      setCobroEnCurso(null);
+    }
+  };
+
+  const handleRegistrarCobro = (idReserva: string, medio: MedioCobro) => {
+    const cuerpo: RegistrarCobroPayload = { medio };
+    void aplicarCambioDeCobro(
+      idReserva,
+      async () =>
+        (await api.put<AdminBooking>(`/bookings/admin/${idReserva}/cobro`, cuerpo))
+          .data,
+      "No se pudo guardar el cobro.",
+    );
+  };
+
+  const handleBorrarCobro = (idReserva: string, medio: MedioCobro) => {
+    if (!window.confirm(textoConfirmacionBorrarCobro(medio))) return;
+    void aplicarCambioDeCobro(
+      idReserva,
+      async () =>
+        (await api.delete<AdminBooking>(`/bookings/admin/${idReserva}/cobro`))
+          .data,
+      "No se pudo borrar el cobro.",
+    );
+  };
+
+  // Datos de cobro y acciones de una reserva, iguales en la grilla y en el historial.
+  const renderCobro = (reserva: AdminBooking) => (
+    <CobroReserva
+      estado={reserva.status}
+      cobro={reserva}
+      ocupado={cobroEnCurso !== null}
+      procesando={cobroEnCurso === reserva.id}
+      error={errorCobro?.idReserva === reserva.id ? errorCobro.mensaje : null}
+      onRegistrar={(medio) => handleRegistrarCobro(reserva.id, medio)}
+      onBorrar={() =>
+        reserva.medioCobroLugar &&
+        handleBorrarCobro(reserva.id, reserva.medioCobroLugar)
+      }
+    />
+  );
 
   // Cambiar estado en la grilla diaria
   const handleDailyStatusChange = async (
@@ -1070,38 +1152,24 @@ export const AdminDashboard: React.FC = () => {
                                         : nombreDelInvitado(booking)}
                                     </span>
                                   </div>
-                                  {esInvitado(booking) ? (
-                                    <EtiquetaInvitado />
-                                  ) : (
-                                    <span
-                                      className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${
-                                        booking.paymentMethod === "TRANSFER"
-                                          ? "bg-sky-500/20 text-sky-400"
-                                          : "bg-amber-500/20 text-amber-400"
-                                      }`}
-                                    >
-                                      {booking.paymentMethod === "TRANSFER"
-                                        ? "Transferencia"
-                                        : "Efectivo"}
-                                    </span>
-                                  )}
+                                  {esInvitado(booking) && <EtiquetaInvitado />}
                                 </div>
 
-                                {(esInvitado(booking) || contacto) && (
+                                {(contacto ||
+                                  booking.depositStatus ||
+                                  booking.status === "PENDING") && (
                                   <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                                     {contacto && <span>{contacto.telefono}</span>}
-                                    {esInvitado(booking) && (
-                                      <>
-                                        <EtiquetaSena reserva={booking} />
-                                        {booking.status === "PENDING" && (
-                                          <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-amber-500/20 text-amber-400">
-                                            {ETIQUETAS_ESTADO.PENDING}
-                                          </span>
-                                        )}
-                                      </>
+                                    <EtiquetaSena reserva={booking} />
+                                    {booking.status === "PENDING" && (
+                                      <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-amber-500/20 text-amber-400">
+                                        {ETIQUETAS_ESTADO.PENDING}
+                                      </span>
                                     )}
                                   </div>
                                 )}
+
+                                {renderCobro(booking)}
 
                                 <div className="flex items-center justify-between pt-1 border-t border-slate-800/60 text-[10px]">
                                   <span>
@@ -1457,6 +1525,7 @@ export const AdminDashboard: React.FC = () => {
                           {contacto.telefono}
                         </div>
                       )}
+                      <div className="mt-1">{renderCobro(b)}</div>
                       <ListaPagos
                         pagos={b.payments ?? []}
                         reembolsando={reembolsando}

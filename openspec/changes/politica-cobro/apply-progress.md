@@ -21,7 +21,8 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - 5.14: T5d commiteada por el usuario en `6906a61` (revisión de Gentle AI aprobada dos veces; la sugerencia R3-001 se cubre en T5e). 7.3 decidida por el usuario (2026-12-11): ver la sección de T5e. T5e (5.15 y 5.16) hecha sobre `6906a61`; falta el commit (5.17, usuario). Siguiente tramo: T5f (5.18 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 79 de 103 tareas marcadas.
 - 5.17: T5e commiteada por el usuario en `8fe8664` (revisión de Gentle AI aprobada sin hallazgos). T5f (5.18 y 5.19) hecha sobre `8fe8664`; falta el commit (5.20, usuario). Siguiente tramo: T5g (5.21 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 82 de 103 tareas marcadas.
 - 5.20: T5f commiteada por el usuario en `3b57f9f` (revisión de Gentle AI aprobada sin hallazgos). T5g (5.21 a 5.24) hecha sobre `3b57f9f`; falta el commit (5.25, usuario). Con T5g termina la fase 5; siguiente tramo: T7a (7.1 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 87 de 103 tareas marcadas.
-- 5.25: T5g commiteada por el usuario en `1c51ec0` (revisión de Gentle AI omitida por el usuario). Fase 5 completa. T7a (7.1) hecha sobre `1c51ec0`, con lint y build correctos; 7.2 abierta hasta que el orquestador corra el guion en el navegador y el usuario haga el commit. Siguiente tramo: T7b (7.4 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 89 de 103 tareas marcadas.
+- 5.25: T5g commiteada por el usuario en `1c51ec0` (revisión de Gentle AI omitida por el usuario). Fase 5 completa. T7a (7.1) hecha sobre `1c51ec0`, con lint y build correctos; guion 7.2 en el navegador corrido por el orquestador (2026-12-11, correcto). Siguiente tramo: T7b (7.4 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 89 de 103 tareas marcadas.
+- 7.2: T7a commiteada por el usuario en `fe6283d`; revisión de Gentle AI aprobada con una sugerencia, R3-001 (este archivo seguía dando el guion 7.2 por pendiente), corregida en T7b. T7b (7.4 y 7.5) hecha sobre `fe6283d`, con lint y build correctos y 394 líneas sin `openspec/`; 7.6 abierta hasta que el orquestador corra el guion en el navegador; falta el commit (7.7, usuario). Siguiente tramo: T7c (7.8 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 92 de 103 tareas marcadas.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -812,7 +813,7 @@ Modo: estándar. El TDD estricto rige solo el backend; el frontend no tiene prue
 | Evidencia de la unidad | Resultado |
 |---|---|
 | Prueba específica | En `frontend`: `npm.cmd run lint` sin errores ni avisos (salida 0); `npm.cmd run build` (sin `VITE_API_URL`) correcto (`tsc -b` y `vite build`, 1887 módulos) |
-| Verificación en ejecución | Pendiente: guion 7.2 en el navegador, a cargo del orquestador (desmarcar una `COMPLETED`, acciones por estado y turno manual sin medio de pago) |
+| Verificación en ejecución | Guion 7.2 corrido por el orquestador el 2026-12-11 con chrome-devtools en 4173 contra `reservas_prueba` (backend en 3100): el formulario de turno manual solo pide cancha y horario; `POST /bookings/admin/create` con `courtId`, `startTime` y `endTime`, 201 `CONFIRMED`; "Marcar como jugado" deja solo "Desmarcar jugado"; "Desmarcar jugado" manda `PATCH` 200 y vuelven "Marcar como jugado" y "Cancelar turno"; el mismo horario otra vez muestra el 409 "El turno seleccionado ya fue reservado." en el formulario. Reserva de prueba borrada y frontend recompilado sin `VITE_API_URL` |
 | Cierre | `git -c core.whitespace=cr-at-eol diff --check` sin avisos; fin de línea LF conservado |
 | Límite de reversa | `frontend/src/pages/AdminDashboard.tsx`: botón "Desmarcar jugado", mensaje de error del cambio de estado, estado `manualPayment` y bloque "Método de Pago" del formulario |
 
@@ -830,3 +831,35 @@ Decisiones de implementación:
 - La etiqueta "Efectivo" o "Transferencia" derivada de `paymentMethod` en la grilla y el tipo `AdminBooking.paymentMethod` quedan para la 7.5 (T7b), fuera de este tramo.
 
 Desvíos: ninguno respecto de D8, D13 y RES-022.
+
+## T7b: cobro y medio final (7.4 y 7.5, sobre `fe6283d`)
+
+Modo: estándar. El TDD estricto rige solo el backend; el frontend no tiene pruebas hasta `calidad-ci` y se verifica con lint, build y guion en el navegador. Sin RED declarado.
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | En `frontend`: `npm.cmd run lint` sin errores ni avisos (salida 0); `npm.cmd run build` (sin `VITE_API_URL`) correcto (`tsc -b` y `vite build`, 1889 módulos) |
+| Verificación en ejecución | Pendiente: guion 7.6 en el navegador, a cargo del orquestador (ADM-025, ADM-012 y ADM-016, con invitado y cancha inactiva) |
+| Cierre | `git -c core.whitespace=cr-at-eol diff --check` sin avisos; fin de línea LF conservado (también en los dos archivos nuevos) |
+| Límite de reversa | `CobroReserva.tsx` y `cobroPanel.ts` (nuevos), los tres tipos nuevos de `types/index.ts` y, en `AdminDashboard.tsx`, el estado y los manejadores del cobro, `renderCobro` en la grilla y el historial, la etiqueta de seña con la 7.3 y el retiro de la etiqueta de `paymentMethod` |
+
+Archivos (394 líneas: 359 altas y 35 bajas, sin `openspec/`; pronóstico de 280 a 390):
+
+- `frontend/src/pages/AdminDashboard.tsx` (139: 104 altas y 35 bajas)
+- `frontend/src/types/index.ts` (24)
+- `frontend/src/utils/cobroPanel.ts` (nuevo, 87)
+- `frontend/src/components/CobroReserva.tsx` (nuevo, 144)
+
+Contratos leídos del backend (no supuestos): `registrarCobroSchema` toma `{ medio: "EFECTIVO" | "MERCADOPAGO" }`; `PUT` y `DELETE /bookings/admin/:id/cobro` responden 200 con `armarVistaAdmin` sin envoltorio; `derivarEstadoSena` devuelve nulo sin `depositAmount`.
+
+Decisiones de implementación:
+
+- `CobroReserva` es presentacional: recibe el estado, los cinco campos del cobro, si hay una acción en curso y el error, y avisa con `onRegistrar(medio)` y `onBorrar()`. Su único estado propio es si se están eligiendo los medios. La API y la confirmación del borrado las hace el panel (`aplicarCambioDeCobro`, `handleRegistrarCobro`, `handleBorrarCobro`).
+- Solo `CONFIRMED` y `COMPLETED` muestran el cobro (PAG-032 en ADM-025): las `PENDING`, `CANCELLED` y `EXPIRED` no muestran saldo ni acciones. "Registrar cobro" aparece sin cobro en el lugar y con saldo mayor que 0; con cobro, "Cambiar a <otro medio>" (el mismo `PUT`) y "Borrar cobro" (con `window.confirm`).
+- Se muestra "En línea $X" solo si `cobradoOnline` es mayor que 0, "Saldo $Y" y el medio final ("Efectivo", "Mercado Pago" o "Sin registrar"). `cobradoEnLugarEn` es un instante real: se muestra en hora de Buenos Aires con `horaDelNegocio` y métodos UTC.
+- La respuesta del servidor reemplaza la reserva en la grilla y en el historial (`reemplazarReserva`), sin recargar. Ante un error, el `detail` o `message` (`mensajeDeError`) se muestra bajo esa reserva y no se toca la lista. Mientras hay una acción de cobro en curso se bloquean los botones de cobro de todas las reservas.
+- Decisión de la 7.3: `estadoSenaPanel` convierte un `depositStatus` `PENDING` con `medioCobroLugar` no nulo en "Cobrado en el lugar"; la API no cambia.
+- En la grilla, la seña y la marca "Pendiente" se muestran también en las reservas con cuenta (ADM-016); se quita la etiqueta "Efectivo"/"Transferencia" y `paymentMethod` sale de `AdminBooking` (ADM-012). `formatearMonto` pasa a `cobroPanel.ts` para usarlo en los dos archivos.
+- Las métricas del encabezado no se recalculan al registrar o borrar un cobro (ADM-025 no lo pide); se actualizan al recargar el panel.
+
+Desvíos: ninguno respecto de D11, D15, ADM-012, ADM-016 y ADM-025. Presupuesto: 394 líneas, dentro de 400 y en el borde superior del pronóstico.

@@ -17,6 +17,30 @@ export type RefundReason =
 /** Política de cobro del negocio (NEG-024): rige las reservas del jugador y del invitado. */
 export type PoliticaCobro = "TOTAL_ONLINE" | "SENA" | "EN_EL_LUGAR";
 
+/** Medio de un cobro en el lugar y del medio de cobro final (PAG-030, PAG-032). */
+export type MedioCobro = "EFECTIVO" | "MERCADOPAGO";
+
+/**
+ * Datos de cobro que la vista del dueño agrega a cada reserva (PAG-032). Se
+ * derivan en el servidor sin usar `paymentMethod`.
+ */
+export interface CobroReservaAdmin {
+  /** Suma de los pagos en línea válidos sin reembolso. */
+  cobradoOnline: number;
+  /** 0 si hay un cobro en el lugar registrado. */
+  saldoPendiente: number;
+  medioCobroLugar: MedioCobro | null;
+  /** Instante real del último registro o cambio del cobro en el lugar. */
+  cobradoEnLugarEn: string | null;
+  /** Nulo: sin registrar. */
+  medioFinal: MedioCobro | null;
+}
+
+/** Cuerpo de `PUT /bookings/admin/:id/cobro`: siempre cubre el saldo exacto (PAG-030). */
+export interface RegistrarCobroPayload {
+  medio: MedioCobro;
+}
+
 /** Consulta pública del negocio (`GET /negocios/:slug`, NEG-006). */
 export interface NegocioPublico {
   nombre: string;
