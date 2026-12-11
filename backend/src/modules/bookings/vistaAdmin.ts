@@ -1,10 +1,11 @@
-import type { BookingPayment, Prisma, RefundReason } from "@prisma/client";
+import type { BookingPayment, MedioCobro, Prisma, RefundReason } from "@prisma/client";
 import {
   derivarEstadoSena,
   derivarReembolsoPendiente,
   estadoEfectivo,
 } from "./estadoSena.js";
 import type { EstadoSena, ReembolsoPendiente } from "./estadoSena.js";
+import { cobradoOnline, derivarMedioFinal, saldoPendiente } from "./politicaCobro.js";
 
 /**
  * Datos que lee la vista de administrador: la cancha completa, el titular
@@ -54,6 +55,13 @@ export type VistaReservaAdmin = Omit<
   depositStatus: EstadoSena | null;
   refundDue: ReembolsoPendiente | null;
   payments: VistaPagoAdmin[];
+  /** Datos del cobro (PAG-032): solo los ve el dueño. */
+  cobradoOnline: number;
+  saldoPendiente: number;
+  medioCobroLugar: MedioCobro | null;
+  /** Instante real del cobro en el lugar. */
+  cobradoEnLugarEn: string | null;
+  medioFinal: MedioCobro | null;
 };
 
 const armarVistaPago = (pago: BookingPayment): VistaPagoAdmin => ({
@@ -71,6 +79,7 @@ const armarVistaPago = (pago: BookingPayment): VistaPagoAdmin => ({
  * blanca): nunca expone el hash del token de acceso, la preferencia de Mercado
  * Pago ni la marca interna de la cancelación. El estado es el efectivo: una
  * PENDING vencida que el barrido no pasó a EXPIRED se informa como EXPIRED (ADM-008).
+ * Los datos del cobro se derivan sin usar `paymentMethod` (PAG-032).
  */
 export const armarVistaAdmin = (
   reserva: ReservaParaVistaAdmin,
@@ -98,4 +107,11 @@ export const armarVistaAdmin = (
   depositStatus: derivarEstadoSena(reserva, reserva.payments),
   refundDue: derivarReembolsoPendiente(reserva.payments),
   payments: reserva.payments.map(armarVistaPago),
+  cobradoOnline: cobradoOnline(reserva.payments).toNumber(),
+  saldoPendiente: saldoPendiente(reserva, reserva.payments).toNumber(),
+  medioCobroLugar: reserva.medioCobroLugar,
+  cobradoEnLugarEn: reserva.cobradoEnLugarEn
+    ? reserva.cobradoEnLugarEn.toISOString()
+    : null,
+  medioFinal: derivarMedioFinal(reserva, reserva.payments),
 });

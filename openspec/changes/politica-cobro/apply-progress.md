@@ -18,6 +18,7 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (commits se
 - 5.3: T5a commiteada por el usuario en `76fcbaf`. Revisión de Gentle AI de T5a (linaje `review-21b4e3b3d89ec07d`) aprobada con un aviso no bloqueante, R3-001: la transición `COMPLETED` a `CONFIRMED` vive en la tabla compartida `TRANSICIONES_PERMITIDAS`; verificado que solo `updateBookingStatus` (ruta del dueño, `booking.service.ts:328`) usa `puedeTransicionar`, así que hoy no hay exposición. T5b (5.4 y 5.5) hecha sobre `76fcbaf` y revisada (aprobada); falta el commit (5.6, usuario). Siguiente tramo: T5c (5.7 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 67 de 103 tareas marcadas.
 - 5.6: T5b commiteada por el usuario en `8285b72` (revisión aprobada). T5c (5.7 a 5.10) hecha sobre `8285b72`; falta el commit (5.11, usuario). T5c mide 678 líneas sin `openspec/` (589 de pruebas): candidato a `size:exception`, sin corte limpio según `tasks.md`. Siguiente tramo: T5d (5.12 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 72 de 103 tareas marcadas.
 - 5.11: T5c commiteada por el usuario en `35c0538` (con `size:exception`; revisión aprobada). T5d (5.12 y 5.13) hecha sobre `35c0538`; falta el commit (5.14, usuario). Siguiente tramo: T5e (5.15 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 75 de 103 tareas marcadas.
+- 5.14: T5d commiteada por el usuario en `6906a61` (revisión de Gentle AI aprobada dos veces; la sugerencia R3-001 se cubre en T5e). 7.3 decidida por el usuario (2026-12-11): ver la sección de T5e. T5e (5.15 y 5.16) hecha sobre `6906a61`; falta el commit (5.17, usuario). Siguiente tramo: T5f (5.18 en adelante). Abiertas por el pago real con el vendedor de prueba: 3.14, 6.6 y 6.9. 79 de 103 tareas marcadas.
 - 1.7 confirmada: el usuario commiteó `f6cbc90`; su salida (transmitida por el orquestador) muestra que `migrate deploy` aplicó `20261208163641_politica_cobro` en la base de desarrollo (5433) y que `prisma generate` terminó correctamente. Esto cierra el aviso de `EPERM` de más abajo.
 
 ## Línea de base (0.2, sobre `b527ec2`)
@@ -693,3 +694,39 @@ Decisiones de implementación:
 Desvíos: ninguno respecto de D11 y D12. Presupuesto: 192 líneas, dentro de 400 (pronóstico 110 a 170; el exceso son pruebas).
 
 Revisión de Gentle AI de T5d (linaje `review-c3e05cca06eac8d0`, un revisor de confiabilidad): aprobada con una sugerencia no bloqueante, R3-001. Falta probar el orden "borrar el cobro y después llega el webhook": el pago debería quedar válido y bajar el saldo. El orden inverso (pago con el cobro registrado, `DUPLICATE_PAYMENT`) ya tiene prueba. Queda como pendiente menor; se puede sumar en T5e, que toca `cobroEnLugar.test.ts`.
+
+## 7.3: decisión del usuario (2026-12-11)
+
+Una `PENDING` con seña, confirmada a mano y cobrada en el lugar, informa `saldoPendiente` 0 y `depositStatus` `PENDING` a la vez. Se resuelve solo en el panel del dueño, en la 7.5: con un cobro en el lugar registrado (`medioCobroLugar` no nulo), el panel muestra "Cobrado en el lugar" en lugar de "seña pendiente". No cambian la API, la delta spec (PAG-023: el cobro en el lugar no modifica `depositStatus`) ni la 5.16. La 7.5 lleva una nota con la decisión.
+
+## T5e: vista del dueño (5.15 y 5.16, sobre `6906a61`)
+
+Modo: TDD estricto. Red de seguridad antes de editar: `respuestasListaBlanca.test.ts` y `cobroEnLugar.test.ts` en `reservas_prueba`, 35 de 35 (11 y 24). No hay archivos nuevos.
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 5.15 | `respuestasListaBlanca.test.ts` | Unidad (HTTP con Prisma simulado) | 11 de 11 | 4 de 14 fallan: alta, cambio de estado, agenda y listado responden 200 o 201 sin las cinco claves. Preparación sin RED: `reservaCompleta` pasa a `totalPrice` `Prisma.Decimal` y declara la política y el cobro nulos, como la fila real. La vista del jugador ya tenía su resguardo (T3b) | 14 de 14 | Cuatro reservas en la agenda y el listado: seña con cobro (saldo 0, `EFECTIVO`), seña sin cobro (saldo 17500, nulo), total en línea (saldo 0, `MERCADOPAGO`) y dato heredado `CASH` sin pagos (saldo 25000, nulo); cambio de estado con cobro `MERCADOPAGO` y seña de 300 | No hizo falta |
+| 5.15 | `cobroEnLugar.test.ts` | Base (`reservas_prueba`) | 24 de 24 | 4 de 28 fallan: respuestas del registro (saldo 0, medio final `EFECTIVO`, instante igual al de la base), del borrado (saldo 700, nulos), del reembolso de un pago duplicado (cobro intacto, `cobradoOnline` 0) y la fila de la agenda y del listado. Resguardos que pasan desde el inicio y no cuentan como RED: vista pública del invitado con cobro registrado (sin las cinco claves ni "EFECTIVO") y R3-001 de T5d (borrar el cobro y después recibir el webhook: pago válido sin motivo, saldo 700) | 28 de 28 | Registro frente a borrado y reembolso; agenda frente a listado | No hizo falta |
+| 5.16 | Ambas | — | — | Ver 5.15 | `tsc` sin errores; 42 de 42 | Mutaciones: `medioFinal` igual a `medioCobroLugar` hace fallar 2 casos; el saldo sin la regla del cobro registrado (`totalPrice` menos lo cobrado en línea), 3 | No hizo falta |
+
+| Evidencia de la unidad | Resultado |
+|---|---|
+| Prueba específica | `npx.cmd vitest run tests/respuestasListaBlanca.test.ts tests/cobroEnLugar.test.ts` en `reservas_prueba`: 42 de 42 (2 archivos) |
+| Verificación en ejecución | Backend en 3100 contra `reservas_prueba` (`tsx src/server.ts` con `JWT_SECRET` propio, detenido al terminar): reserva `CONFIRMED` de `principal` con seña 300 y total 1000 insertada por SQL; agenda antes del cobro: `cobradoOnline` 0, saldo 1000, medio final nulo; PUT `EFECTIVO`: saldo 0, medio final `EFECTIVO`, `cobradoEnLugarEn` con instante real ISO; listado y agenda iguales; DELETE: saldo 1000 y nulos. Reserva de prueba borrada |
+| Cierre | `npx.cmd tsc --noEmit` sin errores; `test:unit` (base inalcanzable) 1131 de 1131 (52 archivos); `migrate deploy` (sin pendientes), `db seed` y `npm.cmd test` en `reservas_prueba`: 1470 de 1470 (74 archivos); `principal` en `SENA`; `git -c core.whitespace=cr-at-eol diff --check` sin avisos; LF conservado. Frontend sin tocar: lint y build no se corrieron |
+| Límite de reversa | Los cinco campos de `VistaReservaAdmin` y de `armarVistaAdmin` en `vistaAdmin.ts`, las claves y casos nuevos de `respuestasListaBlanca.test.ts` (y la preparación de `reservaCompleta`), y los casos nuevos de `cobroEnLugar.test.ts` (campo `token` del ayudante, `CLAVES_DE_COBRO`, bloques "vistas con el cobro registrado" y "borrado y webhook") |
+
+Archivos (251 líneas: 249 altas y 2 bajas, sin `openspec/`; 233 de pruebas):
+
+- `backend/src/modules/bookings/vistaAdmin.ts` (18)
+- `backend/tests/respuestasListaBlanca.test.ts` (129)
+- `backend/tests/cobroEnLugar.test.ts` (104)
+
+Decisiones de implementación:
+
+- `armarVistaAdmin` agrega `cobradoOnline` y `saldoPendiente` como número (`Prisma.Decimal.toNumber()`, igual que `totalPrice` y `depositAmount`), `medioCobroLugar`, `cobradoEnLugarEn` como instante ISO o nulo, y `medioFinal` con `derivarMedioFinal`. Todas salen de `politicaCobro.ts` (D4); ninguna usa `paymentMethod`.
+- `VistaReservaAdmin` sigue omitiendo `politicaCobro` (la fotografía no se expone) y redefine `medioCobroLugar` y `cobradoEnLugarEn` con su tipo de respuesta.
+- Todas las respuestas del dueño (agenda, listado, alta, cambio de estado, reembolso, registro y borrado del cobro) usan `armarVistaAdmin`, así que el cambio es uno solo.
+- `depositStatus` no cambia (decisión de la 7.3).
+
+Desvíos: ninguno respecto de D4 y D15. Presupuesto: 251 líneas, dentro de 400 (pronóstico 170 a 250).

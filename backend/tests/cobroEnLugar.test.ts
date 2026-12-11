@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
 import { derivarMedioFinal, saldoPendiente } from "../src/modules/bookings/politicaCobro.js";
+import { generarToken, hashearToken } from "../src/modules/public/tokenAcceso.js";
 import {
   borrarNegocioDePrueba,
   crearNegocioDePrueba,
@@ -63,7 +64,18 @@ interface ReservaACrear {
   medioCobroLugar?: MedioCobro | null;
   /** Monto de un pago válido ya registrado; sin él, la reserva no tiene pagos. */
   pagoValido?: number;
+  /** Token de acceso del invitado; solo se guarda su hash. */
+  token?: string;
 }
+
+// Datos de cobro que agrega la vista del dueño (PAG-032); las vistas del jugador y del invitado no los tienen.
+const CLAVES_DE_COBRO = [
+  "cobradoOnline",
+  "saldoPendiente",
+  "medioCobroLugar",
+  "cobradoEnLugarEn",
+  "medioFinal",
+];
 
 // `instance` repite la ruta pedida, que cambia con el id; el resto de la respuesta debe ser idéntico.
 const sinInstancia = (cuerpo: Record<string, unknown>): Record<string, unknown> => {
@@ -127,6 +139,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
         depositAmount: datos.depositAmount ?? null,
         expiresAt: datos.expiresAt ?? null,
         mpPreferenceId: datos.mpPreferenceId ?? null,
+        accessTokenHash: datos.token ? hashearToken(datos.token) : null,
         medioCobroLugar: datos.medioCobroLugar ?? null,
         cobradoEnLugarEn: datos.medioCobroLugar ? new Date() : null,
       },
@@ -218,6 +231,13 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
       expect(respuesta.body.id).toBe(id);
       expect(respuesta.body.status).toBe("CONFIRMED");
       const despues = await leerReserva(id);
+      expect(respuesta.body).toMatchObject({
+        cobradoOnline: 300,
+        saldoPendiente: 0,
+        medioCobroLugar: "EFECTIVO",
+        cobradoEnLugarEn: despues.cobradoEnLugarEn?.toISOString(),
+        medioFinal: "EFECTIVO",
+      });
       expect(despues.medioCobroLugar).toBe("EFECTIVO");
       expect(despues.cobradoEnLugarEn?.getTime()).toBeGreaterThanOrEqual(desde.getTime());
       expect(despues.cobradoEnLugarEn?.getTime()).toBeLessThanOrEqual(Date.now());
@@ -345,6 +365,13 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
       expect(respuesta.status).toBe(200);
       expect(respuesta.body.id).toBe(id);
       expect(respuesta.body.status).toBe("COMPLETED");
+      expect(respuesta.body).toMatchObject({
+        cobradoOnline: 300,
+        saldoPendiente: 700,
+        medioCobroLugar: null,
+        cobradoEnLugarEn: null,
+        medioFinal: null,
+      });
       const despues = await leerReserva(id);
       expect(despues.medioCobroLugar).toBeNull();
       expect(despues.cobradoEnLugarEn).toBeNull();
@@ -403,6 +430,65 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
       expect(despues.payments[0].refundReason).toBe("DUPLICATE_PAYMENT");
       expect(saldoPendiente(despues, despues.payments).toNumber()).toBe(PRECIO);
       expect(obtenerPago).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("vistas con el cobro registrado (PAG-032, RES-016)", () => {
+    it("la agenda y el listado del dueño informan el cobro, el saldo y el medio final", async () => {
+      const id = await crearReserva({ status: "CONFIRMED", depositAmount: 300, pagoValido: 300 });
+      expect((await registrarCobro(id, "MERCADOPAGO")).status).toBe(200);
+      const reserva = await leerReserva(id);
+      const dia = reserva.startTime.toISOString().slice(0, 10);
+      const esperado = {
+        cobradoOnline: 300,
+        saldoPendiente: 0,
+        medioCobroLugar: "MERCADOPAGO",
+        cobradoEnLugarEn: reserva.cobradoEnLugarEn?.toISOString(),
+        medioFinal: "MERCADOPAGO",
+      };
+
+      for (const ruta of [`/api/v1/bookings/admin/daily?date=${dia}`, "/api/v1/bookings/admin/all"]) {
+        const respuesta = await request(app).get(ruta).set(tokenDueno(negocioA.id));
+
+        expect(respuesta.status).toBe(200);
+        const enLaLista = respuesta.body.find((fila: { id: string }) => fila.id === id);
+        expect(enLaLista).toMatchObject(esperado);
+      }
+    });
+
+    it("el reembolso de un pago duplicado responde con el cobro en el lugar intacto", async () => {
+      const id = await crearReserva({ status: "CONFIRMED", depositAmount: 300 });
+      expect((await registrarCobro(id, "EFECTIVO")).status).toBe(200);
+      expect((await enviarPagoAprobado(id, 300)).status).toBe(200);
+      const [duplicado] = (await leerReserva(id)).payments;
+
+      const respuesta = await request(app)
+        .post(`/api/v1/payments/admin/payments/${duplicado.id}/refund`)
+        .set(tokenDueno(negocioA.id));
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.payments[0].refundedAt).not.toBeNull();
+      expect(respuesta.body).toMatchObject({
+        cobradoOnline: 0,
+        saldoPendiente: 0,
+        medioCobroLugar: "EFECTIVO",
+        medioFinal: "EFECTIVO",
+      });
+    });
+
+    it("la vista pública del invitado no incluye el cobro en el lugar", async () => {
+      const token = generarToken();
+      const id = await crearReserva({ status: "CONFIRMED", politicaCobro: "EN_EL_LUGAR", token });
+      expect((await registrarCobro(id, "EFECTIVO")).status).toBe(200);
+
+      const respuesta = await request(app).get(`/api/v1/public/bookings/${token}`);
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.status).toBe("CONFIRMED");
+      for (const clave of CLAVES_DE_COBRO) {
+        expect(respuesta.body).not.toHaveProperty(clave);
+      }
+      expect(JSON.stringify(respuesta.body)).not.toContain("EFECTIVO");
     });
   });
 
@@ -552,6 +638,24 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
       expect(despues.payments).toHaveLength(1);
       expect(despues.payments[0].isValid).toBe(false);
       expect(despues.payments[0].refundReason).toBe("DUPLICATE_PAYMENT");
+    });
+  });
+
+  describe("borrado y webhook (D12)", () => {
+    it("cobro borrado primero: el pago posterior queda válido y baja el saldo", async () => {
+      const id = await crearReserva({ status: "CONFIRMED", depositAmount: 300 });
+      expect((await registrarCobro(id, "EFECTIVO")).status).toBe(200);
+      expect((await borrarCobro(id)).status).toBe(200);
+
+      expect((await enviarPagoAprobado(id, 300)).status).toBe(200);
+
+      const despues = await leerReserva(id);
+      expect(despues.status).toBe("CONFIRMED");
+      expect(despues.medioCobroLugar).toBeNull();
+      expect(despues.payments).toHaveLength(1);
+      expect(despues.payments[0].isValid).toBe(true);
+      expect(despues.payments[0].refundReason).toBeNull();
+      expect(saldoPendiente(despues, despues.payments).toNumber()).toBe(PRECIO - 300);
     });
   });
 

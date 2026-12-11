@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
+import type { BookingPayment } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { conectarCualquierNegocioFalso } from "./ayudantes/conexionMercadoPagoFalsa.js";
@@ -100,6 +101,8 @@ const CLAVES_VISTA_JUGADOR = [
 ];
 
 const CLAVES_VISTA_DUENO = [
+  "cobradoEnLugarEn",
+  "cobradoOnline",
   "court",
   "courtId",
   "createdAt",
@@ -112,9 +115,12 @@ const CLAVES_VISTA_DUENO = [
   "guestLastName",
   "guestPhone",
   "id",
+  "medioCobroLugar",
+  "medioFinal",
   "paymentMethod",
   "payments",
   "refundDue",
+  "saldoPendiente",
   "startTime",
   "status",
   "totalPrice",
@@ -129,6 +135,18 @@ const INCLUDE_VISTA_JUGADOR = {
 };
 
 const claves = (objeto: object) => Object.keys(objeto).sort();
+
+/** Pago válido sin reembolso por el monto indicado (PAG-026). */
+const pagoValido = (monto: number): BookingPayment => ({
+  id: randomUUID(),
+  bookingId: ID_RESERVA,
+  mpPaymentId: "1234567890",
+  amount: new Prisma.Decimal(monto),
+  isValid: true,
+  refundReason: null,
+  refundedAt: null,
+  createdAt: fecha("2031-03-01T10:05:00.000Z"),
+});
 
 /** Fila con los datos privados cargados, para comprobar que no salen en la respuesta. */
 const filaConDatosPrivados = (cambios: Partial<FilaDeReservaDePrueba> = {}) =>
@@ -156,7 +174,7 @@ const reservaCompleta = (cambios: Record<string, unknown> = {}) => ({
   courtId: ID_CANCHA,
   startTime: fecha("2031-03-10T18:00:00.000Z"),
   endTime: fecha("2031-03-10T19:00:00.000Z"),
-  totalPrice: 1000,
+  totalPrice: new Prisma.Decimal(1000),
   status: "CANCELLED",
   paymentMethod: "MERCADOPAGO",
   guestFirstName: "Ana",
@@ -168,6 +186,9 @@ const reservaCompleta = (cambios: Record<string, unknown> = {}) => ({
   accessTokenHash: HASH,
   mpPreferenceId: PREFERENCIA,
   depositPaidAtCancel: false,
+  politicaCobro: null,
+  medioCobroLugar: null,
+  cobradoEnLugarEn: null,
   createdAt: fecha("2031-03-01T10:00:00.000Z"),
   updatedAt: fecha("2031-03-01T10:00:00.000Z"),
   negocioId: ID_NEGOCIO,
@@ -370,6 +391,11 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
         depositStatus: null,
         refundDue: null,
         payments: [],
+        cobradoOnline: 0,
+        saldoPendiente: 25000,
+        medioCobroLugar: null,
+        cobradoEnLugarEn: null,
+        medioFinal: null,
       });
       expect(claves(respuesta.body.user)).toEqual([
         "email",
@@ -449,6 +475,107 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
       const consulta = leerFinal.mock.calls[0][0];
       expect(consulta.include.payments).toBeDefined();
       expect(consulta.include.court).toBe(true);
+    });
+
+    it("informa lo cobrado en línea, el saldo, el cobro en el lugar y el medio final (PAG-032)", async () => {
+      leerDentro.mockResolvedValue({ status: "CONFIRMED", mpPreferenceId: PREFERENCIA });
+      leerFinal.mockResolvedValue(
+        reservaCompleta({
+          status: "COMPLETED",
+          medioCobroLugar: "MERCADOPAGO",
+          cobradoEnLugarEn: fecha("2031-03-10T19:05:00.000Z"),
+          payments: [pagoValido(300)],
+        }),
+      );
+
+      const respuesta = await request(app)
+        .patch(`/api/v1/bookings/admin/${ID_RESERVA}/status`)
+        .set(conToken("DUENO"))
+        .send({ status: "COMPLETED" });
+
+      expect(respuesta.status).toBe(200);
+      expect(claves(respuesta.body)).toEqual(CLAVES_VISTA_DUENO);
+      expect(respuesta.body).toMatchObject({
+        cobradoOnline: 300,
+        saldoPendiente: 0,
+        medioCobroLugar: "MERCADOPAGO",
+        cobradoEnLugarEn: "2031-03-10T19:05:00.000Z",
+        medioFinal: "MERCADOPAGO",
+      });
+    });
+  });
+
+  describe("agenda y listado del dueño (RES-013, ADM-008, PAG-032)", () => {
+    it.each([
+      { ruta: "/api/v1/bookings/admin/daily?date=2031-03-10" },
+      { ruta: "/api/v1/bookings/admin/all" },
+    ])("$ruta informa los datos de cobro de cada reserva", async ({ ruta }) => {
+      listarReservas.mockResolvedValue([
+        filaConDatosPrivados({
+          depositAmount: new Prisma.Decimal(7500),
+          medioCobroLugar: "EFECTIVO",
+          cobradoEnLugarEn: fecha("2031-03-10T19:05:00.000Z"),
+          payments: [pagoValido(7500)],
+        }),
+        filaConDatosPrivados({
+          depositAmount: new Prisma.Decimal(7500),
+          payments: [pagoValido(7500)],
+        }),
+        filaConDatosPrivados({
+          politicaCobro: "TOTAL_ONLINE",
+          depositAmount: new Prisma.Decimal(25000),
+          payments: [pagoValido(25000)],
+        }),
+        filaConDatosPrivados({ paymentMethod: "CASH" }),
+      ]);
+
+      const respuesta = await request(app).get(ruta).set(conToken("DUENO"));
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body).toHaveLength(4);
+      for (const reserva of respuesta.body) {
+        expect(claves(reserva)).toEqual(CLAVES_VISTA_DUENO);
+      }
+      const datosDeCobro = respuesta.body.map(
+        (reserva: Record<string, unknown>) => ({
+          cobradoOnline: reserva.cobradoOnline,
+          saldoPendiente: reserva.saldoPendiente,
+          medioCobroLugar: reserva.medioCobroLugar,
+          cobradoEnLugarEn: reserva.cobradoEnLugarEn,
+          medioFinal: reserva.medioFinal,
+        }),
+      );
+      expect(datosDeCobro).toEqual([
+        {
+          cobradoOnline: 7500,
+          saldoPendiente: 0,
+          medioCobroLugar: "EFECTIVO",
+          cobradoEnLugarEn: "2031-03-10T19:05:00.000Z",
+          medioFinal: "EFECTIVO",
+        },
+        {
+          cobradoOnline: 7500,
+          saldoPendiente: 17500,
+          medioCobroLugar: null,
+          cobradoEnLugarEn: null,
+          medioFinal: null,
+        },
+        {
+          cobradoOnline: 25000,
+          saldoPendiente: 0,
+          medioCobroLugar: null,
+          cobradoEnLugarEn: null,
+          medioFinal: "MERCADOPAGO",
+        },
+        {
+          cobradoOnline: 0,
+          saldoPendiente: 25000,
+          medioCobroLugar: null,
+          cobradoEnLugarEn: null,
+          medioFinal: null,
+        },
+      ]);
+      expect(JSON.stringify(respuesta.body)).not.toContain("TOTAL_ONLINE");
     });
   });
 
