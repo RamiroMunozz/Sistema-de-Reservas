@@ -1,5 +1,10 @@
 import { fechaDelNegocio } from "./horaNegocio";
-import { mesDelNegocio } from "./meses";
+import {
+  etiquetaDelDia,
+  etiquetaDelMes,
+  mesDelNegocio,
+  rangoDelMes,
+} from "./meses";
 
 /** Filtro de "Todas las reservas" (ADM-013): todo el historial, un día o un mes del turno. */
 export type FiltroReservas =
@@ -33,4 +38,26 @@ export const mensajeSinReservas = (modo: ModoFiltroReservas): string => {
   if (modo === "dia") return "No hay reservas para este día.";
   if (modo === "mes") return "No hay reservas para este mes.";
   return "No hay reservas registradas en el sistema.";
+};
+
+/** Período de las estadísticas que acompañan al filtro (ADM-035); `null` en "Todas", donde no se muestran. */
+export const periodoDelFiltro = (
+  filtro: FiltroReservas,
+): { inicio: string; fin: string; titulo: string } | null => {
+  if (filtro.modo === "dia") {
+    return {
+      inicio: filtro.fecha,
+      fin: filtro.fecha,
+      titulo: `Resumen del día: ${etiquetaDelDia(filtro.fecha)}`,
+    };
+  }
+  if (filtro.modo === "mes") {
+    const { startDate, endDate } = rangoDelMes(filtro.mes);
+    return {
+      inicio: startDate,
+      fin: endDate,
+      titulo: `Resumen de ${etiquetaDelMes(filtro.mes)}`,
+    };
+  }
+  return null;
 };

@@ -235,3 +235,39 @@ Alcance agregado por el usuario sobre T1 a T3 (frontend, modo estándar).
 - Por día: 3, 2 y 1 columnas, más reciente primero, neto negativo en rojo.
 - Política de cobro solo en "Canchas"; el aviso refleja la conexión (simulada por SQL) tras volver de "Mercado Pago"; guardar la política funciona.
 - Hallazgo de texto: en "Canchas", la opción de seña dice "El porcentaje se ajusta en la pestaña Canchas" estando ya en esa pestaña.
+
+## Fase 5c: estadísticas según la fecha elegida (2026-12-12, tareas 5c.1 a 5c.6)
+
+Alcance agregado por el usuario sobre T1 a T3 y 5b (frontend, modo estándar, sin pruebas automáticas). Hechas 5c.1 a 5c.6; pendientes 5c.7 (guion G8, lo corre el orquestador) y 5c.8 (commit del usuario). Tareas totales de `tasks.md`: 89 (81 antes de la fase 5c más 8 de la 5c), 66 marcadas `[x]` (60 antes más 6).
+
+### Archivos
+
+- Nuevo `frontend/src/components/EstadisticasDelPeriodo.tsx` (`inicio`, `fin`, `titulo?`, `version`): carga de `GET /admin/metrics` y `GET /admin/recaudacion` y las tres tarjetas; `cargando` derivado de la clave del período de los datos (sin `setState` síncrono en el efecto); error con "Reintentar" y valores previos conservados.
+- `ResumenDelMes.tsx`: reutiliza el componente (título, `SelectorMes` y `maximo` se conservan); sin efecto propio.
+- Eliminado `frontend/src/components/RecaudacionPorDia.tsx` y su uso. `RecaudacionDelDia` se conserva en `types/index.ts` (lo usa `RecaudacionPorFecha.porDia`).
+- `utils/meses.ts`: `etiquetaDelDia`. `utils/filtroReservas.ts`: `periodoDelFiltro`.
+- `AdminDashboard.tsx`: tarjetas del día sobre la grilla (`selectedDate`) y del filtro bajo `FiltroReservas` (nada en "Todas"), con `versionResumen`.
+- Specs: delta de `administracion` (ADM-032 modificado, ADM-033 ajustado, ADM-035 nuevo, indicaciones de archivo), `design.md` y `proposal.md` (notas).
+
+### Verificación (5c.6)
+
+- `npm.cmd run lint` (frontend): sin errores. `npm.cmd run build` (sin `VITE_API_URL`): correcto.
+- Líneas autoradas: 406 (142 del componente nuevo, 123 de `ResumenDelMes.tsx`, 69 del archivo borrado, 27 de `AdminDashboard.tsx`, 29 de `filtroReservas.ts` y 16 de `meses.ts`); sin specs. Netas: +87.
+
+### Hallazgos
+
+- Al quitar la lista "Por día" desaparece también la aclaración de que una reserva puede sumar en dos días (seña y saldo); no se reubicó (no estaba pedido). Observación 19 y tareas 8.1 y 8.2 del archivo citan ADM-032: ajustar al archivar.
+- Con un período que falla y valores de otro período cargados antes, las tarjetas conservan esos valores junto al aviso (ADM-011 y ADM-035 piden conservarlos).
+- En la grilla del día y en el historial hay ahora dos conjuntos de tarjetas (mes y período); cada uno pide por su cuenta y repite el aviso de error si falla el backend.
+- Pendiente: guion G8 (5c.7), con datos de prueba por SQL descritos en `tasks.md`.
+
+### Verificación G8 (5c.7, 2026-12-12)
+
+- Pasa. Base `reservas_prueba`, backend en 3100 y `vite preview` en 4173; datos por SQL en `principal` (borrados al terminar), procesos detenidos y frontend recompilado sin `VITE_API_URL`.
+- (a) El resumen del mes no tiene la lista "Por día" ni su aclaración; tres tarjetas y `SelectorMes` iguales (mes: $7.000, en línea $3.500, en el lugar $5.000, devuelto $1.500, 2 confirmadas, 2 canceladas).
+- (b) "Resumen del día: <fecha>" sobre la grilla; tarjetas de 133 px, mismo ancho y alineado que las del mes; la red pide `startDate=endDate=<fecha>`; "..." solo en las tarjetas; montos: día 3 $2.000 en línea, día 8 `-$1.500` (devuelto $1.500), día 10 $0, día 5 $0 (cobro de una cancelada no suma).
+- (c) "Todas": sin tarjetas ni pedido del período; "Día": tarjetas y pedido del día, cambian con la fecha; "Mes": `2026-12-01` a `2026-12-31`, avanza a enero y febrero de 2027 (`2027-01-01` a `2027-01-31`) y retrocede a noviembre. (d) Volver a "Todas" quita las tarjetas.
+- (e) Registrar y borrar un cobro, cancelar un turno y cargar un turno manual actualizan las tarjetas del día y del mes sin "..." en las tarjetas y sin recarga.
+- (f) Con el backend detenido: "No se pudo cargar el resumen." con "Reintentar" (uno solo), error en consola ("Error al cargar las estadísticas del período") y "Reintentar" funciona al reiniciar con el mismo `JWT_SECRET`. No se probó el caso del resumen del mes fallando a la vez que el del período.
+- (g) Sin errores de consola salvo los de red del paso (f); solo avisos de accesibilidad de Chrome (campos sin `id`, `name` o etiqueta). A 500 px las tarjetas se apilan, sin desborde horizontal.
+- Hallazgos: (1) con el período fallido las tarjetas conservan los valores del día anterior bajo el título del día nuevo (ADM-035 lo pide, pero confunde). (2) El neto negativo (`-$1.500`) se muestra en blanco, no en rojo. (3) En "Todas las Reservas" quedan dos resúmenes del mes a la vez (el de arriba y el del filtro "Mes"). (4) Al cambiar la fecha la grilla muestra "Cargando grilla del día..." (carga propia de la grilla, ADM-012; no es de las tarjetas).

@@ -31,7 +31,21 @@ export const rangoDelMes = (
   };
 };
 
-const formateadorDeMes = new Intl.DateTimeFormat("es-AR", {
+const formateadorDeFecha = new Intl.DateTimeFormat("es-AR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** Etiqueta legible de un día `YYYY-MM-DD`, por ejemplo "sábado, 12 de diciembre de 2026", sin pasar por la zona del navegador. */
+export const etiquetaDelDia = (fecha: string): string => {
+  const [anio, mes, dia] = fecha.split("-").map(Number);
+  return formateadorDeFecha.format(new Date(Date.UTC(anio, mes - 1, dia)));
+};
+
+const formateadorDeMes =new Intl.DateTimeFormat("es-AR", {
   month: "long",
   year: "numeric",
   timeZone: "UTC",

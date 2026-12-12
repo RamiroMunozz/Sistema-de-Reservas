@@ -27,6 +27,7 @@ import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
 import { SeccionPoliticaCobro } from "../components/SeccionPoliticaCobro";
 import { CobroReserva } from "../components/CobroReserva";
 import { ResumenDelMes } from "../components/ResumenDelMes";
+import { EstadisticasDelPeriodo } from "../components/EstadisticasDelPeriodo";
 import {
   FormularioCancha,
   type ValoresFormularioCancha,
@@ -48,12 +49,14 @@ import type {
 import { armarEnlaceWhatsApp, formatearTurnoUTC } from "../utils/whatsapp";
 import { mensajeDeError } from "../utils/mensajeDeError";
 import { fechaDelNegocio } from "../utils/horaNegocio";
+import { etiquetaDelDia } from "../utils/meses";
 import CampoFecha from "../components/CampoFecha";
 import FiltroReservas from "../components/FiltroReservas";
 import {
   FILTRO_TODAS,
   consultaDelFiltro,
   mensajeSinReservas,
+  periodoDelFiltro,
   type FiltroReservas as FiltroHistorial,
 } from "../utils/filtroReservas";
 import {
@@ -370,6 +373,7 @@ export const AdminDashboard: React.FC = () => {
   const [filtroHistorial, setFiltroHistorial] =
     useState<FiltroHistorial>(FILTRO_TODAS);
   const consultaHistorial = consultaDelFiltro(filtroHistorial);
+  const periodoHistorial = periodoDelFiltro(filtroHistorial);
 
   // Reembolso manual por pago (ADM-017)
   const [reembolsando, setReembolsando] = useState<string | null>(null);
@@ -969,7 +973,7 @@ export const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Resumen del mes: tarjetas, selector de mes y recaudación por día (ADM-011, ADM-032) */}
+      {/* Resumen del mes: selector de mes y tarjetas (ADM-011) */}
       <ResumenDelMes version={versionResumen} />
 
       {/* Política de cobro y su aviso de Mercado Pago, solo en la pestaña "Canchas" (ADM-024) */}
@@ -1025,6 +1029,16 @@ export const AdminDashboard: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {/* Estadísticas del día elegido en la grilla (ADM-035) */}
+          {selectedDate && (
+            <EstadisticasDelPeriodo
+              inicio={selectedDate}
+              fin={selectedDate}
+              titulo={`Resumen del día: ${etiquetaDelDia(selectedDate)}`}
+              version={versionResumen}
+            />
+          )}
 
           {loadingDaily ? (
             <div className="text-center py-16 text-slate-400 text-sm">
@@ -1375,6 +1389,17 @@ export const AdminDashboard: React.FC = () => {
               setFiltroHistorial(nuevo);
             }}
           />
+          {/* Estadísticas del período del filtro; en "Todas" no se muestran (ADM-035) */}
+          {periodoHistorial && (
+            <div className="mb-6">
+              <EstadisticasDelPeriodo
+                inicio={periodoHistorial.inicio}
+                fin={periodoHistorial.fin}
+                titulo={periodoHistorial.titulo}
+                version={versionResumen}
+              />
+            </div>
+          )}
           {loadingBookings ? (
             <div className="py-12 text-center text-slate-400 text-sm">
               Cargando reservas del complejo...

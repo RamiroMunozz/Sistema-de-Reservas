@@ -1,6 +1,6 @@
 # Delta spec: administracion (cambio `panel-dueno-recaudacion`)
 
-El dueño ve cuánto dinero entró en un mes elegido, día por día y separado en línea y en el lugar, con las devoluciones restadas el día en que ocurrieron; filtra "Todas las reservas" por día o por mes; y la grilla del día se mantiene simétrica con cualquier cantidad de canchas. Al archivar el cambio, esta delta se fusiona en `openspec/specs/administracion/spec.md`.
+El dueño ve cuánto dinero entró en un mes elegido y en el día o el período que mira en la grilla o en el historial, separado en línea y en el lugar, con las devoluciones restadas el día en que ocurrieron; filtra "Todas las reservas" por día o por mes; y la grilla del día se mantiene simétrica con cualquier cantidad de canchas. Al archivar el cambio, esta delta se fusiona en `openspec/specs/administracion/spec.md`.
 
 En esta delta:
 
@@ -15,6 +15,7 @@ En esta delta:
 | ADM-011, ADM-014, ADM-031, ADM-032, ADM-033 | T2b |
 | ADM-008, ADM-013 | T3 |
 | ADM-011, ADM-024, ADM-032 (ajustes de interfaz del 2026-12-12) | Fase 5b |
+| ADM-032 (sin lista por día), ADM-033, ADM-035 (estadísticas según la fecha elegida) | Fase 5c |
 
 ## AGREGADO
 
@@ -305,55 +306,46 @@ Motivo: el campo nativo de mes varía entre navegadores; un componente propio se
 
 ### ADM-032: Recaudación por día en el panel
 
-Debajo de las tarjetas del resumen (ADM-011), el panel DEBE mostrar la lista "Por día" con los días del mes elegido que tienen algún movimiento (algún valor distinto de 0 en `enLinea`, `enLugar` o `devuelto`, ADM-026), del más reciente al más antiguo. Cada día DEBE mostrarse como una tarjeta con el mismo formato que la tarjeta "Recaudación" del resumen (ADM-011): ícono, la fecha como etiqueta (por ejemplo "lun 7 dic"), el neto como valor grande (en rojo si es negativo) y debajo el desglose en línea, en el lugar y devuelto, formateados `es-AR` con prefijo `$`. Las tarjetas DEBEN disponerse en una grilla adaptable (una columna en pantallas angostas, dos en medianas y tres en anchas). NO DEBE listar los días sin movimientos. DEBE mostrar una aclaración fija de que una misma reserva puede sumar en dos días (la seña el día del pago y el saldo el día del cobro) y de que las devoluciones restan el día en que se hacen. Si el mes no tiene movimientos DEBE mostrar "No hubo ingresos en este mes.".
+El panel NO DEBE listar los días del mes en el resumen del mes (ADM-011): el resumen muestra solo las tres tarjetas del mes elegido. La recaudación de un día DEBE verse como las tarjetas de estadística de ese día (ADM-035), con el mismo formato que las del resumen: ícono, etiqueta y valor, y en la tarjeta "Recaudación" el desglose "En línea", "En el lugar" y "Devuelto" debajo, formateados `es-AR` con prefijo `$`. El neto del día PUEDE ser negativo (por devoluciones de períodos anteriores) y se muestra con su signo (`formatearNeto`).
 
-Motivo: el dueño necesita ver cuándo entró el dinero y entender por qué una reserva aparece en dos días.
+Motivo: la lista "Por día" repetía en tarjetas todos los días del mes; el dueño necesita ver un día concreto, el que elige en la grilla o en el historial.
+(Previously: el resumen del mes mostraba debajo de las tarjetas la lista "Por día", con una tarjeta por cada día con movimientos, del más reciente al más antiguo, una aclaración sobre la seña y el saldo en dos días y "No hubo ingresos en este mes.".)
 
-#### Escenario: Días con movimientos
-- Dado un mes con ingresos el 2, el 5 y el 20 de diciembre
-- Cuando el dueño ve el resumen de diciembre
-- Entonces la lista tiene tres tarjetas, la del 20 primero y la del 2 última, cada una con su neto y su desglose
+#### Escenario: Sin lista por día
+- Dado el resumen de un mes con ingresos en varios días
+- Cuando el dueño lo ve
+- Entonces muestra solo las tarjetas "Recaudación", "Reservas Confirmadas" y "Reservas Canceladas" del mes, sin lista de días ni la aclaración de la seña y el saldo
 
-#### Escenario: Formato de tarjeta
+#### Escenario: Formato de las tarjetas del día
 - Dado un día con movimientos
-- Cuando se muestra la lista
-- Entonces su tarjeta tiene ícono, la fecha como etiqueta, el neto como valor grande y debajo "En línea", "En el lugar" y "Devuelto", como la tarjeta "Recaudación" del resumen
-
-#### Escenario: Disposición en grilla
-- Dados varios días con movimientos
-- Cuando se muestra la lista en una pantalla angosta, mediana o ancha
-- Entonces las tarjetas se disponen en una, dos o tres columnas, del más reciente al más antiguo
-
-#### Escenario: Seña y saldo en días distintos
-- Dada una reserva con la seña pagada el 2 y el saldo cobrado el 20
-- Cuando se muestra la lista
-- Entonces figura en los dos días y la aclaración explica que una reserva puede sumar en dos días
+- Cuando el dueño lo elige en la grilla del día
+- Entonces sus tarjetas tienen el mismo formato que las del mes y debajo de "Recaudación" figuran "En línea", "En el lugar" y "Devuelto" de ese día
 
 #### Escenario: Día con devolución
 - Dado un día con una devolución y ningún ingreso
-- Cuando se muestra la lista
-- Entonces la tarjeta del día muestra el neto negativo en rojo y el monto en "devuelto"
+- Cuando el dueño lo elige en la grilla del día
+- Entonces la tarjeta "Recaudación" muestra el neto negativo y el monto en "Devuelto"
 
-#### Escenario: Mes sin ingresos
-- Dado un mes sin movimientos
-- Cuando se muestra el resumen
-- Entonces la lista muestra "No hubo ingresos en este mes."
+#### Escenario: Día sin ingresos
+- Dado un día sin movimientos
+- Cuando el dueño lo elige en la grilla del día
+- Entonces la tarjeta "Recaudación" muestra $0 con el desglose en $0
 
 ### ADM-033: Actualización del resumen tras las acciones del dueño
 
-El panel DEBE volver a pedir el resumen del mes mostrado (`GET /admin/metrics` y `GET /admin/recaudacion`, ADM-011) cada vez que una acción del dueño termina con una respuesta correcta y cambia dinero o estados: registrar, cambiar o borrar el cobro en el lugar; marcar o desmarcar una reserva como jugada o cancelarla desde la "Grilla del Día"; cancelar desde "Todas las Reservas" (ADM-014); reembolsar un pago; y cargar un turno manual. La nueva consulta NO DEBE mostrar el indicador de carga ni borrar los valores mostrados; si falla, DEBE conservarlos y avisar según ADM-011. El panel NO DEBE ajustar las tarjetas localmente.
+El panel DEBE volver a pedir el resumen del mes mostrado (`GET /admin/metrics` y `GET /admin/recaudacion`, ADM-011) y las estadísticas del período mostradas en la pestaña activa (ADM-035) cada vez que una acción del dueño termina con una respuesta correcta y cambia dinero o estados: registrar, cambiar o borrar el cobro en el lugar; marcar o desmarcar una reserva como jugada o cancelarla desde la "Grilla del Día"; cancelar desde "Todas las Reservas" (ADM-014); reembolsar un pago; y cargar un turno manual. La nueva consulta NO DEBE mostrar el indicador de carga ni borrar los valores mostrados; si falla, DEBE conservarlos y avisar según ADM-011. El panel NO DEBE ajustar las tarjetas localmente.
 
 Motivo: las tarjetas solo se pedían al montar el panel y el ajuste local fallaba cuando la reserva era de otro mes.
 
 #### Escenario: Registrar un cobro
 - Dado el resumen del mes en curso en pantalla
 - Cuando el dueño registra el cobro en el lugar de una reserva y el servidor responde 200
-- Entonces la recaudación y la lista "Por día" se vuelven a pedir y reflejan el cobro, sin recargar la página
+- Entonces la recaudación del mes y, si hay tarjetas del día o del período en pantalla, también las de ese período se vuelven a pedir y reflejan el cobro, sin recargar la página
 
 #### Escenario: Cancelar desde la grilla
 - Dada una reserva `CONFIRMED` en la grilla
 - Cuando el dueño la cancela con éxito
-- Entonces las tarjetas y la lista se vuelven a pedir
+- Entonces las tarjetas del mes y las del día de la grilla se vuelven a pedir
 
 #### Escenario: Reembolso
 - Dado un pago reembolsable de una reserva cancelada
@@ -395,6 +387,52 @@ Motivo: el icono nativo se veía negro sobre el fondo oscuro y no se distinguía
 - Dado el campo de fecha de la grilla
 - Cuando el dueño escribe una fecha con el teclado
 - Entonces la grilla pide la agenda de esa fecha (ADM-012)
+
+### ADM-035: Estadísticas del período elegido
+
+El panel DEBE mostrar tarjetas de estadística de un único período, con el mismo formato y los mismos datos que las del resumen del mes (ADM-011: "Recaudación" con su desglose, "Reservas Confirmadas" y "Reservas Canceladas"), con un título que indica el período:
+
+- En la pestaña "Grilla del Día", encima de la grilla, el período es la fecha elegida en el campo de fecha de la grilla (ADM-012, ADM-034): un solo día, con `startDate` igual a `endDate`, y el título "Resumen del día" seguido de esa fecha.
+- En la pestaña "Todas las Reservas", debajo del filtro, el período sigue el filtro (ADM-013): en el modo "Día", esa fecha; en el modo "Mes", ese mes (del día 1 al último día); y en el modo "Todas" NO DEBE mostrar tarjetas.
+
+Las tarjetas DEBEN pedir `GET /admin/metrics` y `GET /admin/recaudacion` (ADM-026) con el período mostrado y volver a pedirlos al cambiar la fecha, el modo o el mes. Mientras cargan un período nuevo DEBEN mostrar "..." solo en las tarjetas, sin ocultar la grilla ni el listado. Tras una acción del dueño (ADM-033) DEBEN volver a pedirse sin indicador de carga. Si falla alguno de los dos pedidos, DEBEN mostrar "No se pudo cargar el resumen." con un botón "Reintentar", registrar el error en la consola y conservar los valores mostrados antes; la grilla y el listado siguen disponibles. Los conteos son por fecha de creación de la reserva (ADM-004) y la recaudación por fecha de ingreso del dinero (ADM-026): ambos del período mostrado, no de la fecha del turno.
+
+Motivo: el dueño veía el dinero solo por mes; necesita ver cuánto entró el día que mira en la grilla o el período que filtra en el historial.
+
+#### Escenario: Día de la grilla
+- Dado el dueño en la pestaña "Grilla del Día" con la fecha elegida 12 de diciembre de 2026
+- Cuando se muestra la pestaña
+- Entonces encima de la grilla aparecen las tres tarjetas con el título "Resumen del día" y esa fecha, pedidas con `startDate=2026-12-12` y `endDate=2026-12-12`
+
+#### Escenario: Cambio de fecha de la grilla
+- Dada la grilla con tarjetas del día 12
+- Cuando el dueño elige el día 11 en el campo de fecha
+- Entonces las tarjetas muestran "..." hasta recibir los valores del día 11, y la grilla se actualiza según ADM-012
+
+#### Escenario: Filtro Día
+- Dado el dueño en "Todas las Reservas" con el filtro "Día" y la fecha 15 de diciembre de 2026
+- Cuando se muestra la pestaña
+- Entonces debajo del filtro aparecen las tarjetas de ese día, pedidas con `startDate=2026-12-15` y `endDate=2026-12-15`, y al cambiar la fecha se vuelven a pedir
+
+#### Escenario: Filtro Mes
+- Dado el dueño en "Todas las Reservas" con el filtro "Mes" en diciembre de 2026
+- Cuando se muestra la pestaña
+- Entonces aparecen las tarjetas de ese mes, pedidas con `startDate=2026-12-01` y `endDate=2026-12-31`, y al avanzar a enero de 2027 se piden con `startDate=2027-01-01` y `endDate=2027-01-31`
+
+#### Escenario: Filtro Todas sin tarjetas
+- Dado el dueño en "Todas las Reservas" con el filtro "Todas"
+- Cuando se muestra la pestaña
+- Entonces no aparecen tarjetas de estadísticas ni se piden las estadísticas de un período (el resumen del mes sigue visible, ADM-011)
+
+#### Escenario: Error con reintento
+- Dado que `GET /admin/metrics` o `GET /admin/recaudacion` fallan para el período mostrado
+- Cuando se muestran las tarjetas
+- Entonces aparece "No se pudo cargar el resumen." con "Reintentar", el error se registra en la consola y la grilla o el listado siguen disponibles; al pulsar "Reintentar" y responder el servidor, las tarjetas muestran los valores y el aviso desaparece
+
+#### Escenario: Actualización tras una acción
+- Dada la grilla del día con tarjetas del día en pantalla
+- Cuando el dueño registra el cobro en el lugar de una reserva y el servidor responde 200
+- Entonces las tarjetas del día se vuelven a pedir sin "..." y reflejan el cobro
 
 ## MODIFICADO
 
@@ -983,8 +1021,8 @@ Esta sección no es un requisito: no debe copiarse dentro de ningún requisito a
 - Observación 6: ya resuelta; no cambia.
 - Observación 11: marcar como resuelta por `panel-dueno-recaudacion` (ADM-014 y ADM-033).
 - Observación 12: marcar como resuelta por `panel-dueno-recaudacion` (ADM-011).
-- Agregar las observaciones 17 a 19:
+- Agregar las observaciones 17 a 19 (la 19 ya no remite a la aclaración de la lista "Por día", que se quitó):
   - 17. Cancelar una reserva con el cobro en el lugar registrado hace que ese monto deje de sumar en el día en que se cobró, porque lo cobrado en el lugar exige `CONFIRMED` o `COMPLETED` (ADM-028); el sistema no registra la devolución del efectivo. Un mes ya consultado puede bajar.
   - 18. La fecha de un pago en línea es el instante de su registro por el webhook (`BookingPayment.createdAt`), no la aprobación en Mercado Pago: un pago aprobado cerca de medianoche puede caer el día siguiente si el webhook demora.
-  - 19. Una misma reserva puede sumar en dos días (la seña el día del pago y el saldo el día del cobro) y un día o mes puede tener neto negativo cuando se devuelven pagos de períodos anteriores (ADM-026 y ADM-032).
-- Evidencia: agregar las referencias de ADM-026 a ADM-034 al implementar.
+  - 19. Una misma reserva puede sumar en dos días (la seña el día del pago y el saldo el día del cobro) y un día o mes puede tener neto negativo cuando se devuelven pagos de períodos anteriores (ADM-026 y ADM-035); el panel ya no lo aclara en una lista por día.
+- Evidencia: agregar las referencias de ADM-026 a ADM-035 al implementar.

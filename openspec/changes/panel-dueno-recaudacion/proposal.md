@@ -26,7 +26,7 @@ El usuario cerró estas decisiones el 2026-12-11, sobre las preguntas P1 a P7 de
 | 4 (D7) | Forma de la API | Endpoint nuevo `GET /admin/recaudacion?startDate&endDate` con el total y el desglose por día (`enLinea`, `enLugar`, `devuelto`, `neto`), agrupado en el servidor con `horaDelNegocio`. `/admin/metrics` no cambia su consulta. |
 | 5 (P7) | Reservas anteriores (política y medio de cobro nulos) | Conservan el criterio viejo, imputado por `createdAt`. Sin backfill. |
 | 6 (P4) | Tarjetas de confirmadas y canceladas | Siguen contando por `createdAt` (ADM-004) y siguen el mismo mes elegido que la recaudación. |
-| 7 (P5) | "Por día" | Listado de los días del mes elegido con su monto y el desglose en línea / en el lugar. |
+| 7 (P5) | "Por día" | Listado de los días del mes elegido con su monto y el desglose en línea / en el lugar. **Superada el 2026-12-12 (fase 5c):** se quita la lista; la recaudación de un día se ve como tarjetas del día elegido en la grilla o en el filtro de "Todas las reservas" (ADM-035). |
 | 8 (P6) | Filtro de "Todas las reservas" | Por la fecha del turno (`startTime`), con `?date=YYYY-MM-DD` o `?month=YYYY-MM` opcionales; sin parámetros, el comportamiento actual. Sin paginación. |
 | 9 (D8) | Selector de mes | Componente propio (flechas y etiqueta, p. ej. "diciembre de 2026") en vez de `<input type="month">`; se reutiliza en "Todas las reservas". |
 | 10 (D8) | `CampoFecha` | Envuelve `<input type="date">` con `color-scheme: dark` y un botón con el icono `Calendar` de lucide que llama a `showPicker()`. |
@@ -179,7 +179,7 @@ Las delta specs se fusionan recién al archivar. `main` no recibe el cambio hast
 - [ ] Una devolución resta el día de `refundedAt` y no cambia el día ni el mes del pago.
 - [ ] La seña de una reserva cancelada no devuelta suma; lo cobrado en el lugar de una cancelada no suma.
 - [ ] Las reservas anteriores conservan su criterio por `createdAt`, sin sumar dos veces.
-- [ ] El dueño elige un mes y ve la recaudación, las confirmadas y las canceladas de ese mes y la lista por día; las tarjetas se actualizan tras cobrar, marcar jugado o cancelar.
+- [ ] El dueño elige un mes y ve la recaudación, las confirmadas y las canceladas de ese mes, y las mismas tarjetas para el día de la grilla y para el día o el mes del filtro de "Todas las reservas" (fase 5c; la lista por día se quitó); las tarjetas se actualizan tras cobrar, marcar jugado o cancelar.
 - [ ] "Todas las reservas" filtra por día y por mes del turno; sin filtro, devuelve lo mismo que hoy.
 - [ ] `tsc --noEmit`, `test:unit`, `npm test` contra `reservas_prueba`, lint y build del frontend en verde; guion en el navegador con muchas canchas y con pagos reales de prueba (pago, devolución y cobro en el lugar en días distintos).
 
