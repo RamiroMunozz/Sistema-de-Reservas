@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ZONA_HORARIA_NEGOCIO,
   horaDelNegocio,
+  fechaDelNegocio,
   instanteDesdeHoraDelNegocio,
 } from "../src/core/tiempo/horaNegocio.js";
 
@@ -39,4 +40,16 @@ describe("instanteDesdeHoraDelNegocio (ADM-004)", () => {
       expect(idaYVuelta.toISOString()).toBe(instante);
     },
   );
+});
+
+describe("fechaDelNegocio (ADM-030)", () => {
+  it.each([
+    ["el último milisegundo del día anterior", "2026-09-01T02:59:59.999Z", "2026-08-31"],
+    ["la medianoche local", "2026-09-01T03:00:00.000Z", "2026-09-01"],
+    ["el último milisegundo del año local", "2027-01-01T02:59:59.999Z", "2026-12-31"],
+    ["el primer instante del año local", "2027-01-01T03:00:00.000Z", "2027-01-01"],
+    ["el día UTC ya cambió y el local no", "2026-12-04T01:30:00.000Z", "2026-12-03"],
+  ])("devuelve el día del calendario del negocio: %s", (_caso, instante, esperado) => {
+    expect(fechaDelNegocio(new Date(instante))).toBe(esperado);
+  });
 });

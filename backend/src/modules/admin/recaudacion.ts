@@ -20,10 +20,18 @@ const ESTADOS_QUE_SUMAN: readonly BookingStatus[] = [
 ];
 
 /**
+ * Una reserva anterior a `politica-cobro`: sin fotografía de la política y sin cobro en el lugar
+ * registrado (ADM-029). Es la frontera entre el libro por eventos y el criterio anterior (D2).
+ */
+export const esReservaAnterior = (
+  reserva: Pick<ReservaParaRecaudacion, "politicaCobro" | "medioCobroLugar">,
+): boolean => reserva.politicaCobro === null && reserva.medioCobroLugar === null;
+
+/**
  * Criterio anterior (decisión 16): solo las CONFIRMED; sin seña, el precio total, y con seña, los
  * pagos válidos sin reembolso.
  */
-const recaudacionAnterior = (
+export const recaudacionAnterior = (
   reserva: ReservaParaRecaudacion,
   pagos: PagoDeReserva[],
 ): Prisma.Decimal => {
@@ -49,7 +57,7 @@ export const recaudacionDeReserva = (
   reserva: ReservaParaRecaudacion,
   pagos: PagoDeReserva[],
 ): Prisma.Decimal => {
-  if (reserva.politicaCobro === null && reserva.medioCobroLugar === null) {
+  if (esReservaAnterior(reserva)) {
     return recaudacionAnterior(reserva, pagos);
   }
 

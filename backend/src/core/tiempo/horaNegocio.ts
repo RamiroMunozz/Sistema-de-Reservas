@@ -50,3 +50,10 @@ export const instanteDesdeHoraDelNegocio = (reloj: Date): Date => {
 
   return new Date(reloj.getTime() - desfaseDeLaZona(candidato));
 };
+
+/**
+ * Día del calendario del negocio (`YYYY-MM-DD`) en el que cae un instante real. Es la fecha a la
+ * que se imputan los movimientos de la recaudación (ADM-030); igual a la del frontend.
+ */
+export const fechaDelNegocio = (instante: Date): string =>
+  horaDelNegocio(instante).toISOString().slice(0, 10);

@@ -366,7 +366,8 @@ export class BookingService {
   /**
    * Registra el cobro en el lugar por el saldo exacto, o cambia su medio si ya estaba registrado
    * (PAG-030, PAG-031, D11). No toca el estado, los pagos ni `paymentMethod`. El instante es real
-   * y se renueva también al cambiar el medio.
+   * y es el del primer registro: cambiar el medio no lo renueva (solo un registro nuevo, después
+   * de borrar el cobro, fija otro).
    */
   async registrarCobroEnLugar(idNegocio: string, idReserva: string, medio: MedioCobro) {
     // Una reserva de otro negocio responde igual que una inexistente (NEG-010).
@@ -404,7 +405,9 @@ export class BookingService {
         return {
           registrada: await transaccion.booking.update({
             where: { id: idReserva },
-            data: { medioCobroLugar: medio, cobradoEnLugarEn: new Date() },
+            data: esCobroNuevo
+              ? { medioCobroLugar: medio, cobradoEnLugarEn: new Date() }
+              : { medioCobroLugar: medio },
             include: incluirParaVistaAdmin,
           }),
           // Solo un cobro nuevo vence el link: al cambiar el medio ya se había vencido.

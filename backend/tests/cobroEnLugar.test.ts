@@ -85,6 +85,9 @@ const sinInstancia = (cuerpo: Record<string, unknown>): Record<string, unknown> 
   return resto;
 };
 
+const esperar = (milisegundos: number) =>
+  new Promise<void>((resolver) => setTimeout(resolver, milisegundos));
+
 const idDePagoMp = () => String(Math.floor(Math.random() * 1e12) + 1e12);
 
 describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () => {
@@ -317,7 +320,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
   });
 
   describe("cambio de medio (PAG-031)", () => {
-    it("cambia el medio con un instante nuevo, sin un segundo cobro ni llamar a Mercado Pago", async () => {
+    it("cambia el medio conservando el instante del cobro, sin un segundo cobro ni llamar a Mercado Pago", async () => {
       const id = await crearReserva({
         status: "CONFIRMED",
         depositAmount: 300,
@@ -333,12 +336,40 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
       expect(respuesta.status).toBe(200);
       const despues = await leerReserva(id);
       expect(despues.medioCobroLugar).toBe("MERCADOPAGO");
-      expect(despues.cobradoEnLugarEn?.getTime()).toBeGreaterThan(
-        primero.cobradoEnLugarEn?.getTime() ?? Number.POSITIVE_INFINITY,
-      );
+      expect(despues.cobradoEnLugarEn).toEqual(primero.cobradoEnLugarEn);
       expect(despues.status).toBe("CONFIRMED");
       expect(despues.payments).toEqual(primero.payments);
       expect(expirarPreferencia).not.toHaveBeenCalled();
+    });
+
+    it("cambiar el medio dos veces no mueve el instante del primer registro", async () => {
+      const id = await crearReserva({ status: "CONFIRMED", depositAmount: 300, pagoValido: 300 });
+      expect((await registrarCobro(id, "EFECTIVO")).status).toBe(200);
+      const primero = await leerReserva(id);
+      await esperar(5);
+
+      expect((await registrarCobro(id, "MERCADOPAGO")).status).toBe(200);
+      await esperar(5);
+      expect((await registrarCobro(id, "EFECTIVO")).status).toBe(200);
+
+      const despues = await leerReserva(id);
+      expect(despues.medioCobroLugar).toBe("EFECTIVO");
+      expect(despues.cobradoEnLugarEn).toEqual(primero.cobradoEnLugarEn);
+    });
+
+    it("borrar y volver a registrar el cobro fija un instante nuevo, posterior al primero", async () => {
+      const id = await crearReserva({ status: "CONFIRMED", depositAmount: 300, pagoValido: 300 });
+      expect((await registrarCobro(id, "EFECTIVO")).status).toBe(200);
+      const primero = await leerReserva(id);
+      await esperar(5);
+
+      expect((await borrarCobro(id)).status).toBe(200);
+      expect((await registrarCobro(id, "EFECTIVO")).status).toBe(200);
+
+      const despues = await leerReserva(id);
+      expect(despues.cobradoEnLugarEn?.getTime()).toBeGreaterThan(
+        primero.cobradoEnLugarEn?.getTime() ?? Number.POSITIVE_INFINITY,
+      );
     });
 
     it("en una reserva cancelada con cobro responde 409 y conserva el cobro", async () => {
