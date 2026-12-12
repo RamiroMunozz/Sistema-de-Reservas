@@ -114,3 +114,41 @@ Hechas: 3.1 a 3.10 (2026-12-12). Pendiente del tramo: 3.11 (commit del usuario).
 - Context7 no estuvo disponible: `isolationLevel` de Prisma 5.22 no se consultó en la documentación; la forma compila y corre contra PostgreSQL (primer uso en el código), y la prueba no distingue el nivel de aislamiento (comportamiento, no configuración).
 - Las pruebas de cambio de medio y de borrar y volver a registrar el cobro usan la API real (`PUT` y `DELETE /bookings/admin/:id/cobro`); el registro nuevo cae en "hoy" del negocio, así que esa prueba consulta el rango entre el día antes y después del registro por si cruza la medianoche.
 - Tamaño: 676 líneas contra ~350 previstas (546 son pruebas con base: 32 casos, entre ellos 5 de validación, 5 de forma, 1 de aislamiento, 8 de imputación y 7 de anteriores).
+
+## Tramo T2b (fase 4, tareas 4.1 a 4.7)
+
+Hechas: 4.1 a 4.7 (2026-12-12). Pendientes del tramo: 4.8 y 4.9 (guiones G3 y G4, los corre el orquestador) y 4.10 (commit del usuario). Modo: estándar (frontend sin pruebas automáticas).
+
+### Archivos
+
+- Nuevos: `frontend/src/components/ResumenDelMes.tsx` (contenedor con carga propia, `version`), `frontend/src/components/RecaudacionPorDia.tsx` (presentacional).
+- Modificados: `frontend/src/types/index.ts` (`MetricsSummary`, `MontosDelDia`, `RecaudacionDelDia`, `RecaudacionPorFecha`), `frontend/src/utils/cobroPanel.ts` (`formatearNeto`), `frontend/src/pages/AdminDashboard.tsx` (quita métricas, tarjetas y ajuste local; monta `ResumenDelMes`; `versionResumen` y `refrescarResumen` tras cobro, estado en la grilla, turno manual, reembolso y cancelación del historial; la carga de complejos queda sola).
+
+### Verificación
+
+- `npm.cmd run lint` (frontend): sin errores.
+- `npm.cmd run build` (frontend, sin `VITE_API_URL`): correcto.
+- Líneas del tramo: 380 (154 de altas y bajas en 3 archivos modificados y 226 en 2 archivos nuevos); previstas ~330, dentro de 400.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba focal | `npm.cmd run lint` y `npm.cmd run build`: correctos (sin pruebas automáticas en el frontend) |
+| Harness en ejecución | Pendiente: guiones G3 y G4 del orquestador (4.8 y 4.9) |
+| Límite de reversa | `ResumenDelMes.tsx`, `RecaudacionPorDia.tsx`, los tipos, `formatearNeto` y `AdminDashboard.tsx` |
+
+### Desviaciones y hallazgos
+
+- Ninguna desviación del diseño. `formatearNeto` (signo adelante, "-$1.500") se agregó a `utils/cobroPanel.ts` junto a `formatearMonto` para no duplicarlo en los dos componentes.
+- "Reintentar" usa un contador interno en las dependencias del efecto y activa `cargando` en el manejador, nunca dentro del efecto. El error se limpia en la respuesta correcta (no de forma síncrona en el efecto).
+- La lista "Por día" no se muestra hasta que hay una respuesta (con un fallo en la primera carga solo aparece el aviso, no "No hubo ingresos en este mes."). Al cambiar de mes, la lista del mes anterior sigue visible hasta que llega la nueva (el indicador "..." es solo de las tarjetas, ADM-011).
+- Se quitó `horaDelNegocio` del import de `AdminDashboard.tsx` (ya sin uso).
+
+### Guiones G3 y G4 (4.8 y 4.9, 2026-12-12)
+
+- Entorno: backend en 3100 y `vite preview` en 4173 contra `reservas_prueba` (5434); datos de prueba por SQL (negocio `principal`, diciembre y noviembre de 2026); todo borrado y procesos detenidos al terminar; frontend recompilado sin `VITE_API_URL`.
+- G3 correcto: flechas, "Mes siguiente" deshabilitado, registrar, cambiar y borrar cobro, marcar y desmarcar jugado, cancelar desde la grilla y el historial y turno manual refrescan tarjetas y lista (se vio el par metrics y recaudacion tras cada acción). Error y "Reintentar" correctos.
+- Reembolso: no verificable con éxito (503 sin Mercado Pago conectado); sin refresco de tarjetas, correcto ante el fallo.
+- G4 correcto: seña y saldo en días distintos, día con devolución (-$11.400), mes sin ingresos, borde 22:00 del 30/11 en noviembre.
+- Hallazgos menores: con el backend caído, al cambiar de mes la etiqueta muestra el mes nuevo pero las tarjetas y la lista siguen mostrando el mes anterior junto al aviso de error; la etiqueta del mes y los días salen con mayúscula en cada palabra ("Diciembre De 2026", por CSS `capitalize`).

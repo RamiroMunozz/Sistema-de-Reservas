@@ -235,3 +235,31 @@ export interface EstadoConexionMercadoPago {
   // ISO UTC
   conectadoEn: string | null;
 }
+
+/** Resumen de `GET /admin/metrics` (ADM-004): las reservas se cuentan por fecha de creación. */
+export interface MetricsSummary {
+  totalBookings: number;
+  confirmedCount: number;
+  cancelledCount: number;
+  totalRevenueARS: number;
+}
+
+/** Desglose de lo recaudado en un período (ADM-026); `devuelto` es positivo y `neto` puede ser negativo. */
+export interface MontosDelDia {
+  enLinea: number;
+  enLugar: number;
+  devuelto: number;
+  neto: number;
+}
+
+export interface RecaudacionDelDia extends MontosDelDia {
+  /** Día del calendario del negocio, `YYYY-MM-DD`. */
+  fecha: string;
+}
+
+/** Respuesta de `GET /admin/recaudacion` (ADM-026): `porDia` trae un elemento por cada día del rango. */
+export interface RecaudacionPorFecha {
+  periodo: { desde: string; hasta: string };
+  total: MontosDelDia;
+  porDia: RecaudacionDelDia[];
+}

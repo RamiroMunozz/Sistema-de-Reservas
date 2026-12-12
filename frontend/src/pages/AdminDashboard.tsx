@@ -2,9 +2,6 @@ import React, { useState, useEffect } from "react";
 import api from "../api/axios";
 import { isAxiosError } from "axios";
 import {
-  DollarSign,
-  CalendarCheck,
-  Ban,
   PlusCircle,
   Shield,
   CheckCircle,
@@ -29,6 +26,7 @@ import {
 import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
 import { SeccionPoliticaCobro } from "../components/SeccionPoliticaCobro";
 import { CobroReserva } from "../components/CobroReserva";
+import { ResumenDelMes } from "../components/ResumenDelMes";
 import {
   FormularioCancha,
   type ValoresFormularioCancha,
@@ -49,7 +47,7 @@ import type {
 } from "../types/index.js";
 import { armarEnlaceWhatsApp, formatearTurnoUTC } from "../utils/whatsapp";
 import { mensajeDeError } from "../utils/mensajeDeError";
-import { fechaDelNegocio, horaDelNegocio } from "../utils/horaNegocio";
+import { fechaDelNegocio } from "../utils/horaNegocio";
 import CampoFecha from "../components/CampoFecha";
 import {
   ANCHO_COLUMNA_HORARIO,
@@ -67,13 +65,6 @@ import {
   textoConfirmacionBorrarCobro,
   type EstadoSenaPanel,
 } from "../utils/cobroPanel";
-
-interface MetricsSummary {
-  totalBookings: number;
-  confirmedCount: number;
-  cancelledCount: number;
-  totalRevenueARS: number;
-}
 
 // Vista del dueño (RES-016) con los datos de cobro (PAG-032). `paymentMethod`
 // no se declara: es un dato heredado que no informa cómo se cobró (ADM-012).
@@ -328,9 +319,9 @@ export const AdminDashboard: React.FC = () => {
   // Política de cobro (ADM-024): vuelve a consultar Mercado Pago si la pestaña lo desconecta.
   const [versionConexion, setVersionConexion] = useState(0);
 
-  // Métricas
-  const [metrics, setMetrics] = useState<MetricsSummary | null>(null);
-  const [loadingMetrics, setLoadingMetrics] = useState(true);
+  // Resumen del mes (ADM-033): sube tras una acción que mueve dinero o estados y lo vuelve a pedir.
+  const [versionResumen, setVersionResumen] = useState(0);
+  const refrescarResumen = () => setVersionResumen((v) => v + 1);
 
   // Canchas
   const [complejos, setComplejos] = useState<ComplejoAdmin[]>([]);
@@ -415,31 +406,16 @@ export const AdminDashboard: React.FC = () => {
     "22:00",
   ];
 
-  // 1. Cargar métricas y canchas existentes al montar
+  // 1. Cargar las canchas existentes al montar. El resumen del mes tiene su propia carga
+  // (ResumenDelMes), así que un fallo de una no vacía la otra (ADM-011).
   useEffect(() => {
     let isMounted = true;
 
-    // Mes en curso según el calendario del negocio (ADM-011).
-    const now = horaDelNegocio(new Date());
-    const year = now.getUTCFullYear();
-    const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-    const lastDay = new Date(
-      Date.UTC(year, now.getUTCMonth() + 1, 0),
-    ).getUTCDate();
-
-    const startDate = `${year}-${month}-01`;
-    const endDate = `${year}-${month}-${lastDay}`;
-
-    Promise.all([
-      api.get<{ summary: MetricsSummary }>(
-        `/admin/metrics?startDate=${startDate}&endDate=${endDate}`,
-      ),
-      api.get<ComplejoAdmin[]>("/admin/complexes"),
-    ])
-      .then(([metricsRes, complejosRes]) => {
+    api
+      .get<ComplejoAdmin[]>("/admin/complexes")
+      .then((complejosRes) => {
         if (isMounted) {
           const complejosCargados = complejosRes.data;
-          setMetrics(metricsRes.data.summary);
           setComplejos(complejosCargados);
           if (complejosCargados.length > 0) {
             setComplexId(complejosCargados[0].id);
@@ -448,12 +424,7 @@ export const AdminDashboard: React.FC = () => {
       })
       .catch((err: unknown) => {
         if (isMounted) {
-          console.error("Error al cargar datos de admin:", err);
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setLoadingMetrics(false);
+          console.error("Error al cargar las canchas:", err);
         }
       });
 
@@ -620,6 +591,7 @@ export const AdminDashboard: React.FC = () => {
       setAllBookings((prev) =>
         prev.map((b) => (b.id === bookingId ? { ...b, ...res.data } : b)),
       );
+      refrescarResumen();
       setAvisoReembolso({
         type: "success",
         message: `Pago ${pago.mpPaymentId} reembolsado.`,
@@ -648,6 +620,7 @@ export const AdminDashboard: React.FC = () => {
       const actualizada = await pedido();
       setDailyBookings((prev) => reemplazarReserva(prev, actualizada));
       setAllBookings((prev) => reemplazarReserva(prev, actualizada));
+      refrescarResumen();
     } catch (err: unknown) {
       setErrorCobro({ idReserva, mensaje: mensajeDeError(err, porDefecto) });
     } finally {
@@ -702,6 +675,7 @@ export const AdminDashboard: React.FC = () => {
       await api.patch(`/bookings/admin/${bookingId}/status`, { status });
       setLoadingDaily(true);
       setRefreshGridKey((prev) => prev + 1);
+      refrescarResumen();
     } catch (err: unknown) {
       console.error("Error al actualizar estado:", err);
       alert(
@@ -734,6 +708,7 @@ export const AdminDashboard: React.FC = () => {
       setIsManualModalOpen(false);
       setLoadingDaily(true);
       setRefreshGridKey((prev) => prev + 1);
+      refrescarResumen();
     } catch (err: unknown) {
       if (isAxiosError<{ detail?: string; message?: string }>(err)) {
         setManualError(
@@ -869,11 +844,6 @@ export const AdminDashboard: React.FC = () => {
     );
     if (!confirmCancel) return;
 
-    // Se mira antes del pedido: solo una confirmada descuenta de esa tarjeta (ADM-014).
-    const estabaConfirmada = allBookings.some(
-      (b) => b.id === bookingId && b.status === "CONFIRMED",
-    );
-
     try {
       const res = await api.patch<AdminBooking>(
         `/bookings/admin/${bookingId}/status`,
@@ -883,17 +853,8 @@ export const AdminDashboard: React.FC = () => {
       setAllBookings((prev) =>
         prev.map((b) => (b.id === bookingId ? { ...b, ...res.data } : b)),
       );
-      setMetrics((prev) =>
-        prev
-          ? {
-              ...prev,
-              confirmedCount: estabaConfirmada
-                ? Math.max(0, prev.confirmedCount - 1)
-                : prev.confirmedCount,
-              cancelledCount: prev.cancelledCount + 1,
-            }
-          : null,
-      );
+      // Las tarjetas se vuelven a pedir: un ajuste local fallaba con reservas de otro mes (ADM-014).
+      refrescarResumen();
     } catch (err: unknown) {
       console.error("Error al cancelar reserva:", err);
       alert("No se pudo cancelar el turno.");
@@ -997,53 +958,8 @@ export const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Tarjetas de Métricas */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-        <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl flex items-center gap-4 shadow-lg">
-          <div className="p-3.5 bg-emerald-500/20 text-emerald-400 rounded-xl border border-emerald-500/30">
-            <DollarSign className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs text-slate-400 font-semibold block uppercase">
-              Recaudación del Mes
-            </span>
-            <span className="text-2xl font-bold text-white">
-              $
-              {loadingMetrics
-                ? "..."
-                : (metrics?.totalRevenueARS || 0).toLocaleString("es-AR")}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl flex items-center gap-4 shadow-lg">
-          <div className="p-3.5 bg-blue-500/20 text-blue-400 rounded-xl border border-blue-500/30">
-            <CalendarCheck className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs text-slate-400 font-semibold block uppercase">
-              Reservas Confirmadas
-            </span>
-            <span className="text-2xl font-bold text-white">
-              {loadingMetrics ? "..." : metrics?.confirmedCount || 0}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl flex items-center gap-4 shadow-lg">
-          <div className="p-3.5 bg-red-500/20 text-red-400 rounded-xl border border-red-500/30">
-            <Ban className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs text-slate-400 font-semibold block uppercase">
-              Reservas Canceladas
-            </span>
-            <span className="text-2xl font-bold text-white">
-              {loadingMetrics ? "..." : metrics?.cancelledCount || 0}
-            </span>
-          </div>
-        </div>
-      </div>
+      {/* Resumen del mes: tarjetas, selector de mes y recaudación por día (ADM-011, ADM-032) */}
+      <ResumenDelMes version={versionResumen} />
 
       {/* Política de cobro, visible en todas las pestañas para que el aviso se vea al abrir el panel (ADM-024) */}
       <div className="mb-10">

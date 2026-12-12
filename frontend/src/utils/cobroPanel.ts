@@ -10,6 +10,10 @@ import { horaDelNegocio } from "./horaNegocio";
 export const formatearMonto = (monto: number): string =>
   `$${monto.toLocaleString("es-AR")}`;
 
+/** Neto con el signo adelante ("-$1.500") en lugar de "$-1.500"; puede ser negativo por devoluciones (ADM-032). */
+export const formatearNeto = (neto: number): string =>
+  neto < 0 ? `-${formatearMonto(-neto)}` : formatearMonto(neto);
+
 /** Rótulo de cada medio de cobro (ADM-025). */
 export const ETIQUETAS_MEDIO_COBRO: Record<MedioCobro, string> = {
   EFECTIVO: "Efectivo",

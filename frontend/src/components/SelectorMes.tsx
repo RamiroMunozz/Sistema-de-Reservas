@@ -33,7 +33,7 @@ export default function SelectorMes({
       </button>
       <span
         aria-live="polite"
-        className="min-w-36 text-center text-sm font-medium capitalize text-white"
+        className="min-w-36 text-center text-sm font-medium text-white"
       >
         {etiquetaDelMes(mes)}
       </span>
