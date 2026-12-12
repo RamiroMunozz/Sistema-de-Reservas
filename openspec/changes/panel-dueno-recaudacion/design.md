@@ -497,3 +497,322 @@ Nota para la fase de specs: además de lo que lista la propuesta, cambian ADM-01
 - [x] Frontera entre fuentes, devoluciones, saldo con pagos devueltos, pagos de `PENDING` o `EXPIRED`, `totalRevenueARS`, forma de la API, índices, filtros y `CampoFecha`: resueltos en D2 a D14.
 - [ ] Pregunta para el usuario (no bloquea T1, T2a1 ni T3): cancelar una reserva que ya tenía el cobro en el lugar registrado hace que ese dinero deje de sumar en el día en que se cobró, porque la decisión 3 exige `CONFIRMED` o `COMPLETED`; un mes ya visto puede bajar. Recomendación: mantenerlo, porque cancelar después de cobrar en la cancha implica devolver el efectivo, que el sistema no registra, y es coherente con la decisión 3. La alternativa (sumarlo siempre) requiere modelar la devolución del efectivo.
 - [ ] Verificar en la implementación (sin Context7 en esta sesión): la utilidad `scheme-dark` de Tailwind 4.3 y el soporte de `showPicker()`; el diseño no depende de ninguno de los dos (D12).
+
+## Fase 5d: tablero de estadísticas (2026-12-12)
+
+Alcance agregado por decisión del usuario el 2026-12-12, dentro de este cambio (no es un cambio nuevo). Pedido: una sección de estadísticas delante de "Grilla del Día", con resúmenes y gráficos completos, entendibles y profesionales, todos gobernados por un único filtro; al elegir un día se calculan también las cifras de su mes. Base verificada: `desarrollo` en `7173894` (fase 5c commiteada), con `frontend/src/components/CampoFecha.tsx` modificado sin commitear.
+
+### Enfoque técnico de la fase
+
+1. **Pestaña propia, un solo filtro.** Pestaña "Estadísticas", primera de la barra (`AdminDashboard.tsx:928-973`), con un filtro de período (día o mes) que gobierna todos los bloques.
+2. **Dinero por fecha de ingreso, turnos por fecha del turno.** La recaudación sale de `GET /admin/recaudacion` (ADM-026, ya existe). La ocupación, los horarios y los estados de los turnos salen de un endpoint nuevo, `GET /admin/ocupacion`, agrupado por `startTime` (hora de reloj del negocio con rótulo UTC). Cada bloque declara su criterio en pantalla.
+3. **Mes como unidad de consulta.** El tablero siempre pide el mes del filtro (máximo 31 días, cabe en ambos endpoints); las cifras de un día se toman de `porDia` del mes, sin pedidos extra.
+4. **Gráficos en SVG propio**, sin dependencias nuevas, con alternativa en tabla y resumen textual.
+5. **Backend con TDD estricto primero**, como en T2a1 y T2a2: módulo puro y luego endpoint con pruebas de base.
+
+### D16. Pestaña "Estadísticas" (ubicación y nombre)
+
+**Elección**: una quinta pestaña, `"estadisticas"`, primera en la barra, con el rótulo "Estadísticas" y un ícono de gráfico de barras de lucide (el nombre exacto se verifica en la implementación: en lucide 1.x el ícono histórico `BarChart3` puede figurar como `ChartColumn`). El tipo de `activeTab` (`AdminDashboard.tsx:318-319`) suma el valor. La pestaña inicial sigue siendo `"grid"` hasta que el usuario decida lo contrario (pregunta P3); la vuelta de Mercado Pago sigue abriendo `"mercadopago"` (ADM-022).
+
+**Alternativas descartadas**: rótulo "Dashboard" (la regla del proyecto exige español; "Estadísticas" es el término que ya usa el panel, ADM-035); tablero sobre las pestañas en lugar del resumen del mes (vuelve a duplicar el contenido en todas las pestañas, lo que G5 y G8 ya marcaron como confuso).
+
+**Motivo**: el pedido es "por delante de Grilla del Día"; una pestaña propia aísla la carga (solo se pide al abrirla) y no agrega peso a las pestañas operativas.
+
+### D17. Filtro único del tablero
+
+**Elección**:
+
+- Tipo `FiltroDePeriodo = Exclude<FiltroReservas, { modo: "todas" }>` en `utils/filtroReservas.ts` (día `{ modo: "dia", fecha }` o mes `{ modo: "mes", mes }`).
+- Se reutiliza el componente `FiltroReservas` con una prop nueva `modos?: ModoFiltroReservas[]` (por defecto los tres actuales; el tablero pasa `["dia", "mes"]`) y una `etiqueta` del grupo, para no clonar el control. `filtroInicialDelModo` y `periodoDelFiltro` se reutilizan sin cambios.
+- El estado `filtroTablero` vive en `AdminDashboard` (se conserva al cambiar de pestaña); valor inicial: "Día" con la fecha actual del negocio (`fechaDelNegocio(new Date())`).
+- Semántica: con "Día" el tablero muestra el bloque del día y el bloque del mes al que pertenece ese día (`fecha.slice(0, 7)`); con "Mes", solo el bloque del mes. Cambiar el día a otro mes cambia el mes del tablero.
+- Sin máximo: los meses futuros se pueden elegir porque tienen turnos reservados (la recaudación será 0).
+
+**Alternativas descartadas**: un control propio con selector de rango libre (un rango arbitrario no tiene mes al que pertenecer ni comparación natural, y el backend limita a 31 días); `SelectorMes` y `CampoFecha` sueltos sin modo (dos controles que compiten por el mismo período).
+
+### D18. Origen de cada dato
+
+| Dato del tablero | Criterio de fecha | Fuente | Pedido |
+|---|---|---|---|
+| Recaudación del mes (neto, en línea, en el lugar, devuelto) | Fecha de ingreso (ADM-026) | `GET /admin/recaudacion` del mes, `total` | 1 |
+| Recaudación del día y por día del mes | Fecha de ingreso | El mismo pedido, `porDia` | — |
+| Turnos, horas reservadas y ocupación del mes y del día | Fecha del turno (`startTime`) | `GET /admin/ocupacion` del mes (nuevo, D19), `total` y `porDia` | 2 |
+| Turnos por estado, por cancha, por hora y por día de la semana | Fecha del turno | El mismo pedido | — |
+| Comparación con el mes anterior | Igual que cada dato | `GET /admin/recaudacion` y `GET /admin/ocupacion` del período anterior (D24) | 3 y 4 |
+
+- Pedidos en paralelo: 1 y 2 son obligatorios (si alguno falla, error del tablero); 3 y 4 son opcionales (`Promise.allSettled`: si fallan, las tarjetas se muestran sin comparación).
+- `GET /admin/metrics` no se usa en el tablero si P1 se resuelve como se recomienda (D21). Si el usuario prefiere conservar el criterio por creación, se suman `GET /admin/metrics` del mes y del día (dos pedidos más) y las tarjetas de conteo muestran "por fecha de creación".
+
+**Por qué hace falta un endpoint nuevo**: `/admin/metrics` agrupa por `createdAt` (ADM-004) y devuelve `details` sin `courtId` ni `endTime`; armar la ocupación desde ahí mezclaría "reservas creadas en el período" con "turnos del período" (un turno de enero reservado en diciembre caería en diciembre) y obligaría a bajar el detalle de cada reserva al navegador. `/admin/recaudacion` no conoce turnos. Agregar en el servidor mantiene la regla de pertenencia y la hora del negocio en un único lugar.
+
+### D19. Contrato de `GET /api/v1/admin/ocupacion`
+
+| Aspecto | Decisión |
+|---|---|
+| Ruta | `router.get("/ocupacion", controller.obtenerOcupacion)` en `admin.routes.ts`, detrás de `router.use(soloDueno)` (`:9`); negocio desde `obtenerIdNegocio(req)`; sin identificadores del cliente |
+| Parámetros | `startDate` y `endDate` con las mismas reglas que ADM-026: obligatorios, `YYYY-MM-DD` existente, rango invertido 400, más de 31 días 400. Se reutiliza el esquema: `recaudacionQuerySchema` pasa a llamarse `periodoAcotadoQuerySchema` y `recaudacionQuerySchema` queda como alias exportado (sin tocar el controlador de recaudación ni sus pruebas) |
+| Rango | Sobre `startTime` en UTC directo (`startDate T00:00:00.000Z` a `endDate T23:59:59.999Z`), como la agenda y `rangoDelListado` (`filtrosReserva.ts:31-47`), porque `startTime` es hora de reloj del negocio |
+| Reservas que cuentan | `filtroNoVencida(ahora)` (`filtrosReserva.ts:22-25`): sin `EXPIRED` ni `PENDING` vencidas sin barrer, como las métricas |
+| Turno ocupado | `CONFIRMED`, `COMPLETED` o `PENDING` vigente; `CANCELLED` solo suma en `estados.cancelados` |
+| Agrupado | Día: `startTime.toISOString().slice(0, 10)`. Hora: `startTime.getUTCHours()`. Día de la semana: `getUTCDay()` de la fecha (0 = domingo). Minutos: `(endTime - startTime) / 60000`. Un turno que cruza de hora cuenta en su hora de inicio |
+| Densidad | `porDia` denso y ascendente (reutiliza `diasDelRango` de `recaudacionPorFecha.ts`); `porHora` denso de 0 a 23; `porDiaSemana` denso de 0 a 6; `porCancha` con todas las canchas activas del negocio (aunque tengan 0) más las inactivas con algún turno en el período, ordenadas por nombre |
+| Errores | 400 por validación (manejador común de `ZodError`), 401 sin token, 403 para `JUGADOR` y `SUPER_ADMIN`. No hay 404: la ruta no recibe identificadores |
+
+```ts
+// frontend/src/types/index.ts (y tipos equivalentes en backend/src/modules/admin/ocupacion.ts)
+export interface EstadosDeTurnos {
+  confirmados: number; // CONFIRMED
+  jugados: number;     // COMPLETED
+  pendientes: number;  // PENDING vigente
+  cancelados: number;  // CANCELLED
+}
+
+export interface OcupacionDelDia {
+  fecha: string;              // YYYY-MM-DD (hora de reloj del negocio)
+  turnos: number;             // confirmados + jugados + pendientes
+  minutosReservados: number;
+  estados: EstadosDeTurnos;
+}
+
+export interface OcupacionDeCancha {
+  idCancha: string;
+  nombre: string;
+  activa: boolean;
+  turnos: number;
+  minutosReservados: number;
+  /** Capacidad del período (D20); null en una cancha inactiva. */
+  minutosOfrecidos: number | null;
+}
+
+export interface OcupacionPorFecha {
+  periodo: { desde: string; hasta: string };
+  total: {
+    turnos: number;
+    minutosReservados: number;          // de todas las canchas
+    minutosReservadosConCapacidad: number; // solo de canchas con capacidad (numerador de la ocupación)
+    minutosOfrecidos: number;
+    estados: EstadosDeTurnos;
+  };
+  porDia: OcupacionDelDia[];
+  porCancha: OcupacionDeCancha[];
+  porHora: { hora: number; turnos: number }[];       // 0 a 23
+  porDiaSemana: { dia: number; turnos: number }[];   // 0 (domingo) a 6
+}
+```
+
+Consultas de `AdminService.obtenerOcupacion(idNegocio, dto)`, en un `prisma.$transaction([...])` por lotes (una foto; no hace falta `RepeatableRead` porque no hay partición entre fuentes):
+
+```ts
+prisma.booking.findMany({
+  where: { negocioId: idNegocio, startTime: rango, ...filtroNoVencida(ahora) },
+  select: { courtId: true, startTime: true, endTime: true, status: true },
+}),
+prisma.court.findMany({
+  where: { complex: { negocioId: idNegocio } },
+  select: {
+    id: true, name: true, isActive: true, createdAt: true,
+    schedules: { select: { dayOfWeek: true, openTime: true, closeTime: true } },
+  },
+}),
+```
+
+La primera usa el índice existente `@@index([negocioId, startTime])` (`schema.prisma:287`). Tamaño de la respuesta: a lo sumo 31 + 24 + 7 filas más una por cancha; sin migración ni índices nuevos (D10 sigue vigente).
+
+**Alternativas descartadas**: extender `/admin/metrics` con `?agrupar=` (rompe el criterio único por endpoint de la decisión 4 y las pruebas mockeadas de `metricasAdmin.test.ts`); extender `/admin/recaudacion` (mezcla fecha de ingreso con fecha del turno en una sola respuesta); `GROUP BY` en SQL (otra vez reglas de fecha fuera de TypeScript y sin pruebas puras, como se descartó en D1).
+
+### D20. Módulo puro `admin/ocupacion.ts` y capacidad ofrecida
+
+**Elección**: `backend/src/modules/admin/ocupacion.ts` (puro, sin Prisma Client), con:
+
+```ts
+export const minutosOfrecidosDelDia = (cancha: CanchaParaOcupacion, fecha: string): number | null;
+export const agruparOcupacion = (
+  turnos: TurnoParaOcupacion[],
+  canchas: CanchaParaOcupacion[],
+  desde: string,
+  hasta: string,
+): OcupacionPorFecha;
+```
+
+Capacidad (denominador de la ocupación), con la misma regla que ya usa la disponibilidad pública (`court.service.ts:86-91`): el horario de la cancha para ese día de la semana (`schedules`) o, si no tiene, de 08:00 a 23:00 en turnos de 60 minutos (900 minutos). Se toman las horas enteras de `openTime` y `closeTime` (`getUTCHours()`), igual que la disponibilidad.
+
+- Cancha inactiva hoy: `minutosOfrecidos = null` y no suma al total ofrecido (no hay historial de activación).
+- Cancha creada dentro del período: ofrece desde el día de `fechaDelNegocio(createdAt)`.
+- La ocupación del negocio es `minutosReservadosConCapacidad / minutosOfrecidos`; los turnos de canchas inactivas no entran al numerador (si entraran, podría superar el 100 %).
+
+**Riesgo aceptado**: la regla de capacidad se repite en dos lugares (disponibilidad y ocupación). Se agrega un comentario cruzado en ambos y una prueba que fija la regla por defecto; el cambio N.º 13 (`horarios-por-cancha`) debe unificarlas. No se refactoriza `court.service.ts` en este cambio (fuera del dominio del cambio).
+
+**Alternativas descartadas**: ocupación sin capacidad (solo horas absolutas; ver P2); capacidad desde las filas de la grilla (08:00 a 22:00, `ADM-012`), que no coincide con lo que la disponibilidad ofrece al público.
+
+### D21. Criterio de los conteos de reservas en el tablero (pendiente de P1)
+
+**Recomendación**: en el tablero, los conteos de turnos (confirmados, jugados, pendientes y cancelados) son por **fecha del turno** y salen de `/admin/ocupacion`. La decisión 6 (conteos por `createdAt`) sigue rigiendo las tarjetas existentes de ADM-011 y ADM-035 fuera del tablero.
+
+**Motivo**: un tablero que muestra ocupación por cancha y por hora (fecha del turno) junto a "Confirmadas: 10" por fecha de creación da dos números distintos para la "misma" pregunta del dueño ("¿cuántos turnos tuve en diciembre?"). Con un único criterio por bloque, cada gráfico es coherente con sus tarjetas.
+
+**Alternativa**: conservar la decisión 6 también en el tablero (dos pedidos más a `/admin/metrics`, D18) y rotular las tarjetas "Reservas creadas"; el gráfico de estados seguiría siendo por fecha del turno. Es decisión del usuario porque reabre parcialmente la decisión 6.
+
+### D22. Librería de gráficos: SVG propio
+
+**Elección**: componentes propios en SVG con Tailwind, sin dependencia nueva.
+
+| Criterio | SVG propio | Recharts |
+|---|---|---|
+| React 19 | Sin riesgo (JSX plano) | Soporte declarado en la serie 3.x según la memoria del autor; la serie 2.x pedía ajustar `react-is`. **No verificado**: Context7 no estuvo disponible en esta sesión |
+| Bundle | Unos pocos kB | Del orden de 100 kB o más comprimido por sus dependencias de d3 (estimación sin verificar) |
+| Accesibilidad | Control total: `role="img"`, `<title>`, resumen y tabla propios | Mejoró con `accessibilityLayer`, pero el texto alternativo y la tabla igual hay que escribirlos |
+| Estilo | Clases de Tailwind y la paleta del panel | Colores por props; tema oscuro a mano |
+| Mantenimiento | Código propio sin pruebas automáticas en el frontend (riesgo) | Mantenido por terceros, más API que aprender y actualizar |
+| Necesidad real | Columnas, barras horizontales y barra de composición | Sobra: zoom, brush y animaciones no se piden |
+
+**Motivo**: los cuatro gráficos elegidos (D23) son barras, que en SVG son rectángulos con una escala lineal; el costo de una dependencia (bundle, compatibilidad, revisión de seguridad) no se justifica. El riesgo de código propio sin pruebas se acota con funciones puras de escala en `utils/graficos.ts`, que quedan listas para probarse cuando llegue `calidad-ci` (N.º 17).
+
+**Alternativas descartadas**: Chart.js (canvas: sin estructura accesible); Nivo y visx (más pesadas o de más bajo nivel que lo necesario); Tremor (depende de Recharts). Si el usuario prefiere Recharts, la tarea 0 del tramo de frontend es verificar con Context7 o con la documentación oficial la versión compatible con React 19 y medir el bundle con `npm run build` antes de instalar.
+
+### D23. Indicadores y gráficos
+
+Bloque del día (solo con "Día"), cuatro tarjetas `TarjetaEstadistica`:
+
+1. **Recaudación del día**: neto con signo (`formatearNeto`) y desglose "En línea · En el lugar · Devuelto" (de `porDia`), más "N % del mes" cuando el neto del mes es positivo.
+2. **Turnos del día**: turnos ocupados y horas reservadas.
+3. **Ocupación del día**: porcentaje (si P2 lo confirma; si no, se omite la tarjeta).
+4. **Cancelaciones del día**: cantidad.
+
+Bloque del mes, cuatro tarjetas con comparación (D24): **Recaudación** (neto y desglose), **Turnos** (y horas), **Ocupación** (P2) y **Cancelaciones** (cantidad y tasa: canceladas / (turnos + canceladas)).
+
+Gráficos del mes:
+
+| Gráfico | Tipo | Dato | Por qué |
+|---|---|---|---|
+| Ingresos por día | Columnas apiladas (en línea, en el lugar) con las devoluciones como columna negativa bajo el eje; con "Día", ese día queda resaltado (borde y etiqueta) | `recaudacion.porDia` | Muestra el ritmo de caja y explica los días negativos sin otra vista |
+| Composición de ingresos | Barra horizontal de composición al 100 % (en línea frente a en el lugar), con "Devuelto" en texto | `recaudacion.total` | Responde qué parte entra por Mercado Pago y qué parte en la cancha |
+| Turnos por estado | Barra de composición (jugados, confirmados, pendientes, cancelados) | `ocupacion.total.estados` | Calidad de la demanda: cuánto se juega y cuánto se cae |
+| Ocupación por cancha | Barras horizontales ordenadas de mayor a menor, con horas y porcentaje | `ocupacion.porCancha` | Escala con 12 o más canchas (una fila por cancha) |
+| Horarios con más demanda | Columnas por hora, recortadas de 08:00 (o la primera hora con turnos) a 22:00 (o la última) | `ocupacion.porHora` | Hora pico: insumo para precios por franja y horarios por cancha (N.º 13) |
+| Turnos por día de la semana | 7 columnas, de lunes a domingo | `ocupacion.porDiaSemana` | Estacionalidad semanal típica de las canchas |
+
+**Descartados**:
+
+- Tortas y anillos: comparar ángulos es menos preciso que comparar longitudes; la barra de composición da la misma lectura y se etiqueta mejor.
+- Mapa de calor hora por día de la semana: depende solo del color (accesibilidad) y no entra en un móvil; las dos series de columnas cubren lo mismo.
+- Ticket promedio (recaudación / turnos): divide dinero por fecha de ingreso entre turnos por fecha del turno; el número sería engañoso.
+- Ingresos por medio de cobro en el lugar (efectivo frente a Mercado Pago presencial): `/admin/recaudacion` no lo distingue y las reservas anteriores no tienen medio. Requiere ampliar el libro (`recaudacionPorFecha.ts`) y ADM-026; se documenta como mejora futura (unas 150 líneas con pruebas).
+
+### D24. Comparación con el período anterior
+
+**Elección**: solo en el bloque del mes. Función pura `periodoDeComparacion(mes, hoy)` en `utils/tablero.ts`:
+
+- Mes pasado o futuro: el mes anterior completo ("vs. noviembre").
+- Mes en curso: los mismos días del mes anterior, del 1 al día actual del negocio (recortado al último día de ese mes), y el valor actual se suma de `porDia` del 1 al día actual ("vs. 1 al 12 de noviembre"). Así no se compara un mes a medias contra uno completo.
+- Dinero: diferencia absoluta con signo ("+$12.000") y porcentaje solo si el valor anterior es positivo. Conteos: diferencia y porcentaje con la misma regla. Sin dato anterior o con anterior 0: "Sin datos para comparar".
+- Indicación no solo por color: flecha (`ArrowUp` o `ArrowDown`), signo y texto ("más que", "menos que") en el nombre accesible.
+
+**Alternativas descartadas**: comparar el día contra el mismo día de la semana anterior (puede caer fuera de los datos pedidos y exige pedidos extra; se puede sumar después); comparar contra el promedio de los últimos tres meses (más pedidos y una lectura menos inmediata).
+
+### D25. Carga, error y vacío
+
+- Componente contenedor `TableroEstadisticas` (`{ filtro, onCambioFiltro, version }`) con el patrón de `EstadisticasDelPeriodo.tsx:37-78`: un efecto que pide en paralelo, `isMounted`, y `cargando` derivado de la clave del mes (sin `setState` síncrono en el efecto, AGENTS.md).
+- **A diferencia de ADM-035**, el tablero no muestra valores de otro período bajo el título del período nuevo (hallazgo 1 de G8): si los datos no son de la clave pedida, las tarjetas muestran un esqueleto (`animate-pulse` con `motion-safe:`) y, si el pedido falló, "—". Un refresco por `version` con la misma clave conserva los valores (sin esqueleto).
+- Error de los pedidos obligatorios: "No se pudieron cargar las estadísticas." con "Reintentar" (`role="alert"`), error en la consola. Error de la comparación: las tarjetas se muestran sin comparación, sin aviso.
+- Vacío: un mes sin turnos ni movimientos muestra las tarjetas en $0 y 0 y, en lugar de los gráficos, "No hubo turnos ni ingresos en <mes>." Un gráfico sin datos propios (por ejemplo, sin ingresos pero con turnos) muestra su propio mensaje ("Sin ingresos en <mes>.") en vez de ejes vacíos.
+- Región con `aria-busy` mientras carga y un texto `aria-live="polite"` ("Estadísticas de diciembre de 2026 actualizadas").
+- Refresco: el tablero se desmonta al cambiar de pestaña y vuelve a pedir al montarse, así que las acciones de otras pestañas (ADM-033) se reflejan al volver; igual recibe `version={versionResumen}` por si en el futuro se agregan acciones en la pestaña.
+
+### D26. Accesibilidad y diseño adaptable
+
+- Cada gráfico es un `<figure>` con `<figcaption>` (título y criterio: "por fecha de ingreso" o "por fecha del turno").
+- El `<svg>` lleva `role="img"` y `aria-labelledby` a un resumen textual generado por una función pura (por ejemplo, "Ingreso neto máximo: $25.000 el lunes 7 de diciembre. Total del mes: $120.000."). Cada barra tiene `<title>` con su valor (información emergente nativa).
+- Alternativa en tabla: `<details>` "Ver datos en tabla" con una `<table>` real (`<caption>`, `<th scope>`), accesible por teclado y para lectores de pantalla.
+- Color: paleta del panel sobre `slate-900` con contraste de objetos gráficos de 3:1 o más (WCAG 1.4.11): `emerald-400` (en línea), `sky-400` (en el lugar), `rose-400` (devuelto), `amber-400` (pendientes), `slate-400` (cancelados). Nunca solo color: leyenda con texto y valores, orden fijo de apilado, devoluciones bajo el eje y con signo, día resaltado con borde y etiqueta.
+- Sin animaciones salvo `motion-safe:`; respeta `prefers-reduced-motion`.
+- Adaptable: los SVG usan `viewBox` y `width="100%"`; en pantallas angostas el eje de días rotula cada 5 días (la tabla trae todos); grilla de tarjetas de 1, 2 y 4 columnas; gráficos en 1 columna y 2 desde `lg`; sin desplazamiento horizontal salvo la tabla, que va en `overflow-x-auto`.
+
+### D27. Relación con lo ya hecho
+
+Se reutilizan: `TarjetaEstadistica` (se agrega una prop opcional `comparacion?: React.ReactNode` debajo del desglose), `FiltroReservas` (prop `modos`), `CampoFecha`, `SelectorMes`, `periodoDelFiltro`, `filtroInicialDelModo`, `rangoDelMes`, `desplazarMes`, `etiquetaDelMes`, `etiquetaDelDia`, `mesDelNegocio`, `formatearMonto` y `formatearNeto`, y los tipos `RecaudacionPorFecha` y `MontosDelDia`. `EstadisticasDelPeriodo` no se reutiliza en el tablero (su criterio de conteo es por creación y conserva valores viejos ante un error), pero sigue en las otras pestañas.
+
+**Recomendación para el usuario (P3), no decidida aquí**:
+
+| Elemento | Hoy | Recomendación | Motivo |
+|---|---|---|---|
+| `ResumenDelMes` sobre las pestañas (ADM-011) | Visible en todas las pestañas | Quitarlo: el tablero lo reemplaza con más información | Elimina los dos selectores de mes simultáneos y los dos avisos de error que marcaron G5 y G8 |
+| Tarjetas del día en "Grilla del Día" (ADM-035) | Encima de la grilla | Mantenerlas | Son operativas (lo cobrado hoy mientras se trabaja la grilla) y el usuario las pidió en la fase 5c |
+| Tarjetas del filtro en "Todas las Reservas" (ADM-035) | Debajo del filtro | Mantenerlas | Acompañan al listado filtrado |
+| Pestaña inicial | "Grilla del Día" | Mantenerla | Es la herramienta diaria del canchero; "Estadísticas" queda primera en la barra |
+
+Si se quita `ResumenDelMes`, se borra `components/ResumenDelMes.tsx`, ADM-011 pasa a MODIFICADO (el resumen del mes vive en el tablero) y ADM-031 cambia de contexto (el selector del mes es el del filtro del tablero).
+
+### D28. Archivos de la fase 5d
+
+| Archivo | Acción | Tramo | Descripción |
+|---|---|---|---|
+| `backend/src/modules/admin/ocupacion.ts` | Crear | T5d1 | Tipos, `minutosOfrecidosDelDia` y `agruparOcupacion` (puros) |
+| `backend/tests/ocupacion.test.ts` | Crear | T5d1 | Unitaria |
+| `backend/src/modules/admin/admin.dto.ts` | Modificar | T5d2 | `periodoAcotadoQuerySchema` (alias `recaudacionQuerySchema`) y `OcupacionQueryDTO` |
+| `backend/src/modules/admin/admin.service.ts`, `admin.controller.ts`, `admin.routes.ts` | Modificar | T5d2 | `obtenerOcupacion`, controlador y ruta |
+| `backend/src/modules/courts/court.service.ts` | Modificar (comentario) | T5d2 | Comentario cruzado de la regla de capacidad (D20) |
+| `backend/tests/ocupacionRutas.test.ts` | Crear | T5d2 | Con base; se agrega a `tests/clasificacion/archivosConBase.ts` |
+| `frontend/src/utils/graficos.ts` | Crear | T5d3 | Escala lineal, máximo "redondo" del eje, marcas, posiciones de barras y resúmenes textuales |
+| `frontend/src/components/GraficoColumnas.tsx` | Crear | T5d3 | Columnas simples o apiladas, con valores negativos y resaltado |
+| `frontend/src/components/GraficoBarrasHorizontales.tsx` | Crear | T5d3 | Barras horizontales con etiqueta y valor |
+| `frontend/src/components/BarraComposicion.tsx` | Crear | T5d3 | Barra al 100 % con leyenda textual |
+| `frontend/src/components/TablaDelGrafico.tsx` | Crear | T5d3 | `<details>` con la tabla alternativa |
+| `frontend/src/types/index.ts` | Modificar | T5d4 | `EstadosDeTurnos`, `OcupacionDelDia`, `OcupacionDeCancha`, `OcupacionPorFecha` |
+| `frontend/src/utils/tablero.ts` | Crear | T5d4 | `periodoDeComparacion`, `variacion`, `sumarHasta`, `porcentajeOcupacion`, `formatearHoras` |
+| `frontend/src/utils/filtroReservas.ts` | Modificar | T5d4 | `FiltroDePeriodo` |
+| `frontend/src/components/FiltroReservas.tsx` | Modificar | T5d4 | Prop `modos` y etiqueta del grupo |
+| `frontend/src/components/TarjetaEstadistica.tsx` | Modificar | T5d4 | Prop `comparacion` |
+| `frontend/src/components/TableroEstadisticas.tsx` | Crear | T5d4 | Contenedor: filtro, carga, tarjetas y gráficos |
+| `frontend/src/pages/AdminDashboard.tsx` | Modificar | T5d4 | Pestaña, `filtroTablero` y, según P3, quitar `ResumenDelMes` |
+| `frontend/src/components/ResumenDelMes.tsx` | Borrar (según P3) | T5d4 | Reemplazado por el tablero |
+
+### D29. Pruebas de la fase 5d
+
+TDD estricto en el backend (RED observado, GREEN, REFACTOR); el frontend sigue sin pruebas automáticas hasta `calidad-ci`. Los 401 y 403 de la ruta nueva pasan antes de que exista (`router.use(soloDueno)`) y no cuentan como RED.
+
+| Tramo | Capa | Qué se prueba |
+|---|---|---|
+| T5d1 | Unitaria (`ocupacion.test.ts`) | Estados a sus contadores (`CONFIRMED`, `COMPLETED`, `PENDING`, `CANCELLED`); cancelados fuera de `turnos` y de los minutos; hora por `getUTCHours()` (turno de las 23:00 en la hora 23); día por la fecha de `startTime` sin convertir zonas; día de la semana (domingo 0); turno de 90 minutos; `porDia`, `porHora` y `porDiaSemana` densos; capacidad por defecto 900 minutos por día; capacidad con horario propio por día de la semana; cancha creada a mitad del período; cancha inactiva con turnos (aparece, capacidad nula, fuera del numerador) y sin turnos (no aparece); cancha activa sin turnos (aparece en 0); totales iguales a la suma de `porDia` |
+| T5d2 | Base (`ocupacionRutas.test.ts`) | 400 (formato, fecha inexistente, falta un parámetro, rango invertido, 32 días); 401 y 403; aislamiento (turnos y canchas de otro negocio no aparecen); `EXPIRED` y `PENDING` vencida sin barrer excluidas; turno de las 23:00 del último día incluido y el de las 00:00 del día siguiente excluido; forma de la respuesta; `recaudacionRutas.test.ts` sigue en verde tras el cambio de nombre del esquema |
+| T5d3, T5d4 | Frontend | `npm run lint`, `npm run build` y guiones G9 y G10 |
+
+Guiones:
+
+- **G9 (T5d4, contenido)**: con datos por SQL en `principal` de `reservas_prueba` (ingresos en varios días, una devolución, turnos en varias canchas y horas, una cancelación, una cancha inactiva con un turno y un mes anterior con datos): "Estadísticas" es la primera pestaña; "Día" muestra el bloque del día y el del mes con el día resaltado; "Mes" solo el mes; cambiar a un día de otro mes cambia el mes; las cifras coinciden con `GET /admin/recaudacion` y `GET /admin/ocupacion` (red); comparación del mes en curso con el rango recortado; mes vacío; backend detenido (aviso y "Reintentar", sin valores de otro período); comparación fallida sin aviso.
+- **G10 (T5d4, accesibilidad y diseño adaptable)**: navegación por teclado hasta cada "Ver datos en tabla"; nombres accesibles de los gráficos en el árbol de accesibilidad de Chrome; contraste de las series; 1400, 800 y 500 px sin desbordes; con `prefers-reduced-motion` no hay animación.
+
+### D30. Tramos de la fase 5d
+
+| Tramo | Contenido | Depende de | Líneas estimadas |
+|---|---|---|---|
+| T5d1 | `ocupacion.ts` y `ocupacion.test.ts` (TDD) | — | ~380 (las fases anteriores excedieron 1,7 a 1,9 veces por las pruebas: rango realista 380 a 650) |
+| T5d2 | Endpoint `/admin/ocupacion` y pruebas con base (TDD) | T5d1 | ~360 (realista 360 a 650) |
+| T5d3 | Primitivas de gráficos y `utils/graficos.ts` | — | ~350 |
+| T5d4 | Tablero, pestaña, filtro, comparación, tipos y P3 | T5d2, T5d3 | ~390 |
+| Total | | | ~1.480 (realista hasta ~2.000) |
+
+Orden: T5d1, T5d2, T5d3 y T5d4 (T5d3 puede ir antes que T5d1 si conviene). Las delta specs (ADM-036 en adelante) y las tareas las escriben `sdd-spec` y `sdd-tasks` antes de aplicar. Riesgo contra el presupuesto de 400: alto en T5d1 y T5d2 por las pruebas; si se pasan, decide el usuario (`size:exception`, como en T2a1, T2a2 y T3).
+
+### Matriz de amenazas de la fase 5d
+
+N/A: sin enrutamiento de procesos, comandos de shell, subprocesos, automatización de VCS o PR, clasificación de archivos ejecutables ni integración de procesos. El endpoint nuevo reutiliza `soloDueno` y toma el negocio del token; el aislamiento se cubre con pruebas (T5d2).
+
+### Riesgos de la fase 5d
+
+| Riesgo | Probabilidad | Mitigación |
+|---|---|---|
+| Dos criterios de fecha en una pantalla (ingreso y turno) confunden al dueño | Media | Criterio rotulado en cada `<figcaption>`; P1; tarjetas agrupadas por bloque |
+| La capacidad por defecto (08:00 a 23:00) no refleja el horario real hasta N.º 13 | Media | P2; nota "según el horario configurado o 08:00 a 23:00" junto al porcentaje; regla compartida con la disponibilidad |
+| Regla de capacidad duplicada entre disponibilidad y ocupación | Media | Comentario cruzado, prueba de la regla por defecto y unificación en N.º 13 |
+| Gráficos propios sin pruebas automáticas en el frontend | Media | Escalas puras en `utils/graficos.ts`, tabla alternativa con los mismos datos (permite verificar a ojo) y G9 |
+| Exceso del presupuesto de 400 líneas en los tramos de backend | Alta | Estimación realista declarada; `size:exception` a decisión del usuario |
+| `AdminDashboard.tsx` sigue creciendo | Baja | El tablero es un contenedor propio; la página solo suma la pestaña y el estado del filtro |
+| Nombre del ícono de lucide 1.x | Baja | Verificar en la implementación (D16) |
+| Recharts sin verificar (si el usuario lo prefiere) | Baja | Tarea de verificación previa (D22) |
+
+### Preguntas abiertas de la fase 5d
+
+- [ ] P1 (usuario): conteos de turnos del tablero por fecha del turno (recomendado, D21) o por fecha de creación (decisión 6).
+- [ ] P2 (usuario): mostrar el porcentaje de ocupación con la capacidad por defecto de 08:00 a 23:00 hasta que exista N.º 13 (recomendado, con la nota), o solo horas y turnos absolutos.
+- [ ] P3 (usuario): destino de `ResumenDelMes`, de las tarjetas del día y del filtro, y pestaña inicial (recomendación en D27).
+- [ ] Verificar en la implementación: nombre del ícono de lucide 1.x; y, solo si se elige Recharts, compatibilidad con React 19 y tamaño del bundle (Context7 no estuvo disponible).

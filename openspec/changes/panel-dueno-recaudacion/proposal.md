@@ -58,6 +58,7 @@ Nota: la entrada N.º 12 de la hoja de ruta todavía menciona un campo `jugadoEn
   - `GET /bookings/admin/all` acepta `?date=` o `?month=` (excluyentes), validados, con el rango sobre `startTime` en UTC directo, como la agenda diaria (`booking.service.ts:292-313`), porque `startTime` es hora de reloj con rótulo UTC.
   - Controles en la pestaña: `CampoFecha` para el día y el selector de mes, más una opción para ver todo.
 - **Specs.** Delta specs de `administracion` y `pagos` (ver "Capacidades").
+- **Fase 5d, tablero de estadísticas (alcance ampliado por decisión del usuario el 2026-12-12, dentro de este cambio).** Pestaña "Estadísticas" delante de "Grilla del Día", con un único filtro de período (un día también muestra su mes), indicadores con comparación contra el mes anterior y gráficos (ingresos por día, composición de ingresos, turnos por estado, ocupación por cancha, horarios y días con más demanda). Requiere un endpoint nuevo, `GET /admin/ocupacion` (turnos por fecha del turno, backend con TDD estricto). Diseño en `design.md`, sección "Fase 5d" (D16 a D30); requisitos desde ADM-036.
 
 ### Fuera del alcance
 
