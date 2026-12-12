@@ -44,7 +44,12 @@ export default function CampoFecha({
         type="date"
         value={valor}
         aria-label={etiqueta}
-        onChange={(e) => onCambio(e.target.value)}
+        onChange={(e) => {
+          // Un campo borrado o a medio escribir emite "": se ignora y el campo conserva la última fecha válida.
+          if (e.target.value) {
+            onCambio(e.target.value);
+          }
+        }}
         className={`bg-slate-950 border border-slate-800 rounded-lg pl-3 pr-9 py-1.5 text-sm text-white [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden focus:outline-none focus:border-emerald-500 ${className}`}
       />
       <button
