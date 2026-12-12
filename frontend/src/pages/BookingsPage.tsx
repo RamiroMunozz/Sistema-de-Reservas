@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import api from "../api/axios";
 import { isAxiosError } from "axios";
 import {
-  Calendar as CalendarIcon,
   Clock,
   AlertCircle,
   CreditCard,
@@ -11,6 +10,7 @@ import {
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import CampoFecha from "../components/CampoFecha";
 import { mensajeDeError } from "../utils/mensajeDeError";
 import {
   MENSAJE_TELEFONO_INVALIDO,
@@ -433,12 +433,10 @@ export const BookingsPage: React.FC = () => {
       {/* Barra de Filtros */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 mb-8 flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3 w-full md:w-auto">
-          <CalendarIcon className="w-5 h-5 text-emerald-400" />
-          <input
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+          <CampoFecha
+            valor={selectedDate}
+            etiqueta="Fecha de las reservas"
+            onCambio={setSelectedDate}
           />
         </div>
 

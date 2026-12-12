@@ -50,7 +50,10 @@ import type {
 import { armarEnlaceWhatsApp, formatearTurnoUTC } from "../utils/whatsapp";
 import { mensajeDeError } from "../utils/mensajeDeError";
 import { fechaDelNegocio, horaDelNegocio } from "../utils/horaNegocio";
+import CampoFecha from "../components/CampoFecha";
 import {
+  ANCHO_COLUMNA_HORARIO,
+  anchoMinimoDeLaGrilla,
   cambiosDeCancha,
   canchasActivas,
   columnasDeLaGrilla,
@@ -1060,18 +1063,16 @@ export const AdminDashboard: React.FC = () => {
         <div className="space-y-6">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <Calendar className="w-5 h-5 text-emerald-400" />
               <span className="text-sm font-semibold text-slate-300">
                 Fecha de la grilla:
               </span>
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => {
+              <CampoFecha
+                valor={selectedDate}
+                etiqueta="Fecha de la grilla"
+                onCambio={(fecha) => {
                   setLoadingDaily(true);
-                  setSelectedDate(e.target.value);
+                  setSelectedDate(fecha);
                 }}
-                className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-emerald-500"
               />
             </div>
 
@@ -1102,18 +1103,29 @@ export const AdminDashboard: React.FC = () => {
             </div>
           ) : (
             <div className="overflow-x-auto bg-slate-900 border border-slate-800 rounded-2xl shadow-lg">
-              <table className="w-full text-left border-collapse min-w-[700px]">
+              <table
+                className="w-full table-fixed border-separate border-spacing-0 text-left"
+                style={{ minWidth: anchoMinimoDeLaGrilla(columnas.length) }}
+              >
+                <colgroup>
+                  <col style={{ width: ANCHO_COLUMNA_HORARIO }} />
+                  {columnas.map((c) => (
+                    <col key={c.id} />
+                  ))}
+                </colgroup>
                 <thead>
-                  <tr className="border-b border-slate-800">
-                    <th className="py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider w-24">
+                  <tr>
+                    <th className="sticky left-0 z-10 bg-slate-900 border-b border-slate-800 py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">
                       Horario
                     </th>
                     {columnas.map((c) => (
                       <th
                         key={c.id}
-                        className="py-3 px-4 text-sm font-bold text-white"
+                        className="min-w-0 border-b border-slate-800 py-3 px-4 text-sm font-bold text-white"
                       >
-                        {c.name}
+                        <span className="block truncate" title={c.name}>
+                          {c.name}
+                        </span>
                         <span className="block text-[10px] text-emerald-400 font-normal">
                           {c.sport}
                         </span>
@@ -1126,10 +1138,10 @@ export const AdminDashboard: React.FC = () => {
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody>
                   {timeSlots.map((time) => (
                     <tr key={time} className="hover:bg-slate-950/40 transition">
-                      <td className="py-3 px-4 text-xs font-semibold text-slate-400">
+                      <td className="sticky left-0 z-10 bg-slate-900 border-b border-slate-800/60 py-3 px-4 text-xs font-semibold text-slate-400">
                         <div className="flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 text-slate-500" />
                           {time} hs
@@ -1142,19 +1154,22 @@ export const AdminDashboard: React.FC = () => {
                           : null;
 
                         return (
-                          <td key={court.id} className="py-2.5 px-3">
+                          <td
+                            key={court.id}
+                            className="min-w-0 border-b border-slate-800/60 py-2.5 px-3"
+                          >
                             {booking ? (
                               <div
-                                className={`p-2.5 rounded-xl border text-xs flex flex-col justify-between gap-1.5 transition ${
+                                className={`min-w-0 p-2.5 rounded-xl border text-xs flex flex-col justify-between gap-1.5 transition ${
                                   booking.status === "COMPLETED"
                                     ? "bg-slate-950/80 border-slate-800 text-slate-500"
                                     : "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
                                 }`}
                               >
                                 <div className="flex justify-between items-start">
-                                  <div className="flex items-center gap-1.5 font-bold">
+                                  <div className="flex min-w-0 items-center gap-1.5 font-bold">
                                     <User className="w-3.5 h-3.5 flex-shrink-0" />
-                                    <span className="truncate max-w-[110px]">
+                                    <span className="truncate min-w-0">
                                       {booking.user
                                         ? `${booking.user.firstName || ""} ${booking.user.lastName || ""}`.trim() ||
                                           booking.user.email.split("@")[0]
@@ -1180,7 +1195,7 @@ export const AdminDashboard: React.FC = () => {
 
                                 {renderCobro(booking)}
 
-                                <div className="flex items-center justify-between pt-1 border-t border-slate-800/60 text-[10px]">
+                                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-1 border-t border-slate-800/60 text-[10px]">
                                   <span>
                                     $
                                     {Number(booking.totalPrice).toLocaleString(

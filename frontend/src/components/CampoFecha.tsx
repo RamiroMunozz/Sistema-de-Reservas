@@ -1,0 +1,60 @@
+import { useRef } from "react";
+import { Calendar } from "lucide-react";
+
+interface CampoFechaProps {
+  /** Fecha en formato `YYYY-MM-DD`. */
+  valor: string;
+  onCambio: (valor: string) => void;
+  /** Etiqueta accesible del campo. */
+  etiqueta: string;
+  id?: string;
+  className?: string;
+}
+
+/**
+ * Campo de fecha para el tema oscuro (ADM-034): el calendario nativo se pinta
+ * oscuro y el icono nativo se oculta para mostrar uno propio, siempre visible.
+ */
+export default function CampoFecha({
+  valor,
+  onCambio,
+  etiqueta,
+  id,
+  className = "",
+}: CampoFechaProps) {
+  const referencia = useRef<HTMLInputElement>(null);
+
+  const abrirCalendario = () => {
+    const campo = referencia.current;
+    if (!campo) return;
+    try {
+      // Requiere activación del usuario: el clic del botón la da.
+      campo.showPicker();
+    } catch {
+      // Sin soporte o bloqueado por el navegador: queda el teclado.
+      campo.focus();
+    }
+  };
+
+  return (
+    <div className="relative inline-flex items-center">
+      <input
+        ref={referencia}
+        id={id}
+        type="date"
+        value={valor}
+        aria-label={etiqueta}
+        onChange={(e) => onCambio(e.target.value)}
+        className={`bg-slate-950 border border-slate-800 rounded-lg pl-3 pr-9 py-1.5 text-sm text-white [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden focus:outline-none focus:border-emerald-500 ${className}`}
+      />
+      <button
+        type="button"
+        aria-label="Abrir calendario"
+        onClick={abrirCalendario}
+        className="absolute right-2 text-emerald-400 hover:text-emerald-300 focus:outline-none focus:text-white"
+      >
+        <Calendar className="w-4 h-4" />
+      </button>
+    </div>
+  );
+}

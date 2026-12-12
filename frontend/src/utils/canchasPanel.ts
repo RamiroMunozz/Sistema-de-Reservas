@@ -19,6 +19,14 @@ export const PRECIO_MINIMO_CANCHA = 1;
 export const PRECIO_MAXIMO_CANCHA = 99_999_999.99;
 const PRECIO_CON_HASTA_DOS_DECIMALES = /^\d+(\.\d{1,2})?$/;
 
+// Medidas de la grilla del día: todas las canchas comparten el mismo ancho (ADM-012).
+export const ANCHO_COLUMNA_HORARIO = 96;
+export const ANCHO_MINIMO_CANCHA = 176;
+
+/** Ancho mínimo de la grilla: bajo ese ancho se desplaza en horizontal. */
+export const anchoMinimoDeLaGrilla = (cantidad: number): number =>
+  ANCHO_COLUMNA_HORARIO + cantidad * ANCHO_MINIMO_CANCHA;
+
 /** Las únicas canchas que se ofrecen para reservar (ADM-012). */
 export const canchasActivas = (canchas: CanchaAdmin[]): CanchaAdmin[] =>
   canchas.filter((cancha) => cancha.isActive);
