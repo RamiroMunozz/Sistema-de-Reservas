@@ -6,6 +6,7 @@ import {
   createBookingSchema,
   crearReservaAdminSchema,
   idReservaSchema,
+  listadoAdminSchema,
   registrarCobroSchema,
 } from "./booking.dto.js";
 import { BookingService } from "./booking.service.js";
@@ -97,8 +98,10 @@ export class BookingController {
 
   getAllAdmin = async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const filtro = listadoAdminSchema.parse(req.query);
       const bookings = await bookingService.getAllBookingsForAdmin(
         obtenerIdNegocio(req),
+        filtro,
       );
 
       return res.status(200).json(bookings);

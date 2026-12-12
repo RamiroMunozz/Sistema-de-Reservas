@@ -1,6 +1,7 @@
 import { BookingStatus } from "@prisma/client";
 import type { Prisma } from "@prisma/client";
 import { horaDelNegocio } from "../../core/tiempo/horaNegocio.js";
+import type { ListadoAdminDTO } from "./booking.dto.js";
 
 // Una PENDING con vencimiento pasado todavía puede no haber sido barrida: las
 // lecturas la tratan como vencida. El OR explícito evita que un expiresAt nulo
@@ -22,6 +23,28 @@ export const filtroNoVencida = (ahora: Date): Prisma.BookingWhereInput => ({
   status: { not: BookingStatus.EXPIRED },
   OR: noVencidaPendiente(ahora),
 });
+
+/**
+ * Rango del listado del dueño sobre `startTime` (ADM-008). `startTime` es hora de reloj del negocio
+ * con rótulo UTC: el día y el mes se arman en UTC directo, sin convertir zonas. Sin filtro no hay rango.
+ */
+export const rangoDelListado = (filtro: ListadoAdminDTO): Prisma.DateTimeFilter | undefined => {
+  if (filtro.date) {
+    return {
+      gte: new Date(`${filtro.date}T00:00:00.000Z`),
+      lte: new Date(`${filtro.date}T23:59:59.999Z`),
+    };
+  }
+  if (filtro.month) {
+    const [anio, mes] = filtro.month.split("-").map(Number);
+    return {
+      gte: new Date(Date.UTC(anio, mes - 1, 1)),
+      // Con el mes de 1 a 12, `mes` es el índice del mes siguiente: diciembre pasa a enero.
+      lt: new Date(Date.UTC(anio, mes, 1)),
+    };
+  }
+  return undefined;
+};
 
 /**
  * Reservas futuras de una cancha: PENDING no vencida o CONFIRMED cuyo turno no

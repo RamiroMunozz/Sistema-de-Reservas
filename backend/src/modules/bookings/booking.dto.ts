@@ -48,5 +48,18 @@ export const consultaDiariaSchema = z.object({
   date: fechaSchema,
 });
 
+const mesSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "El mes debe tener el formato YYYY-MM");
+
+// Filtros del listado del dueño (ADM-008): por el día o por el mes del turno, nunca los dos. Un
+// parámetro repetido llega como arreglo y falla el `string`.
+export const listadoAdminSchema = z
+  .object({ date: fechaSchema.optional(), month: mesSchema.optional() })
+  .refine((consulta) => !(consulta.date && consulta.month), {
+    message: "Usá date o month, no los dos a la vez.",
+    path: ["month"],
+  });
+
+export type ListadoAdminDTO = z.infer<typeof listadoAdminSchema>;
+
 export type CreateBookingDTO = z.infer<typeof createBookingSchema>;
 export type CrearReservaAdminDTO = z.infer<typeof crearReservaAdminSchema>;

@@ -49,6 +49,13 @@ import { armarEnlaceWhatsApp, formatearTurnoUTC } from "../utils/whatsapp";
 import { mensajeDeError } from "../utils/mensajeDeError";
 import { fechaDelNegocio } from "../utils/horaNegocio";
 import CampoFecha from "../components/CampoFecha";
+import FiltroReservas from "../components/FiltroReservas";
+import {
+  FILTRO_TODAS,
+  consultaDelFiltro,
+  mensajeSinReservas,
+  type FiltroReservas as FiltroHistorial,
+} from "../utils/filtroReservas";
 import {
   ANCHO_COLUMNA_HORARIO,
   anchoMinimoDeLaGrilla,
@@ -359,6 +366,10 @@ export const AdminDashboard: React.FC = () => {
   // Historial de Todas las Reservas
   const [allBookings, setAllBookings] = useState<AdminBooking[]>([]);
   const [loadingBookings, setLoadingBookings] = useState(true);
+  // Filtro por la fecha del turno (ADM-013): "Todas" al abrir, sin parámetros.
+  const [filtroHistorial, setFiltroHistorial] =
+    useState<FiltroHistorial>(FILTRO_TODAS);
+  const consultaHistorial = consultaDelFiltro(filtroHistorial);
 
   // Reembolso manual por pago (ADM-017)
   const [reembolsando, setReembolsando] = useState<string | null>(null);
@@ -468,7 +479,7 @@ export const AdminDashboard: React.FC = () => {
 
     if (activeTab === "bookings") {
       api
-        .get<AdminBooking[]>("/bookings/admin/all")
+        .get<AdminBooking[]>(`/bookings/admin/all${consultaHistorial}`)
         .then((res) => {
           if (isMounted) {
             setAllBookings(res.data);
@@ -489,7 +500,7 @@ export const AdminDashboard: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [activeTab]);
+  }, [activeTab, consultaHistorial]);
 
   // 4. Cargar el porcentaje de seña del complejo (ADM-018)
   useEffect(() => {
@@ -1354,13 +1365,21 @@ export const AdminDashboard: React.FC = () => {
       {/* 3. PESTAÑA: TODAS LAS RESERVAS */}
       {activeTab === "bookings" && (
         <div>
+          <FiltroReservas
+            filtro={filtroHistorial}
+            onCambio={(nuevo) => {
+              // El indicador de carga se activa aquí y no dentro del efecto.
+              setLoadingBookings(true);
+              setFiltroHistorial(nuevo);
+            }}
+          />
           {loadingBookings ? (
             <div className="py-12 text-center text-slate-400 text-sm">
               Cargando reservas del complejo...
             </div>
           ) : allBookings.length === 0 ? (
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
-              No hay reservas registradas en el sistema.
+              {mensajeSinReservas(filtroHistorial.modo)}
             </div>
           ) : (
             <div className="space-y-3">

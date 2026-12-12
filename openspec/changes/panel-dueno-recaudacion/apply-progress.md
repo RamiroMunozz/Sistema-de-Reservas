@@ -152,3 +152,56 @@ Hechas: 4.1 a 4.7 (2026-12-12). Pendientes del tramo: 4.8 y 4.9 (guiones G3 y G4
 - Reembolso: no verificable con éxito (503 sin Mercado Pago conectado); sin refresco de tarjetas, correcto ante el fallo.
 - G4 correcto: seña y saldo en días distintos, día con devolución (-$11.400), mes sin ingresos, borde 22:00 del 30/11 en noviembre.
 - Hallazgos menores: con el backend caído, al cambiar de mes la etiqueta muestra el mes nuevo pero las tarjetas y la lista siguen mostrando el mes anterior junto al aviso de error; la etiqueta del mes y los días salen con mayúscula en cada palabra ("Diciembre De 2026", por CSS `capitalize`).
+
+## Tramo T3 (fase 5, tareas 5.1 a 5.9)
+
+Hechas: 5.1 a 5.9 (2026-12-12). Pendiente del tramo: 5.11 (commit del usuario). 5.10 (guion G5) hecha el 2026-12-12. Modo: TDD estricto en el backend; estándar en el frontend.
+
+### Evidencia del ciclo TDD
+
+| Tareas | RED observado | GREEN observado | REFACTOR |
+|---|---|---|---|
+| 5.1 y 5.2 `listadoAdminSchema`, `rangoDelListado` | `npm.cmd run test:unit -- tests/listadoAdmin.test.ts`: 21 de 21 fallan (`TypeError: rangoDelListado is not a function`, esquema inexistente) | mismo comando: 21 de 21 | Sin cambios |
+| 5.3 a 5.5 filtros en la ruta con base | `npx.cmd vitest run tests/listadoAdminFiltros.test.ts` (con `reservas_prueba`): 11 de 15 fallan (los filtros se ignoraban; los 6 pedidos inválidos daban 200); 4 pasan como resguardo | `listadoAdminFiltros`, `listadoAdmin` y `rutasAdminReservas`: 56 de 56 | Sin cambios |
+
+### Verificación (5.6 y 5.9)
+
+- `npx.cmd tsc --noEmit`: sin errores.
+- `npm.cmd run test:unit`: 1217 de 1217 (55 archivos).
+- `npm.cmd test` contra `reservas_prueba` (5434, `migrate deploy` sin pendientes, semilla recargada): 1606 de 1606 (79 archivos). `rutasAdminReservas.test.ts` sin cambios y en verde.
+- `git -c core.whitespace=cr-at-eol diff --check`: limpio.
+- `npm.cmd run lint` y `npm.cmd run build` (frontend, sin `VITE_API_URL`): correctos.
+- Líneas del tramo: 483 (74 de altas y bajas en 6 archivos modificados y 409 en 4 archivos nuevos, de ellas 305 de pruebas); previstas ~300. Sin recortes: se recomienda `size:exception` (decide el usuario).
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba focal | `npx.cmd vitest run tests/listadoAdmin.test.ts tests/listadoAdminFiltros.test.ts` (con base): 36 de 36 |
+| Harness en ejecución | Guion G5 correcto (2026-12-12), ver "Resultado del guion G5" |
+| Límite de reversa | `booking.dto.ts`, `filtrosReserva.ts`, `booking.service.ts`, `booking.controller.ts`, las dos pruebas nuevas y su entrada en `archivosConBase.ts`, `FiltroReservas.tsx`, `utils/filtroReservas.ts` y `AdminDashboard.tsx` |
+
+### Archivos
+
+- Nuevos: `backend/tests/listadoAdmin.test.ts`, `backend/tests/listadoAdminFiltros.test.ts`, `frontend/src/components/FiltroReservas.tsx`, `frontend/src/utils/filtroReservas.ts`.
+- Modificados: `backend/src/modules/bookings/booking.dto.ts` (`listadoAdminSchema`, `ListadoAdminDTO`, `mesSchema`), `filtrosReserva.ts` (`rangoDelListado`), `booking.service.ts` (`getAllBookingsForAdmin` con filtro), `booking.controller.ts` (`getAllAdmin` valida la consulta), `backend/tests/clasificacion/archivosConBase.ts`, `frontend/src/pages/AdminDashboard.tsx` (pestaña "Todas las Reservas" con `FiltroReservas`).
+
+### Desviaciones y hallazgos
+
+- Ninguna desviación del diseño. Se agregó `frontend/src/utils/filtroReservas.ts` (tipo del filtro, valor inicial por modo, consulta y mensajes) fuera del componente por la regla de `react-refresh`; el diseño solo listaba el componente.
+- Un campo de fecha vacío (el usuario borra la fecha) no cambia el filtro, para no pedir `?date=` inválido (400).
+- Dos de las pruebas con base del día y del mes pasan antes del GREEN (aislamiento y conservar estados): son resguardo, no RED.
+- El modo "Todas" vuelve a pedir sin parámetros; al cambiar de modo el valor inicial es el día o el mes actual del negocio (`fechaDelNegocio` y `mesDelNegocio`).
+- Las acciones de la pestaña (cancelar, reembolsar) siguen ajustando la lista local; con un filtro activo la reserva cancelada sigue en la lista con su estado nuevo (el filtro conserva todos los estados).
+- Tamaño: 483 líneas contra ~300 previstas (305 son pruebas).
+
+### Datos y pasos que necesita el guion G5 (5.10)
+
+- Entorno: backend en 3100 contra `reservas_prueba` (5434) y `vite preview` en 4173 con `VITE_API_URL=http://localhost:3100/api/v1`; dueño de `principal`.
+- Datos por SQL en `principal` (borrarlos al terminar): reservas en meses distintos, con estados variados (`CONFIRMED`, `CANCELLED`, `EXPIRED`, `COMPLETED`), incluidas: una el día actual del negocio; una el 31 de diciembre de 2026 a las 23:00 y otra el 1 de enero de 2027 a las 00:00 (cambio de año); una en el mes siguiente al actual (turno futuro); y un día y un mes sin reservas para los mensajes vacíos.
+- Pasos: abrir "Todas las Reservas" (modo "Todas", pedido sin parámetros, lista igual que antes); "Día" (campo inicial = hoy, cambiar la fecha pide `?date=`, mensaje "No hay reservas para este día."); "Mes" (inicial = mes actual, flechas piden `?month=`, avanzar a un mes futuro y de diciembre a enero cambia el año, "No hay reservas para este mes."); volver a "Todas" pide sin parámetros. Verificar con la red del navegador cada URL. Recompilar sin `VITE_API_URL` y borrar los datos de prueba.
+
+### Resultado del guion G5 (5.10, 2026-12-12)
+
+PASA. `reservas_prueba` (5434), backend 3100 y `vite preview` 4173; 8 reservas por SQL (oct a feb, estados CONFIRMED, CANCELLED, EXPIRED y COMPLETED; 12/12, 31/12 23:00 y 1/1/2027 00:00). Todas: `GET /bookings/admin/all` sin parámetros, 8 reservas. Día: campo inicial 2026-12-12 (`?date=2026-12-12`); 20/12 vacío = "No hay reservas para este día."; 31/12 y 1/1/2027 listan solo su turno. Mes: inicial diciembre de 2026 (`?month=2026-12`); siguiente = enero de 2027 (año cambia), febrero y marzo 2027 (vacío = "No hay reservas para este mes."); anterior hasta septiembre y agosto 2026 vacíos. Cancelar con filtro Día activo deja la reserva visible como "Cancelada" (PATCH 200 y recarga de métricas). Fecha vacía: sin pedido nuevo y el campo vuelve a su valor. Volver a Todas: pedido sin parámetros. Sin errores de consola. Datos borrados, procesos detenidos, frontend recompilado sin `VITE_API_URL`.
+- Hallazgos menores: ninguno en T3. Con el campo de fecha vacío el valor vuelve a la fecha anterior (no se puede dejar vacío). Las pestañas "Todas las Reservas" y el resumen del mes tienen cada una su selector de mes (dos pares de flechas "Mes anterior" en la página).

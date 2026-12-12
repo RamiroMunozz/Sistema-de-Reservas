@@ -7,7 +7,8 @@ import { validarAnticipacion, type ReglaAnticipacion } from "./anticipacion.js";
 import { bloquearTitular, conBloqueoDeCancha } from "./bloqueoCancha.js";
 import { cancelarEnTransaccion } from "./cancelacionReserva.js";
 import { buscarReservaPropia } from "../negocios/pertenencia.js";
-import { filtroOcupaTurno } from "./filtrosReserva.js";
+import type { ListadoAdminDTO } from "./booking.dto.js";
+import { filtroOcupaTurno, rangoDelListado } from "./filtrosReserva.js";
 import { invalidarLinkDePago } from "./linkDePago.js";
 import { condicionesDeCobro, saldoPendiente } from "./politicaCobro.js";
 import { liberarReservasVencidas } from "./vencimiento.js";
@@ -276,9 +277,11 @@ export class BookingService {
     });
   }
 
-  async getAllBookingsForAdmin(idNegocio: string) {
+  async getAllBookingsForAdmin(idNegocio: string, filtro: ListadoAdminDTO = {}) {
+    // Filtro opcional por el día o el mes del turno (ADM-008); sin él, el historial completo.
+    const rango = rangoDelListado(filtro);
     const reservas = await prisma.booking.findMany({
-      where: { negocioId: idNegocio },
+      where: { negocioId: idNegocio, ...(rango ? { startTime: rango } : {}) },
       include: incluirParaVistaAdmin,
       orderBy: {
         startTime: "desc",
