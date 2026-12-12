@@ -1,4 +1,4 @@
-import { Prisma, type Complex, type Court, type Negocio } from "@prisma/client";
+import { BookingStatus, Prisma, type Complex, type Court, type Negocio } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { instanteDesdeHoraDelNegocio } from "../../core/tiempo/horaNegocio.js";
 import { filtroNoVencida, filtroReservaFutura } from "../bookings/filtrosReserva.js";
@@ -13,8 +13,17 @@ import {
   MetricsQueryDTO,
   PorcentajeSenaDTO,
   CambioPoliticaCobroDTO,
+  RecaudacionQueryDTO,
 } from "./admin.dto.js";
 import { recaudacionDeReserva } from "./recaudacion.js";
+import {
+  agruparPorDia,
+  movimientoDeCobroEnLugar,
+  movimientosDePago,
+  movimientosDeReservaAnterior,
+  type Movimiento,
+  type RecaudacionPorFecha,
+} from "./recaudacionPorFecha.js";
 
 const MENSAJE_NEGOCIO_NO_ENCONTRADO = "Negocio no encontrado.";
 
@@ -140,6 +149,88 @@ export class AdminService {
         }),
       MENSAJE_NEGOCIO_NO_ENCONTRADO,
     );
+  }
+
+  /**
+   * Recaudación por fecha de ingreso del dinero (ADM-026 a ADM-030, D2). Cada reserva cae en una sola
+   * fuente según sus campos actuales: el libro (pagos y cobro en el lugar) si tiene política o medio de
+   * cobro, y el criterio anterior si no tiene ninguno.
+   */
+  async obtenerRecaudacion(
+    idNegocio: string,
+    dto: RecaudacionQueryDTO,
+  ): Promise<RecaudacionPorFecha> {
+    // Los movimientos son instantes reales; el período son fechas del negocio (ADM-030).
+    const rango = {
+      gte: instanteDesdeHoraDelNegocio(new Date(`${dto.startDate}T00:00:00.000Z`)),
+      lte: instanteDesdeHoraDelNegocio(new Date(`${dto.endDate}T23:59:59.999Z`)),
+    };
+    const camposDePago = {
+      amount: true,
+      isValid: true,
+      refundReason: true,
+      refundedAt: true,
+    } as const;
+
+    // Una sola foto de la base: si entre dos consultas una reserva anterior recibe un cobro en el
+    // lugar, no se cuenta dos veces (D2).
+    const [pagos, cobros, anteriores] = await prisma.$transaction(
+      [
+        // 1. Libro de pagos: solo pagos válidos de reservas del libro, sin filtrar por estado (ADM-027).
+        prisma.bookingPayment.findMany({
+          where: {
+            isValid: true,
+            booking: {
+              negocioId: idNegocio,
+              OR: [{ politicaCobro: { not: null } }, { medioCobroLugar: { not: null } }],
+            },
+            OR: [{ createdAt: rango }, { refundedAt: rango }],
+          },
+          select: { ...camposDePago, createdAt: true },
+        }),
+        // 2. Cobro en el lugar: `medioCobroLugar` no nulo está implícito en `cobradoEnLugarEn` (CHECK).
+        prisma.booking.findMany({
+          where: {
+            negocioId: idNegocio,
+            cobradoEnLugarEn: rango,
+            status: { in: [BookingStatus.CONFIRMED, BookingStatus.COMPLETED] },
+          },
+          select: {
+            totalPrice: true,
+            cobradoEnLugarEn: true,
+            payments: { where: { isValid: true, refundedAt: null }, select: camposDePago },
+          },
+        }),
+        // 3. Anteriores: criterio viejo por `createdAt`; solo las CONFIRMED suman (ADM-029).
+        prisma.booking.findMany({
+          where: {
+            negocioId: idNegocio,
+            politicaCobro: null,
+            medioCobroLugar: null,
+            status: BookingStatus.CONFIRMED,
+            createdAt: rango,
+          },
+          select: {
+            status: true,
+            totalPrice: true,
+            depositAmount: true,
+            politicaCobro: true,
+            medioCobroLugar: true,
+            createdAt: true,
+            payments: { where: { isValid: true, refundedAt: null }, select: camposDePago },
+          },
+        }),
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
+
+    const movimientos: Movimiento[] = [
+      ...pagos.flatMap(movimientosDePago),
+      ...cobros.flatMap((cobro) => movimientoDeCobroEnLugar(cobro) ?? []),
+      ...anteriores.flatMap(movimientosDeReservaAnterior),
+    ];
+
+    return agruparPorDia(movimientos, dto.startDate, dto.endDate);
   }
 
   async getMetrics(idNegocio: string, dto: MetricsQueryDTO) {

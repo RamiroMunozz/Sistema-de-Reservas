@@ -72,3 +72,45 @@ Hechas: 2.1 a 2.11 (2026-12-12). Pendiente del tramo: 2.12 (commit del usuario).
 - Las pruebas de `cobroEnLugar` esperan 5 ms entre registros para que los instantes comparados difieran.
 - `esReservaAnterior` se probó dentro de `recaudacionPorFecha.test.ts` (según la tarea 2.7).
 - Tamaño: 663 líneas contra ~380 previstas (las pruebas son 406). Sin recortes.
+
+## Tramo T2a2 (fase 3, tareas 3.1 a 3.10)
+
+Hechas: 3.1 a 3.10 (2026-12-12). Pendiente del tramo: 3.11 (commit del usuario). Modo: TDD estricto.
+
+### Evidencia del ciclo TDD
+
+| Tareas | RED observado | GREEN observado | REFACTOR |
+|---|---|---|---|
+| 3.1 a 3.4 pruebas con base de la ruta (400, forma, aislamiento, imputación, sin doble conteo) | `npx.cmd vitest run tests/recaudacionRutas.test.ts` (con `reservas_prueba`): 29 de 32 fallan con `expected 404 to be 400` o `404 to be 200` (la ruta no existe); pasan 3 (401 y los dos 403, que no cuentan como RED) | ver abajo | Sin cambios |
+| 3.5 clasificación | n/a | `controlClasificacion.test.ts` dentro de `test:unit`: en verde | n/a |
+| 3.6 a 3.8 `recaudacionQuerySchema`, `obtenerRecaudacion`, controlador y ruta | la corrida anterior | mismo comando: 32 de 32 | Sin cambios |
+
+### Verificación (3.9 y 3.10)
+
+- `npx.cmd tsc --noEmit`: sin errores.
+- `npm.cmd run test:unit`: 1196 de 1196 (54 archivos).
+- `npm.cmd test` contra `reservas_prueba` (5434, `migrate deploy` sin pendientes, semilla recargada): 1570 de 1570 (77 archivos). `metricasAdmin.test.ts` y `recaudacion.test.ts` sin cambios y en verde.
+- `git -c core.whitespace=cr-at-eol diff --check`: limpio.
+- Líneas del tramo: 676 (130 de altas y bajas en 5 archivos modificados y 546 de pruebas en 1 archivo nuevo); previstas ~350. Sin recortes: se recomienda `size:exception` (decide el usuario).
+- 3.10: backend en 3100 contra `reservas_prueba` con datos de 2031 en `principal` cargados por SQL: 200, 31 elementos en `porDia`, `total` `{ enLinea: 300, enLugar: 1700, devuelto: 0, neto: 2000 }` y movimientos los días 2, 5 y 10 de enero, como se esperaba. Datos borrados, procesos detenidos y puerto 3100 libre.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba focal | `npx.cmd vitest run tests/recaudacionRutas.test.ts` (con base): 32 de 32 |
+| Harness en ejecución | `GET /api/v1/admin/recaudacion?startDate=2031-01-01&endDate=2031-01-31` contra el backend en 3100 y `reservas_prueba`: 200 con los montos esperados |
+| Límite de reversa | `admin.dto.ts`, `admin.service.ts`, `admin.controller.ts`, `admin.routes.ts`, `tests/recaudacionRutas.test.ts` y su entrada en `tests/clasificacion/archivosConBase.ts` |
+
+### Archivos
+
+- Nuevo: `backend/tests/recaudacionRutas.test.ts`.
+- Modificados: `backend/src/modules/admin/admin.dto.ts` (`recaudacionQuerySchema`, `RecaudacionQueryDTO`), `admin.service.ts` (`obtenerRecaudacion`), `admin.controller.ts`, `admin.routes.ts` y `backend/tests/clasificacion/archivosConBase.ts`.
+
+### Desviaciones y hallazgos
+
+- Ninguna desviación del diseño. En la consulta 1 se selecciona también `refundReason`, porque el tipo `PagoDeReserva` lo exige (D2 solo listaba `amount`, `isValid`, `createdAt` y `refundedAt`).
+- Con Zod 4 los `refine` del objeto no corren si un campo falló: no hizo falta `superRefine` (nota de D7).
+- Context7 no estuvo disponible: `isolationLevel` de Prisma 5.22 no se consultó en la documentación; la forma compila y corre contra PostgreSQL (primer uso en el código), y la prueba no distingue el nivel de aislamiento (comportamiento, no configuración).
+- Las pruebas de cambio de medio y de borrar y volver a registrar el cobro usan la API real (`PUT` y `DELETE /bookings/admin/:id/cobro`); el registro nuevo cae en "hoy" del negocio, así que esa prueba consulta el rango entre el día antes y después del registro por si cruza la medianoche.
+- Tamaño: 676 líneas contra ~350 previstas (546 son pruebas con base: 32 casos, entre ellos 5 de validación, 5 de forma, 1 de aislamiento, 8 de imputación y 7 de anteriores).
