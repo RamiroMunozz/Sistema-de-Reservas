@@ -205,3 +205,33 @@ Hechas: 5.1 a 5.9 (2026-12-12). Pendiente del tramo: 5.11 (commit del usuario). 
 
 PASA. `reservas_prueba` (5434), backend 3100 y `vite preview` 4173; 8 reservas por SQL (oct a feb, estados CONFIRMED, CANCELLED, EXPIRED y COMPLETED; 12/12, 31/12 23:00 y 1/1/2027 00:00). Todas: `GET /bookings/admin/all` sin parámetros, 8 reservas. Día: campo inicial 2026-12-12 (`?date=2026-12-12`); 20/12 vacío = "No hay reservas para este día."; 31/12 y 1/1/2027 listan solo su turno. Mes: inicial diciembre de 2026 (`?month=2026-12`); siguiente = enero de 2027 (año cambia), febrero y marzo 2027 (vacío = "No hay reservas para este mes."); anterior hasta septiembre y agosto 2026 vacíos. Cancelar con filtro Día activo deja la reserva visible como "Cancelada" (PATCH 200 y recarga de métricas). Fecha vacía: sin pedido nuevo y el campo vuelve a su valor. Volver a Todas: pedido sin parámetros. Sin errores de consola. Datos borrados, procesos detenidos, frontend recompilado sin `VITE_API_URL`.
 - Hallazgos menores: ninguno en T3. Con el campo de fecha vacío el valor vuelve a la fecha anterior (no se puede dejar vacío). Las pestañas "Todas las Reservas" y el resumen del mes tienen cada una su selector de mes (dos pares de flechas "Mes anterior" en la página).
+
+## Fase 5b: ajustes de interfaz (2026-12-12, tareas 5b.1 a 5b.6)
+
+Alcance agregado por el usuario sobre T1 a T3 (frontend, modo estándar).
+
+### Archivos
+
+- Nuevo `frontend/src/components/TarjetaEstadistica.tsx`: ícono, etiqueta y valor en una fila y desglose opcional debajo; `h-full`.
+- `ResumenDelMes.tsx`: tres `TarjetaEstadistica` en grilla `items-stretch`.
+- `RecaudacionPorDia.tsx`: cada día con movimientos es una tarjeta (grilla 1, 2 y 3 columnas); neto negativo en rojo.
+- `AdminDashboard.tsx`: `SeccionPoliticaCobro` solo con `activeTab === "courts"`.
+- Specs: delta de `administracion` (ADM-024 modificado, ADM-032 y ADM-011 ajustados), `tasks.md` (fase 5b) y nota mínima en `design.md`.
+
+### Verificación (5b.6)
+
+- `npm.cmd run lint` (frontend): sin errores. `npm.cmd run build` (sin `VITE_API_URL`): correcto.
+- Líneas autoradas: 155 (116 de altas y bajas en 3 archivos modificados y 39 en 1 nuevo), sin specs.
+
+### Hallazgos
+
+- `SeccionPoliticaCobro` se monta y desmonta con la pestaña: al volver a "Canchas" vuelve a pedir la política, así que el aviso refleja la conexión vigente aunque `versionConexion` cambie en otra pestaña.
+- Pendiente: 5b.8 (commit del usuario).
+
+### Verificación G7 (5b.7, 2026-12-12)
+
+- Pasa. Base `reservas_prueba`, backend en 3100 y `vite preview` en 4173; datos de prueba por SQL en `principal` (borrados al terminar, política SENA restaurada, procesos detenidos, frontend recompilado sin `VITE_API_URL`).
+- Resumen: tres tarjetas de igual alto (132,5 px a 1400 px y 149 px a 800 px), ícono y valor alineados a 1400 px; a 800 px el valor de "Recaudación" queda más arriba que el de las otras dos porque sus etiquetas ocupan dos líneas (menor). "..." alineado. Apiladas en la ventana mínima de 500 px.
+- Por día: 3, 2 y 1 columnas, más reciente primero, neto negativo en rojo.
+- Política de cobro solo en "Canchas"; el aviso refleja la conexión (simulada por SQL) tras volver de "Mercado Pago"; guardar la política funciona.
+- Hallazgo de texto: en "Canchas", la opción de seña dice "El porcentaje se ajusta en la pestaña Canchas" estando ya en esa pestaña.

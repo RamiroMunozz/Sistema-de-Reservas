@@ -972,10 +972,12 @@ export const AdminDashboard: React.FC = () => {
       {/* Resumen del mes: tarjetas, selector de mes y recaudación por día (ADM-011, ADM-032) */}
       <ResumenDelMes version={versionResumen} />
 
-      {/* Política de cobro, visible en todas las pestañas para que el aviso se vea al abrir el panel (ADM-024) */}
-      <div className="mb-10">
-        <SeccionPoliticaCobro versionConexion={versionConexion} />
-      </div>
+      {/* Política de cobro y su aviso de Mercado Pago, solo en la pestaña "Canchas" (ADM-024) */}
+      {activeTab === "courts" && (
+        <div className="mb-10">
+          <SeccionPoliticaCobro versionConexion={versionConexion} />
+        </div>
+      )}
 
       {/* Aviso del alta de cancha */}
       {exitoAlta && (

@@ -14,6 +14,7 @@ En esta delta:
 | ADM-004, ADM-005, ADM-006 (aclaraciones), ADM-026 a ADM-030 | T2a2 |
 | ADM-011, ADM-014, ADM-031, ADM-032, ADM-033 | T2b |
 | ADM-008, ADM-013 | T3 |
+| ADM-011, ADM-024, ADM-032 (ajustes de interfaz del 2026-12-12) | Fase 5b |
 
 ## AGREGADO
 
@@ -304,14 +305,24 @@ Motivo: el campo nativo de mes varía entre navegadores; un componente propio se
 
 ### ADM-032: Recaudación por día en el panel
 
-Debajo de las tarjetas del resumen (ADM-011), el panel DEBE mostrar la lista "Por día" con los días del mes elegido que tienen algún movimiento (algún valor distinto de 0 en `enLinea`, `enLugar` o `devuelto`, ADM-026), del más reciente al más antiguo, cada uno con su fecha, el neto y el desglose en línea, en el lugar y devuelto, formateados `es-AR` con prefijo `$`. NO DEBE listar los días sin movimientos. DEBE mostrar una aclaración fija de que una misma reserva puede sumar en dos días (la seña el día del pago y el saldo el día del cobro) y de que las devoluciones restan el día en que se hacen. Si el mes no tiene movimientos DEBE mostrar "No hubo ingresos en este mes.".
+Debajo de las tarjetas del resumen (ADM-011), el panel DEBE mostrar la lista "Por día" con los días del mes elegido que tienen algún movimiento (algún valor distinto de 0 en `enLinea`, `enLugar` o `devuelto`, ADM-026), del más reciente al más antiguo. Cada día DEBE mostrarse como una tarjeta con el mismo formato que la tarjeta "Recaudación" del resumen (ADM-011): ícono, la fecha como etiqueta (por ejemplo "lun 7 dic"), el neto como valor grande (en rojo si es negativo) y debajo el desglose en línea, en el lugar y devuelto, formateados `es-AR` con prefijo `$`. Las tarjetas DEBEN disponerse en una grilla adaptable (una columna en pantallas angostas, dos en medianas y tres en anchas). NO DEBE listar los días sin movimientos. DEBE mostrar una aclaración fija de que una misma reserva puede sumar en dos días (la seña el día del pago y el saldo el día del cobro) y de que las devoluciones restan el día en que se hacen. Si el mes no tiene movimientos DEBE mostrar "No hubo ingresos en este mes.".
 
 Motivo: el dueño necesita ver cuándo entró el dinero y entender por qué una reserva aparece en dos días.
 
 #### Escenario: Días con movimientos
 - Dado un mes con ingresos el 2, el 5 y el 20 de diciembre
 - Cuando el dueño ve el resumen de diciembre
-- Entonces la lista tiene tres días, el 20 primero y el 2 último, cada uno con su neto y su desglose
+- Entonces la lista tiene tres tarjetas, la del 20 primero y la del 2 última, cada una con su neto y su desglose
+
+#### Escenario: Formato de tarjeta
+- Dado un día con movimientos
+- Cuando se muestra la lista
+- Entonces su tarjeta tiene ícono, la fecha como etiqueta, el neto como valor grande y debajo "En línea", "En el lugar" y "Devuelto", como la tarjeta "Recaudación" del resumen
+
+#### Escenario: Disposición en grilla
+- Dados varios días con movimientos
+- Cuando se muestra la lista en una pantalla angosta, mediana o ancha
+- Entonces las tarjetas se disponen en una, dos o tres columnas, del más reciente al más antiguo
 
 #### Escenario: Seña y saldo en días distintos
 - Dada una reserva con la seña pagada el 2 y el saldo cobrado el 20
@@ -321,7 +332,7 @@ Motivo: el dueño necesita ver cuándo entró el dinero y entender por qué una 
 #### Escenario: Día con devolución
 - Dado un día con una devolución y ningún ingreso
 - Cuando se muestra la lista
-- Entonces el día figura con neto negativo y el monto en "devuelto"
+- Entonces la tarjeta del día muestra el neto negativo en rojo y el monto en "devuelto"
 
 #### Escenario: Mes sin ingresos
 - Dado un mes sin movimientos
@@ -659,12 +670,17 @@ Motivo: el dueño no podía ver un día ni un mes del historial.
 
 ### ADM-011: Tarjetas de métricas del mes
 
-Al montarse, el panel DEBE mostrar el resumen del mes elegido con el selector de mes (ADM-031), inicialmente el mes actual del negocio (`America/Argentina/Buenos_Aires`), sin depender de la zona horaria del navegador. Para ese mes (del día 1 al último día), DEBE pedir juntos `GET /admin/metrics` y `GET /admin/recaudacion` (ADM-026) y mostrar tres tarjetas: "Recaudación" (el `neto` del `total` de la recaudación por fecha de ingreso, formateado `es-AR` con prefijo `$`, con su desglose "En línea", "En el lugar" y "Devuelto"), "Reservas Confirmadas" (`confirmedCount`) y "Reservas Canceladas" (`cancelledCount`), estas dos por fecha de creación (ADM-004) del mismo mes. El panel NO DEBE mostrar `totalRevenueARS`. Al cambiar de mes DEBE volver a pedir ambos con el período del mes nuevo. Mientras carga DEBE mostrar "..." y, si no hay valor, 0.
+Al montarse, el panel DEBE mostrar el resumen del mes elegido con el selector de mes (ADM-031), inicialmente el mes actual del negocio (`America/Argentina/Buenos_Aires`), sin depender de la zona horaria del navegador. Para ese mes (del día 1 al último día), DEBE pedir juntos `GET /admin/metrics` y `GET /admin/recaudacion` (ADM-026) y mostrar tres tarjetas de estadística, al mismo nivel (misma altura, y el ícono, la etiqueta y el valor en la misma posición vertical en las tres; el desglose de "Recaudación" queda debajo de esa fila sin desalinear las otras dos): "Recaudación" (el `neto` del `total` de la recaudación por fecha de ingreso, formateado `es-AR` con prefijo `$`, con su desglose "En línea", "En el lugar" y "Devuelto"), "Reservas Confirmadas" (`confirmedCount`) y "Reservas Canceladas" (`cancelledCount`), estas dos por fecha de creación (ADM-004) del mismo mes. El panel NO DEBE mostrar `totalRevenueARS`. Al cambiar de mes DEBE volver a pedir ambos con el período del mes nuevo. Mientras carga DEBE mostrar "..." y, si no hay valor, 0.
 
 La carga del resumen y la de complejos con sus canchas (`GET /admin/complexes`) DEBEN ser independientes: un fallo de una NO DEBE impedir mostrar la otra. Si falla el resumen, DEBE mostrar el aviso "No se pudo cargar el resumen." con un botón "Reintentar", registrar el error en la consola y conservar los valores mostrados antes; las canchas y la grilla siguen disponibles.
 
 Motivo: la tarjeta de recaudación pasa a la recaudación por fecha de ingreso (ADM-026) con un mes elegible, y un fallo de las métricas vaciaba la lista de canchas sin avisar.
 (Previously: pedía solo el mes actual, mostraba `totalRevenueARS` como "Recaudación del Mes", pedía métricas y complejos juntos con `Promise.all`, y ante un fallo de cualquiera no informaba nada y mostraba `$0` y 0.)
+
+#### Escenario: Tarjetas alineadas
+- Dado el resumen cargado
+- Cuando se ven las tres tarjetas en una pantalla ancha
+- Entonces tienen la misma altura y el ícono, la etiqueta y el valor están a la misma altura en las tres, con el desglose de "Recaudación" debajo
 
 #### Escenario: Carga correcta
 
@@ -918,6 +934,43 @@ Motivo: el ajuste local de las tarjetas fallaba cuando la reserva era de otro me
 - Dado que el servidor responde un error
 - Cuando se acepta la cancelación
 - Entonces se muestra "No se pudo cancelar el turno.", y la reserva y las tarjetas no cambian
+
+### ADM-024: Política de cobro en el panel
+
+El panel DEBE mostrar la política vigente del negocio y permitir cambiarla entre las tres opciones, mediante ADM-023, solo en la pestaña "Canchas"; NO DEBE mostrarla en las pestañas "Grilla del Día", "Todas las Reservas" ni "Mercado Pago". Cuando la política es online (total online o seña) y el negocio no tiene una conexión de Mercado Pago vigente (NEG-018), DEBE mostrar un aviso visible de que las reservas públicas se rechazan hasta conectar Mercado Pago o elegir pago en el lugar; el aviso NO DEBE impedir el cambio y se muestra donde se muestra la política. Ante un error del servidor DEBE mostrar el `detail` o `message` y conservar la política anterior. Al volver a la pestaña "Canchas" tras conectar o desconectar Mercado Pago, el aviso DEBE reflejar la conexión vigente. El ajuste del porcentaje de seña sigue en ADM-018.
+
+Motivo: la política es una configuración de las canchas; en las demás pestañas ocupaba el lugar de lo que el dueño viene a hacer.
+(Previously: la política y su aviso se mostraban en todas las pestañas del panel, para que el aviso se viera al abrirlo.)
+
+#### Escenario: Cambio desde el panel
+- Dado un dueño con la política seña
+- Cuando, en la pestaña "Canchas", elige pago en el lugar y guarda
+- Entonces el panel muestra pago en el lugar
+
+#### Escenario: Visible solo en Canchas
+- Dado un dueño en el panel
+- Cuando abre la pestaña "Canchas"
+- Entonces ve la sección "Política de cobro"; en "Grilla del Día", "Todas las Reservas" y "Mercado Pago" no la ve
+
+#### Escenario: Aviso sin Mercado Pago
+- Dado un negocio con política seña y sin conexión vigente
+- Cuando el dueño abre la pestaña "Canchas"
+- Entonces ve el aviso de que las reservas públicas se rechazan
+
+#### Escenario: Aviso tras conectar Mercado Pago
+- Dado un negocio con política seña y sin conexión vigente, con el aviso visible en "Canchas"
+- Cuando el dueño conecta Mercado Pago desde la pestaña "Mercado Pago" y vuelve a "Canchas"
+- Entonces el aviso ya no aparece
+
+#### Escenario: Sin aviso
+- Dado un negocio conectado, o con política pago en el lugar
+- Cuando el dueño abre la pestaña "Canchas"
+- Entonces no ve el aviso
+
+#### Escenario: Error al guardar
+- Dado que el servidor responde un error
+- Cuando el dueño cambia la política
+- Entonces se muestra el mensaje y la política mostrada es la anterior
 
 ## Indicaciones para el archivo
 

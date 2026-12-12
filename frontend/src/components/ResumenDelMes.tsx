@@ -6,6 +6,7 @@ import { formatearMonto, formatearNeto } from "../utils/cobroPanel";
 import { mesDelNegocio, rangoDelMes } from "../utils/meses";
 import { RecaudacionPorDia } from "./RecaudacionPorDia";
 import SelectorMes from "./SelectorMes";
+import { TarjetaEstadistica } from "./TarjetaEstadistica";
 
 interface ResumenDelMesProps {
   /** Cambia tras una acción del dueño que mueve dinero o estados: se vuelve a pedir sin indicador de carga (ADM-033). */
@@ -97,56 +98,35 @@ export const ResumenDelMes: React.FC<ResumenDelMesProps> = ({ version }) => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl flex items-center gap-4 shadow-lg">
-          <div className="p-3.5 bg-emerald-500/20 text-emerald-400 rounded-xl border border-emerald-500/30">
-            <DollarSign className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs text-slate-400 font-semibold block uppercase">
-              Recaudación
-            </span>
-            <span className="text-2xl font-bold text-white">
-              {cargando ? "..." : formatearNeto(neto)}
-            </span>
-            <span className="text-[11px] text-slate-400 block mt-1">
+      <div className="grid grid-cols-1 md:grid-cols-3 items-stretch gap-6">
+        <TarjetaEstadistica
+          icono={<DollarSign className="w-6 h-6" />}
+          colorIcono="bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+          etiqueta="Recaudación"
+          valor={cargando ? "..." : formatearNeto(neto)}
+          desglose={
+            <>
               En línea{" "}
               {cargando ? "..." : formatearMonto(recaudacion?.total.enLinea ?? 0)}
               {" · "}En el lugar{" "}
               {cargando ? "..." : formatearMonto(recaudacion?.total.enLugar ?? 0)}
               {" · "}Devuelto{" "}
               {cargando ? "..." : formatearMonto(recaudacion?.total.devuelto ?? 0)}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl flex items-center gap-4 shadow-lg">
-          <div className="p-3.5 bg-blue-500/20 text-blue-400 rounded-xl border border-blue-500/30">
-            <CalendarCheck className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs text-slate-400 font-semibold block uppercase">
-              Reservas Confirmadas
-            </span>
-            <span className="text-2xl font-bold text-white">
-              {cargando ? "..." : metricas?.confirmedCount || 0}
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl flex items-center gap-4 shadow-lg">
-          <div className="p-3.5 bg-red-500/20 text-red-400 rounded-xl border border-red-500/30">
-            <Ban className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs text-slate-400 font-semibold block uppercase">
-              Reservas Canceladas
-            </span>
-            <span className="text-2xl font-bold text-white">
-              {cargando ? "..." : metricas?.cancelledCount || 0}
-            </span>
-          </div>
-        </div>
+            </>
+          }
+        />
+        <TarjetaEstadistica
+          icono={<CalendarCheck className="w-6 h-6" />}
+          colorIcono="bg-blue-500/20 text-blue-400 border-blue-500/30"
+          etiqueta="Reservas Confirmadas"
+          valor={cargando ? "..." : metricas?.confirmedCount || 0}
+        />
+        <TarjetaEstadistica
+          icono={<Ban className="w-6 h-6" />}
+          colorIcono="bg-red-500/20 text-red-400 border-red-500/30"
+          etiqueta="Reservas Canceladas"
+          valor={cargando ? "..." : metricas?.cancelledCount || 0}
+        />
       </div>
 
       {recaudacion && <RecaudacionPorDia dias={recaudacion.porDia} />}

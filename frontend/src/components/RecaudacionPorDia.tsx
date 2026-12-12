@@ -1,6 +1,8 @@
 import React from "react";
+import { DollarSign } from "lucide-react";
 import type { RecaudacionDelDia } from "../types/index.js";
 import { formatearMonto, formatearNeto } from "../utils/cobroPanel";
+import { TarjetaEstadistica } from "./TarjetaEstadistica";
 
 interface RecaudacionPorDiaProps {
   /** Un elemento por día del mes, en orden ascendente (ADM-026). */
@@ -41,27 +43,23 @@ export const RecaudacionPorDia: React.FC<RecaudacionPorDiaProps> = ({
       {conMovimiento.length === 0 ? (
         <p className="text-sm text-slate-400">No hubo ingresos en este mes.</p>
       ) : (
-        <ul className="divide-y divide-slate-800">
+        <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 items-stretch gap-4">
           {conMovimiento.map((dia) => (
-            <li
-              key={dia.fecha}
-              className="py-3 flex flex-wrap items-center justify-between gap-2"
-            >
-              <span className="text-sm font-semibold text-white">
-                {etiquetaDelDia(dia.fecha)}
-              </span>
-              <span className="text-xs text-slate-400">
-                En línea {formatearMonto(dia.enLinea)} · En el lugar{" "}
-                {formatearMonto(dia.enLugar)} · Devuelto{" "}
-                {formatearMonto(dia.devuelto)}
-              </span>
-              <span
-                className={`text-sm font-bold ${
-                  dia.neto < 0 ? "text-red-400" : "text-emerald-400"
-                }`}
-              >
-                {formatearNeto(dia.neto)}
-              </span>
+            <li key={dia.fecha}>
+              <TarjetaEstadistica
+                icono={<DollarSign className="w-6 h-6" />}
+                colorIcono="bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+                etiqueta={etiquetaDelDia(dia.fecha)}
+                valor={formatearNeto(dia.neto)}
+                colorValor={dia.neto < 0 ? "text-red-400" : "text-white"}
+                desglose={
+                  <>
+                    En línea {formatearMonto(dia.enLinea)} · En el lugar{" "}
+                    {formatearMonto(dia.enLugar)} · Devuelto{" "}
+                    {formatearMonto(dia.devuelto)}
+                  </>
+                }
+              />
             </li>
           ))}
         </ul>
