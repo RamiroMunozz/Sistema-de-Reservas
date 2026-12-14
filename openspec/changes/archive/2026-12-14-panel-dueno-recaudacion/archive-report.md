@@ -13,7 +13,7 @@ Estado al cierre, según `tasks.md` (fuente de mayor rango, con las marcas de lo
 
 - Tareas de aplicación (fases 0 a 7): 122 de 122 hechas.
 - Tareas de archivo (fase 8): 8.1, 8.2, 8.2b, 8.3, 8.4 y 8.6 ejecutadas en este archivo (ver "Tareas de archivo"). 8.5 queda como pendiente operativo heredado y aceptado.
-- El archivo `tasks.md` conserva sus bytes originales (marcas de la fase 8 sin cambiar, 122 de 129). El estado real de la fase 8 es el descrito en este informe.
+- Las casillas de la fase 8 de `tasks.md` se marcaron después del archivo, a pedido del usuario y tras verificar el resultado en las specs vigentes: 128 de 129 (8.1 a 8.4, 8.2b y 8.6 marcadas; 8.5 sin marcar). El estado de la fase 8 es el descrito en este informe.
 
 ## Tareas de archivo (fase 8)
 
@@ -122,7 +122,7 @@ ADM-026 Recaudación por fecha de ingreso; ADM-027 Pagos en línea y devolucione
 
 ## Riesgos y desvíos del archivo
 
-- `tasks.md` archivado conserva sus marcas originales (fase 8 sin marcar), para respetar la regla de no reescribir archivos archivados. Las tareas 8.1 a 8.4, 8.2b y 8.6 quedan registradas en este informe, no en las casillas.
+- Corrección posterior (2026-12-14): `sdd-archive` no marcó las casillas de la fase 8 para no reescribir un archivo archivado; el usuario lo señaló y se marcaron 8.1 a 8.4, 8.2b y 8.6 (esta última solo como "registrada": sus pruebas quedan para `calidad-ci`). 8.5 sigue sin marcar.
 - El escenario de ADM-029 (8.2b) se agregó solo a la spec vigente. La delta archivada no se modificó.
 - Los espejos de Engram `sdd/panel-dueno-recaudacion/tasks` (#224) y `sdd/panel-dueno-recaudacion/apply-progress` (#226) son instantáneas históricas: citan la ruta anterior al archivo y el estado de la fase 8 como pendiente. Este informe es el registro final.
 - `proposal.md` y `design.md` no se releyeron completos en esta ejecución; el contenido de este informe sale de la delta, `tasks.md`, `apply-progress.md` y los espejos.
