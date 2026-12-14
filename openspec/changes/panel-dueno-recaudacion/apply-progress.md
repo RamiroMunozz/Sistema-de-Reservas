@@ -271,3 +271,28 @@ Alcance agregado por el usuario sobre T1 a T3 y 5b (frontend, modo estándar, si
 - (f) Con el backend detenido: "No se pudo cargar el resumen." con "Reintentar" (uno solo), error en consola ("Error al cargar las estadísticas del período") y "Reintentar" funciona al reiniciar con el mismo `JWT_SECRET`. No se probó el caso del resumen del mes fallando a la vez que el del período.
 - (g) Sin errores de consola salvo los de red del paso (f); solo avisos de accesibilidad de Chrome (campos sin `id`, `name` o etiqueta). A 500 px las tarjetas se apilan, sin desborde horizontal.
 - Hallazgos: (1) con el período fallido las tarjetas conservan los valores del día anterior bajo el título del día nuevo (ADM-035 lo pide, pero confunde). (2) El neto negativo (`-$1.500`) se muestra en blanco, no en rojo. (3) En "Todas las Reservas" quedan dos resúmenes del mes a la vez (el de arriba y el del filtro "Mes"). (4) Al cambiar la fecha la grilla muestra "Cargando grilla del día..." (carga propia de la grilla, ADM-012; no es de las tarjetas).
+
+
+## Tramo T5d1: cálculo puro de la ocupación (2026-12-14, tareas 5d1.1 a 5d1.8)
+
+Backend con TDD estricto. Hechas 5d1.1 a 5d1.8; pendiente 5d1.9 (commit del usuario). Tareas totales de `tasks.md`: 89 de la 5c más las de la 5d; `[x]` en la 5d: 8 de T5d1.
+
+### Archivos
+
+- Nuevo `backend/src/modules/admin/ocupacion.ts` (puro, sin Prisma Client): tipos `TurnoParaOcupacion`, `CanchaParaOcupacion`, `EstadosDeTurnos`, `OcupacionDelDia`, `OcupacionDeCancha`, `OcupacionPorFecha`; `minutosOfrecidosDelDia` y `agruparOcupacion`. Comentario de la regla duplicada con `court.service.ts` (el comentario del lado de `court.service.ts` es de T5d2).
+- Nuevo `backend/tests/ocupacion.test.ts` (28 pruebas unitarias).
+- `design.md`: D19 y D20 ajustados por ADM-038 (`minutosEnHorario`, `minutosOfrecidos`, sin `minutosReservadosConCapacidad`, horario que cierra a la hora que abre o antes ofrece 0).
+
+### Evidencia
+
+- RED 5d1.2: `Cannot find module '../src/modules/admin/ocupacion.js'`. GREEN 5d1.3: 11 de 11.
+- RED 5d1.4: `TypeError: minutosOfrecidosDelDia is not a function` (8 pruebas). GREEN 5d1.5: 19 de 19.
+- RED 5d1.6: 4 fallos por valores (`minutosEnHorario` 0 en lugar de 60, 60, 120 y 60). GREEN 5d1.7: 28 de 28 tras ajustar una prueba (la de "nunca supera" usaba turnos solapados, imposibles por la restricción `EXCLUDE`).
+- `npm.cmd run test:unit`: 56 archivos, 1245 de 1245. `npx.cmd tsc --noEmit`: sin errores.
+- Líneas del tramo: 746 (281 + 455 + 10 de `design.md`); supera 400, a decisión del usuario (`size:exception`).
+
+### Decisiones y notas
+
+- `porCancha` incluye las inactivas solo con turnos ocupados (los cancelados no cuentan).
+- Un turno que cruza la medianoche se recorta al cierre del día de inicio para `minutosEnHorario`.
+- El filtro de vencidas queda en el servicio (T5d2); la función pura recibe turnos ya filtrados.

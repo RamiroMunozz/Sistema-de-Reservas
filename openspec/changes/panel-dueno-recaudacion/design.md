@@ -571,6 +571,8 @@ export interface OcupacionDelDia {
   fecha: string;              // YYYY-MM-DD (hora de reloj del negocio)
   turnos: number;             // confirmados + jugados + pendientes
   minutosReservados: number;
+  minutosEnHorario: number;   // numerador de la ocupación (ADM-038)
+  minutosOfrecidos: number;   // capacidad del día (D20); 0 si el horario cierra a la hora que abre o antes
   estados: EstadosDeTurnos;
 }
 
@@ -580,6 +582,7 @@ export interface OcupacionDeCancha {
   activa: boolean;
   turnos: number;
   minutosReservados: number;
+  minutosEnHorario: number;
   /** Capacidad del período (D20); null en una cancha inactiva. */
   minutosOfrecidos: number | null;
 }
@@ -589,7 +592,7 @@ export interface OcupacionPorFecha {
   total: {
     turnos: number;
     minutosReservados: number;          // de todas las canchas
-    minutosReservadosConCapacidad: number; // solo de canchas con capacidad (numerador de la ocupación)
+    minutosEnHorario: number;           // solo turnos de canchas activas dentro de su horario (numerador de la ocupación)
     minutosOfrecidos: number;
     estados: EstadosDeTurnos;
   };
@@ -638,7 +641,10 @@ Capacidad (denominador de la ocupación), con la misma regla que ya usa la dispo
 
 - Cancha inactiva hoy: `minutosOfrecidos = null` y no suma al total ofrecido (no hay historial de activación).
 - Cancha creada dentro del período: ofrece desde el día de `fechaDelNegocio(createdAt)`.
-- La ocupación del negocio es `minutosReservadosConCapacidad / minutosOfrecidos`; los turnos de canchas inactivas no entran al numerador (si entraran, podría superar el 100 %).
+- Un horario que cierra a la misma hora que abre o antes de abrir ofrece 0 minutos ese día (nunca negativo ni nocturno).
+- La ocupación del negocio es `minutosEnHorario / minutosOfrecidos` (no disponible si `minutosOfrecidos` es 0); los turnos de canchas inactivas y la parte de un turno fuera del horario no entran al numerador (si entraran, podría superar el 100 %).
+
+*Ajustado el 2026-12-14 por ADM-038: `minutosEnHorario` y `minutosOfrecidos` en `porDia`, `porCancha` y `total`; se retira `minutosReservadosConCapacidad`.*
 
 **Riesgo aceptado**: la regla de capacidad se repite en dos lugares (disponibilidad y ocupación). Se agrega un comentario cruzado en ambos y una prueba que fija la regla por defecto; el cambio N.º 13 (`horarios-por-cancha`) debe unificarlas. No se refactoriza `court.service.ts` en este cambio (fuera del dominio del cambio).
 
