@@ -350,3 +350,41 @@ Frontend, sin pruebas automáticas (hasta `calidad-ci`). Hechas 5d3.1 a 5d3.6; p
 - Los colores se pasan por clave (`esmeralda`, `cielo`, `rosa`, `ambar`, `pizarra`) a clases Tailwind completas.
 - Los montos y porcentajes los formatea el consumidor (`formatearMonto`, `formatearNeto`); las primitivas reciben `formatear`.
 - Sin Context7: no se usó ninguna API nueva de librería (`useId` de React 19 ya disponible).
+
+## Tramo T5d4: pestaña "Estadísticas", tablero y filtro (2026-12-14, tareas 5d4.1 a 5d4.10)
+
+Frontend, sin pruebas automáticas (hasta `calidad-ci`). Hechas 5d4.1 a 5d4.10; pendientes 5d4.11 y 5d4.12 (guiones G9 y G10, los corre el orquestador) y 5d4.13 (commit del usuario). `[x]` en `tasks.md`: 100 de 129 (la tabla de resumen no contaba las 6 de T5d3).
+
+### Archivos
+
+- `frontend/src/types/index.ts`: `EstadosDeTurnos`, `OcupacionDelDia`, `OcupacionDeCancha`, `OcupacionPorFecha`.
+- Nuevo `frontend/src/utils/tablero.ts` (163 líneas): `periodoDeComparacion(mes, hoy)` (rótulo, descripción accesible, recorte de fin de mes y de febrero, `diaActual` para sumar el mes en curso), `variacion` (nula con anterior 0 o ausente; porcentaje solo con anterior mayor que 0), `conSigno`, `sumarHasta`, `porcentajeOcupacion` (tope 100), `tasaDeCancelacion`, `porcentajeDelMes`, `cifrasDelPeriodo` y el tipo `DatosDelTablero`.
+- `utils/filtroReservas.ts`: `FiltroDePeriodo`. `components/FiltroReservas.tsx`: props `modos` y `etiqueta`. `components/TarjetaEstadistica.tsx`: prop `comparacion`.
+- Nuevo `components/TarjetasDelTablero.tsx` (265): bloque del día (solo con "Día", sin comparación) y bloque del mes (con comparación: flecha, signo, texto y nombre accesible "más que", "menos que" o "igual que"; "Sin datos para comparar"; nota del horario junto a cada porcentaje de ocupación); esqueleto con `motion-safe:animate-pulse` o "—" según el estado.
+- Nuevo `components/GraficosDelTablero.tsx` (185): los seis gráficos con las primitivas de T5d3, criterio rotulado y mensajes "Sin ingresos en <mes>." y "Sin turnos en <mes>.".
+- Nuevo `components/TableroEstadisticas.tsx` (187): filtro, carga (obligatorios con `Promise.all`; comparación con `Promise.allSettled`), clave `mes|inicio|fin` de la comparación, `cargando` derivado, error con "Reintentar" (`role="alert"`) y error en la consola, región `aria-busy` y texto `aria-live` "Estadísticas de <mes> actualizadas", mes vacío.
+- `pages/AdminDashboard.tsx`: pestaña "Estadísticas" (`ChartColumn`) primera de la barra, `filtroTablero` (inicial "Día" del negocio, se conserva al cambiar de pestaña), sin resumen sobre las pestañas; pestaña inicial "Grilla del Día" y vuelta de Mercado Pago sin cambios.
+- Borrado `components/ResumenDelMes.tsx`. `SelectorMes`: se quitó la prop `maximo` (sin consumidor). `EstadisticasDelPeriodo` con `titulo` sigue en uso (grilla e historial).
+
+### Evidencia
+
+- `npm.cmd run lint` (frontend): sin errores. `npm.cmd run build` (sin `VITE_API_URL`): `tsc -b` y `vite build` correctos (1906 módulos).
+- Ícono: `ChartColumn` existe en lucide-react 1.34.0 instalado (`BarChart3` es su alias); verificado contra los tipos de `node_modules`, no con Context7 (no disponible).
+- Líneas del tramo (adiciones + borrados, sin openspec): 983 (183 en archivos modificados o borrado, 800 en cuatro nuevos). Supera 400 y el realista de 500: queda a decisión del usuario (`size:exception` o partir).
+
+### Decisiones, desvíos y riesgos
+
+- Desvíos menores: `formatearHoras` y el orden de "Ocupación por cancha" no se duplicaron en `tablero.ts` (ya están en `graficos.ts`); los gráficos viven en `GraficosDelTablero.tsx` aparte de las tarjetas (la tarea solo preveía separar las tarjetas).
+- Si falla un pedido de comparación (cualquiera de los dos), se oculta toda la comparación sin aviso.
+- Con "Día", el título del bloque del mes en curso dice "del 1 al <hoy>" porque los valores del mes son la suma de `porDia` hasta hoy; los gráficos muestran siempre el mes completo.
+- La etiqueta accesible del campo de fecha del filtro sigue siendo "Fecha del turno" (la de `FiltroReservas`); no se agregó otra prop.
+- Si falla el refresco por `version` con la misma clave, el estado pasa a error y las tarjetas muestran "—" (no se conservan los valores).
+- Pendiente de G9 y G10: ver el informe del tramo.
+
+### Correcciones tras G9 y G10 (2026-12-14)
+
+- Defecto 1 corregido: claves de React duplicadas con canchas homónimas. `FilaDeBarra` recibe `clave` (el `idCancha`, requerida; único consumidor `GraficosDelTablero.tsx`) y `FilaDeTabla` una `clave` opcional (si falta, rótulo más posición); se usan en `GraficoBarrasHorizontales.tsx` y `TablaDelGrafico.tsx`.
+- Defecto 2 corregido: la barra de pestañas de `AdminDashboard.tsx` desbordaba la página a 800 y 500 px. El contenedor lleva `min-w-0 max-w-full overflow-x-auto` y cada pestaña `shrink-0 whitespace-nowrap`; la barra se desplaza dentro de sí misma. La comprobación visual a 800 y 500 px la repite el orquestador en el navegador.
+- Defecto 3 pendiente para el archivo (no corregido): en la escala de grises "En línea", "En el lugar" y "Devuelto" son casi idénticos; falta un patrón o una forma como segunda pista.
+- Observación de producto: al pasar el selector de Día a Mes, arranca en el mes actual (decisión de producto, sin cambio).
+- Evidencia: `npm.cmd run lint` sin errores; `npm.cmd run build` correcto (1906 módulos), `dist/` ignorado por Git.

@@ -22,11 +22,12 @@ import {
   RotateCcw,
   Percent,
   CreditCard,
+  ChartColumn,
 } from "lucide-react";
 import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
 import { SeccionPoliticaCobro } from "../components/SeccionPoliticaCobro";
 import { CobroReserva } from "../components/CobroReserva";
-import { ResumenDelMes } from "../components/ResumenDelMes";
+import { TableroEstadisticas } from "../components/TableroEstadisticas";
 import { EstadisticasDelPeriodo } from "../components/EstadisticasDelPeriodo";
 import {
   FormularioCancha,
@@ -57,6 +58,7 @@ import {
   consultaDelFiltro,
   mensajeSinReservas,
   periodoDelFiltro,
+  type FiltroDePeriodo,
   type FiltroReservas as FiltroHistorial,
 } from "../utils/filtroReservas";
 import {
@@ -316,7 +318,7 @@ export const AdminDashboard: React.FC = () => {
 
   // Al volver de Mercado Pago (`?mercadopago=conectado|error`) abre esa pestaña (ADM-022).
   const [activeTab, setActiveTab] = useState<
-    "grid" | "courts" | "bookings" | "mercadopago"
+    "estadisticas" | "grid" | "courts" | "bookings" | "mercadopago"
   >(() => {
     const resultado = new URLSearchParams(window.location.search).get(
       "mercadopago",
@@ -329,9 +331,15 @@ export const AdminDashboard: React.FC = () => {
   // Política de cobro (ADM-024): vuelve a consultar Mercado Pago si la pestaña lo desconecta.
   const [versionConexion, setVersionConexion] = useState(0);
 
-  // Resumen del mes (ADM-033): sube tras una acción que mueve dinero o estados y lo vuelve a pedir.
+  // Estadísticas (ADM-033): sube tras una acción que mueve dinero o estados y lo vuelve a pedir.
   const [versionResumen, setVersionResumen] = useState(0);
   const refrescarResumen = () => setVersionResumen((v) => v + 1);
+
+  // Filtro de la pestaña "Estadísticas" (ADM-039): "Día" con el día actual del negocio; se conserva al cambiar de pestaña.
+  const [filtroTablero, setFiltroTablero] = useState<FiltroDePeriodo>(() => ({
+    modo: "dia",
+    fecha: fechaDelNegocio(new Date()),
+  }));
 
   // Canchas
   const [complejos, setComplejos] = useState<ComplejoAdmin[]>([]);
@@ -422,7 +430,7 @@ export const AdminDashboard: React.FC = () => {
   ];
 
   // 1. Cargar las canchas existentes al montar. El resumen del mes tiene su propia carga
-  // (ResumenDelMes), así que un fallo de una no vacía la otra (ADM-011).
+  // (TableroEstadisticas), así que un fallo de una no vacía la otra (ADM-011).
   useEffect(() => {
     let isMounted = true;
 
@@ -925,10 +933,21 @@ export const AdminDashboard: React.FC = () => {
         </div>
 
         {/* Pestañas */}
-        <div className="flex bg-slate-900 border border-slate-800 p-1 rounded-xl">
+        <div className="flex min-w-0 max-w-full overflow-x-auto bg-slate-900 border border-slate-800 p-1 rounded-xl">
+          <button
+            onClick={() => setActiveTab("estadisticas")}
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+              activeTab === "estadisticas"
+                ? "bg-emerald-500 text-slate-950"
+                : "text-slate-400 hover:text-white"
+            }`}
+          >
+            <ChartColumn className="w-4 h-4" />
+            Estadísticas
+          </button>
           <button
             onClick={() => setActiveTab("grid")}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
               activeTab === "grid"
                 ? "bg-emerald-500 text-slate-950"
                 : "text-slate-400 hover:text-white"
@@ -939,7 +958,7 @@ export const AdminDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab("courts")}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
               activeTab === "courts"
                 ? "bg-emerald-500 text-slate-950"
                 : "text-slate-400 hover:text-white"
@@ -950,7 +969,7 @@ export const AdminDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab("bookings")}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
               activeTab === "bookings"
                 ? "bg-emerald-500 text-slate-950"
                 : "text-slate-400 hover:text-white"
@@ -961,7 +980,7 @@ export const AdminDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab("mercadopago")}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
               activeTab === "mercadopago"
                 ? "bg-emerald-500 text-slate-950"
                 : "text-slate-400 hover:text-white"
@@ -973,8 +992,14 @@ export const AdminDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Resumen del mes: selector de mes y tarjetas (ADM-011) */}
-      <ResumenDelMes version={versionResumen} />
+      {/* Tablero de estadísticas: un filtro de día o mes, tarjetas y gráficos (ADM-039); no hay resumen sobre las pestañas (ADM-011) */}
+      {activeTab === "estadisticas" && (
+        <TableroEstadisticas
+          filtro={filtroTablero}
+          onCambioFiltro={setFiltroTablero}
+          version={versionResumen}
+        />
+      )}
 
       {/* Política de cobro y su aviso de Mercado Pago, solo en la pestaña "Canchas" (ADM-024) */}
       {activeTab === "courts" && (
