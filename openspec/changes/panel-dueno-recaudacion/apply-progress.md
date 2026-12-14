@@ -447,3 +447,12 @@ G9 y G10 los corrió el orquestador; esta ejecución solo registró el resultado
 - Defecto 3 de la 5d (escala de grises) y la observación de producto del selector Día a Mes (arranca en el mes actual).
 - Usuario: 6.4 (G6), 6.5 (cancelar con el cobro en el lugar ya registrado, decisión 3) y 6.6 (publicar `desarrollo` y CI en verde).
 - Fase 7 (documentación) y fase 8 (archivo; 8.6 anotar pruebas de `meses.ts`, `periodoDelFiltro`, `graficos.ts` y `tablero.ts` para `calidad-ci`).
+
+## Fase 7: documentación (2026-12-14, tareas 7.1 a 7.3)
+
+Solo documentación, sin tocar `backend/` ni `frontend/`. Sobre `8c6b835`.
+
+- **7.1** (`docs/producto/glosario.md`): se agregaron 7 filas después de "Recaudación (`totalRevenueARS`)": día del negocio, recaudación por fecha de ingreso (en línea, en el lugar, devuelto y neto), reserva anterior, turno del período, capacidad ofrecida, minutos en horario y ocupación, con las definiciones de ADM-026 a ADM-030, ADM-037, ADM-038 y PAG-031. La fila existente de `totalRevenueARS` ahora aclara que agrupa por fecha de creación y que el panel ya no la muestra como cifra principal. Ninguno de los términos nuevos existía antes (Grep). 8 líneas agregadas y 1 modificada (`git diff --stat`).
+- **7.2** (`.claude/skills/dominio-reservas/SKILL.md`): sin edición. El skill no menciona `cobradoEnLugarEn`, la recaudación ni la fecha de ingreso y remite al glosario completo, que ya los define. Observación aparte: su línea 23 todavía dice que "el cobro en el lugar todavía no existe" (desactualizada desde `politica-cobro`).
+- **7.3**: sin edición. Grep sin coincidencias de `createdAt`, `totalRevenueARS`, `recaudaci`, `criterio`, `ingreso`, `facturaci`, `revenue`, `cobrad`, `panel del due` ni `estad[ií]stic` en `docs/arquitectura/`, y sin coincidencias relevantes en `docs/operacion/` (única: `variables-entorno.md:129`, renovación de sesión).
+- `tasks.md`: 119 de 129 marcadas; pendientes 10 (6.4 a 6.6 y 8.1 a 8.6).

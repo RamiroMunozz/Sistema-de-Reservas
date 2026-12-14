@@ -269,9 +269,9 @@ Sin pruebas automáticas (frontend): lint, build y los guiones G9 y G10. Archivo
 
 ## Fase 7: documentación
 
-- [ ] 7.1 Actualizar `docs/producto/glosario.md` con los términos nuevos: día del negocio, recaudación por fecha de ingreso (en línea, en el lugar, devuelto y neto), reserva anterior, la diferencia entre la recaudación por ingreso y `totalRevenueARS` (por creación), y, de la fase 5d, turno del período (por fecha del turno), capacidad ofrecida, minutos en horario y ocupación. Si ningún término cambia, anotarlo y no editar.
-- [ ] 7.2 Actualizar `.claude/skills/dominio-reservas/SKILL.md`: `cobradoEnLugarEn` es el instante del primer registro y cambiar el medio no lo renueva (PAG-031); la recaudación del panel se imputa por fecha de ingreso (ADM-026 a ADM-030). Si el skill no menciona esos términos, anotarlo y no editar.
-- [ ] 7.3 Verificar que `docs/arquitectura/` y `docs/operacion/` no cites el criterio anterior de la recaudación del panel (búsqueda con Grep, read-only) y corregir lo que corresponda; anotar el resultado.
+- [x] 7.1 Actualizar `docs/producto/glosario.md` con los términos nuevos: día del negocio, recaudación por fecha de ingreso (en línea, en el lugar, devuelto y neto), reserva anterior, la diferencia entre la recaudación por ingreso y `totalRevenueARS` (por creación), y, de la fase 5d, turno del período (por fecha del turno), capacidad ofrecida, minutos en horario y ocupación. Si ningún término cambia, anotarlo y no editar. **Hecho (2026-12-14):** ninguno de los términos existía (búsqueda previa con Grep). Se agregaron 7 filas tras "Recaudación" (día del negocio, recaudación por fecha de ingreso, reserva anterior, turno del período, capacidad ofrecida, minutos en horario y ocupación) con las definiciones de ADM-026 a ADM-030, ADM-037, ADM-038 y PAG-031, y se aclaró en la fila existente "Recaudación (`totalRevenueARS`)" que agrupa por fecha de creación y que el panel ya no la muestra como cifra principal. 8 líneas agregadas y 1 modificada.
+- [x] 7.2 Actualizar `.claude/skills/dominio-reservas/SKILL.md`: `cobradoEnLugarEn` es el instante del primer registro y cambiar el medio no lo renueva (PAG-031); la recaudación del panel se imputa por fecha de ingreso (ADM-026 a ADM-030). Si el skill no menciona esos términos, anotarlo y no editar. **Verificado (2026-12-14), sin edición:** el skill no menciona `cobradoEnLugarEn`, la recaudación ni la fecha de ingreso (Grep sin coincidencias) y remite al glosario completo (`docs/producto/glosario.md`), que ya los define (7.1). Frontmatter intacto. Nota para otro cambio: la línea 23 del skill sigue diciendo que "el cobro en el lugar todavía no existe" (desactualizada desde `politica-cobro`).
+- [x] 7.3 Verificar que `docs/arquitectura/` y `docs/operacion/` no cites el criterio anterior de la recaudación del panel (búsqueda con Grep, read-only) y corregir lo que corresponda; anotar el resultado. **Verificado (2026-12-14), sin edición:** Grep sin coincidencias en `docs/arquitectura/` para `createdAt|totalRevenueARS|recaudaci|criterio` y para `ingreso|facturaci|revenue|cobrad|panel del due|estad[ií]stic` (esta también en `docs/operacion/`); en `docs/operacion/` la única coincidencia de `createdAt|totalRevenueARS|recaudaci|ingreso|métricas|metrics` es `variables-entorno.md:129` (renovación de sesión, no relacionada). Nada que corregir.
 
 ## Para el archivo (no son tareas de aplicación; las ejecuta `sdd-archive`)
 
@@ -300,8 +300,8 @@ Sin pruebas automáticas (frontend): lint, build y los guiones G9 y G10. Archivo
 | 5d3 T5d3 | 7 | 7 |
 | 5d4 T5d4 | 13 | 13 |
 | 6 verificación final | 6 | 3 |
-| 7 documentación | 3 | 0 |
+| 7 documentación | 3 | 3 |
 | Para el archivo | 7 | 0 |
-| **Total** | **129** | **116** |
+| **Total** | **129** | **119** |
 
-Pendientes: 13 (al 2026-12-14, con todos los tramos commiteados): 6.4 (G6, del usuario), 6.5 y 6.6 (del usuario), 7.1 a 7.3 (documentación) y 8.1 a 8.6 (para el archivo, incluida 8.2b).
+Pendientes: 10 (al 2026-12-14, con todos los tramos y la fase 7 hechos): 6.4 (G6, del usuario), 6.5 y 6.6 (del usuario) y 8.1 a 8.6 (para el archivo, incluida 8.2b).
