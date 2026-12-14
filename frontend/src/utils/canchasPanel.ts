@@ -27,6 +27,29 @@ export const ANCHO_MINIMO_CANCHA = 176;
 export const anchoMinimoDeLaGrilla = (cantidad: number): number =>
   ANCHO_COLUMNA_HORARIO + cantidad * ANCHO_MINIMO_CANCHA;
 
+/** Opción del selector de cancha del historial (ADM-013). */
+export interface OpcionCancha {
+  id: string;
+  /** "Cancha 1", "Cancha 1 · Complejo Norte" (varios complejos) y " (inactiva)". */
+  etiqueta: string;
+}
+
+/**
+ * Opciones del selector de cancha: todas las canchas del negocio, en el orden del listado, con el
+ * complejo si el negocio tiene más de uno y el rótulo "(inactiva)" donde corresponde (ADM-013).
+ */
+export const opcionesDeCancha = (complejos: ComplejoAdmin[]): OpcionCancha[] => {
+  const conComplejo = complejos.length > 1;
+  return complejos.flatMap((complejo) =>
+    complejo.courts.map((cancha) => ({
+      id: cancha.id,
+      etiqueta:
+        `${cancha.name}${conComplejo ? ` · ${complejo.name}` : ""}` +
+        `${cancha.isActive ? "" : " (inactiva)"}`,
+    })),
+  );
+};
+
 /** Las únicas canchas que se ofrecen para reservar (ADM-012). */
 export const canchasActivas = (canchas: CanchaAdmin[]): CanchaAdmin[] =>
   canchas.filter((cancha) => cancha.isActive);

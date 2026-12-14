@@ -46,3 +46,28 @@ Notas del RED:
 - La tarea 0.4 (Context7) y la 1.7 (curl en 3100) son del orquestador y siguen pendientes.
 
 - Tareas 0.4 y 1.7 hechas por el orquestador (2026-12-14): Context7 confirmó el analizador `simple` de Express 5, `onClose` y `onCancel` de `<dialog>` en React y la variante `backdrop:` de Tailwind 4; la verificación en ejecución de `courtId` en 3100 contra `reservas_prueba` dio los resultados esperados (detalle en `tasks.md`) y `courtId[x]=1` sin `courtId` responde 200 sin filtro. Datos borrados y proceso detenido.
+
+## Tramo T2 (fase 2, selector de cancha y aviso de error del historial)
+
+Hechas (2026-12-14): 2.1 a 2.5 y 2.7. Pendientes: 2.6 (guion G1, orquestador) y 2.8 (commit del usuario). Modo: estándar (frontend sin pruebas automáticas).
+
+### Cambios
+
+- `frontend/src/utils/canchasPanel.ts`: `OpcionCancha` y `opcionesDeCancha`.
+- `frontend/src/utils/filtroReservas.ts`: `consultaDelFiltro(filtro, idCancha)` con `URLSearchParams`, `mensajeSinReservas(modo, nombreCancha?)` y `periodoDelFiltro(filtro, conCancha)`.
+- `frontend/src/components/SelectorCancha.tsx` (nuevo, presentacional).
+- `frontend/src/pages/AdminDashboard.tsx`: estados `canchaHistorial`, `errorListaCanchas` y `errorHistorial`; selector junto a `FiltroReservas`; aviso "No se pudieron cargar las reservas." (`role="alert"`) que reemplaza la lista y el mensaje vacío; el `.catch` del historial vacía la lista; estadísticas sin `courtId` y con " (todas las canchas)" en el título.
+- Sin tocar: `EstadisticasDelPeriodo.tsx`, `FiltroReservas.tsx`, backend. Archivos en LF (verificado con `tr -cd '\r' | wc -c`).
+
+### Verificación
+
+- `npm.cmd run lint`: sin errores. `npm.cmd run build` (sin `VITE_API_URL`): correcto; sin `dist/` en `git status`.
+- Líneas del tramo: 98 altas y 14 bajas (tres archivos modificados) más 54 de `SelectorCancha.tsx` = 166 (previstas ~155-195; por debajo de 400).
+
+### Desviaciones y notas
+
+- Textos visibles según la delta spec (ADM-013), no el diseño: D5 ("de esta cancha") y D6 (aviso largo de lista de canchas) quedaron superados. El nombre de la cancha en los mensajes vacíos es el nombre sin complejo ni "(inactiva)".
+- Decisión del usuario (2026-12-14) para el fallo del historial: aviso fijo, lista vaciada, aviso quitado al iniciar un pedido nuevo (manejadores y `.then`), nuevo pedido al cambiar el filtro. Si el efecto se reejecuta por cambio de pestaña, el aviso persiste hasta que el pedido responda bien.
+- Con `sinLista` el `<select>` se fuerza a "Todas las canchas" y no ofrece otras opciones, aunque `canchaHistorial` tuviera un valor.
+- Context7 no se consultó: ninguna API nueva de librería (solo `useId`, `URLSearchParams`, `<select>`).
+- Pendiente del orquestador: G1 (2.6). Commit del usuario: 2.8.

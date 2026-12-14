@@ -53,6 +53,7 @@ import { fechaDelNegocio } from "../utils/horaNegocio";
 import { etiquetaDelDia } from "../utils/meses";
 import CampoFecha from "../components/CampoFecha";
 import FiltroReservas from "../components/FiltroReservas";
+import SelectorCancha from "../components/SelectorCancha";
 import {
   FILTRO_TODAS,
   consultaDelFiltro,
@@ -67,6 +68,7 @@ import {
   cambiosDeCancha,
   canchasActivas,
   columnasDeLaGrilla,
+  opcionesDeCancha,
   reemplazarCancha,
   textoConfirmacionDesactivar,
 } from "../utils/canchasPanel";
@@ -380,8 +382,22 @@ export const AdminDashboard: React.FC = () => {
   // Filtro por la fecha del turno (ADM-013): "Todas" al abrir, sin parámetros.
   const [filtroHistorial, setFiltroHistorial] =
     useState<FiltroHistorial>(FILTRO_TODAS);
-  const consultaHistorial = consultaDelFiltro(filtroHistorial);
-  const periodoHistorial = periodoDelFiltro(filtroHistorial);
+  // Cancha elegida en el historial (ADM-013), aparte del filtro: "" = todas las canchas.
+  const [canchaHistorial, setCanchaHistorial] = useState("");
+  // Falló la carga de las canchas o la del historial (ADM-013).
+  const [errorListaCanchas, setErrorListaCanchas] = useState(false);
+  const [errorHistorial, setErrorHistorial] = useState(false);
+  const consultaHistorial = consultaDelFiltro(filtroHistorial, canchaHistorial);
+  // Las estadísticas son de todo el negocio: su título lo aclara con una cancha elegida (ADM-035).
+  const periodoHistorial = periodoDelFiltro(
+    filtroHistorial,
+    canchaHistorial !== "",
+  );
+  const opcionesCancha = opcionesDeCancha(complejos);
+  // Nombre de la cancha elegida (sin complejo ni "(inactiva)") para los mensajes de lista vacía.
+  const nombreCanchaHistorial = canchaHistorial
+    ? courts.find((cancha) => cancha.id === canchaHistorial)?.name
+    : undefined;
 
   // Reembolso manual por pago (ADM-017)
   const [reembolsando, setReembolsando] = useState<string | null>(null);
@@ -448,6 +464,7 @@ export const AdminDashboard: React.FC = () => {
       .catch((err: unknown) => {
         if (isMounted) {
           console.error("Error al cargar las canchas:", err);
+          setErrorListaCanchas(true);
         }
       });
 
@@ -495,11 +512,15 @@ export const AdminDashboard: React.FC = () => {
         .then((res) => {
           if (isMounted) {
             setAllBookings(res.data);
+            setErrorHistorial(false);
           }
         })
         .catch((err: unknown) => {
           if (isMounted) {
             console.error("Error al obtener reservas:", err);
+            // No se deja la lista anterior bajo el filtro nuevo (ADM-013).
+            setAllBookings([]);
+            setErrorHistorial(true);
           }
         })
         .finally(() => {
@@ -1409,9 +1430,20 @@ export const AdminDashboard: React.FC = () => {
           <FiltroReservas
             filtro={filtroHistorial}
             onCambio={(nuevo) => {
-              // El indicador de carga se activa aquí y no dentro del efecto.
+              // El indicador de carga y el aviso se actualizan aquí y no dentro del efecto.
               setLoadingBookings(true);
+              setErrorHistorial(false);
               setFiltroHistorial(nuevo);
+            }}
+          />
+          <SelectorCancha
+            valor={canchaHistorial}
+            opciones={opcionesCancha}
+            sinLista={errorListaCanchas}
+            onCambio={(idCancha) => {
+              setLoadingBookings(true);
+              setErrorHistorial(false);
+              setCanchaHistorial(idCancha);
             }}
           />
           {/* Estadísticas del período del filtro; en "Todas" no se muestran (ADM-035) */}
@@ -1429,9 +1461,16 @@ export const AdminDashboard: React.FC = () => {
             <div className="py-12 text-center text-slate-400 text-sm">
               Cargando reservas del complejo...
             </div>
+          ) : errorHistorial ? (
+            <div
+              role="alert"
+              className="bg-red-500/10 border border-red-500/30 rounded-2xl p-8 text-center text-red-400 text-sm"
+            >
+              No se pudieron cargar las reservas.
+            </div>
           ) : allBookings.length === 0 ? (
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
-              {mensajeSinReservas(filtroHistorial.modo)}
+              {mensajeSinReservas(filtroHistorial.modo, nombreCanchaHistorial)}
             </div>
           ) : (
             <div className="space-y-3">
