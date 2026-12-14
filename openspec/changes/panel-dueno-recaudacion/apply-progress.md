@@ -423,7 +423,7 @@ Contenedor `reservas_prueba` encendido (5434); no se usó la base de desarrollo 
 | 9 | "Todas las reservas" filtra por día y por mes del turno; sin filtro, lo mismo que hoy | Cumplido | `listadoAdmin.test.ts` 21 de 21, `listadoAdminFiltros.test.ts` 15 de 15, `rutasAdminReservas.test.ts` sin cambios; G5 |
 | 10 | `tsc`, `test:unit`, `npm test`, lint y build en verde; guion en el navegador con muchas canchas y con pagos reales de prueba (pago, devolución y cobro en el lugar en días distintos) | Parcial | Parte automática cumplida (6.1). Guion con muchas canchas cumplido (G2, G9). El guion con pagos reales es G6 (6.4): pendiente del usuario (ngrok y vendedor de prueba) |
 
-Pendiente por depender de G6: la mitad del criterio 10 y la verificación real del refresco tras reembolso (criterio 8).
+Pendiente por depender de G6: la mitad del criterio 10 y la verificación real del refresco tras reembolso (criterio 8). Actualización del 2026-12-14: G6 pasó con límites (sección "Guion G6 (6.4)"); el criterio 10 queda cumplido salvo que los tres movimientos cayeron el mismo día y el reembolso directo por API sigue sin verificar (8.5).
 
 ### 6.3: estado de los guiones G1 a G10
 
@@ -434,7 +434,7 @@ Pendiente por depender de G6: la mitad del criterio 10 y la verificación real d
 | G3 (4.8) | Resumen del mes, refresco tras acciones, error y "Reintentar" | Pasa; el reembolso no se pudo verificar (503 sin Mercado Pago conectado) | 2026-12-12 | ídem |
 | G4 (4.9) | Recaudación por día (seña y saldo, devolución, mes vacío, borde 22:00 del 30/11) | Pasa | 2026-12-12 | ídem |
 | G5 (5.10) | Filtros día y mes de "Todas las Reservas" | Pasa | 2026-12-12 | ídem |
-| G6 (6.4) | Pagos reales: seña, devolución en otro día y cobro en el lugar en un tercer día, en "Ingresos por día" y su tabla | PENDIENTE del usuario | n/a | Requiere ngrok y el vendedor de prueba (operación remota; la hace el usuario) |
+| G6 (6.4) | Pagos reales: seña, devolución y cobro en el lugar, en "Ingresos por día" y su tabla | Pasa con límites (los tres movimientos cayeron el mismo día, 14/12; reembolso directo por API sin verificar) | 2026-12-14 | chrome-devtools; base de desarrollo `principal`, ngrok `crock-lasso-reawake.ngrok-free.dev` hacia el backend 3000, vendedor de prueba 3674981056; pagos y devolución del usuario, el resto del orquestador |
 | G7 (5b.7) | Tarjetas alineadas y "Política de cobro" solo en "Canchas" | Pasa (menores: valor de "Recaudación" más arriba a 800 px; texto "El porcentaje se ajusta en la pestaña Canchas" estando ya en Canchas) | 2026-12-12 | ídem; conexión de Mercado Pago simulada por SQL |
 | G8 (5c.7) | Tarjetas del día y del período (grilla y "Todas las Reservas") | Pasa (menores: valores previos bajo el título nuevo con período fallido; neto negativo en blanco y no en rojo) | 2026-12-12 | ídem |
 | G9 (5d4.11) | Pestaña "Estadísticas": filtro, tarjetas, comparación, gráficos, estados | Pasa; dos defectos hallados y corregidos (claves duplicadas con canchas homónimas; desborde de la barra de pestañas a 800 y 500 px), reverificados | 2026-12-14 | chrome-devtools; backend 3100 y `vite preview` 4173 contra `reservas_prueba` |
@@ -445,7 +445,7 @@ G9 y G10 los corrió el orquestador; esta ejecución solo registró el resultado
 ### Pendiente para el archivo y el usuario
 
 - Defecto 3 de la 5d (escala de grises) y la observación de producto del selector Día a Mes (arranca en el mes actual).
-- Usuario: 6.4 (G6), 6.5 (cancelar con el cobro en el lugar ya registrado, decisión 3) y 6.6 (publicar `desarrollo` y CI en verde).
+- Usuario: 6.4 (G6), 6.5 y 6.6 hechas el 2026-12-14 (ver "Guion G6 (6.4)" y "Cierre de 6.5 y 6.6").
 - Fase 7 (documentación) y fase 8 (archivo; 8.6 anotar pruebas de `meses.ts`, `periodoDelFiltro`, `graficos.ts` y `tablero.ts` para `calidad-ci`).
 
 ## Fase 7: documentación (2026-12-14, tareas 7.1 a 7.3)
@@ -456,3 +456,29 @@ Solo documentación, sin tocar `backend/` ni `frontend/`. Sobre `8c6b835`.
 - **7.2** (`.claude/skills/dominio-reservas/SKILL.md`): sin edición. El skill no menciona `cobradoEnLugarEn`, la recaudación ni la fecha de ingreso y remite al glosario completo, que ya los define. Observación aparte: su línea 23 todavía dice que "el cobro en el lugar todavía no existe" (desactualizada desde `politica-cobro`).
 - **7.3**: sin edición. Grep sin coincidencias de `createdAt`, `totalRevenueARS`, `recaudaci`, `criterio`, `ingreso`, `facturaci`, `revenue`, `cobrad`, `panel del due` ni `estad[ií]stic` en `docs/arquitectura/`, y sin coincidencias relevantes en `docs/operacion/` (única: `variables-entorno.md:129`, renovación de sesión).
 - `tasks.md`: 119 de 129 marcadas; pendientes 10 (6.4 a 6.6 y 8.1 a 8.6).
+
+## Guion G6 (6.4, 2026-12-14)
+
+Pagos reales con la base de desarrollo `principal`, ngrok `crock-lasso-reawake.ngrok-free.dev` hacia el backend 3000 y el vendedor de prueba 3674981056. Los pagos y la devolución los hizo el usuario en Mercado Pago; el resto, el orquestador. Resultado: **pasa con límites**.
+
+- **Reserva A "Prueba G6"** (invitado; Cancha 1 - Fútbol 5 Techada, 2026-12-15 20:00 a 21:00, total $28.000, seña $8.400): seña pagada en el checkout y confirmada por webhook (pago 195244882884, $8.400, válido, registrado el 2026-12-14 16:49:46 UTC, 13:49 en Buenos Aires; reserva `CONFIRMED`). Después el dueño registró el saldo en el lugar en efectivo ($19.600; `PUT /bookings/admin/:id/cobro`, medio `EFECTIVO`).
+- **Reserva B "Prueba G6B"** (misma cancha, 2026-12-15 21:00 a 22:00, seña $8.400): seña pagada y confirmada por webhook (pago 194111594979, $8.400). El dueño la canceló (`PATCH /bookings/admin/:id/status` con `CANCELLED`; quedó `refundDue` `AT_DISCRETION` y motivo `OWNER_DISCRETION`), el usuario devolvió el pago desde Mercado Pago y `POST /payments/admin/payments/:paymentId/refund` respondió 200 y registró `refundedAt` 2026-12-14 17:00:39 UTC sin devolver otra vez en Mercado Pago (el sistema detecta el estado `refunded` y solo anota el instante; `payment.service.ts`, `reembolsarEnMercadoPago`).
+- **`GET /admin/recaudacion` del 14/12.** Antes de la devolución, con B cancelada y no devuelta: En línea $16.800, En el lugar $19.600, Devuelto $0, Neto $36.400 (la seña de una cancelada no devuelta cuenta, ADM-028). Después: En línea $16.800, En el lugar $19.600, Devuelto $8.400, Neto $28.000.
+- **Mes de diciembre:** En línea $77.000, En el lugar $65.600, Devuelto $8.400, Neto $134.200. Días con movimiento: 02/12 $18.000 en el lugar, 08/12 $28.000 en el lugar, 11/12 $60.200 en línea y 14/12 ($28.000 neto); coherente con la suma de los cuatro días.
+- **Pantalla** (pestaña "Estadísticas", chrome-devtools, 14/12 en modos Día y Mes): las tarjetas del día ($28.000: En línea $16.800, En el lugar $19.600, Devuelto $8.400) y del mes ($134.200) coinciden con la API. El gráfico "Ingresos por día" resalta el día 14 y su tabla "Ver datos en tabla" muestra 02/12 ($0/$18.000/$0/$18.000), 08/12 ($0/$28.000/$0/$28.000), 11/12 ($60.200/$0/$0/$60.200) y 14/12 ($16.800/$19.600/$8.400/$28.000). Consola sin errores. Captura (fuera del repositorio): `C:\Users\Usuario\AppData\Local\Temp\claude\27ba2bf99f4d515b\g6_ingresos_por_dia.png`.
+
+### Límites
+
+- Los tres movimientos cayeron el mismo día (14/12): "cada monto en su día" con pagos reales **no se probó**; lo cubren las pruebas con base y G4.
+- El reembolso directo por API con el vendedor de prueba (401) sigue sin verificar: esta vez la devolución se hizo en Mercado Pago y el sistema solo la registró (8.5).
+- Datos de prueba que quedan en la base de desarrollo: reserva A (confirmada, pagada y cobrada) y reserva B (cancelada y devuelta).
+
+### Observación (no es un defecto; mejora aparte)
+
+La "Grilla del Día" muestra Confirmadas 1 y Canceladas 1 el 14/12 (conteo por fecha de creación, ADM-004 y ADM-035), mientras "Estadísticas" muestra Turnos 0 y Cancelaciones 0 ese día (por fecha del turno, 15/12; observación 21 de la spec). Puede confundir; convendría aclarar el rótulo de la grilla.
+
+## Cierre de 6.5 y 6.6 (2026-12-14)
+
+- **6.5:** el usuario decidió mantener el comportamiento actual: cancelar una reserva con el cobro en el lugar registrado hace que ese monto deje de sumar el día en que se cobró y el sistema no registra la devolución del efectivo (observación 17 para el archivo). No abre cambio nuevo.
+- **6.6:** `desarrollo` publicada con la CI en verde en `cf8dc2e` (y en `6d770af`, `8c6b835` y `bf40997`); `main` integrada por el usuario en `cf8dc2e` (`main`, `origin/main`, `desarrollo` y `origin/desarrollo` en el mismo commit).
+- `tasks.md`: 122 de 129 marcadas; pendientes 7 (8.1 a 8.6, incluida 8.2b), todas del archivo. Siguen para el archivo el defecto 3 de G10 (escala de grises) y la observación del selector Día a Mes.
