@@ -23,10 +23,12 @@ import {
   Percent,
   CreditCard,
   ChartColumn,
+  Info,
 } from "lucide-react";
 import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
 import { SeccionPoliticaCobro } from "../components/SeccionPoliticaCobro";
 import { CobroReserva } from "../components/CobroReserva";
+import { DetalleReserva } from "../components/DetalleReserva";
 import { TableroEstadisticas } from "../components/TableroEstadisticas";
 import { EstadisticasDelPeriodo } from "../components/EstadisticasDelPeriodo";
 import {
@@ -75,7 +77,9 @@ import {
 import {
   estadoSenaPanel,
   formatearMonto,
+  muestraCobro,
   reemplazarReserva,
+  resumenDeCobro,
   textoConfirmacionBorrarCobro,
   type EstadoSenaPanel,
 } from "../utils/cobroPanel";
@@ -154,6 +158,13 @@ const esInvitado = (reserva: AdminBooking): boolean => !reserva.user;
 const nombreDelInvitado = (reserva: AdminBooking): string =>
   `${reserva.guestFirstName ?? ""} ${reserva.guestLastName ?? ""}`.trim() ||
   "Invitado";
+
+// Nombre del titular para el detalle y los nombres accesibles (igual al de la tarjeta).
+const nombreDeLaReserva = (reserva: AdminBooking): string =>
+  reserva.user
+    ? `${reserva.user.firstName || ""} ${reserva.user.lastName || ""}`.trim() ||
+      reserva.user.email.split("@")[0]
+    : nombreDelInvitado(reserva);
 
 interface ContactoReserva {
   telefono: string;
@@ -363,6 +374,9 @@ export const AdminDashboard: React.FC = () => {
   const [dailyBookings, setDailyBookings] = useState<AdminBooking[]>([]);
   const [loadingDaily, setLoadingDaily] = useState(true);
   const [refreshGridKey, setRefreshGridKey] = useState(0);
+
+  // Detalle de una reserva de la grilla (ADM-045): solo el id; la reserva se deriva de la agenda.
+  const [idReservaDetalle, setIdReservaDetalle] = useState<string | null>(null);
 
   // Modal Cargar Turno Manual
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
@@ -717,6 +731,7 @@ export const AdminDashboard: React.FC = () => {
   ) => {
     try {
       await api.patch(`/bookings/admin/${bookingId}/status`, { status });
+      setIdReservaDetalle(null);
       setLoadingDaily(true);
       setRefreshGridKey((prev) => prev + 1);
       refrescarResumen();
@@ -750,6 +765,7 @@ export const AdminDashboard: React.FC = () => {
       });
 
       setIsManualModalOpen(false);
+      setIdReservaDetalle(null);
       setLoadingDaily(true);
       setRefreshGridKey((prev) => prev + 1);
       refrescarResumen();
@@ -937,6 +953,20 @@ export const AdminDashboard: React.FC = () => {
 
   const columnas = columnasDeLaGrilla(courts, dailyBookings);
 
+  // Se deriva de la agenda en cada render (ADM-045): tras un cobro la ventana se repinta
+  // sin cerrarse, y si la reserva desaparece no se dibuja.
+  const reservaDetalle = idReservaDetalle
+    ? (dailyBookings.find((reserva) => reserva.id === idReservaDetalle) ?? null)
+    : null;
+  const contactoDetalle = reservaDetalle
+    ? contactoDeReserva(reservaDetalle, usuarioActual?.id)
+    : null;
+
+  const irAPestana = (pestana: typeof activeTab) => {
+    setIdReservaDetalle(null);
+    setActiveTab(pestana);
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
       {/* Encabezado Principal */}
@@ -956,7 +986,7 @@ export const AdminDashboard: React.FC = () => {
         {/* Pestañas */}
         <div className="flex min-w-0 max-w-full overflow-x-auto bg-slate-900 border border-slate-800 p-1 rounded-xl">
           <button
-            onClick={() => setActiveTab("estadisticas")}
+            onClick={() => irAPestana("estadisticas")}
             className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
               activeTab === "estadisticas"
                 ? "bg-emerald-500 text-slate-950"
@@ -967,7 +997,7 @@ export const AdminDashboard: React.FC = () => {
             Estadísticas
           </button>
           <button
-            onClick={() => setActiveTab("grid")}
+            onClick={() => irAPestana("grid")}
             className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
               activeTab === "grid"
                 ? "bg-emerald-500 text-slate-950"
@@ -978,7 +1008,7 @@ export const AdminDashboard: React.FC = () => {
             Grilla del Día
           </button>
           <button
-            onClick={() => setActiveTab("courts")}
+            onClick={() => irAPestana("courts")}
             className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
               activeTab === "courts"
                 ? "bg-emerald-500 text-slate-950"
@@ -989,7 +1019,7 @@ export const AdminDashboard: React.FC = () => {
             Canchas
           </button>
           <button
-            onClick={() => setActiveTab("bookings")}
+            onClick={() => irAPestana("bookings")}
             className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
               activeTab === "bookings"
                 ? "bg-emerald-500 text-slate-950"
@@ -1000,7 +1030,7 @@ export const AdminDashboard: React.FC = () => {
             Todas las Reservas
           </button>
           <button
-            onClick={() => setActiveTab("mercadopago")}
+            onClick={() => irAPestana("mercadopago")}
             className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
               activeTab === "mercadopago"
                 ? "bg-emerald-500 text-slate-950"
@@ -1049,6 +1079,7 @@ export const AdminDashboard: React.FC = () => {
                 valor={selectedDate}
                 etiqueta="Fecha de la grilla"
                 onCambio={(fecha) => {
+                  setIdReservaDetalle(null);
                   setLoadingDaily(true);
                   setSelectedDate(fecha);
                 }}
@@ -1065,6 +1096,7 @@ export const AdminDashboard: React.FC = () => {
               </button>
               <button
                 onClick={() => {
+                  setIdReservaDetalle(null);
                   setLoadingDaily(true);
                   setRefreshGridKey((prev) => prev + 1);
                 }}
@@ -1193,6 +1225,16 @@ export const AdminDashboard: React.FC = () => {
                                   </span>
 
                                   <div className="flex items-center gap-1">
+                                    {/* Provisorio de T3a: lo reemplaza el botón principal de la tarjeta compacta (T3b). */}
+                                    <button
+                                      type="button"
+                                      onClick={() => setIdReservaDetalle(booking.id)}
+                                      className="p-1 hover:bg-sky-500/30 text-sky-400 rounded transition"
+                                      title="Ver detalle"
+                                      aria-label={`Ver detalle: ${nombreDeLaReserva(booking)}`}
+                                    >
+                                      <Info className="w-3.5 h-3.5" />
+                                    </button>
                                     <BotonWhatsApp
                                       contacto={contacto}
                                       reserva={booking}
@@ -1614,6 +1656,25 @@ export const AdminDashboard: React.FC = () => {
       {activeTab === "mercadopago" && (
         <SeccionMercadoPago
           onDesconectado={() => setVersionConexion((version) => version + 1)}
+        />
+      )}
+
+      {/* Detalle de la reserva (ADM-045): fuera del bloque de carga de la grilla */}
+      {reservaDetalle && (
+        <DetalleReserva
+          key={reservaDetalle.id}
+          titulo={`Reserva de ${nombreDeLaReserva(reservaDetalle)}`}
+          esInvitado={esInvitado(reservaDetalle)}
+          cancha={reservaDetalle.court?.name || "Cancha"}
+          turno={formatearTurnoUTC(reservaDetalle.startTime)}
+          estado={ETIQUETAS_ESTADO[reservaDetalle.status]}
+          resumen={resumenDeCobro(reservaDetalle.status, reservaDetalle)}
+          telefono={contactoDetalle?.telefono ?? null}
+          contacto={<BotonWhatsApp contacto={contactoDetalle} reserva={reservaDetalle} />}
+          sena={reservaDetalle.depositStatus ? <EtiquetaSena reserva={reservaDetalle} /> : null}
+          precio={formatearMonto(Number(reservaDetalle.totalPrice))}
+          cobro={muestraCobro(reservaDetalle.status) ? renderCobro(reservaDetalle) : null}
+          onCerrar={() => setIdReservaDetalle(null)}
         />
       )}
 

@@ -71,3 +71,27 @@ Hechas (2026-12-14): 2.1 a 2.5 y 2.7. Pendientes: 2.6 (guion G1, orquestador) y 
 - Con `sinLista` el `<select>` se fuerza a "Todas las canchas" y no ofrece otras opciones, aunque `canchaHistorial` tuviera un valor.
 - Context7 no se consultó: ninguna API nueva de librería (solo `useId`, `URLSearchParams`, `<select>`).
 - Pendiente del orquestador: G1 (2.6). Commit del usuario: 2.8.
+
+## Tramo T3a (fase 3, ventana de detalle, chip de cobro y botón provisorio)
+
+Hechas (2026-12-14): 3.1 a 3.5. Pendientes: 3.6 (G3), 3.7 y 3.8 (G4) del orquestador y 3.9 (commit del usuario). Modo: estándar (frontend sin pruebas automáticas).
+
+### Cambios
+
+- `frontend/src/utils/cobroPanel.ts`: `TonoResumenCobro`, `ResumenDeCobro`, `resumenDeCobro(estado, cobro)` (D10) y `CLASES_RESUMEN_COBRO`.
+- `frontend/src/components/VentanaDialogo.tsx` (nuevo): `<dialog>` con `showModal()` guardado contra StrictMode, foco inicial en "Cerrar", devolución del foco, `aria-modal`, `aria-labelledby`, `onClose`, clic en el fondo con guarda de `pointerdown`, `backdrop:bg-black/70`.
+- `frontend/src/components/DetalleReserva.tsx` (nuevo): contenido del detalle (cancha, turno, estado, precio, chip, contacto o "Sin teléfono de contacto.", seña y bloque de cobro de `CobroReserva`).
+- `frontend/src/pages/AdminDashboard.tsx`: `idReservaDetalle` y `reservaDetalle` derivada de `dailyBookings`; `nombreDeLaReserva`; `irAPestana`; botón provisorio "Ver detalle" (icono `Info`) en el pie de la tarjeta actual; la ventana se dibuja antes de los modales del final, fuera del bloque de carga. Sin cambios en `CobroReserva.tsx`, el backend ni el tamaño o la estructura de la tarjeta.
+- Archivos en LF (verificado con `tr -cd '\r' | wc -c`).
+
+### Verificación
+
+- `npm.cmd run lint`: sin errores. `npm.cmd run build` (sin `VITE_API_URL`): correcto; sin `dist/` en `git status`.
+- Líneas del tramo: 283 (AdminDashboard 66 altas y 5 bajas, cobroPanel 37, DetalleReserva 93 y VentanaDialogo 82); previstas ~230-280, por debajo de 400.
+
+### Desviaciones y notas
+
+- `onClose` está en los tipos instalados de React (`tsc -b` correcto): no hizo falta el respaldo con `addEventListener`. `backdrop:` sin respaldo (confirmado por el orquestador en la documentación; el efecto visual se ve en G4).
+- Diseño D7 decía que la limpieza hace `close()`. Se omitió: en StrictMode (desarrollo) el remontaje simulado dispararía el evento `close` de forma asíncrona con la ventana ya reabierta y `onClose` la cerraría. Quitar el `<dialog>` del documento basta para sacarlo de la capa superior y restaurar la interactividad. Hay que confirmar en G4 (desmontar al cerrar, foco devuelto, fondo otra vez interactivo).
+- La insignia "Invitado" del detalle es local (`EtiquetaInvitado` no se exporta de la página); T3b puede unificarla.
+- La delta spec y el diseño no difieren en lo que toca T3a. Los escenarios de ADM-016 y ADM-025 sobre la tarjeta sin teléfono ni cobro completos se cumplen recién en T3b (la tarjeta actual sigue mostrándolos).

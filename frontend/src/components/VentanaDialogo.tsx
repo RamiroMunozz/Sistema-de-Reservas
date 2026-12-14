@@ -1,0 +1,82 @@
+import React, { useEffect, useId, useRef } from "react";
+import { X } from "lucide-react";
+
+interface VentanaDialogoProps {
+  titulo: string;
+  /** Lo llaman el botón "Cerrar", Esc (evento `close`) y el clic en el fondo. */
+  onCerrar: () => void;
+  children: React.ReactNode;
+}
+
+/**
+ * Ventana modal sobre el `<dialog>` nativo (ADM-045): `showModal()` deja el resto del
+ * documento inerte, atrapa el foco y da Esc y `::backdrop`. Se monta solo cuando hay
+ * algo que mostrar. El foco inicial va en "Cerrar" y al desmontarse vuelve al
+ * elemento que la abrió.
+ */
+export const VentanaDialogo: React.FC<VentanaDialogoProps> = ({
+  titulo,
+  onCerrar,
+  children,
+}) => {
+  const idTitulo = useId();
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const botonCerrar = useRef<HTMLButtonElement>(null);
+  // El clic en el fondo solo cierra si el `pointerdown` también empezó ahí (una
+  // selección de texto arrastrada hacia afuera no cierra la ventana).
+  const pulsoEnElFondo = useRef(false);
+
+  useEffect(() => {
+    const elemento = dialogo.current;
+    if (!elemento) return;
+    const anterior =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    // Guarda contra el doble montaje de StrictMode: `showModal()` lanza si ya está abierto.
+    if (!elemento.open) elemento.showModal();
+    botonCerrar.current?.focus();
+    return () => {
+      // No se llama a `close()`: al quitarse del documento el navegador lo saca de la
+      // capa superior, y un `close()` dispararía `onClose` (y `onCerrar`) tras el remontaje.
+      if (anterior?.isConnected) anterior.focus();
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogo}
+      aria-modal="true"
+      aria-labelledby={idTitulo}
+      onClose={onCerrar}
+      onPointerDown={(evento) => {
+        pulsoEnElFondo.current = evento.target === evento.currentTarget;
+      }}
+      onClick={(evento) => {
+        if (evento.target === evento.currentTarget && pulsoEnElFondo.current) {
+          onCerrar();
+        }
+      }}
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-0 text-slate-200 backdrop:bg-black/70"
+    >
+      <div className="w-full p-5">
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h2 id={idTitulo} className="min-w-0 break-words text-lg font-bold text-white">
+            {titulo}
+          </h2>
+          <button
+            ref={botonCerrar}
+            type="button"
+            onClick={onCerrar}
+            aria-label="Cerrar"
+            title="Cerrar"
+            className="shrink-0 rounded p-1 text-slate-400 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+};

@@ -89,3 +89,40 @@ export const formatearInstanteDelNegocio = (iso: string): string => {
   const hora = horaDelNegocio(new Date(iso));
   return `${dosDigitos(hora.getUTCDate())}/${dosDigitos(hora.getUTCMonth() + 1)}/${hora.getUTCFullYear()} ${dosDigitos(hora.getUTCHours())}:${dosDigitos(hora.getUTCMinutes())} hs`;
 };
+
+export type TonoResumenCobro = "pendiente" | "saldo" | "pagada";
+
+export interface ResumenDeCobro {
+  texto: string;
+  tono: TonoResumenCobro;
+}
+
+/**
+ * Chip de cobro de una línea (ADM-025): no muestra el medio ni la fecha del cobro,
+ * eso está en el detalle (ADM-045). `null` en los estados que la agenda no muestra
+ * (`CANCELLED` y `EXPIRED`).
+ */
+export const resumenDeCobro = (
+  estado: BookingStatus,
+  cobro: Pick<CobroReservaAdmin, "cobradoOnline" | "saldoPendiente">,
+): ResumenDeCobro | null => {
+  if (estado === "PENDING") {
+    return { texto: "Pendiente de pago", tono: "pendiente" };
+  }
+  if (!muestraCobro(estado)) return null;
+  if (cobro.saldoPendiente <= 0) return { texto: "Pagada", tono: "pagada" };
+  if (cobro.cobradoOnline > 0) {
+    return {
+      texto: `Seña ${formatearMonto(cobro.cobradoOnline)} · Saldo ${formatearMonto(cobro.saldoPendiente)}`,
+      tono: "saldo",
+    };
+  }
+  return { texto: `Saldo ${formatearMonto(cobro.saldoPendiente)}`, tono: "saldo" };
+};
+
+/** Colores del chip de cobro sobre `bg-slate-900`; siempre va con texto, nunca solo color. */
+export const CLASES_RESUMEN_COBRO: Record<TonoResumenCobro, string> = {
+  pendiente: "bg-amber-500/20 text-amber-300",
+  saldo: "bg-sky-500/20 text-sky-300",
+  pagada: "bg-emerald-500/20 text-emerald-300",
+};
