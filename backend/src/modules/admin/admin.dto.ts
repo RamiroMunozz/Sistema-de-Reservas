@@ -58,8 +58,9 @@ const MS_POR_DIA = 24 * 60 * 60 * 1000;
 
 const aMedianocheUtc = (fecha: string): number => Date.parse(`${fecha}T00:00:00.000Z`);
 
-// A diferencia de `/admin/metrics`, un rango invertido es un error del cliente y no un período vacío (ADM-026).
-export const recaudacionQuerySchema = metricsQuerySchema
+// A diferencia de `/admin/metrics`, un rango invertido es un error del cliente y no un período vacío
+// (ADM-026 y ADM-036). Lo comparten `/admin/recaudacion` y `/admin/ocupacion`.
+export const periodoAcotadoQuerySchema = metricsQuerySchema
   .refine((q) => q.startDate <= q.endDate, {
     message: "La fecha de inicio no puede ser posterior a la de fin.",
     path: ["endDate"],
@@ -68,6 +69,8 @@ export const recaudacionQuerySchema = metricsQuerySchema
     (q) => (aMedianocheUtc(q.endDate) - aMedianocheUtc(q.startDate)) / MS_POR_DIA < MAXIMO_DIAS_RECAUDACION,
     { message: `El rango no puede superar ${MAXIMO_DIAS_RECAUDACION} días.`, path: ["endDate"] },
   );
+
+export const recaudacionQuerySchema = periodoAcotadoQuerySchema;
 
 export const idComplejoSchema = z.object({
   id: uuidSchema("El ID del complejo"),
@@ -93,4 +96,5 @@ export type CreateCourtDTO = z.infer<typeof createCourtSchema>;
 export type UpdateCourtDTO = z.infer<typeof updateCourtSchema>;
 export type MetricsQueryDTO = z.infer<typeof metricsQuerySchema>;
 export type RecaudacionQueryDTO = z.infer<typeof recaudacionQuerySchema>;
+export type OcupacionQueryDTO = z.infer<typeof periodoAcotadoQuerySchema>;
 export type PorcentajeSenaDTO = z.infer<typeof porcentajeSenaSchema>;

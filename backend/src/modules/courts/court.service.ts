@@ -86,6 +86,8 @@ export class CourtService {
     const schedule = court.schedules[0];
 
     // Horarios base: si la cancha tiene schedule usa ese, sino por defecto 08:00 a 23:00 de 60 min
+    // REGLA DUPLICADA: `admin/ocupacion.ts` (capacidad ofrecida) repite el horario por defecto; si
+    // cambia una, cambia la otra, hasta que `horarios-por-cancha` (N.º 13) las unifique (D20).
     const openHour = schedule ? schedule.openTime.getUTCHours() : 8;
     const closeHour = schedule ? schedule.closeTime.getUTCHours() : 23;
     const durationMinutes = schedule ? schedule.slotDurationMinutes : 60;

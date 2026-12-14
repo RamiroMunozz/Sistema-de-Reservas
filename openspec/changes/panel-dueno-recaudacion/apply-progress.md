@@ -296,3 +296,32 @@ Backend con TDD estricto. Hechas 5d1.1 a 5d1.8; pendiente 5d1.9 (commit del usua
 - `porCancha` incluye las inactivas solo con turnos ocupados (los cancelados no cuentan).
 - Un turno que cruza la medianoche se recorta al cierre del día de inicio para `minutosEnHorario`.
 - El filtro de vencidas queda en el servicio (T5d2); la función pura recibe turnos ya filtrados.
+
+## Tramo T5d2: endpoint `GET /admin/ocupacion` (2026-12-14, tareas 5d2.1 a 5d2.9)
+
+Backend con TDD estricto. Hechas 5d2.1 a 5d2.9; pendiente 5d2.10 (commit del usuario). `[x]` en la 5d: 8 de T5d1 y 9 de T5d2 (84 de 129 en el total de `tasks.md`).
+
+### Archivos
+
+- Nuevo `backend/tests/ocupacionRutas.test.ts` (con base, 23 pruebas; 480 líneas): control de acceso, validación, forma y turnos, capacidad y aislamiento. Agregado a `backend/tests/clasificacion/archivosConBase.ts`.
+- `backend/src/modules/admin/admin.dto.ts`: `periodoAcotadoQuerySchema` (renombrado), `recaudacionQuerySchema` como alias exportado y `OcupacionQueryDTO`.
+- `backend/src/modules/admin/admin.service.ts`: `AdminService.obtenerOcupacion` (`prisma.$transaction([...])` por lotes: turnos con `negocioId`, `startTime` del período y `filtroNoVencida`; canchas con `complex: { negocioId }` y sus horarios) que delega en `agruparOcupacion`.
+- `backend/src/modules/admin/admin.controller.ts` y `admin.routes.ts`: `obtenerOcupacion` (esquema, negocio del token) y `GET /ocupacion` detrás de `soloDueno`.
+- `backend/src/modules/courts/court.service.ts`: solo un comentario de la regla duplicada.
+
+### Evidencia
+
+- Safety net: `recaudacionRutas.test.ts` 32 de 32 antes de tocar nada.
+- RED 5d2.1 a 5d2.3: 20 de 23 fallan con 404 (la ruta no existe); los 3 de control de acceso (401 y 403 x2) pasan sin ruta y no cuentan como RED.
+- GREEN (5d2.5 a 5d2.7): 21 de 23 la primera vez; los 2 fallos eran expectativas de capacidad de la propia prueba (cantidad de canchas del negocio), no del código; tras corregirlas, `ocupacionRutas` y `recaudacionRutas` 55 de 55.
+- Mutación: sin `filtroNoVencida` en el servicio falla la prueba de EXPIRED y PENDING vencida (1 de 23); restaurado.
+- `npx.cmd tsc --noEmit` sin errores; `npm.cmd run test:unit` 1245 de 1245 (56 archivos); `npm.cmd test` contra `reservas_prueba` 1657 de 1657 (81 archivos); `git -c core.whitespace=cr-at-eol diff --check` limpio.
+- Verificación en ejecución: backend en 3100 contra `reservas_prueba`, `DUENO` de un negocio propio, enero de 2031 por SQL (3 `CONFIRMED`, 1 `CANCELLED`, 1 del 1 de febrero): 200, 31/24/7 elementos, `total` `turnos` 3, `minutosReservados` 180, `minutosEnHorario` 120, `minutosOfrecidos` 27900, `cancelados` 1; 400 con 32 días y 401 sin token. Datos borrados, backend detenido y script temporal eliminado.
+- Líneas del tramo (adiciones + borrados, sin `tasks.md` ni `apply-progress.md`): 546 (66 de producción y esquema, 480 de pruebas). Supera 400: queda a decisión del usuario (`size:exception`).
+
+### Decisiones y notas
+
+- El filtro de vencidas está en el servicio (`filtroNoVencida`), no en `agruparOcupacion`.
+- Se conservó `MAXIMO_DIAS_RECAUDACION` (sin renombrar) para no ampliar el cambio.
+- Context7 no se usó: no hay API nueva de Prisma (se usa `$transaction([...])` por lotes ya presente en `obtenerRecaudacion`, sin `isolationLevel`).
+- Las pruebas usan negocios propios y fechas de 2031 y 2032; las canchas extra de cada prueba se borran en `beforeEach` y los negocios en `afterAll`.

@@ -14,7 +14,9 @@ import {
   PorcentajeSenaDTO,
   CambioPoliticaCobroDTO,
   RecaudacionQueryDTO,
+  OcupacionQueryDTO,
 } from "./admin.dto.js";
+import { agruparOcupacion, type OcupacionPorFecha } from "./ocupacion.js";
 import { recaudacionDeReserva } from "./recaudacion.js";
 import {
   agruparPorDia,
@@ -231,6 +233,41 @@ export class AdminService {
     ];
 
     return agruparPorDia(movimientos, dto.startDate, dto.endDate);
+  }
+
+  /**
+   * Ocupación por fecha del turno (ADM-036 a ADM-038, D19). `startTime` es hora de reloj del negocio con
+   * rótulo UTC: el período se arma en UTC directo, sin convertir zonas. Las reservas vencidas (barridas o
+   * no) no se leen; el resto del cálculo es la función pura `agruparOcupacion`.
+   */
+  async obtenerOcupacion(idNegocio: string, dto: OcupacionQueryDTO): Promise<OcupacionPorFecha> {
+    // Dos lecturas en un solo lote; sin `RepeatableRead`: una cancha o reserva que cambie entre ambas
+    // solo mueve un valor del tablero, no rompe ninguna invariante (D19).
+    const [turnos, canchas] = await prisma.$transaction([
+      prisma.booking.findMany({
+        where: {
+          negocioId: idNegocio,
+          startTime: {
+            gte: new Date(`${dto.startDate}T00:00:00.000Z`),
+            lte: new Date(`${dto.endDate}T23:59:59.999Z`),
+          },
+          ...filtroNoVencida(new Date()),
+        },
+        select: { courtId: true, startTime: true, endTime: true, status: true },
+      }),
+      prisma.court.findMany({
+        where: { complex: { negocioId: idNegocio } },
+        select: {
+          id: true,
+          name: true,
+          isActive: true,
+          createdAt: true,
+          schedules: { select: { dayOfWeek: true, openTime: true, closeTime: true } },
+        },
+      }),
+    ]);
+
+    return agruparOcupacion(turnos, canchas, dto.startDate, dto.endDate);
   }
 
   async getMetrics(idNegocio: string, dto: MetricsQueryDTO) {

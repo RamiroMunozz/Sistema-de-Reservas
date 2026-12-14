@@ -5,6 +5,7 @@ import {
   updateCourtSchema,
   metricsQuerySchema,
   recaudacionQuerySchema,
+  periodoAcotadoQuerySchema,
   idComplejoSchema,
   porcentajeSenaSchema,
   politicaCobroSchema,
@@ -142,6 +143,23 @@ export class AdminController {
         filtros,
       );
       res.status(200).json(recaudacion);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  obtenerOcupacion = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const filtros = periodoAcotadoQuerySchema.parse(req.query);
+      const ocupacion = await this.adminService.obtenerOcupacion(
+        obtenerIdNegocio(req),
+        filtros,
+      );
+      res.status(200).json(ocupacion);
     } catch (error) {
       next(error);
     }
