@@ -6,7 +6,7 @@ import { horaDelNegocio } from "../../core/tiempo/horaNegocio.js";
 import { validarAnticipacion, type ReglaAnticipacion } from "./anticipacion.js";
 import { bloquearTitular, conBloqueoDeCancha } from "./bloqueoCancha.js";
 import { cancelarEnTransaccion } from "./cancelacionReserva.js";
-import { buscarReservaPropia } from "../negocios/pertenencia.js";
+import { buscarCanchaPropia, buscarReservaPropia } from "../negocios/pertenencia.js";
 import type { ListadoAdminDTO } from "./booking.dto.js";
 import { filtroOcupaTurno, rangoDelListado } from "./filtrosReserva.js";
 import { invalidarLinkDePago } from "./linkDePago.js";
@@ -278,10 +278,21 @@ export class BookingService {
   }
 
   async getAllBookingsForAdmin(idNegocio: string, filtro: ListadoAdminDTO = {}) {
-    // Filtro opcional por el día o el mes del turno (ADM-008); sin él, el historial completo.
+    // Cancha ajena o inexistente: el mismo 404 (NEG-007). Una propia inactiva es válida porque
+    // `buscarCanchaPropia` no filtra por `isActive`.
+    if (filtro.courtId) {
+      await buscarCanchaPropia(idNegocio, filtro.courtId);
+    }
+
+    // Filtros opcionales por el día o el mes del turno y por cancha (ADM-008); sin ellos, el
+    // historial completo.
     const rango = rangoDelListado(filtro);
     const reservas = await prisma.booking.findMany({
-      where: { negocioId: idNegocio, ...(rango ? { startTime: rango } : {}) },
+      where: {
+        negocioId: idNegocio,
+        ...(filtro.courtId ? { courtId: filtro.courtId } : {}),
+        ...(rango ? { startTime: rango } : {}),
+      },
       include: incluirParaVistaAdmin,
       orderBy: {
         startTime: "desc",

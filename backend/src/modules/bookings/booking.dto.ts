@@ -50,10 +50,14 @@ export const consultaDiariaSchema = z.object({
 
 const mesSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "El mes debe tener el formato YYYY-MM");
 
-// Filtros del listado del dueño (ADM-008): por el día o por el mes del turno, nunca los dos. Un
-// parámetro repetido llega como arreglo y falla el `string`.
+// Filtros del listado del dueño (ADM-008): por el día o por el mes del turno, nunca los dos, y
+// opcionalmente por cancha. Un parámetro repetido llega como arreglo y falla el `string`.
 export const listadoAdminSchema = z
-  .object({ date: fechaSchema.optional(), month: mesSchema.optional() })
+  .object({
+    date: fechaSchema.optional(),
+    month: mesSchema.optional(),
+    courtId: uuidSchema("El courtId").optional(),
+  })
   .refine((consulta) => !(consulta.date && consulta.month), {
     message: "Usá date o month, no los dos a la vez.",
     path: ["month"],

@@ -31,6 +31,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("GET /bookings/admin/all con filtros (ADM-0
   let negocioA: NegocioDePrueba;
   let negocioB: NegocioDePrueba;
   let canchaA: string;
+  let canchaA2: string;
+  let canchaInactivaA: string;
   let canchaB: string;
 
   const tokenDueno = (idNegocio: string) => ({
@@ -40,7 +42,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("GET /bookings/admin/all con filtros (ADM-0
     )}`,
   });
 
-  const crearCancha = async (idNegocio: string): Promise<string> => {
+  const crearCancha = async (idNegocio: string, activa = true): Promise<string> => {
     const complejo = await prisma.complex.create({
       data: { name: "Complejo de prueba", address: "Calle 1", negocioId: idNegocio },
     });
@@ -51,21 +53,26 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("GET /bookings/admin/all con filtros (ADM-0
         sport: "PADEL",
         surface: "CEMENTO",
         pricePerSlot: 1000,
+        isActive: activa,
       },
     });
     return cancha.id;
   };
 
-  /** Crea un turno de una hora que empieza en `inicio` (hora de reloj con rótulo UTC). */
+  /**
+   * Crea un turno de una hora que empieza en `inicio` (hora de reloj con rótulo UTC). Sin `cancha`,
+   * usa la cancha principal del negocio.
+   */
   const crearReserva = async (
     inicio: string,
     status: BookingStatus = "CONFIRMED",
     negocio: NegocioDePrueba = negocioA,
+    cancha?: string,
   ): Promise<string> => {
     const comienzo = new Date(inicio);
     const reserva = await prisma.booking.create({
       data: {
-        courtId: negocio.id === negocioB.id ? canchaB : canchaA,
+        courtId: cancha ?? (negocio.id === negocioB.id ? canchaB : canchaA),
         negocioId: negocio.id,
         guestFirstName: "Ana",
         guestLastName: "Pérez",
@@ -96,6 +103,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("GET /bookings/admin/all con filtros (ADM-0
     negocioB = await crearNegocioDePrueba();
     canchaA = await crearCancha(negocioA.id);
     canchaB = await crearCancha(negocioB.id);
+    canchaA2 = await crearCancha(negocioA.id);
+    canchaInactivaA = await crearCancha(negocioA.id, false);
   });
 
   beforeEach(async () => {
@@ -199,6 +208,91 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("GET /bookings/admin/all con filtros (ADM-0
     });
   });
 
+  describe("filtro por cancha (?courtId=)", () => {
+    it("solo courtId: todas las fechas y estados de esa cancha, en orden descendente, sin las de otra", async () => {
+      const vieja = await crearReserva("2031-10-05T08:00:00.000Z", "CONFIRMED");
+      const cancelada = await crearReserva("2031-11-05T08:00:00.000Z", "CANCELLED");
+      const vencida = await crearReserva("2031-12-05T08:00:00.000Z", "EXPIRED");
+      const futura = await crearReserva("2032-02-10T08:00:00.000Z", "PENDING");
+      const deOtraCancha = await crearReserva("2031-12-05T10:00:00.000Z", "CONFIRMED", negocioA, canchaA2);
+
+      const ids = await listar(`?courtId=${canchaA}`);
+
+      expect(ids).toEqual([futura, vencida, cancelada, vieja]);
+      expect(ids).not.toContain(deOtraCancha);
+    });
+
+    it("courtId con date: solo las de esa cancha y ese día", async () => {
+      const buscada = await crearReserva("2031-12-15T08:00:00.000Z");
+      await crearReserva("2031-12-15T09:00:00.000Z", "CONFIRMED", negocioA, canchaA2);
+      await crearReserva("2031-12-16T08:00:00.000Z");
+
+      expect(await listar(`?courtId=${canchaA}&date=2031-12-15`)).toEqual([buscada]);
+    });
+
+    it("courtId con month: solo las de esa cancha y ese mes", async () => {
+      const diciembre = await crearReserva("2031-12-10T08:00:00.000Z");
+      await crearReserva("2031-12-10T09:00:00.000Z", "CONFIRMED", negocioA, canchaA2);
+      await crearReserva("2032-01-01T00:00:00.000Z");
+
+      expect(await listar(`?courtId=${canchaA}&month=2031-12`)).toEqual([diciembre]);
+    });
+
+    it("una cancha propia inactiva es válida y devuelve sus reservas", async () => {
+      const deLaInactiva = await crearReserva("2031-12-15T08:00:00.000Z", "CONFIRMED", negocioA, canchaInactivaA);
+      await crearReserva("2031-12-15T09:00:00.000Z");
+
+      expect(await listar(`?courtId=${canchaInactivaA}`)).toEqual([deLaInactiva]);
+    });
+
+    it("una cancha de otro negocio responde 404 sin reservas de ese negocio", async () => {
+      const ajena = await crearReserva("2031-12-15T08:00:00.000Z", "CONFIRMED", negocioB);
+
+      const respuesta = await pedir(`?courtId=${canchaB}`);
+
+      expect(respuesta.status).toBe(404);
+      expect(respuesta.body.detail).toBe("Cancha no encontrada");
+      expect(JSON.stringify(respuesta.body)).not.toContain(ajena);
+    });
+
+    it("una cancha inexistente responde lo mismo que una ajena", async () => {
+      await crearReserva("2031-12-15T08:00:00.000Z", "CONFIRMED", negocioB);
+
+      const ajena = await pedir(`?courtId=${canchaB}`);
+      const inexistente = await pedir(`?courtId=${randomUUID()}`);
+
+      // `instance` repite la URL pedida (distinta por el id); el resto del cuerpo debe coincidir.
+      const sinInstancia = (cuerpo: Record<string, unknown>) => ({ ...cuerpo, instance: undefined });
+
+      expect(inexistente.status).toBe(404);
+      expect(inexistente.status).toBe(ajena.status);
+      expect(sinInstancia(inexistente.body)).toEqual(sinInstancia(ajena.body));
+    });
+
+    it("una cancha de otro negocio con filtro de fecha también responde 404", async () => {
+      const ajena = await crearReserva("2031-12-15T08:00:00.000Z", "CONFIRMED", negocioB);
+
+      const respuesta = await pedir(`?courtId=${canchaB}&date=2031-12-15`);
+
+      expect(respuesta.status).toBe(404);
+      expect(JSON.stringify(respuesta.body)).not.toContain(ajena);
+    });
+
+    it("una cancha propia sin reservas responde 200 con una lista vacía", async () => {
+      await crearReserva("2031-12-15T08:00:00.000Z");
+
+      expect(await listar(`?courtId=${canchaA2}`)).toEqual([]);
+    });
+
+    it("sin courtId devuelve las reservas de todas las canchas del negocio", async () => {
+      const enPrincipal = await crearReserva("2031-12-15T08:00:00.000Z");
+      const enSegunda = await crearReserva("2031-12-15T09:00:00.000Z", "CONFIRMED", negocioA, canchaA2);
+      const enInactiva = await crearReserva("2031-12-15T10:00:00.000Z", "CONFIRMED", negocioA, canchaInactivaA);
+
+      expect(await listar()).toEqual([enInactiva, enSegunda, enPrincipal]);
+    });
+  });
+
   describe("pedidos inválidos (400)", () => {
     it.each([
       ["date y month juntos", "?date=2031-12-15&month=2031-12"],
@@ -207,6 +301,10 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("GET /bookings/admin/all con filtros (ADM-0
       ["formato dd/mm/aaaa", "?date=15/12/2031"],
       ["date repetido", "?date=2031-12-15&date=2031-12-16"],
       ["month repetido", "?month=2031-11&month=2031-12"],
+      ["courtId que no es UUID", "?courtId=abc"],
+      ["courtId vacío", "?courtId="],
+      ["courtId repetido", `?courtId=${randomUUID()}&courtId=${randomUUID()}`],
+      ["date, month y courtId juntos", `?courtId=${randomUUID()}&date=2031-12-15&month=2031-12`],
     ])("%s responde 400 sin reservas", async (_nombre, consulta) => {
       await crearReserva("2031-12-15T08:00:00.000Z");
 
@@ -215,6 +313,18 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("GET /bookings/admin/all con filtros (ADM-0
       expect(respuesta.status).toBe(400);
       expect(Array.isArray(respuesta.body)).toBe(false);
       expect(respuesta.body.errors).toBeDefined();
+    });
+
+    it.each([
+      ["courtId que no es UUID", "?courtId=abc"],
+      ["courtId vacío", "?courtId="],
+      ["courtId repetido", `?courtId=${randomUUID()}&courtId=${randomUUID()}`],
+    ])("%s: la lista errors contiene el campo courtId", async (_nombre, consulta) => {
+      const respuesta = await pedir(consulta);
+
+      expect(respuesta.status).toBe(400);
+      const campos = (respuesta.body.errors as { field: string }[]).map((error) => error.field);
+      expect(campos).toContain("courtId");
     });
   });
 });

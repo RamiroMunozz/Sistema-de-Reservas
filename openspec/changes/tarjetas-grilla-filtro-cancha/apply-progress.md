@@ -1,0 +1,48 @@
+# Progreso de aplicación: tarjetas-grilla-filtro-cancha
+
+Modo: TDD estricto (Vitest) en el backend; estándar en el frontend (sin pruebas automáticas hasta `calidad-ci`). Fuente de verdad: este archivo y `tasks.md`. Base: `desarrollo` en `8f03c47`.
+
+## Tramo T1 (fases 0 y 1, `courtId` en el listado del dueño)
+
+Hechas (2026-12-14): 0.1 (commit `8f03c47`, del usuario), 0.2, 0.3 y 1.1 a 1.6. Pendientes del tramo: 0.4 y 1.7 (orquestador) y 1.8 (commit del usuario). Modo: TDD estricto.
+
+### Línea de base (0.3, sobre `8f03c47`)
+
+- `npx.cmd tsc --noEmit` (backend): sin errores.
+- `npm.cmd run test:unit` (backend): 1245 de 1245 (56 archivos).
+- `npm.cmd test` (backend, `reservas_prueba` en 5434, `migrate deploy` sin pendientes y semilla recargada): 1657 de 1657 (81 archivos).
+- `npm.cmd run lint` y `npm.cmd run build` (frontend, sin `VITE_API_URL`): correctos; `git status` limpio (sin `dist/`).
+
+### Evidencia del ciclo TDD
+
+| Tareas | RED observado | GREEN observado | REFACTOR |
+|---|---|---|---|
+| 1.1 y 1.4 esquema (`listadoAdmin.test.ts`) | `npm.cmd run test:unit -- tests/listadoAdmin.test.ts`: 6 fallos de 28 por la razón correcta (Zod descarta `courtId`: `expected {} to deeply equal { courtId }` en los tres casos de aceptación; `expected true to be false` con `cancha-1`, vacío y repetido). `date` y `month` juntos con `courtId` pasa como resguardo | mismo comando con `courtId: uuidSchema("El courtId").optional()`: 28 de 28 | Sin cambios |
+| 1.2, 1.3 y 1.5 servicio (`listadoAdminFiltros.test.ts`) | Con la DTO revertida a propósito (`git stash` del archivo, restaurado después) y `reservas_prueba`: 14 fallos de 31: casos 1 a 3 y la inactiva (devuelven también reservas de otras canchas), 404 de ajena, inexistente y ajena con `date` (200 en vez de 404), cancha propia sin reservas (`[ Array(1) ]` en vez de `[]`), tres 400 (200 en vez de 400) y tres `errors` con `courtId`. Con la DTO restaurada y sin servicio: 8 fallos (los de filtro y 404); los 400 ya pasan | `buscarCanchaPropia` y `courtId` en el `where`: 31 de 31; `rutasAdminReservas.test.ts` en verde sin cambios | Sin cambios |
+
+Notas del RED:
+
+- El caso de la cancha propia inactiva NO pasó por accidente: la prueba crea además una reserva de la cancha principal y exige solo la de la inactiva, así que falla antes del servicio (devolvía las dos). Es un RED legítimo, más fuerte que el previsto.
+- El orden fue 1.1, 1.4 (DTO), 1.2, 1.3, luego 1.5: la DTO se hizo antes del RED con base; para observar el RED de las tareas 1.3 se revirtió temporalmente el archivo y se restauró. Sin pérdida de cambios.
+- Resguardos que pasaron desde el inicio (no cuentan como RED): sin `courtId` (caso 8), `date`, `month` y `courtId` juntos, y los 401 y 403 existentes.
+- La prueba del caso 6 (ajena ≡ inexistente) compara el estado y el cuerpo sin `instance`: el cuerpo de error (`errorHandler.ts`) incluye `instance` con la URL pedida, distinta por el id. `type`, `title`, `status` y `detail` coinciden. El mensaje de la cancha viaja en `detail` y los errores de validación como `errors[].field`.
+
+### Archivos
+
+- Modificados: `backend/src/modules/bookings/booking.dto.ts`, `backend/src/modules/bookings/booking.service.ts`, `backend/tests/listadoAdmin.test.ts` y `backend/tests/listadoAdminFiltros.test.ts`. Sin archivos nuevos de código. `booking.controller.ts`, `filtrosReserva.ts` y `pertenencia.ts` sin cambios (`buscarCanchaPropia` no filtra por `isActive`, verificado en `pertenencia.ts:35-37`).
+- `openspec/changes/tarjetas-grilla-filtro-cancha/tasks.md` (marcas) y este archivo.
+
+### Verificación (1.6, sobre el árbol del tramo)
+
+- `npm.cmd run test:unit` con `DATABASE_URL=postgresql://x:x@127.0.0.1:1/x`: 1252 de 1252 (1245 + 7 casos nuevos del esquema); sin errores de conexión (clasificación correcta).
+- `npx.cmd tsc --noEmit`: sin errores.
+- `npm.cmd test` contra `reservas_prueba` (semilla recargada): 1680 de 1680 (1657 + 7 unitarias + 16 con base), 81 archivos.
+- `git -c core.whitespace=cr-at-eol diff --check`: limpio. Los cuatro archivos son LF.
+- Líneas del tramo: 184 altas y 9 bajas = 193 (previstas ~180-230; por debajo de 400).
+
+### Desviaciones y hallazgos
+
+- Sin desviaciones de diseño. Context7 no se consultó (no disponible para el agente); el comportamiento de `courtId` repetido con Express 5 quedó verificado por las pruebas con base (400 con `errors` que contiene `courtId`).
+- La tarea 0.4 (Context7) y la 1.7 (curl en 3100) son del orquestador y siguen pendientes.
+
+- Tareas 0.4 y 1.7 hechas por el orquestador (2026-12-14): Context7 confirmó el analizador `simple` de Express 5, `onClose` y `onCancel` de `<dialog>` en React y la variante `backdrop:` de Tailwind 4; la verificación en ejecución de `courtId` en 3100 contra `reservas_prueba` dio los resultados esperados (detalle en `tasks.md`) y `courtId[x]=1` sin `courtId` responde 200 sin filtro. Datos borrados y proceso detenido.

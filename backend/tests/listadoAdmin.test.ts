@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { listadoAdminSchema } from "../src/modules/bookings/booking.dto.js";
 import { rangoDelListado } from "../src/modules/bookings/filtrosReserva.js";
@@ -47,6 +48,55 @@ describe("listadoAdminSchema (ADM-008)", () => {
   it("rechaza un parámetro repetido (llega como arreglo)", () => {
     expect(listadoAdminSchema.safeParse({ date: ["2026-12-15", "2026-12-16"] }).success).toBe(false);
     expect(listadoAdminSchema.safeParse({ month: ["2026-11", "2026-12"] }).success).toBe(false);
+  });
+
+  describe("filtro por cancha (courtId)", () => {
+    const courtId = randomUUID();
+
+    it("acepta solo courtId", () => {
+      const resultado = listadoAdminSchema.safeParse({ courtId });
+
+      expect(resultado.success).toBe(true);
+      expect(resultado.data).toEqual({ courtId });
+    });
+
+    it("acepta courtId con date", () => {
+      const resultado = listadoAdminSchema.safeParse({ courtId, date: "2026-12-15" });
+
+      expect(resultado.success).toBe(true);
+      expect(resultado.data).toEqual({ courtId, date: "2026-12-15" });
+    });
+
+    it("acepta courtId con month", () => {
+      const resultado = listadoAdminSchema.safeParse({ courtId, month: "2026-12" });
+
+      expect(resultado.success).toBe(true);
+      expect(resultado.data).toEqual({ courtId, month: "2026-12" });
+    });
+
+    it.each(["cancha-1", ""])("rechaza el courtId %j y señala el campo", (valor) => {
+      const resultado = listadoAdminSchema.safeParse({ courtId: valor });
+
+      expect(resultado.success).toBe(false);
+      expect(resultado.error?.issues.some((problema) => problema.path[0] === "courtId")).toBe(true);
+    });
+
+    it("rechaza un courtId repetido (llega como arreglo) y señala el campo", () => {
+      const resultado = listadoAdminSchema.safeParse({ courtId: [randomUUID(), randomUUID()] });
+
+      expect(resultado.success).toBe(false);
+      expect(resultado.error?.issues.some((problema) => problema.path[0] === "courtId")).toBe(true);
+    });
+
+    it("rechaza date y month juntos aunque venga courtId", () => {
+      const resultado = listadoAdminSchema.safeParse({
+        courtId,
+        date: "2026-12-15",
+        month: "2026-12",
+      });
+
+      expect(resultado.success).toBe(false);
+    });
   });
 });
 
