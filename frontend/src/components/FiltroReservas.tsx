@@ -9,6 +9,10 @@ import {
 interface FiltroReservasProps {
   filtro: Filtro;
   onCambio: (filtro: Filtro) => void;
+  /** Modos que se ofrecen; por defecto los tres del historial. El tablero pasa `["dia", "mes"]` (ADM-039). */
+  modos?: ModoFiltroReservas[];
+  /** Nombre accesible del grupo de botones. */
+  etiqueta?: string;
 }
 
 const MODOS: { modo: ModoFiltroReservas; etiqueta: string }[] = [
@@ -22,31 +26,38 @@ const MODOS: { modo: ModoFiltroReservas; etiqueta: string }[] = [
  * con el selector de mes, sin máximo porque hay turnos futuros. Al cambiar de modo, el valor
  * inicial es el día o el mes actual del negocio.
  */
-export default function FiltroReservas({ filtro, onCambio }: FiltroReservasProps) {
+export default function FiltroReservas({
+  filtro,
+  onCambio,
+  modos = ["todas", "dia", "mes"],
+  etiqueta = "Filtrar reservas por fecha del turno",
+}: FiltroReservasProps) {
   return (
     <div className="flex flex-wrap items-center gap-3 mb-4">
       <div
         role="group"
-        aria-label="Filtrar reservas por fecha del turno"
+        aria-label={etiqueta}
         className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5"
       >
-        {MODOS.map(({ modo, etiqueta }) => (
-          <button
-            key={modo}
-            type="button"
-            aria-pressed={filtro.modo === modo}
-            onClick={() => {
-              if (filtro.modo !== modo) onCambio(filtroInicialDelModo(modo));
-            }}
-            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors focus:outline-none focus:ring-1 focus:ring-emerald-500 ${
-              filtro.modo === modo
-                ? "bg-emerald-600 text-white"
-                : "text-slate-400 hover:text-white"
-            }`}
-          >
-            {etiqueta}
-          </button>
-        ))}
+        {MODOS.filter(({ modo }) => modos.includes(modo)).map(
+          ({ modo, etiqueta: rotulo }) => (
+            <button
+              key={modo}
+              type="button"
+              aria-pressed={filtro.modo === modo}
+              onClick={() => {
+                if (filtro.modo !== modo) onCambio(filtroInicialDelModo(modo));
+              }}
+              className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors focus:outline-none focus:ring-1 focus:ring-emerald-500 ${
+                filtro.modo === modo
+                  ? "bg-emerald-600 text-white"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              {rotulo}
+            </button>
+          ),
+        )}
       </div>
       {filtro.modo === "dia" && (
         <CampoFecha

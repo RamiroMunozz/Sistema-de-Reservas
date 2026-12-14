@@ -14,6 +14,9 @@ export type FiltroReservas =
 
 export type ModoFiltroReservas = FiltroReservas["modo"];
 
+/** Filtro de la pestaña "Estadísticas" (ADM-039): un día o un mes, nunca "Todas". */
+export type FiltroDePeriodo = Exclude<FiltroReservas, { modo: "todas" }>;
+
 export const FILTRO_TODAS: FiltroReservas = { modo: "todas" };
 
 /** Filtro de un modo con su valor inicial: el día o el mes actual del negocio. */

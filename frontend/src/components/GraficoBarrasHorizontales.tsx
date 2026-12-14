@@ -6,6 +6,8 @@ import {
 import { TablaDelGrafico } from "./TablaDelGrafico";
 
 export interface FilaDeBarra {
+  /** Clave estable y única de la fila (el id de la cancha): las etiquetas pueden repetirse. */
+  clave: string;
   etiqueta: string;
   /** Horas ya formateadas ("12,5 h"). */
   textoDeHoras: string;
@@ -62,7 +64,7 @@ export const GraficoBarrasHorizontales: React.FC<GraficoBarrasHorizontalesProps>
           >
             {ordenadas.map((fila) => (
               <div
-                key={fila.etiqueta}
+                key={fila.clave}
                 title={`${fila.etiqueta}: ${fila.textoDeHoras}, ${textoDelPorcentaje(fila)}`}
                 className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-3 text-xs sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto]"
               >
@@ -91,6 +93,7 @@ export const GraficoBarrasHorizontales: React.FC<GraficoBarrasHorizontalesProps>
         rotuloDeFilas="Cancha"
         columnas={["Horas reservadas", "Ocupación"]}
         filas={ordenadas.map((fila) => ({
+          clave: fila.clave,
           rotulo: fila.etiqueta,
           celdas: [fila.textoDeHoras, textoDelPorcentaje(fila)],
         }))}

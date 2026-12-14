@@ -5,8 +5,6 @@ interface SelectorMesProps {
   /** Mes mostrado, en formato `YYYY-MM`. */
   mes: string;
   onCambio: (mes: string) => void;
-  /** Último mes al que se puede avanzar; el botón siguiente se deshabilita en él. */
-  maximo?: string;
   deshabilitado?: boolean;
 }
 
@@ -17,7 +15,6 @@ const CLASE_BOTON =
 export default function SelectorMes({
   mes,
   onCambio,
-  maximo,
   deshabilitado = false,
 }: SelectorMesProps) {
   return (
@@ -41,7 +38,7 @@ export default function SelectorMes({
         type="button"
         aria-label="Mes siguiente"
         onClick={() => onCambio(desplazarMes(mes, 1))}
-        disabled={deshabilitado || mes === maximo}
+        disabled={deshabilitado}
         className={CLASE_BOTON}
       >
         <ChevronRight className="w-4 h-4" />

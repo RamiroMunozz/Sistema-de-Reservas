@@ -1,6 +1,8 @@
 import React from "react";
 
 export interface FilaDeTabla {
+  /** Clave estable y única de la fila; si falta, se combina el rótulo con la posición. */
+  clave?: string;
   rotulo: string;
   celdas: string[];
 }
@@ -45,8 +47,8 @@ export const TablaDelGrafico: React.FC<TablaDelGraficoProps> = ({
           </tr>
         </thead>
         <tbody>
-          {filas.map((fila) => (
-            <tr key={fila.rotulo} className="border-b border-slate-800/60">
+          {filas.map((fila, indice) => (
+            <tr key={fila.clave ?? `${fila.rotulo}-${indice}`} className="border-b border-slate-800/60">
               <th scope="row" className="py-1.5 pr-4 font-medium text-slate-200">
                 {fila.rotulo}
               </th>

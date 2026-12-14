@@ -263,3 +263,52 @@ export interface RecaudacionPorFecha {
   total: MontosDelDia;
   porDia: RecaudacionDelDia[];
 }
+
+/** Turnos del período según su estado (ADM-036); los cancelados no cuentan como turnos ocupados. */
+export interface EstadosDeTurnos {
+  confirmados: number;
+  jugados: number;
+  pendientes: number;
+  cancelados: number;
+}
+
+export interface OcupacionDelDia {
+  /** Día del calendario del negocio, `YYYY-MM-DD`. */
+  fecha: string;
+  turnos: number;
+  minutosReservados: number;
+  /** Minutos reservados dentro del horario de la cancha: numerador de la ocupación (ADM-038). */
+  minutosEnHorario: number;
+  /** Capacidad del día; 0 si ninguna cancha activa ofrece horario. */
+  minutosOfrecidos: number;
+  estados: EstadosDeTurnos;
+}
+
+export interface OcupacionDeCancha {
+  idCancha: string;
+  nombre: string;
+  activa: boolean;
+  turnos: number;
+  minutosReservados: number;
+  minutosEnHorario: number;
+  /** Capacidad del período; `null` en una cancha inactiva. */
+  minutosOfrecidos: number | null;
+}
+
+/** Respuesta de `GET /admin/ocupacion` (ADM-036): los turnos se agrupan por fecha del turno. */
+export interface OcupacionPorFecha {
+  periodo: { desde: string; hasta: string };
+  total: {
+    turnos: number;
+    minutosReservados: number;
+    minutosEnHorario: number;
+    minutosOfrecidos: number;
+    estados: EstadosDeTurnos;
+  };
+  porDia: OcupacionDelDia[];
+  porCancha: OcupacionDeCancha[];
+  /** `hora` de 0 a 23. */
+  porHora: { hora: number; turnos: number }[];
+  /** `dia` de 0 (domingo) a 6 (sábado). */
+  porDiaSemana: { dia: number; turnos: number }[];
+}
