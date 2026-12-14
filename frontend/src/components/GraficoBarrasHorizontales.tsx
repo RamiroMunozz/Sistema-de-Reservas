@@ -1,0 +1,100 @@
+import React, { useId } from "react";
+import {
+  formatearPorcentaje,
+  ordenarPorOcupacion,
+} from "../utils/graficos";
+import { TablaDelGrafico } from "./TablaDelGrafico";
+
+export interface FilaDeBarra {
+  etiqueta: string;
+  /** Horas ya formateadas ("12,5 h"). */
+  textoDeHoras: string;
+  /** Porcentaje de 0 a 100, o `null` si no hay capacidad (inactiva o sin horario). */
+  porcentaje: number | null;
+  /** Qué se muestra en lugar del porcentaje cuando es `null`: "Inactiva" o "—". */
+  rotuloSinPorcentaje?: string;
+}
+
+interface GraficoBarrasHorizontalesProps {
+  titulo: string;
+  criterio: string;
+  filas: FilaDeBarra[];
+  /** Nota visible bajo el gráfico (por ejemplo, el horario usado para la capacidad). */
+  nota?: string;
+  resumen: string;
+  mensajeVacio?: string;
+}
+
+/** Barras horizontales, una fila por elemento, ordenadas de mayor a menor porcentaje (ADM-041, ADM-042). */
+export const GraficoBarrasHorizontales: React.FC<GraficoBarrasHorizontalesProps> = ({
+  titulo,
+  criterio,
+  filas,
+  nota,
+  resumen,
+  mensajeVacio,
+}) => {
+  const idResumen = useId();
+  const ordenadas = ordenarPorOcupacion(filas);
+  const textoDelPorcentaje = (fila: FilaDeBarra): string =>
+    fila.porcentaje === null
+      ? (fila.rotuloSinPorcentaje ?? "—")
+      : formatearPorcentaje(fila.porcentaje);
+
+  return (
+    <figure className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-lg">
+      <figcaption className="mb-3">
+        <span className="block text-sm font-bold text-white">{titulo}</span>
+        <span className="block text-xs text-slate-400">{criterio}</span>
+      </figcaption>
+
+      {ordenadas.length === 0 && mensajeVacio ? (
+        <p className="text-sm text-slate-400 py-8 text-center">{mensajeVacio}</p>
+      ) : (
+        <>
+          <p id={idResumen} className="sr-only">
+            {resumen}
+          </p>
+          <div
+            role="img"
+            aria-labelledby={idResumen}
+            className="flex flex-col gap-2.5"
+          >
+            {ordenadas.map((fila) => (
+              <div
+                key={fila.etiqueta}
+                title={`${fila.etiqueta}: ${fila.textoDeHoras}, ${textoDelPorcentaje(fila)}`}
+                className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-3 text-xs sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto]"
+              >
+                <span className="truncate text-slate-200">{fila.etiqueta}</span>
+                <span className="h-3 rounded-full bg-slate-800 overflow-hidden">
+                  <span
+                    className="block h-full rounded-full bg-emerald-400 motion-safe:transition-[width]"
+                    style={{
+                      width: `${Math.min(Math.max(fila.porcentaje ?? 0, 0), 100)}%`,
+                    }}
+                  />
+                </span>
+                <span className="text-right text-slate-300 tabular-nums whitespace-nowrap">
+                  {fila.textoDeHoras} · {textoDelPorcentaje(fila)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {nota && <p className="mt-3 text-xs text-slate-400">{nota}</p>}
+
+      <TablaDelGrafico
+        titulo={titulo}
+        rotuloDeFilas="Cancha"
+        columnas={["Horas reservadas", "Ocupación"]}
+        filas={ordenadas.map((fila) => ({
+          rotulo: fila.etiqueta,
+          celdas: [fila.textoDeHoras, textoDelPorcentaje(fila)],
+        }))}
+      />
+    </figure>
+  );
+};

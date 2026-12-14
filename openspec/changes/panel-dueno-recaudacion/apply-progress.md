@@ -325,3 +325,28 @@ Backend con TDD estricto. Hechas 5d2.1 a 5d2.9; pendiente 5d2.10 (commit del usu
 - Se conservó `MAXIMO_DIAS_RECAUDACION` (sin renombrar) para no ampliar el cambio.
 - Context7 no se usó: no hay API nueva de Prisma (se usa `$transaction([...])` por lotes ya presente en `obtenerRecaudacion`, sin `isolationLevel`).
 - Las pruebas usan negocios propios y fechas de 2031 y 2032; las canchas extra de cada prueba se borran en `beforeEach` y los negocios en `afterAll`.
+
+## Tramo T5d3: primitivas de gráficos en SVG (2026-12-14, tareas 5d3.1 a 5d3.6)
+
+Frontend, sin pruebas automáticas (hasta `calidad-ci`). Hechas 5d3.1 a 5d3.6; pendiente 5d3.7 (commit del usuario). `[x]` en la 5d: 6 más (90 de 129 en el total de `tasks.md`).
+
+### Archivos (todos nuevos, sin consumidor hasta T5d4)
+
+- `frontend/src/utils/graficos.ts` (273 líneas): funciones puras. Paleta `COLORES_DE_GRAFICO`, `escalaLineal`, `calcularEje` (máximo redondo, marcas, cero siempre dentro, pasos enteros para conteos), `posicionY`, `dibujarColumnas` (simples, apiladas y negativas), `esRotuloPrincipal` (1 y uno de cada 5), `porcentajesQueSuman100` (mayor resto), `porcentajeDe`, `formatearHoras`, `formatearPorcentaje`, `rangoDeHoras`, `etiquetaDeHora`, `ordenarSemana` (`dia` 0 = domingo, `getUTCDay`), `ordenarPorOcupacion`, `rotuloDelDia` y generadores de resumen (`resumenDeSerie`, `resumenDeComposicion`).
+- `frontend/src/components/TablaDelGrafico.tsx` (64): `<details>` "Ver datos en tabla" con `<table>` real, `<caption>` sr-only, `th scope` y `overflow-x-auto`.
+- `frontend/src/components/GraficoColumnas.tsx` (258): SVG con `viewBox`, `width="100%"`, `role="img"` y `aria-labelledby` al resumen; `<title>` por columna; leyenda con totales; día resaltado con borde y etiqueta; rótulos fuera del principal con `hidden sm:inline`; tabla derivada (series, "Devuelto" y "Neto" si hay negativo).
+- `frontend/src/components/GraficoBarrasHorizontales.tsx` (100): ordena con `ordenarPorOcupacion`; nota visible; tabla.
+- `frontend/src/components/BarraComposicion.tsx` (106): barra 100 %, leyenda con cantidad y porcentaje, texto adicional, tabla.
+
+### Evidencia
+
+- `npm.cmd run lint`: sin errores ni avisos. `npm.cmd run build` (sin `VITE_API_URL`): `tsc -b` y `vite build` correctos (1898 módulos).
+- Líneas del tramo: 801 (todo código nuevo), casi el doble de lo previsto (~350) y de las 400 del presupuesto: queda a decisión del usuario (`size:exception`). No se recortó para no quitar accesibilidad ni tablas.
+- Sin verificación visual: se hace en G9 y G10 cuando T5d4 use las primitivas.
+
+### Decisiones y notas
+
+- `GraficoBarrasHorizontales` y `BarraComposicion` usan filas HTML con `role="img"` y `aria-labelledby` (no `<svg>`): evitan desbordes con 12 o más canchas y texto cortado; el resumen sr-only es el nombre accesible. Las columnas sí son SVG.
+- Los colores se pasan por clave (`esmeralda`, `cielo`, `rosa`, `ambar`, `pizarra`) a clases Tailwind completas.
+- Los montos y porcentajes los formatea el consumidor (`formatearMonto`, `formatearNeto`); las primitivas reciben `formatear`.
+- Sin Context7: no se usó ninguna API nueva de librería (`useId` de React 19 ya disponible).

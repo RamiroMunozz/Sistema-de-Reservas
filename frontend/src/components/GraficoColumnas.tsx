@@ -1,0 +1,258 @@
+import React, { useId } from "react";
+import {
+  COLORES_DE_GRAFICO,
+  calcularEje,
+  dibujarColumnas,
+  esRotuloPrincipal,
+  posicionY,
+  type ColorDeGrafico,
+  type DatosDeColumna,
+  type GeometriaDelGrafico,
+} from "../utils/graficos";
+import { TablaDelGrafico } from "./TablaDelGrafico";
+
+export interface SerieDeColumnas {
+  nombre: string;
+  color: ColorDeGrafico;
+}
+
+interface GraficoColumnasProps {
+  titulo: string;
+  /** Criterio de fecha: "por fecha de ingreso" o "por fecha del turno" (ADM-041). */
+  criterio: string;
+  /** Una serie por parte apilada, en el orden fijo de apilado. */
+  series: SerieDeColumnas[];
+  columnas: DatosDeColumna[];
+  /** Encabezado de la primera columna de la tabla ("Día", "Hora"). */
+  rotuloDeFilas: string;
+  /** Si hay columnas negativas bajo el eje (devoluciones), su nombre; agrega también el "Neto" a la tabla. */
+  nombreDelNegativo?: string;
+  formatear: (valor: number) => string;
+  /** Igual que `formatear` pero con el signo adelante ("-$1.500"); por defecto, `formatear`. */
+  formatearConSigno?: (valor: number) => string;
+  /** Resumen textual: nombre accesible del dibujo (ADM-042). */
+  resumen: string;
+  indiceResaltado?: number;
+  etiquetaResaltada?: string;
+  /** Mostrar todos los rótulos del eje X, también en pantallas angostas. */
+  rotularTodos?: boolean;
+  /** Mensaje en lugar del dibujo cuando no hay datos propios. */
+  mensajeVacio?: string;
+}
+
+const GEOMETRIA: GeometriaDelGrafico = {
+  ancho: 640,
+  alto: 240,
+  margenIzquierdo: 64,
+  margenSuperior: 22,
+  margenInferior: 28,
+};
+
+const sumar = (valores: number[]): number =>
+  valores.reduce((suma, valor) => suma + valor, 0);
+
+/** Columnas simples o apiladas con eje, valor emergente, leyenda con valores y tabla alternativa (ADM-041, ADM-042). */
+export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
+  titulo,
+  criterio,
+  series,
+  columnas,
+  rotuloDeFilas,
+  nombreDelNegativo,
+  formatear,
+  formatearConSigno = formatear,
+  resumen,
+  indiceResaltado,
+  etiquetaResaltada,
+  rotularTodos = false,
+  mensajeVacio,
+}) => {
+  const idResumen = useId();
+  const sinDatos = columnas.every(
+    (columna) => sumar(columna.partes) === 0 && columna.negativo === 0,
+  );
+  const todosEnteros = columnas.every(
+    (columna) =>
+      Number.isInteger(columna.negativo) && columna.partes.every(Number.isInteger),
+  );
+  const eje = calcularEje(
+    Math.max(0, ...columnas.map((columna) => sumar(columna.partes))),
+    -Math.max(0, ...columnas.map((columna) => columna.negativo)),
+    todosEnteros,
+  );
+  const dibujadas = dibujarColumnas(columnas, eje, GEOMETRIA);
+  const yCero = posicionY(0, eje, GEOMETRIA);
+
+  const columnasDeLaTabla = [
+    ...series.map((serie) => serie.nombre),
+    ...(nombreDelNegativo ? [nombreDelNegativo, "Neto"] : []),
+  ];
+  const filasDeLaTabla = columnas.map((columna) => ({
+    rotulo: columna.rotulo,
+    celdas: [
+      ...columna.partes.map(formatear),
+      ...(nombreDelNegativo
+        ? [
+            formatear(columna.negativo),
+            formatearConSigno(sumar(columna.partes) - columna.negativo),
+          ]
+        : []),
+    ],
+  }));
+
+  return (
+    <figure className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-lg">
+      <figcaption className="mb-3">
+        <span className="block text-sm font-bold text-white">{titulo}</span>
+        <span className="block text-xs text-slate-400">{criterio}</span>
+      </figcaption>
+
+      {sinDatos && mensajeVacio ? (
+        <p className="text-sm text-slate-400 py-8 text-center">{mensajeVacio}</p>
+      ) : (
+        <>
+          <p id={idResumen} className="sr-only">
+            {resumen}
+          </p>
+          <svg
+            viewBox={`0 0 ${GEOMETRIA.ancho} ${GEOMETRIA.alto}`}
+            width="100%"
+            role="img"
+            aria-labelledby={idResumen}
+            className="block h-auto"
+          >
+            {eje.marcas.map((marca) => {
+              const y = posicionY(marca, eje, GEOMETRIA);
+              return (
+                <g key={marca}>
+                  <line
+                    x1={GEOMETRIA.margenIzquierdo}
+                    x2={GEOMETRIA.ancho}
+                    y1={y}
+                    y2={y}
+                    className={marca === 0 ? "stroke-slate-500" : "stroke-slate-800"}
+                  />
+                  <text
+                    x={GEOMETRIA.margenIzquierdo - 6}
+                    y={y + 3}
+                    textAnchor="end"
+                    className="fill-slate-400 text-[10px]"
+                  >
+                    {formatearConSigno(marca)}
+                  </text>
+                </g>
+              );
+            })}
+            {dibujadas.map((dibujada, indice) => {
+              const columna = columnas[indice];
+              const valorEmergente = [
+                ...series.map(
+                  (serie, i) => `${serie.nombre} ${formatear(columna.partes[i])}`,
+                ),
+                ...(nombreDelNegativo
+                  ? [`${nombreDelNegativo} ${formatear(columna.negativo)}`]
+                  : []),
+              ].join(", ");
+              const resaltada = indice === indiceResaltado;
+              const banda = GEOMETRIA.ancho - GEOMETRIA.margenIzquierdo;
+              const anchoDeBanda = banda / columnas.length;
+              return (
+                <g key={columna.rotulo}>
+                  <title>{`${columna.rotulo}: ${valorEmergente}`}</title>
+                  {dibujada.tramos.map((tramo) => (
+                    <rect
+                      key={tramo.indiceDeParte}
+                      x={dibujada.x}
+                      y={tramo.y}
+                      width={dibujada.ancho}
+                      height={Math.max(tramo.alto, 0)}
+                      className={
+                        COLORES_DE_GRAFICO[
+                          tramo.indiceDeParte === -1
+                            ? "rosa"
+                            : series[tramo.indiceDeParte].color
+                        ].relleno
+                      }
+                    />
+                  ))}
+                  {resaltada && (
+                    <>
+                      <rect
+                        x={dibujada.centro - anchoDeBanda / 2}
+                        y={GEOMETRIA.margenSuperior}
+                        width={anchoDeBanda}
+                        height={GEOMETRIA.alto - GEOMETRIA.margenSuperior - GEOMETRIA.margenInferior}
+                        className="fill-none stroke-white"
+                        strokeWidth={1.5}
+                      />
+                      {etiquetaResaltada && (
+                        <text
+                          x={dibujada.centro}
+                          y={GEOMETRIA.margenSuperior - 8}
+                          textAnchor={
+                            dibujada.centro > GEOMETRIA.ancho / 2 ? "end" : "start"
+                          }
+                          className="fill-white text-[10px] font-semibold"
+                        >
+                          {etiquetaResaltada}
+                        </text>
+                      )}
+                    </>
+                  )}
+                  <text
+                    x={dibujada.centro}
+                    y={GEOMETRIA.alto - 10}
+                    textAnchor="middle"
+                    className={`fill-slate-400 text-[10px] ${
+                      rotularTodos || esRotuloPrincipal(indice)
+                        ? ""
+                        : "hidden sm:inline"
+                    }`}
+                  >
+                    {columna.rotuloCorto}
+                  </text>
+                </g>
+              );
+            })}
+            <line
+              x1={GEOMETRIA.margenIzquierdo}
+              x2={GEOMETRIA.ancho}
+              y1={yCero}
+              y2={yCero}
+              className="stroke-slate-500"
+            />
+          </svg>
+        </>
+      )}
+
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300">
+        {series.map((serie, i) => (
+          <li key={serie.nombre} className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className={`inline-block w-3 h-3 rounded-sm ${COLORES_DE_GRAFICO[serie.color].fondo}`}
+            />
+            {serie.nombre}: {formatear(sumar(columnas.map((c) => c.partes[i])))}
+          </li>
+        ))}
+        {nombreDelNegativo && (
+          <li className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className={`inline-block w-3 h-3 rounded-sm ${COLORES_DE_GRAFICO.rosa.fondo}`}
+            />
+            {nombreDelNegativo} (bajo el eje):{" "}
+            {formatear(sumar(columnas.map((c) => c.negativo)))}
+          </li>
+        )}
+      </ul>
+
+      <TablaDelGrafico
+        titulo={titulo}
+        rotuloDeFilas={rotuloDeFilas}
+        columnas={columnasDeLaTabla}
+        filas={filasDeLaTabla}
+      />
+    </figure>
+  );
+};
