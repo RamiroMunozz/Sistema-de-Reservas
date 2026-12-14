@@ -388,3 +388,62 @@ Frontend, sin pruebas automáticas (hasta `calidad-ci`). Hechas 5d4.1 a 5d4.10; 
 - Defecto 3 pendiente para el archivo (no corregido): en la escala de grises "En línea", "En el lugar" y "Devuelto" son casi idénticos; falta un patrón o una forma como segunda pista.
 - Observación de producto: al pasar el selector de Día a Mes, arranca en el mes actual (decisión de producto, sin cambio).
 - Evidencia: `npm.cmd run lint` sin errores; `npm.cmd run build` correcto (1906 módulos), `dist/` ignorado por Git.
+
+## Verificación final (fase 6, 2026-12-14, tareas 6.1 a 6.3)
+
+Sobre `bf40997` (todos los tramos T1 a T5d4 commiteados, árbol limpio). Marcadas 5d4.11, 5d4.12, 6.1, 6.2 y 6.3 y las casillas de commit del usuario (1.12, 2.12, 3.11, 4.10, 5.11, 5b.8, 5c.8, 5d1.9, 5d2.10, 5d3.7 y 5d4.13). `tasks.md`: 116 de 129 marcadas, 13 pendientes (6.4 a 6.6, 7.1 a 7.3 y 8.1 a 8.6).
+
+### 6.1: resultados reales
+
+| Comando | Resultado |
+|---|---|
+| `npx.cmd tsc --noEmit` (backend) | sin errores |
+| `npm.cmd run test:unit` (backend, `DATABASE_URL` inalcanzable por línea de comandos) | 1245 de 1245 (56 archivos) |
+| `npx.cmd prisma migrate deploy` (`reservas_prueba`, 5434) | 10 migraciones, sin pendientes |
+| `npx.cmd prisma db seed` (`reservas_prueba`) | correcto |
+| `npm.cmd test` (backend, `reservas_prueba`) | 1657 de 1657 (81 archivos) |
+| `npm.cmd run lint` (frontend) | sin errores |
+| `npm.cmd run build` (frontend, sin `VITE_API_URL`) | correcto (1906 módulos) |
+| `git status` al terminar | limpio (`dist/` ignorado) |
+
+Contenedor `reservas_prueba` encendido (5434); no se usó la base de desarrollo (5433).
+
+### 6.2: criterios de éxito de `proposal.md`
+
+| # | Criterio | Estado | Evidencia |
+|---|---|---|---|
+| 1 | Con 10 o más canchas, grilla simétrica, horario fijo, scroll horizontal; el icono del calendario se ve y abre el selector | Cumplido | ADM-012 y ADM-034; G1 (icono único, abre el calendario oscuro) y G2 (con 12 canchas las columnas miden 176 px, el horario 96 px y queda fijo, nombres recortados con `title`, scroll a 375 px); G9 con 15 canchas sin desborde |
+| 2 | `GET /admin/recaudacion` con total y desglose por día solo del negocio; 400 ante fechas inválidas; 401 o 403 sin permisos | Cumplido | `recaudacionRutas.test.ts` 32 de 32 (validación, forma, aislamiento, 401 y 403); 3.10 (31 elementos en `porDia`, montos esperados) |
+| 3 | Una seña pagada en un mes por un turno del siguiente suma en el mes y el día del pago | Cumplido | `recaudacionRutas.test.ts` (tarea 3.3, ADM-027); `recaudacionPorFecha.test.ts` (seña a las 22:00 del 31); G4 |
+| 4 | Un saldo cobrado en el lugar suma el día del registro; cambiar el medio no lo mueve; borrarlo lo quita | Cumplido | `cobroEnLugar.test.ts` (PAG-031, instante conservado; 43 de 43 con `cobroEnLugarRutas`); `recaudacionRutas.test.ts` (cambio de medio y borrar y volver a registrar); G3 |
+| 5 | Una devolución resta el día de `refundedAt` y no cambia el día ni el mes del pago | Cumplido | `recaudacionRutas.test.ts` (3.2 y 3.3) y `recaudacionPorFecha.test.ts`; G4 (día con devolución: -$11.400) y G8 (-$1.500) |
+| 6 | La seña de una cancelada no devuelta suma; lo cobrado en el lugar de una cancelada no suma | Cumplido | `recaudacionRutas.test.ts` (3.3, decisión 3); G8 (cobro de una cancelada no suma) |
+| 7 | Las reservas anteriores conservan su criterio por `createdAt`, sin sumar dos veces | Cumplido | `recaudacionRutas.test.ts` (3.4, ADM-029, sin doble conteo); `recaudacionPorFecha.test.ts`; G4 (anterior suma $28.000 el día de su creación). Limitación aceptada: tarea 8.2b |
+| 8 | El dueño elige un mes y ve recaudación, confirmadas y canceladas, y las mismas tarjetas del día de la grilla y del filtro de "Todas"; se actualizan tras cobrar, marcar jugado o cancelar | Cumplido con una salvedad | G3, G8 y G9 (la lista "Por día" se quitó en la 5c y el resumen del mes pasó a la pestaña "Estadísticas" en la 5d); refresco tras cobro, jugado, cancelar y turno manual verificado. Salvedad: el refresco tras un reembolso no se pudo verificar con éxito (503 sin Mercado Pago conectado); depende de una cuenta real (8.5) |
+| 9 | "Todas las reservas" filtra por día y por mes del turno; sin filtro, lo mismo que hoy | Cumplido | `listadoAdmin.test.ts` 21 de 21, `listadoAdminFiltros.test.ts` 15 de 15, `rutasAdminReservas.test.ts` sin cambios; G5 |
+| 10 | `tsc`, `test:unit`, `npm test`, lint y build en verde; guion en el navegador con muchas canchas y con pagos reales de prueba (pago, devolución y cobro en el lugar en días distintos) | Parcial | Parte automática cumplida (6.1). Guion con muchas canchas cumplido (G2, G9). El guion con pagos reales es G6 (6.4): pendiente del usuario (ngrok y vendedor de prueba) |
+
+Pendiente por depender de G6: la mitad del criterio 10 y la verificación real del refresco tras reembolso (criterio 8).
+
+### 6.3: estado de los guiones G1 a G10
+
+| Guion | Qué cubre | Resultado | Fecha | Entorno |
+|---|---|---|---|---|
+| G1 (1.10) | Campo de fecha (`CampoFecha`) | Pasa en Chromium; Firefox no instalado, sin verificar; queda un `Calendar` decorativo junto a "Fecha de la grilla:"; "Mis reservas" no tiene `CampoFecha` (se probó "Turnos Disponibles") | 2026-12-12 | chrome-devtools; backend 3100 y `vite preview` 4173 contra `reservas_prueba` |
+| G2 (1.11) | Grilla simétrica con 2, 6 y 12 canchas | Pasa (columnas 575, 191,7 y 176 px; horario 96 px fijo) | 2026-12-12 | ídem |
+| G3 (4.8) | Resumen del mes, refresco tras acciones, error y "Reintentar" | Pasa; el reembolso no se pudo verificar (503 sin Mercado Pago conectado) | 2026-12-12 | ídem |
+| G4 (4.9) | Recaudación por día (seña y saldo, devolución, mes vacío, borde 22:00 del 30/11) | Pasa | 2026-12-12 | ídem |
+| G5 (5.10) | Filtros día y mes de "Todas las Reservas" | Pasa | 2026-12-12 | ídem |
+| G6 (6.4) | Pagos reales: seña, devolución en otro día y cobro en el lugar en un tercer día, en "Ingresos por día" y su tabla | PENDIENTE del usuario | n/a | Requiere ngrok y el vendedor de prueba (operación remota; la hace el usuario) |
+| G7 (5b.7) | Tarjetas alineadas y "Política de cobro" solo en "Canchas" | Pasa (menores: valor de "Recaudación" más arriba a 800 px; texto "El porcentaje se ajusta en la pestaña Canchas" estando ya en Canchas) | 2026-12-12 | ídem; conexión de Mercado Pago simulada por SQL |
+| G8 (5c.7) | Tarjetas del día y del período (grilla y "Todas las Reservas") | Pasa (menores: valores previos bajo el título nuevo con período fallido; neto negativo en blanco y no en rojo) | 2026-12-12 | ídem |
+| G9 (5d4.11) | Pestaña "Estadísticas": filtro, tarjetas, comparación, gráficos, estados | Pasa; dos defectos hallados y corregidos (claves duplicadas con canchas homónimas; desborde de la barra de pestañas a 800 y 500 px), reverificados | 2026-12-14 | chrome-devtools; backend 3100 y `vite preview` 4173 contra `reservas_prueba` |
+| G10 (5d4.12) | Accesibilidad y diseño adaptable | Pasa con limitación: escala de grises PARCIAL (esmeralda, cielo y rosa casi idénticos; falta patrón o forma) y daltonismo no simulado; contraste de series 7,0 a 11,7 (sobre 3:1); 1400, 800 y 500 px sin desborde; `prefers-reduced-motion` sin animación | 2026-12-14 | ídem |
+
+G9 y G10 los corrió el orquestador; esta ejecución solo registró el resultado, sin repetirlos. G1 a G5, G7 y G8 se tomaron de lo ya registrado en este archivo, `tasks.md` y `docs/bitacora.md`.
+
+### Pendiente para el archivo y el usuario
+
+- Defecto 3 de la 5d (escala de grises) y la observación de producto del selector Día a Mes (arranca en el mes actual).
+- Usuario: 6.4 (G6), 6.5 (cancelar con el cobro en el lugar ya registrado, decisión 3) y 6.6 (publicar `desarrollo` y CI en verde).
+- Fase 7 (documentación) y fase 8 (archivo; 8.6 anotar pruebas de `meses.ts`, `periodoDelFiltro`, `graficos.ts` y `tablero.ts` para `calidad-ci`).
