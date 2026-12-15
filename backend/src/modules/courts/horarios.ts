@@ -142,3 +142,37 @@ export const validarTurno = (filas: FilasDeHorario, inicio: Date, fin: Date): Re
   if (minutoCorrido + horario.duracion > horario.fin) return { valido: false, motivo: "PASA_EL_CIERRE" };
   return { valido: true };
 };
+
+/** Turno generado de un día calendario; el `fin` puede caer en el día siguiente. */
+export interface TurnoGenerado {
+  inicio: Date;
+  fin: Date;
+}
+
+/**
+ * Turnos de un día calendario `YYYY-MM-DD` (CAN-005): la madrugada de la fila del día anterior que cruza
+ * la medianoche y los turnos de la fila del propio día que empiezan antes de las 24:00. Un turno que
+ * empieza el día y termina después de las 24:00 figura aquí con su `fin` real del día siguiente; los que
+ * empiezan el día siguiente los genera su propia fecha. Orden ascendente por `inicio`.
+ */
+export const turnosDelDia = (filas: FilasDeHorario, fecha: string): TurnoGenerado[] => {
+  const base = Date.parse(`${fecha}T00:00:00.000Z`);
+  const dia = new Date(base).getUTCDay();
+  const turnos: TurnoGenerado[] = [];
+  const agregar = (horario: HorarioDelDia, desplazamiento: number): void => {
+    // `desplazamiento`: minutos de la medianoche de la fila a la del día pedido (-1440 para el día anterior).
+    if (horario.cerrado) return;
+    for (let m = horario.apertura; m + horario.duracion <= horario.fin; m += horario.duracion) {
+      const enElDia = m + desplazamiento;
+      if (enElDia < 0 || enElDia >= MINUTOS_POR_DIA) continue;
+      turnos.push({
+        inicio: new Date(base + enElDia * 60_000),
+        fin: new Date(base + (enElDia + horario.duracion) * 60_000),
+      });
+    }
+  };
+  agregar(horarioDelDia(filas, (dia + 6) % 7), -MINUTOS_POR_DIA);
+  agregar(horarioDelDia(filas, dia), 0);
+  // Con datos superpuestos cargados por fuera del PUT el orden natural podría romperse.
+  return turnos.sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
+};

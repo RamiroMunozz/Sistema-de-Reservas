@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   filaAplicable,
+  MINUTOS_POR_DIA,
   horaDeMinutos,
   horarioDelDia,
   minutosDeHora,
   minutosDeTexto,
   textoDeMinutos,
+  turnosDelDia,
   validarTurno,
   vistaDeFila,
   type FilaHorario,
@@ -312,5 +314,116 @@ describe("validarTurno (RES-004, CAN-022, D4)", () => {
     const filas = [fila(VIERNES, "10:00", "11:00", 15)];
     expect(motivoDe(filas, FECHA_VIERNES, "10:45", 15)).toEqual({ valido: true });
     expect(motivoDe(filas, FECHA_VIERNES, "10:45", 60)).toEqual(rechazado("OTRA_DURACION"));
+  });
+});
+
+describe("turnosDelDia (CAN-005, CAN-022, D6)", () => {
+  /** Turnos del día como `HH:MM-HH:MM` (el fin pasa de 24:00 si cruza la medianoche, con el día en el texto). */
+  const rotulos = (filas: ReadonlyArray<FilaHorario> | undefined, fecha: string): string[] =>
+    turnosDelDia(filas, fecha).map(({ inicio, fin }) => {
+      const sufijo = fin.getUTCDate() !== inicio.getUTCDate() ? "+1" : "";
+      return `${textoDeMinutos(minutosDeHora(inicio))}-${textoDeMinutos(minutosDeHora(fin))}${sufijo}`;
+    });
+
+  const horas = (desde: number, hasta: number): string[] =>
+    Array.from({ length: hasta - desde }, (_, i) => `${textoDeMinutos((desde + i) * 60)}-${textoDeMinutos((desde + i + 1) * 60)}`);
+
+  it("sin filas ofrece 15 turnos de 08:00 a 09:00 hasta 22:00 a 23:00", () => {
+    expect(rotulos(undefined, FECHA_VIERNES)).toEqual(horas(8, 23));
+    expect(rotulos([], FECHA_VIERNES)).toHaveLength(15);
+  });
+
+  it("08:30 a 22:30 con 90: 9 turnos de 08:30 a 10:00 hasta 20:30 a 22:00", () => {
+    const turnos = rotulos([fila(VIERNES, "08:30", "22:30", 90)], FECHA_VIERNES);
+    expect(turnos).toHaveLength(9);
+    expect(turnos[0]).toBe("08:30-10:00");
+    expect(turnos[8]).toBe("20:30-22:00");
+  });
+
+  it("10:00 a 11:00 con 15: 4 turnos", () => {
+    expect(rotulos([fila(VIERNES, "10:00", "11:00", 15)], FECHA_VIERNES)).toEqual([
+      "10:00-10:15",
+      "10:15-10:30",
+      "10:30-10:45",
+      "10:45-11:00",
+    ]);
+  });
+
+  it("10:00 a 12:00 con 90: 1 turno de 10:00 a 11:30", () => {
+    expect(rotulos([fila(VIERNES, "10:00", "12:00", 90)], FECHA_VIERNES)).toEqual(["10:00-11:30"]);
+  });
+
+  it("10:00 a 10:45 con 60 (cargado por fuera del PUT): 0 turnos", () => {
+    expect(rotulos([fila(VIERNES, "10:00", "10:45", 60)], FECHA_VIERNES)).toEqual([]);
+  });
+
+  it("día cerrado sin madrugada del día anterior: 0 turnos", () => {
+    expect(rotulos([fila(VIERNES, "10:00", "10:00")], FECHA_VIERNES)).toEqual([]);
+  });
+
+  describe("cruce de la medianoche", () => {
+    const filas = [fila(VIERNES, "18:00", "01:00"), fila(SABADO, "18:00", "23:00")];
+
+    it("el viernes ofrece 18:00 a 19:00 hasta 23:00 a 00:00 del sábado, sin el de 00:00 a 01:00", () => {
+      expect(rotulos(filas, FECHA_VIERNES)).toEqual([...horas(18, 23), "23:00-00:00+1"]);
+    });
+
+    it("el sábado ofrece primero 00:00 a 01:00 y luego 18:00 a 19:00 hasta 22:00 a 23:00", () => {
+      expect(rotulos(filas, FECHA_SABADO)).toEqual(["00:00-01:00", ...horas(18, 23)]);
+    });
+
+    it("cierre 00:00 (08:00 a 00:00): el último es de 23:00 a 00:00 y el día siguiente no recibe madrugada", () => {
+      const cierre = [fila(DOMINGO, "08:00", "00:00")];
+      expect(rotulos(cierre, FECHA_DOMINGO)).toEqual([...horas(8, 23), "23:00-00:00+1"]);
+      expect(rotulos(cierre, "2030-01-21")).toEqual(horas(8, 23));
+    });
+
+    it("viernes 18:30 a 02:30 con 90: el de 23:00 termina a las 00:30 y el sábado empieza a las 00:30", () => {
+      const noche = [fila(VIERNES, "18:30", "02:30", 90), fila(SABADO, "10:00", "10:00")];
+      expect(rotulos(noche, FECHA_VIERNES)).toEqual(["18:30-20:00", "20:00-21:30", "21:30-23:00", "23:00-00:30+1"]);
+      expect(rotulos(noche, FECHA_SABADO)).toEqual(["00:30-02:00"]);
+    });
+
+    it("20:00 a 01:00 con 90: 20:00, 21:30 y 23:00 a 00:30, y este último no figura en el día siguiente", () => {
+      const noche = [fila(VIERNES, "20:00", "01:00", 90), fila(SABADO, "10:00", "10:00")];
+      expect(rotulos(noche, FECHA_VIERNES)).toEqual(["20:00-21:30", "21:30-23:00", "23:00-00:30+1"]);
+      expect(rotulos(noche, FECHA_SABADO)).toEqual([]);
+    });
+  });
+
+  it("todo turno generado es válido y todo turno válido que empieza en el día está generado", () => {
+    const horarios: FilaHorario[][] = [
+      [],
+      [fila(VIERNES, "18:00", "01:00"), fila(SABADO, "18:00", "23:00")],
+      [fila(VIERNES, "18:30", "02:30", 90), fila(SABADO, "08:30", "22:30", 90)],
+      [fila(VIERNES, "20:00", "01:00", 90), fila(SABADO, "10:00", "11:00", 15)],
+      [fila(DOMINGO, "08:00", "00:00")],
+    ];
+    for (const filas of horarios) {
+      for (const fecha of [FECHA_VIERNES, FECHA_SABADO, FECHA_DOMINGO]) {
+        const generados = turnosDelDia(filas, fecha);
+        for (const { inicio, fin } of generados) {
+          expect(validarTurno(filas, inicio, fin)).toEqual({ valido: true });
+        }
+        const dia = Date.parse(`${fecha}T00:00:00.000Z`);
+        for (const duracion of [15, 60, 90]) {
+          for (let minuto = 0; minuto < MINUTOS_POR_DIA; minuto += 15) {
+            const inicio = new Date(dia + minuto * 60_000);
+            const fin = new Date(inicio.getTime() + duracion * 60_000);
+            if (validarTurno(filas, inicio, fin).valido) {
+              expect(generados.some((t) => t.inicio.getTime() === inicio.getTime() && t.fin.getTime() === fin.getTime())).toBe(true);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("devuelve los turnos en orden ascendente por inicio aunque los datos se superpongan", () => {
+    // Datos cargados por fuera del PUT: la madrugada del viernes (hasta 05:00) se pisa con la apertura del sábado (03:00).
+    const filas = [fila(VIERNES, "20:00", "05:00"), fila(SABADO, "03:00", "08:00")];
+    const inicios = turnosDelDia(filas, FECHA_SABADO).map((t) => t.inicio.getTime());
+    expect(inicios.length).toBeGreaterThan(0);
+    expect(inicios).toEqual([...inicios].sort((a, b) => a - b));
   });
 });

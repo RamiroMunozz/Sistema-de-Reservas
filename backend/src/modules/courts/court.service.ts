@@ -6,6 +6,7 @@ import {
 } from "../../core/errors/AppError.js";
 import { filtroOcupaTurno } from "../bookings/filtrosReserva.js";
 import { GetCourtsQueryDTO } from "./court.dto.js";
+import { turnosDelDia, type TurnoGenerado } from "./horarios.js";
 
 // Lo único que el público ve de un complejo, en el listado y en el detalle (CAN-001, CAN-004).
 const SELECCION_COMPLEJO_PUBLICO = {
@@ -15,6 +16,29 @@ const SELECCION_COMPLEJO_PUBLICO = {
   phone: true,
   depositPercent: true,
 } satisfies Prisma.ComplexSelect;
+
+export interface TurnoDisponible {
+  startTime: string;
+  endTime: string;
+  isAvailable: boolean;
+}
+
+/**
+ * Marca cada turno como disponible u ocupado según los intervalos ocupados que recibe, sin conocer su
+ * origen (reservas hoy; el N.º 15 suma aquí los bloqueos de la cancha).
+ */
+export const marcarDisponibilidad = (
+  turnos: ReadonlyArray<TurnoGenerado>,
+  ocupados: ReadonlyArray<{ startTime: Date; endTime: Date }>,
+): TurnoDisponible[] =>
+  turnos.map(({ inicio, fin }) => ({
+    startTime: inicio.toISOString(),
+    endTime: fin.toISOString(),
+    isAvailable: !ocupados.some(
+      (ocupado) =>
+        inicio.getTime() < ocupado.endTime.getTime() && fin.getTime() > ocupado.startTime.getTime(),
+    ),
+  }));
 
 export class CourtService {
   async getAllCourts(idNegocio: string, filters: GetCourtsQueryDTO) {
@@ -67,14 +91,12 @@ export class CourtService {
       throw new UnprocessableEntityError("Fecha inválida");
     }
 
-    const dayOfWeek = targetDate.getUTCDay();
-
-    // 1. Obtener la cancha y su horario de atención para ese día
+    // 1. Obtener la cancha con todas sus filas de horario: hace falta la del día anterior (madrugada).
     const court = await prisma.court.findFirst({
       where: { id: courtId, complex: { negocioId: idNegocio } },
       include: {
         schedules: {
-          where: { dayOfWeek },
+          select: { dayOfWeek: true, openTime: true, closeTime: true, slotDurationMinutes: true },
         },
       },
     });
@@ -83,16 +105,7 @@ export class CourtService {
       throw new NotFoundError("Cancha no encontrada");
     }
 
-    const schedule = court.schedules[0];
-
-    // Horarios base: si la cancha tiene schedule usa ese, sino por defecto 08:00 a 23:00 de 60 min
-    // REGLA DUPLICADA: `admin/ocupacion.ts` (capacidad ofrecida) repite el horario por defecto; si
-    // cambia una, cambia la otra, hasta que `horarios-por-cancha` (N.º 13) las unifique (D20).
-    const openHour = schedule ? schedule.openTime.getUTCHours() : 8;
-    const closeHour = schedule ? schedule.closeTime.getUTCHours() : 23;
-    const durationMinutes = schedule ? schedule.slotDurationMinutes : 60;
-
-    // 2. Obtener las reservas existentes confirmadas para ese día
+    // 2. Reservas que ocupan turnos: las que empiezan dentro del día calendario.
     const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
     const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
 
@@ -108,43 +121,8 @@ export class CourtService {
       },
     });
 
-    // 3. Generar todos los slots posibles
-    const slots: Array<{
-      startTime: string;
-      endTime: string;
-      isAvailable: boolean;
-    }> = [];
-
-    let currentSlotTime = new Date(
-      `${dateStr}T${String(openHour).padStart(2, "0")}:00:00.000Z`,
-    );
-    const finalCloseTime = new Date(
-      `${dateStr}T${String(closeHour).padStart(2, "0")}:00:00.000Z`,
-    );
-
-    while (currentSlotTime < finalCloseTime) {
-      const slotEnd = new Date(
-        currentSlotTime.getTime() + durationMinutes * 60 * 1000,
-      );
-
-      // Validar si el slot colisiona con alguna reserva existente
-      const isOccupied = existingBookings.some(
-        (booking: { startTime: Date; endTime: Date }) => {
-          return (
-            currentSlotTime.getTime() < booking.endTime.getTime() &&
-            slotEnd.getTime() > booking.startTime.getTime()
-          );
-        },
-      );
-
-      slots.push({
-        startTime: currentSlotTime.toISOString(),
-        endTime: slotEnd.toISOString(),
-        isAvailable: !isOccupied,
-      });
-
-      currentSlotTime = slotEnd;
-    }
+    // 3. Turnos del día según el horario de la cancha (CAN-005, CAN-022).
+    const slots = marcarDisponibilidad(turnosDelDia(court.schedules, dateStr), existingBookings);
 
     return {
       courtId: court.id,

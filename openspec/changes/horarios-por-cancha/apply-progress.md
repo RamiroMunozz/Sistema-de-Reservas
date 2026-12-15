@@ -1,6 +1,6 @@
 # Progreso de aplicación: horarios-por-cancha (N.º 14)
 
-Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-12-15 (T1b2).
+Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-12-15 (T2a1).
 
 ## Hecho
 
@@ -12,8 +12,11 @@ Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-
 
 - T1b2 (tareas 3.1 a 3.7) aplicado y sin commitear: `booking.service.ts` (paso 3 "dentro del horario" de `validarTurnoReservable`, `schedules` en el `include`, punto de enganche del N.º 15), 18 casos en `validacionReservas.test.ts`, 2 en `reservaInvitadoCrear.test.ts`, `horarioReservasRutas.test.ts` nuevo (32 casos con base, registrado en `archivosConBase.ts`), `include` esperado en `reservaCuentaSegunPolitica.test.ts` y ajuste de "solapamiento parcial" en `concurrenciaReservas.test.ts` (fuera del recuento de D5: la reserva de 2 horas se inserta directo). Verificación: `tsc` sin errores, `test:unit` 1284 a 1304, `npm test` 1712 a 1764 (83 archivos). Líneas del tramo: 411 (sobre 400; se consulta antes del commit). Pendientes: 3.8 (orquestador) y 3.9 (usuario).
 
+- T2a1 (tareas 4.1 a 4.4) aplicado y sin commitear: `turnosDelDia` y `TurnoGenerado` en `horarios.ts` (D6), `marcarDisponibilidad` (nueva, exportada) y `getCourtAvailability` sobre el módulo en `court.service.ts` (todas las filas de la cancha, sin el bucle propio ni la regla duplicada), 13 casos en `horarios.test.ts` (45 en total) y 13 en `disponibilidad.test.ts` (20 en total; fixture existente con `dayOfWeek: 3`). Verificación: `tsc` sin errores, `test:unit` 1304 a 1329 (57 archivos); `npm test` completo no corrido (lo hace 4.12). Líneas del tramo: 375 (altas + bajas; 148 de `disponibilidad.test.ts` y 113 de `horarios.test.ts`). Pendiente: 4.5 a 4.14 (T2a2, verificación en ejecución y commit).
+
 ## RED observado
 
+- T2a1: 4.1 11 de 11 casos nuevos fallan por aserción (stub `[]`); 4.3 9 de 20 fallan (los de 60 y 15 minutos y el día cerrado pasan por accidente con el código viejo); GREEN 4.2 45 de 45 y 4.4 20 de 20.
 - T1b2: 3.1 10 de 18 fallan por la razón esperada; 3.2 los 2 casos dan 201 en lugar de 400; 3.3 27 de 32 fallan (rechazos con 201, válidos posteriores con 409); 3.5 falla tras 3.4 por el `toEqual` y se ajusta.
 
 - Conversiones y `vistaDeFila`: 5 de 6 fallan por aserción con esqueletos neutros.
