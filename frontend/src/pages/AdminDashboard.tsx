@@ -14,21 +14,19 @@ import {
   Plus,
   RefreshCw,
   User,
-  CheckCircle2,
   X,
   ShieldAlert,
   MessageCircle,
   Undo2,
-  RotateCcw,
   Percent,
   CreditCard,
   ChartColumn,
-  Info,
 } from "lucide-react";
 import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
 import { SeccionPoliticaCobro } from "../components/SeccionPoliticaCobro";
 import { CobroReserva } from "../components/CobroReserva";
 import { DetalleReserva } from "../components/DetalleReserva";
+import { TarjetaReservaGrilla } from "../components/TarjetaReservaGrilla";
 import { TableroEstadisticas } from "../components/TableroEstadisticas";
 import { EstadisticasDelPeriodo } from "../components/EstadisticasDelPeriodo";
 import {
@@ -65,7 +63,9 @@ import {
   type FiltroReservas as FiltroHistorial,
 } from "../utils/filtroReservas";
 import {
+  ALTO_TARJETA_GRILLA,
   ANCHO_COLUMNA_HORARIO,
+  RELLENO_CELDA_GRILLA,
   anchoMinimoDeLaGrilla,
   cambiosDeCancha,
   canchasActivas,
@@ -230,7 +230,9 @@ const EtiquetaSena: React.FC<{ reserva: AdminBooking }> = ({ reserva }) => {
 const BotonWhatsApp: React.FC<{
   contacto: ContactoReserva | null;
   reserva: AdminBooking;
-}> = ({ contacto, reserva }) => {
+  /** Solo el icono, para la tarjeta de la grilla (ADM-016). */
+  compacto?: boolean;
+}> = ({ contacto, reserva, compacto = false }) => {
   if (!contacto) return null;
   const enlace = armarEnlaceWhatsApp({
     telefono: contacto.telefono,
@@ -239,6 +241,21 @@ const BotonWhatsApp: React.FC<{
     inicio: reserva.startTime,
   });
   if (!enlace) return null;
+  if (compacto) {
+    const etiqueta = `Contactar a ${nombreDeLaReserva(reserva)} por WhatsApp`;
+    return (
+      <a
+        href={enlace}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="relative z-[1] inline-flex size-6 items-center justify-center rounded text-emerald-400 transition hover:bg-emerald-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+        title={etiqueta}
+        aria-label={etiqueta}
+      >
+        <MessageCircle className="size-3.5" aria-hidden="true" />
+      </a>
+    );
+  }
   return (
     <a
       href={enlace}
@@ -1123,7 +1140,7 @@ export const AdminDashboard: React.FC = () => {
               Cargando grilla del día...
             </div>
           ) : (
-            <div className="overflow-x-auto bg-slate-900 border border-slate-800 rounded-2xl shadow-lg">
+            <div className="max-h-[max(20rem,calc(100dvh-10rem))] overflow-auto bg-slate-900 border border-slate-800 rounded-2xl shadow-lg">
               <table
                 className="w-full table-fixed border-separate border-spacing-0 text-left"
                 style={{ minWidth: anchoMinimoDeLaGrilla(columnas.length) }}
@@ -1136,13 +1153,13 @@ export const AdminDashboard: React.FC = () => {
                 </colgroup>
                 <thead>
                   <tr>
-                    <th className="sticky left-0 z-10 bg-slate-900 border-b border-slate-800 py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    <th className="sticky left-0 top-0 z-30 bg-slate-900 border-b border-slate-800 py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">
                       Horario
                     </th>
                     {columnas.map((c) => (
                       <th
                         key={c.id}
-                        className="min-w-0 border-b border-slate-800 py-3 px-4 text-sm font-bold text-white"
+                        className="sticky top-0 z-20 min-w-0 bg-slate-900 border-b border-slate-800 py-3 px-4 text-sm font-bold text-white"
                       >
                         <span className="block truncate" title={c.name}>
                           {c.name}
@@ -1161,7 +1178,7 @@ export const AdminDashboard: React.FC = () => {
                 </thead>
                 <tbody>
                   {timeSlots.map((time) => (
-                    <tr key={time} className="hover:bg-slate-950/40 transition">
+                    <tr key={time}>
                       <td className="sticky left-0 z-10 bg-slate-900 border-b border-slate-800/60 py-3 px-4 text-xs font-semibold text-slate-400">
                         <div className="flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 text-slate-500" />
@@ -1177,116 +1194,50 @@ export const AdminDashboard: React.FC = () => {
                         return (
                           <td
                             key={court.id}
-                            className="min-w-0 border-b border-slate-800/60 py-2.5 px-3"
+                            style={{ padding: RELLENO_CELDA_GRILLA }}
+                            className="min-w-0 border-b border-slate-800/60"
                           >
                             {booking ? (
-                              <div
-                                className={`min-w-0 p-2.5 rounded-xl border text-xs flex flex-col justify-between gap-1.5 transition ${
-                                  booking.status === "COMPLETED"
-                                    ? "bg-slate-950/80 border-slate-800 text-slate-500"
-                                    : "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                                }`}
-                              >
-                                <div className="flex justify-between items-start">
-                                  <div className="flex min-w-0 items-center gap-1.5 font-bold">
-                                    <User className="w-3.5 h-3.5 flex-shrink-0" />
-                                    <span className="truncate min-w-0">
-                                      {booking.user
-                                        ? `${booking.user.firstName || ""} ${booking.user.lastName || ""}`.trim() ||
-                                          booking.user.email.split("@")[0]
-                                        : nombreDelInvitado(booking)}
-                                    </span>
-                                  </div>
-                                  {esInvitado(booking) && <EtiquetaInvitado />}
-                                </div>
-
-                                {(contacto ||
-                                  booking.depositStatus ||
-                                  booking.status === "PENDING") && (
-                                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                                    {contacto && <span>{contacto.telefono}</span>}
-                                    <EtiquetaSena reserva={booking} />
-                                    {booking.status === "PENDING" && (
-                                      <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-amber-500/20 text-amber-400">
-                                        {ETIQUETAS_ESTADO.PENDING}
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
-
-                                {renderCobro(booking)}
-
-                                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-1 border-t border-slate-800/60 text-[10px]">
-                                  <span>
-                                    $
-                                    {Number(booking.totalPrice).toLocaleString(
-                                      "es-AR",
-                                    )}
-                                  </span>
-
-                                  <div className="flex items-center gap-1">
-                                    {/* Provisorio de T3a: lo reemplaza el botón principal de la tarjeta compacta (T3b). */}
-                                    <button
-                                      type="button"
-                                      onClick={() => setIdReservaDetalle(booking.id)}
-                                      className="p-1 hover:bg-sky-500/30 text-sky-400 rounded transition"
-                                      title="Ver detalle"
-                                      aria-label={`Ver detalle: ${nombreDeLaReserva(booking)}`}
-                                    >
-                                      <Info className="w-3.5 h-3.5" />
-                                    </button>
-                                    <BotonWhatsApp
-                                      contacto={contacto}
-                                      reserva={booking}
-                                    />
-                                    {booking.status === "CONFIRMED" && (
-                                      <button
-                                        onClick={() =>
-                                          handleDailyStatusChange(
-                                            booking.id,
-                                            "COMPLETED",
-                                          )
-                                        }
-                                        className="p-1 hover:bg-emerald-500/30 text-emerald-400 rounded transition"
-                                        title="Marcar como jugado"
-                                      >
-                                        <CheckCircle2 className="w-3.5 h-3.5" />
-                                      </button>
-                                    )}
-                                    {booking.status === "COMPLETED" && (
-                                      <button
-                                        onClick={() =>
-                                          handleDailyStatusChange(
-                                            booking.id,
-                                            "CONFIRMED",
-                                          )
-                                        }
-                                        className="p-1 hover:bg-slate-500/30 text-slate-300 rounded transition"
-                                        title="Desmarcar jugado"
-                                        aria-label="Desmarcar jugado"
-                                      >
-                                        <RotateCcw className="w-3.5 h-3.5" />
-                                      </button>
-                                    )}
-                                    {sePuedeCancelar(booking.status) && (
-                                      <button
-                                        onClick={() =>
-                                          handleDailyStatusChange(
-                                            booking.id,
-                                            "CANCELLED",
-                                          )
-                                        }
-                                        className="p-1 hover:bg-rose-500/30 text-rose-400 rounded transition"
-                                        title="Cancelar turno"
-                                      >
-                                        <XCircle className="w-3.5 h-3.5" />
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
+                              <TarjetaReservaGrilla
+                                nombre={nombreDeLaReserva(booking)}
+                                esInvitado={esInvitado(booking)}
+                                resumen={resumenDeCobro(booking.status, booking)}
+                                precio={formatearMonto(Number(booking.totalPrice))}
+                                completada={booking.status === "COMPLETED"}
+                                hora={time}
+                                contacto={
+                                  <BotonWhatsApp
+                                    contacto={contacto}
+                                    reserva={booking}
+                                    compacto
+                                  />
+                                }
+                                jugado={
+                                  booking.status === "CONFIRMED"
+                                    ? "marcar"
+                                    : booking.status === "COMPLETED"
+                                      ? "desmarcar"
+                                      : null
+                                }
+                                puedeCancelar={sePuedeCancelar(booking.status)}
+                                onAbrir={() => setIdReservaDetalle(booking.id)}
+                                onJugado={() =>
+                                  handleDailyStatusChange(
+                                    booking.id,
+                                    booking.status === "COMPLETED"
+                                      ? "CONFIRMED"
+                                      : "COMPLETED",
+                                  )
+                                }
+                                onCancelar={() =>
+                                  handleDailyStatusChange(booking.id, "CANCELLED")
+                                }
+                              />
                             ) : (
-                              <div className="h-10 rounded-lg border border-dashed border-slate-800 flex items-center justify-center text-[10px] text-slate-600 font-medium">
+                              <div
+                                style={{ height: ALTO_TARJETA_GRILLA }}
+                                className="overflow-hidden rounded-lg border border-dashed border-slate-800 flex items-center justify-center text-[10px] text-slate-600 font-medium"
+                              >
                                 {court.isActive ? "Libre" : "No disponible"}
                               </div>
                             )}

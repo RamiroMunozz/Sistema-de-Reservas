@@ -21,7 +21,11 @@ const PRECIO_CON_HASTA_DOS_DECIMALES = /^\d+(\.\d{1,2})?$/;
 
 // Medidas de la grilla del día: todas las canchas comparten el mismo ancho (ADM-012).
 export const ANCHO_COLUMNA_HORARIO = 96;
-export const ANCHO_MINIMO_CANCHA = 176;
+export const ANCHO_MINIMO_CANCHA = 200;
+// Alto de la tarjeta y del marcador "Libre" o "No disponible" (ADM-044): la fila mide
+// ALTO_TARJETA_GRILLA + 2 × RELLENO_CELDA_GRILLA + 1 de borde = 113 px, ocupe lo que ocupe.
+export const ALTO_TARJETA_GRILLA = 96;
+export const RELLENO_CELDA_GRILLA = 8;
 
 /** Ancho mínimo de la grilla: bajo ese ancho se desplaza en horizontal. */
 export const anchoMinimoDeLaGrilla = (cantidad: number): number =>

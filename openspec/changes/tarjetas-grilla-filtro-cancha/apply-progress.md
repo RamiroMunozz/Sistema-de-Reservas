@@ -102,3 +102,21 @@ Hechas (2026-12-14): 3.1 a 3.5. Pendientes: 3.6 (G3), 3.7 y 3.8 (G4) del orquest
 - Defecto hallado y corregido: en `vite dev`, al cerrar con "Cerrar" o con el clic en el fondo el foco quedaba en `body`, porque el segundo montaje de StrictMode tomaba el botón "Cerrar" como elemento anterior. Arreglo en `VentanaDialogo.tsx`: el origen del foco se guarda una sola vez en un `ref` (14 líneas). Reverificado en dev (Cerrar, fondo y Esc) y en preview (Cerrar): el foco vuelve al botón "Ver detalle". La revisión de Gentle AI de este arreglo se omitió (`declined_this_candidate`).
 - Confirmado: omitir `close()` en la limpieza del efecto (desvío de D7) funciona también con StrictMode.
 - Sin verificar: Firefox (no instalado), lector de pantalla real, clic y arrastre reales con ratón (se usaron eventos sintéticos y `elementFromPoint`), error de servidor distinto de 404, `prefers-reduced-motion` (corresponde a T3b).
+
+## Tramo T3b (fase 4, tarjeta compacta y grilla de filas iguales)
+
+Hechas (2026-12-15): 4.1 a 4.5. Pendientes: 4.6 a 4.8 (guiones G2, G3 y G4, del orquestador) y 4.9 (commit del usuario). Modo: estándar (frontend sin pruebas automáticas). `tasks.md`: 31 casillas marcadas.
+
+- `canchasPanel.ts`: `ANCHO_MINIMO_CANCHA = 200`, `ALTO_TARJETA_GRILLA = 96`, `RELLENO_CELDA_GRILLA = 8`.
+- `AdminDashboard.tsx`: `BotonWhatsApp` con `compacto`; contenedor único con scroll en dos ejes, encabezado, esquina y horas fijos y opacos; marcadores de 96 px; la celda ocupada usa `TarjetaReservaGrilla`; se quitó el botón provisorio "Ver detalle".
+- `TarjetaReservaGrilla.tsx` (nuevo, 130 líneas) según D11.
+- `npm.cmd run lint` sin errores y `npm.cmd run build` correcto sin `VITE_API_URL`; sin `dist/` en `git status`. Líneas del tramo: 315 (altas más bajas, sin generados); no se partió.
+- Sin desvíos del diseño. Nota: el precio de la tarjeta usa `formatearMonto(Number(totalPrice))` ("$5.400"), distinto del `toLocaleString` anterior (que mostraba "$5.400" con el signo aparte).
+- A medir en G2: alto real de las filas (~113 px), contraste de la `COMPLETED` y de los chips, y la superposición de capas (tarjeta `isolate` contra celdas fijas).
+
+### Guiones G2, G3 y G4 de T3b (2026-12-15, Chromium, `reservas_prueba`, preview y `vite dev`)
+
+- 4.6 (G2): correcto. 13 columnas y 15 filas; todas las filas miden 113 px (diferencia 0) a 1400, 800 y 375 px; tarjeta de 96 px; columnas de 200 px; nombres y chips largos recortados con `title`; con 1 y 2 canchas las columnas reparten el ancho; un solo contenedor con scroll, encabezado y horas fijos, sin fugas de tarjetas bajo las celdas fijas; contraste de `COMPLETED` 7,5:1 o más; sin desborde de página; sin claves duplicadas con canchas homónimas.
+- 4.7 (G3) y 4.8 (G4): correctos, salvo un defecto. El detalle abre desde la tarjeta; contacto, jugado, desmarcar y cancelar no lo abren; la tarjeta no muestra teléfono, medio ni botón de cobro; registrar, cambiar y borrar el cobro repintan el chip sin recargar; `PENDING` muestra "Pendiente de pago". Tabulación principal, contacto, jugado, cancelar; Enter y Espacio abren y el foco vuelve a la tarjeta; nombres accesibles correctos; `prefers-reduced-motion` sin animaciones (solo transiciones de color de 0,15 s); consola sin errores.
+- Defecto hallado y corregido: "Desmarcar jugado" quedaba 28 px a la derecha de "Marcar como jugado" porque en `COMPLETED` desaparece "Cancelar turno" y las acciones van alineadas a la derecha. Arreglo en `TarjetaReservaGrilla.tsx`: hueco de `size-6` donde iría "Cancelar turno". Verificado con lint y build; la posición se razona por la estructura (misma secuencia y mismo ancho), sin repetir el guion en el navegador.
+- Sin verificar: Firefox, lector de pantalla real, táctil real, `showModal` en móviles, contraste de la insignia "Invitado" y de los iconos de acción.
