@@ -120,3 +120,41 @@ Hechas (2026-12-15): 4.1 a 4.5. Pendientes: 4.6 a 4.8 (guiones G2, G3 y G4, del 
 - 4.7 (G3) y 4.8 (G4): correctos, salvo un defecto. El detalle abre desde la tarjeta; contacto, jugado, desmarcar y cancelar no lo abren; la tarjeta no muestra teléfono, medio ni botón de cobro; registrar, cambiar y borrar el cobro repintan el chip sin recargar; `PENDING` muestra "Pendiente de pago". Tabulación principal, contacto, jugado, cancelar; Enter y Espacio abren y el foco vuelve a la tarjeta; nombres accesibles correctos; `prefers-reduced-motion` sin animaciones (solo transiciones de color de 0,15 s); consola sin errores.
 - Defecto hallado y corregido: "Desmarcar jugado" quedaba 28 px a la derecha de "Marcar como jugado" porque en `COMPLETED` desaparece "Cancelar turno" y las acciones van alineadas a la derecha. Arreglo en `TarjetaReservaGrilla.tsx`: hueco de `size-6` donde iría "Cancelar turno". Verificado con lint y build; la posición se razona por la estructura (misma secuencia y mismo ancho), sin repetir el guion en el navegador.
 - Sin verificar: Firefox, lector de pantalla real, táctil real, `showModal` en móviles, contraste de la insignia "Invitado" y de los iconos de acción.
+
+## Cierre: verificación final, documentación y estado de los guiones (2026-12-15, sobre `5ce4e7f`)
+
+Hechas: 5.2, 6.1, 6.2, 6.3, 7.1 y 7.3. `tasks.md`: 40 de 53 marcadas. No se hicieron 5.1 (G5, usuario, opcional), 6.4 (usuario), 7.2 (opcional, decide el usuario) ni la fase 8 (archivo).
+
+### Verificación final (6.1)
+
+| Comprobación | Resultado |
+|---|---|
+| `npx.cmd tsc --noEmit` (backend) | Sin errores |
+| `npm.cmd run test:unit` con `DATABASE_URL=postgresql://x:x@127.0.0.1:1/x` | 1252 de 1252 (56 archivos); esperado 1245 + 7 de T1 |
+| `npx.cmd prisma migrate deploy` en `reservas_prueba` (5434) | 10 migraciones, ninguna pendiente |
+| `npx.cmd prisma db seed` | Correcto |
+| `npm.cmd test` contra `reservas_prueba` | 1680 de 1680 (81 archivos); esperado 1657 + 23 de T1 |
+| Frontend `npm.cmd run lint` | Sin errores |
+| Frontend `npm.cmd run build` sin `VITE_API_URL` | Correcto (1910 módulos) |
+
+`git status` limpio después de las pruebas (sin `dist/`). Sin fallos ni pruebas omitidas.
+
+### Fuera de alcance (5.2)
+
+`git diff --stat 8f03c47 5ce4e7f`: 16 archivos (backend: `booking.dto.ts`, `booking.service.ts` y dos pruebas; frontend: `DetalleReserva`, `SelectorCancha`, `TarjetaReservaGrilla`, `VentanaDialogo`, `AdminDashboard`, `canchasPanel`, `cobroPanel`, `filtroReservas`; documentos). Intactos: `/admin/metrics`, `/admin/recaudacion`, `CobroReserva.tsx`, `EstadisticasDelPeriodo.tsx`, `FiltroReservas.tsx`, `pertenencia.ts`, el modal de turno manual y el de edición de cancha.
+
+### Estado de los guiones G1 a G4 (6.3)
+
+| Guion | Tramo | Fecha | Entorno | Resultado |
+|---|---|---|---|---|
+| G1 selector de cancha y aviso de error | T2 | 2026-12-14 | Chromium, `reservas_prueba`, preview | Correcto, 10 puntos |
+| G3 y G4 ventana de detalle | T3a | 2026-12-15 | Chromium, `reservas_prueba`, `vite preview` y `vite dev` (StrictMode) | Correcto; un defecto de foco en dev, corregido (`3a62362`) y reverificado |
+| G2 grilla de filas iguales | T3b | 2026-12-15 | Chromium, `reservas_prueba`, preview y dev | Correcto: filas de 113 px (diferencia 0) a 1400, 800 y 375 px |
+| G3 y G4 con la tarjeta compacta | T3b | 2026-12-15 | ídem | Correcto; un defecto de alineación de "Desmarcar jugado", corregido y verificado solo por estructura, sin repetir el guion |
+
+Sin verificar: G5 (táctil real del dueño, 5.1); Firefox (no instalado: sticky en dos ejes y `<dialog>`); `showModal()` en navegadores móviles; lector de pantalla real; clic y arrastre reales con ratón (eventos sintéticos y `elementFromPoint`); error de servidor distinto de 404 en la ventana; contraste de la insignia "Invitado" y de los iconos de acción; la posición de "Desmarcar jugado" tras su corrección no se repitió en el navegador. Context7 sí estuvo disponible (0.4): `onClose` y `backdrop:` confirmados en documentación y con `tsc` y G4.
+
+### Documentación (7.1 y 7.3)
+
+- 7.1: `docs/producto/glosario.md` ganó cinco filas (tarjeta de la grilla, chip de cobro, ventana de detalle, fila de la grilla y selector de cancha); ninguna existía.
+- 7.3: sin coincidencias que describan la celda de la grilla ni el historial en `docs/arquitectura/` y `docs/operacion/`; sin cambios.

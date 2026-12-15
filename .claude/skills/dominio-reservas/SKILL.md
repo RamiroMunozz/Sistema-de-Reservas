@@ -20,7 +20,7 @@ Glosario completo: `docs/producto/glosario.md`.
 
 ## Estados de reserva y pagos
 
-Estado en `desarrollo` (cambio `politica-cobro` en curso: política de cobro aplicada a las reservas públicas y vuelta de `COMPLETED` a `CONFIRMED`; el cobro en el lugar todavía no existe).
+Estado en `desarrollo` (cambio `politica-cobro` archivado: cada negocio tiene una política de cobro aplicada a las reservas, el dueño registra el cobro en el lugar (PAG-030 y PAG-031) y puede volver una reserva de `COMPLETED` a `CONFIRMED`).
 
 | Estado | Ocupa el turno | Notas |
 |---|---|---|

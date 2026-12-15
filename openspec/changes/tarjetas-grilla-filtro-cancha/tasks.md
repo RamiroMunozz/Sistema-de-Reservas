@@ -132,20 +132,20 @@ Sin pruebas automáticas (frontend): lint, build y los guiones G2, G3 y G4. Arch
 ## Fase 5: cierre de tramos
 
 - [ ] 5.1 (usuario, opcional) Guion G5: recorrer la grilla y el detalle en el teléfono real del dueño (desplazamiento táctil en los dos ejes y apertura del detalle) y el filtro por cancha. Anotar el resultado; no bloquea el archivo.
-- [ ] 5.2 Confirmar que no se tocó lo que está fuera de alcance (lectura de `git diff --stat desarrollo~4..desarrollo` o equivalente sobre los cuatro commits, sin editar): sin cambios en `/admin/metrics` ni `/admin/recaudacion`, `CobroReserva.tsx`, `EstadisticasDelPeriodo.tsx`, `FiltroReservas.tsx`, `pertenencia.ts`, el modal de turno manual ni el de edición de cancha. Anotar el resultado.
+- [x] 5.2 Confirmar que no se tocó lo que está fuera de alcance (lectura de `git diff --stat desarrollo~4..desarrollo` o equivalente sobre los cuatro commits, sin editar): sin cambios en `/admin/metrics` ni `/admin/recaudacion`, `CobroReserva.tsx`, `EstadisticasDelPeriodo.tsx`, `FiltroReservas.tsx`, `pertenencia.ts`, el modal de turno manual ni el de edición de cancha. Anotar el resultado. **Hecho (2026-12-15):** `git diff --stat 8f03c47 5ce4e7f` (cinco commits de código y documentos: T1 `46ddab6`, T2 `37b04fe`, T3a `f2a8007`, foco `3a62362` y T3b `5ce4e7f`; 16 archivos). Sin cambios en `/admin/metrics` ni `/admin/recaudacion` (ningún archivo de `backend/src/modules/admin/`), `CobroReserva.tsx`, `EstadisticasDelPeriodo.tsx`, `FiltroReservas.tsx` (solo cambió `utils/filtroReservas.ts`, la lógica) ni `pertenencia.ts`. En `AdminDashboard.tsx` el diff no toca el modal de turno manual (`isManualModalOpen` solo aparece como contexto) ni el de edición de cancha (solo como contexto de una línea). Backend: solo `booking.dto.ts`, `booking.service.ts` y dos pruebas.
 
 ## Fase 6: verificación final
 
-- [ ] 6.1 Con el árbol limpio, desde `backend`: `npx.cmd tsc --noEmit`; `npm.cmd run test:unit` con `DATABASE_URL` inalcanzable (esperado: 1245 de 1245 más los casos nuevos de T1); `npx.cmd prisma migrate deploy` y `npx.cmd prisma db seed` en `reservas_prueba`; `npm.cmd test` contra `reservas_prueba` (esperado: 1657 de 1657 más los casos nuevos de T1). Desde `frontend`: `npm.cmd run lint` y `npm.cmd run build` sin `VITE_API_URL`. Anotar los conteos.
-- [ ] 6.2 Recorrer los criterios de éxito de `proposal.md` (read-only) y anotar cada resultado con su evidencia (pruebas, specs y guiones G1 a G4); marcar como pendiente lo que dependa de G5. Las casillas de `proposal.md` no se tocan (se marcan al archivar).
-- [ ] 6.3 Registrar en `openspec/changes/tarjetas-grilla-filtro-cancha/apply-progress.md` el estado de los guiones G1 a G4 (más G5 si se hizo): resultado, fecha y entorno de cada uno, y lo que quedó sin verificar (Firefox, `onClose` y `backdrop:` si Context7 no estuvo disponible, `showModal()` en navegadores móviles).
+- [x] 6.1 Con el árbol limpio, desde `backend`: `npx.cmd tsc --noEmit`; `npm.cmd run test:unit` con `DATABASE_URL` inalcanzable (esperado: 1245 de 1245 más los casos nuevos de T1); `npx.cmd prisma migrate deploy` y `npx.cmd prisma db seed` en `reservas_prueba`; `npm.cmd test` contra `reservas_prueba` (esperado: 1657 de 1657 más los casos nuevos de T1). Desde `frontend`: `npm.cmd run lint` y `npm.cmd run build` sin `VITE_API_URL`. Anotar los conteos. **Hecho (2026-12-15):** con el árbol limpio y sobre `5ce4e7f`: `npx.cmd tsc --noEmit` sin errores; `npm.cmd run test:unit` con `DATABASE_URL=postgresql://x:x@127.0.0.1:1/x`: 1252 de 1252 (56 archivos); `npx.cmd prisma migrate deploy` en `reservas_prueba` (puerto 5434): sin migraciones pendientes (10) y `prisma db seed` correcto; `npm.cmd test` (con `DATABASE_URL` y `DATABASE_URL_PRUEBA` en línea): 1680 de 1680 (81 archivos); frontend `npm.cmd run lint` sin salida de errores y `npm.cmd run build` sin `VITE_API_URL` correcto (1910 módulos). `git status` limpio tras las pruebas (sin `dist/`).
+- [x] 6.2 Recorrer los criterios de éxito de `proposal.md` (read-only) y anotar cada resultado con su evidencia (pruebas, specs y guiones G1 a G4); marcar como pendiente lo que dependa de G5. Las casillas de `proposal.md` no se tocan (se marcan al archivar). **Hecho (2026-12-15):** criterios de `proposal.md` (casillas sin tocar). 1 y 2 (filas iguales, recortes): G2 de T3b, 13 columnas y 15 filas, todas de 113 px a 1400, 800 y 375 px, textos recortados con `title`. 3 (encabezado y horas fijos y opacos, 375 px): G2. 4 (acciones a un clic y apertura del detalle): G3 de T3b. 5 (registrar, cambiar y borrar con refresco de tarjetas): G3 de T3a y de T3b. 6 (`role="dialog"`, foco, Esc): G4 de T3a (dev y preview) y de T3b. 7 (`courtId`): 31 casos en `listadoAdminFiltros.test.ts`, 28 en `listadoAdmin.test.ts` y la verificación en ejecución de 1.7 (14 casos). 8 y 9 (selector y título "(todas las canchas)"): G1 con los 10 puntos correctos. 10 (pruebas, lint, build y guiones): 6.1 y G1 a G4. PENDIENTE: G5 (táctil real del dueño, 5.1), y lo no verificado de 6.3; la casilla 10 queda completa salvo G5, que no la bloquea.
+- [x] 6.3 Registrar en `openspec/changes/tarjetas-grilla-filtro-cancha/apply-progress.md` el estado de los guiones G1 a G4 (más G5 si se hizo): resultado, fecha y entorno de cada uno, y lo que quedó sin verificar (Firefox, `onClose` y `backdrop:` si Context7 no estuvo disponible, `showModal()` en navegadores móviles). **Hecho (2026-12-15):** G1 a G4 consolidados en `apply-progress.md` (sección "Estado de los guiones G1 a G4"); G5 sin hacer.
 - [ ] 6.4 (usuario) Publicar `desarrollo` y confirmar la CI en verde antes de integrar en `main` por fast-forward. Anotar el commit y la corrida.
 
 ## Fase 7: documentación
 
-- [ ] 7.1 Actualizar `docs/producto/glosario.md` si hay términos nuevos: "chip de cobro" (rótulo de una línea con el estado de cobro de la tarjeta, ADM-025), "tarjeta" y "ventana de detalle" de la reserva (ADM-012, ADM-045), "fila de la grilla" y "selector de cancha". Buscar primero con Grep (read-only) si ya existen; si ninguno cambia, anotarlo y no editar.
-- [ ] 7.2 (opcional, a decidir por el usuario; no obligatoria) Corregir la línea 23 de `.claude/skills/dominio-reservas/SKILL.md`, que dice que "el cobro en el lugar todavía no existe" y está desactualizada desde `politica-cobro`; si se decide hacerlo, dejar el frontmatter intacto y reflejar que el dueño registra el cobro en el lugar (PAG-030 y PAG-031). Anotar la decisión.
-- [ ] 7.3 Verificar con Grep (read-only) que `docs/arquitectura/` y `docs/operacion/` no describan la celda de la grilla con los datos de cobro completos ni el historial sin filtro por cancha, y corregir lo que corresponda; anotar el resultado.
+- [x] 7.1 Actualizar `docs/producto/glosario.md` si hay términos nuevos: "chip de cobro" (rótulo de una línea con el estado de cobro de la tarjeta, ADM-025), "tarjeta" y "ventana de detalle" de la reserva (ADM-012, ADM-045), "fila de la grilla" y "selector de cancha". Buscar primero con Grep (read-only) si ya existen; si ninguno cambia, anotarlo y no editar. **Hecho (2026-12-15):** se agregaron cinco términos a `docs/producto/glosario.md` (tarjeta de la grilla, chip de cobro, ventana de detalle, fila de la grilla y selector de cancha); ninguno existía (búsqueda previa sin coincidencias).
+- [x] 7.2 **Hecho (2026-12-15, decidido por el usuario):** línea 23 de `dominio-reservas/SKILL.md` actualizada (cobro en el lugar existe desde `politica-cobro`). (opcional) Corregir la línea 23 de `.claude/skills/dominio-reservas/SKILL.md`, que dice que "el cobro en el lugar todavía no existe" y está desactualizada desde `politica-cobro`; si se decide hacerlo, dejar el frontmatter intacto y reflejar que el dueño registra el cobro en el lugar (PAG-030 y PAG-031). Anotar la decisión.
+- [x] 7.3 Verificar con Grep (read-only) que `docs/arquitectura/` y `docs/operacion/` no describan la celda de la grilla con los datos de cobro completos ni el historial sin filtro por cancha, y corregir lo que corresponda; anotar el resultado. **Hecho (2026-12-15):** búsqueda en `docs/arquitectura/` y `docs/operacion/` de grilla, celda, tarjeta, historial, "todas las reservas", `courtId` y `admin/all`: sin descripciones de la celda de la grilla ni del historial (solo coincidencias ajenas: tarjeta de prueba de Mercado Pago, historial de git y de auditoría). Sin cambios.
 
 ## Para el archivo (no son tareas de aplicación; las ejecuta `sdd-archive`)
 
@@ -163,12 +163,12 @@ Sin pruebas automáticas (frontend): lint, build y los guiones G2, G3 y G4. Arch
 | 0 preparación | 4 | 4 |
 | 1 T1 | 8 | 7 |
 | 2 T2 | 8 | 7 |
-| 3 T3a | 9 | 5 |
-| 4 T3b | 9 | 0 |
-| 5 cierre de tramos | 2 | 0 |
-| 6 verificación final | 4 | 0 |
-| 7 documentación | 3 | 0 |
+| 3 T3a | 9 | 8 |
+| 4 T3b | 9 | 8 |
+| 5 cierre de tramos | 2 | 1 |
+| 6 verificación final | 4 | 3 |
+| 7 documentación | 3 | 3 |
 | Para el archivo | 6 | 0 |
-| **Total** | **53** | **23** |
+| **Total** | **53** | **41** |
 
-Pendientes: 30 (al 2026-12-14, tras la fase 0, las tareas 1.1 a 1.7, 2.1 a 2.7 y 3.1 a 3.5; quedan 1.8 y 2.8 del usuario, 3.6 a 3.8 del orquestador y 3.9 del usuario).
+Pendientes: 12 (al 2026-12-15, tras 5.2, 6.1 a 6.3, 7.1 y 7.3: quedan los commits 1.8, 2.8, 3.9 y 4.9, que el usuario ya hizo (`46ddab6`, `37b04fe`, `f2a8007` y `5ce4e7f`) y cuyas casillas se marcan con el commit; 5.1, 6.4 y 7.2 del usuario; y las seis de la fase 8 del archivo).
