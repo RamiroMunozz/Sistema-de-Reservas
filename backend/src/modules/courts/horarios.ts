@@ -176,3 +176,28 @@ export const turnosDelDia = (filas: FilasDeHorario, fecha: string): TurnoGenerad
   // Con datos superpuestos cargados por fuera del PUT el orden natural podría romperse.
   return turnos.sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
 };
+
+/** Ventana abierta de un día calendario, en minutos desde su medianoche. */
+export interface VentanaDelDia {
+  desde: number;
+  hasta: number;
+}
+
+/**
+ * Intervalos abiertos de un día calendario `YYYY-MM-DD` (ADM-038, D8), recortados a `[0, 1440]`: la madrugada
+ * de la fila del día anterior que cruza la medianoche y la parte de la fila del propio día que cae antes de
+ * las 24:00. Es capacidad de ventana, no de turnos: cuenta aunque no entre ningún turno.
+ */
+export const ventanasDelDia = (filas: FilasDeHorario, fecha: string): VentanaDelDia[] => {
+  const dia = new Date(`${fecha}T00:00:00.000Z`).getUTCDay();
+  const ventanas: VentanaDelDia[] = [];
+  const anterior = horarioDelDia(filas, (dia + 6) % 7);
+  if (!anterior.cerrado && anterior.fin > MINUTOS_POR_DIA) {
+    ventanas.push({ desde: 0, hasta: anterior.fin - MINUTOS_POR_DIA });
+  }
+  const propio = horarioDelDia(filas, dia);
+  if (!propio.cerrado) {
+    ventanas.push({ desde: propio.apertura, hasta: Math.min(propio.fin, MINUTOS_POR_DIA) });
+  }
+  return ventanas;
+};

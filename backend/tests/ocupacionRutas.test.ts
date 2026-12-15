@@ -433,6 +433,62 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("GET /admin/ocupacion (ADM-036 a ADM-038)",
       expect(delDia(respuesta, "2031-12-06").minutosOfrecidos).toBe(240 + MINUTOS_POR_DIA_SIN_HORARIO);
       expect(delDia(respuesta, "2031-12-05").minutosOfrecidos).toBe(2 * MINUTOS_POR_DIA_SIN_HORARIO);
     });
+
+    it("una cancha con horario de 08:30 a 22:30 ofrece 840 minutos por día", async () => {
+      const conMinutos = await crearCancha(complejoA, { nombre: "Con minutos" });
+      await prisma.courtSchedule.createMany({
+        data: Array.from({ length: 7 }, (_, dayOfWeek) => ({
+          courtId: conMinutos,
+          dayOfWeek,
+          openTime: new Date(Date.UTC(1970, 0, 1, 8, 30, 0)),
+          closeTime: new Date(Date.UTC(1970, 0, 1, 22, 30, 0)),
+          slotDurationMinutes: 90,
+        })),
+      });
+
+      const respuesta = await consultar("2031-12-01", "2031-12-07");
+
+      expect(deCancha(respuesta, conMinutos).minutosOfrecidos).toBe(7 * 840);
+      expect(delDia(respuesta, "2031-12-03").minutosOfrecidos).toBe(840 + MINUTOS_POR_DIA_SIN_HORARIO);
+    });
+
+    it("una reserva del día anterior al período que cruza la medianoche aporta su madrugada en horario y nada más", async () => {
+      const nocturna = await crearCancha(complejoA, { nombre: "Nocturna" });
+      // El viernes 5 de diciembre de 2031 (día 5) abre de 19:00 a 01:00 y el sábado queda cerrado.
+      await prisma.courtSchedule.createMany({
+        data: [
+          {
+            courtId: nocturna,
+            dayOfWeek: 5,
+            openTime: horaDelDia(19),
+            closeTime: horaDelDia(1),
+            slotDurationMinutes: 120,
+          },
+          { courtId: nocturna, dayOfWeek: 6, openTime: horaDelDia(10), closeTime: horaDelDia(10) },
+        ],
+      });
+      await crearTurno({
+        idCancha: nocturna,
+        idNegocio: negocioA.id,
+        inicio: "2031-12-05T23:00:00.000Z",
+        fin: "2031-12-06T01:00:00.000Z",
+      });
+
+      const respuesta = await consultar("2031-12-06", "2031-12-06");
+
+      expect(delDia(respuesta, "2031-12-06")).toMatchObject({
+        turnos: 0,
+        minutosReservados: 0,
+        minutosEnHorario: 60,
+        minutosOfrecidos: 60 + MINUTOS_POR_DIA_SIN_HORARIO,
+      });
+      expect(deCancha(respuesta, nocturna)).toMatchObject({
+        turnos: 0,
+        minutosReservados: 0,
+        minutosEnHorario: 60,
+      });
+      expect(respuesta.total.turnos).toBe(0);
+    });
   });
 
   describe("aislamiento entre negocios (ADM-036)", () => {

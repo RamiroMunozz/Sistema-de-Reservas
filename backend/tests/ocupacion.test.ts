@@ -37,10 +37,11 @@ const turno = (
 const conEstado = (inicio: string, status: BookingStatus): TurnoParaOcupacion =>
   turno(inicio, 60, { status });
 
-const horario = (dayOfWeek: number, abre: string, cierra: string) => ({
+const horario = (dayOfWeek: number, abre: string, cierra: string, slotDurationMinutes = 60) => ({
   dayOfWeek,
   openTime: new Date(`1970-01-01T${abre}:00.000Z`),
   closeTime: new Date(`1970-01-01T${cierra}:00.000Z`),
+  slotDurationMinutes,
 });
 
 const dia = (resultado: ReturnType<typeof agruparOcupacion>, fecha: string) => {
@@ -253,10 +254,42 @@ describe("capacidad ofrecida (ADM-038)", () => {
     expect(resultado.porCancha[0]?.minutosOfrecidos).toBe(5640);
   });
 
-  it("un horario que cierra antes de abrir (22:00 a 02:00) ofrece 0, no negativo ni nocturno", () => {
+  it("un horario que cierra después de la medianoche (22:00 a 02:00) ofrece 120 el sábado y suma 120 de madrugada el domingo", () => {
     const nocturna = cancha({ schedules: [horario(6, "22:00", "02:00")] });
 
-    expect(minutosOfrecidosDelDia(nocturna, "2026-12-12")).toBe(0);
+    // 2026-12-12 es sábado y 2026-12-13 domingo (sin fila propia: 08:00 a 23:00 más la madrugada).
+    expect(minutosOfrecidosDelDia(nocturna, "2026-12-12")).toBe(120);
+    expect(minutosOfrecidosDelDia(nocturna, "2026-12-13")).toBe(900 + 120);
+  });
+
+  it("la apertura con minutos (08:30 a 22:30) ofrece 840 minutos por día", () => {
+    const conMinutos = cancha({ schedules: [horario(6, "08:30", "22:30", 90)] });
+
+    expect(minutosOfrecidosDelDia(conMinutos, "2026-12-12")).toBe(840);
+  });
+
+  it("viernes 18:00 a 01:00 y sábado 18:00 a 23:00: viernes 360, sábado 360 y 5220 en la semana", () => {
+    const filas = [horario(5, "18:00", "01:00"), horario(6, "18:00", "23:00")];
+    const conCruce = cancha({ schedules: filas });
+    const resultado = agruparOcupacion([], [conCruce], "2026-12-07", "2026-12-13");
+
+    expect(minutosOfrecidosDelDia(conCruce, "2026-12-11")).toBe(360);
+    expect(minutosOfrecidosDelDia(conCruce, "2026-12-12")).toBe(360);
+    expect(resultado.porCancha[0]?.minutosOfrecidos).toBe(5220);
+  });
+
+  it("cierre 00:00 (08:00 a 00:00) ofrece 960 y el día siguiente no recibe madrugada", () => {
+    const hastaMedianoche = cancha({ schedules: [horario(0, "08:00", "00:00")] });
+
+    // 2026-12-13 es domingo y 2026-12-14 lunes.
+    expect(minutosOfrecidosDelDia(hastaMedianoche, "2026-12-13")).toBe(960);
+    expect(minutosOfrecidosDelDia(hastaMedianoche, "2026-12-14")).toBe(900);
+  });
+
+  it("un día cerrado con madrugada del día anterior ofrece solo esos 60 minutos", () => {
+    const conMadrugada = cancha({ schedules: [horario(5, "18:00", "01:00"), horario(6, "10:00", "10:00")] });
+
+    expect(minutosOfrecidosDelDia(conMadrugada, "2026-12-12")).toBe(60);
   });
 
   it("un horario que cierra a la hora que abre (10:00 a 10:00) ofrece 0", () => {
@@ -451,5 +484,105 @@ describe("minutos en horario (ADM-038)", () => {
     }
 
     expect(resultado.total.minutosEnHorario).toBeLessThanOrEqual(resultado.total.minutosOfrecidos);
+  });
+});
+
+describe("minutos en horario con el cruce de la medianoche (ADM-038, D8)", () => {
+  // Viernes 19:00 a 01:00 con turnos de 120 y el sábado cerrado: el sábado solo ofrece la madrugada (60).
+  const VIERNES = "2026-12-11";
+  const SABADO = "2026-12-12";
+  const conCruce = (datos: Partial<CanchaParaOcupacion> = {}) =>
+    cancha({ schedules: [horario(5, "19:00", "01:00", 120), horario(6, "10:00", "10:00")], ...datos });
+
+  it("un turno de madrugada del sábado cuenta en el sábado y no en el viernes, con ocupación del 100 %", () => {
+    const resultado = agruparOcupacion(
+      [turno(`${SABADO}T00:00:00`)],
+      [conCruce()],
+      VIERNES,
+      SABADO,
+    );
+
+    expect(dia(resultado, SABADO)).toMatchObject({
+      turnos: 1,
+      minutosReservados: 60,
+      minutosEnHorario: 60,
+      minutosOfrecidos: 60,
+    });
+    expect(dia(resultado, VIERNES)).toMatchObject({ turnos: 0, minutosReservados: 0, minutosEnHorario: 0 });
+  });
+
+  it("un turno de 23:00 a 01:00 suma 120 en turnos del viernes y reparte 60 y 60 en horario", () => {
+    const resultado = agruparOcupacion(
+      [turno(`${VIERNES}T23:00:00`, 120)],
+      [conCruce()],
+      VIERNES,
+      SABADO,
+    );
+
+    expect(dia(resultado, VIERNES)).toMatchObject({ turnos: 1, minutosReservados: 120, minutosEnHorario: 60 });
+    expect(dia(resultado, SABADO)).toMatchObject({ turnos: 0, minutosReservados: 0, minutosEnHorario: 60 });
+    expect(resultado.porCancha[0]).toMatchObject({ turnos: 1, minutosReservados: 120, minutosEnHorario: 120 });
+
+    for (const elemento of resultado.porDia) {
+      expect(elemento.minutosEnHorario).toBeLessThanOrEqual(elemento.minutosOfrecidos);
+    }
+  });
+
+  it("un turno del día anterior al período que cruza a su primer día suma solo en minutos en horario", () => {
+    const resultado = agruparOcupacion(
+      [turno(`${VIERNES}T23:00:00`, 120)],
+      [conCruce()],
+      SABADO,
+      SABADO,
+    );
+
+    expect(dia(resultado, SABADO)).toMatchObject({
+      turnos: 0,
+      minutosReservados: 0,
+      minutosEnHorario: 60,
+      estados: { confirmados: 0, jugados: 0, pendientes: 0, cancelados: 0 },
+    });
+    expect(resultado.total).toMatchObject({ turnos: 0, minutosReservados: 0, minutosEnHorario: 60 });
+    expect(resultado.porHora.every((elemento) => elemento.turnos === 0)).toBe(true);
+    expect(resultado.porDiaSemana.every((elemento) => elemento.turnos === 0)).toBe(true);
+    expect(resultado.porCancha[0]).toMatchObject({ turnos: 0, minutosReservados: 0, minutosEnHorario: 60 });
+  });
+
+  it("un turno del último día que cruza la medianoche descarta la parte de afuera del período", () => {
+    const resultado = agruparOcupacion(
+      [turno(`${VIERNES}T23:00:00`, 120)],
+      [conCruce()],
+      VIERNES,
+      VIERNES,
+    );
+
+    expect(resultado.total).toMatchObject({ turnos: 1, minutosReservados: 120, minutosEnHorario: 60 });
+  });
+
+  it("un turno cancelado del día anterior al período no aporta nada", () => {
+    const resultado = agruparOcupacion(
+      [turno(`${VIERNES}T23:00:00`, 120, { status: BookingStatus.CANCELLED })],
+      [conCruce()],
+      SABADO,
+      SABADO,
+    );
+
+    expect(dia(resultado, SABADO)).toMatchObject({
+      minutosEnHorario: 0,
+      estados: { confirmados: 0, jugados: 0, pendientes: 0, cancelados: 0 },
+    });
+  });
+
+  it("el cruce a un día anterior a la creación de la cancha no suma en horario", () => {
+    const resultado = agruparOcupacion(
+      [turno(`${VIERNES}T23:00:00`, 120)],
+      [conCruce({ createdAt: new Date("2026-12-12T15:00:00.000Z") })],
+      VIERNES,
+      SABADO,
+    );
+
+    // El viernes la cancha todavía no existía: 0 en el viernes y 60 en el sábado (día de creación).
+    expect(dia(resultado, VIERNES).minutosEnHorario).toBe(0);
+    expect(dia(resultado, SABADO).minutosEnHorario).toBe(60);
   });
 });

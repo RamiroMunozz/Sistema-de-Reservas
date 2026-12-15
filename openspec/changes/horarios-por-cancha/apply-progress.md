@@ -1,6 +1,6 @@
 # Progreso de aplicación: horarios-por-cancha (N.º 14)
 
-Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-12-15 (T2a1).
+Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-12-15 (T2a2).
 
 ## Hecho
 
@@ -12,10 +12,13 @@ Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-
 
 - T1b2 (tareas 3.1 a 3.7) aplicado y sin commitear: `booking.service.ts` (paso 3 "dentro del horario" de `validarTurnoReservable`, `schedules` en el `include`, punto de enganche del N.º 15), 18 casos en `validacionReservas.test.ts`, 2 en `reservaInvitadoCrear.test.ts`, `horarioReservasRutas.test.ts` nuevo (32 casos con base, registrado en `archivosConBase.ts`), `include` esperado en `reservaCuentaSegunPolitica.test.ts` y ajuste de "solapamiento parcial" en `concurrenciaReservas.test.ts` (fuera del recuento de D5: la reserva de 2 horas se inserta directo). Verificación: `tsc` sin errores, `test:unit` 1284 a 1304, `npm test` 1712 a 1764 (83 archivos). Líneas del tramo: 411 (sobre 400; se consulta antes del commit). Pendientes: 3.8 (orquestador) y 3.9 (usuario).
 
-- T2a1 (tareas 4.1 a 4.4) aplicado y sin commitear: `turnosDelDia` y `TurnoGenerado` en `horarios.ts` (D6), `marcarDisponibilidad` (nueva, exportada) y `getCourtAvailability` sobre el módulo en `court.service.ts` (todas las filas de la cancha, sin el bucle propio ni la regla duplicada), 13 casos en `horarios.test.ts` (45 en total) y 13 en `disponibilidad.test.ts` (20 en total; fixture existente con `dayOfWeek: 3`). Verificación: `tsc` sin errores, `test:unit` 1304 a 1329 (57 archivos); `npm test` completo no corrido (lo hace 4.12). Líneas del tramo: 375 (altas + bajas; 148 de `disponibilidad.test.ts` y 113 de `horarios.test.ts`). Pendiente: 4.5 a 4.14 (T2a2, verificación en ejecución y commit).
+- T2a1 (tareas 4.1 a 4.4) aplicado y sin commitear: `turnosDelDia` y `TurnoGenerado` en `horarios.ts` (D6), `marcarDisponibilidad` (nueva, exportada) y `getCourtAvailability` sobre el módulo en `court.service.ts` (todas las filas de la cancha, sin el bucle propio ni la regla duplicada), 13 casos en `horarios.test.ts` (45 en total) y 13 en `disponibilidad.test.ts` (20 en total; fixture existente con `dayOfWeek: 3`). Verificación: `tsc` sin errores, `test:unit` 1304 a 1329 (57 archivos); `npm test` completo no corrido (lo hace 4.12). Líneas del tramo: 375 (altas + bajas; 148 de `disponibilidad.test.ts` y 113 de `horarios.test.ts`). Pendiente: 4.13 y 4.14.
+
+- T2a2 (tareas 4.5 a 4.12) aplicado y sin commitear (T2a1 ya está en `be9b96d`): `ventanasDelDia` y `VentanaDelDia` en `horarios.ts` (D8); `ocupacion.ts` sin `horarioDelDia` ni constantes en horas enteras, con `minutosOfrecidosDelDia` sobre las ventanas, `minutosEnVentanas`, `repartirEnHorario` (parte antes de las 24:00 al día de inicio, el resto corrido al día siguiente) y `agruparOcupacion` que acepta el turno del día anterior al período solo para `minutosEnHorario` del primer día y de su cancha y descarta la parte de afuera del último día; `CanchaParaOcupacion.schedules` es `ReadonlyArray<FilaHorario>`; `obtenerOcupacion` consulta desde el día anterior al período y selecciona `slotDurationMinutes`; rótulos de `GraficosDelTablero.tsx` y `TarjetasDelTablero.tsx`. Pruebas: 7 casos en `horarios.test.ts` (52), 10 nuevos y 1 reescrito en `ocupacion.test.ts` (38), 2 con base en `ocupacionRutas.test.ts` (25). Verificación: `tsc` sin errores, `test:unit` 1329 a 1346 (57 archivos), `npm test` 1789 a 1808 (83 archivos), lint y build del frontend correctos. Líneas del tramo: 404 (altas + bajas; ligeramente sobre 400, se informa antes del commit). Pendiente: 4.13 (orquestador) y 4.14 (usuario).
 
 ## RED observado
 
+- T2a2: 4.5 6 de 7 fallan por aserción (stub `[]`; pasa por accidente el día cerrado sin madrugada); 4.7 9 de 38 fallan (el 08:30 a 22:30 con 840 pasa por accidente: truncar a horas enteras da lo mismo); 4.9 1 de 25 falla (`minutosEnHorario` 0 en lugar de 60; el 840 por día pasa por accidente); GREEN 4.6 52 de 52, 4.8 38 de 38 y 4.10 25 de 25.
 - T2a1: 4.1 11 de 11 casos nuevos fallan por aserción (stub `[]`); 4.3 9 de 20 fallan (los de 60 y 15 minutos y el día cerrado pasan por accidente con el código viejo); GREEN 4.2 45 de 45 y 4.4 20 de 20.
 - T1b2: 3.1 10 de 18 fallan por la razón esperada; 3.2 los 2 casos dan 201 en lugar de 400; 3.3 27 de 32 fallan (rechazos con 201, válidos posteriores con 409); 3.5 falla tras 3.4 por el `toEqual` y se ajusta.
 
@@ -33,3 +36,4 @@ Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-
 
 - Tipo auxiliar `FilasDeHorario = ReadonlyArray<FilaHorario> | undefined` y `VistaHorario` ya declarado en T1a (D12 lo ubicaba en T2b). Sin cambio de comportamiento.
 - La RED de 1.4 se observó junto con la de 1.2 (los esqueletos eran independientes); el resto sigue RED, GREEN en orden.
+- T2a2: el reparto del turno que cruza la medianoche usa `desplazarFecha` en `ocupacion.ts` (sin dependencia nueva); la consulta resta un día entero con una constante `MS_POR_DIA` local en `admin.service.ts`. Sin desvíos de comportamiento respecto de D8.

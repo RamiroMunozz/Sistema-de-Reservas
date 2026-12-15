@@ -8,6 +8,7 @@ import {
   minutosDeTexto,
   textoDeMinutos,
   turnosDelDia,
+  ventanasDelDia,
   validarTurno,
   vistaDeFila,
   type FilaHorario,
@@ -425,5 +426,52 @@ describe("turnosDelDia (CAN-005, CAN-022, D6)", () => {
     const inicios = turnosDelDia(filas, FECHA_SABADO).map((t) => t.inicio.getTime());
     expect(inicios.length).toBeGreaterThan(0);
     expect(inicios).toEqual([...inicios].sort((a, b) => a - b));
+  });
+});
+
+describe("ventanasDelDia (ADM-038, D8)", () => {
+  const MIERCOLES = "2030-01-16";
+
+  it("sin filas es la ventana por defecto de 08:00 a 23:00", () => {
+    expect(ventanasDelDia(undefined, FECHA_VIERNES)).toEqual([{ desde: 480, hasta: 1380 }]);
+  });
+
+  it("08:30 a 22:30 es una sola ventana de 510 a 1350", () => {
+    expect(ventanasDelDia([fila(VIERNES, "08:30", "22:30", 90)], FECHA_VIERNES)).toEqual([
+      { desde: 510, hasta: 1350 },
+    ]);
+  });
+
+  it("viernes 18:00 a 01:00 y sábado 18:00 a 23:00: el viernes llega a las 24:00 y el sábado suma la madrugada", () => {
+    const filas = [fila(VIERNES, "18:00", "01:00"), fila(SABADO, "18:00", "23:00")];
+
+    expect(ventanasDelDia(filas, FECHA_VIERNES)).toEqual([{ desde: 1080, hasta: 1440 }]);
+    expect(ventanasDelDia(filas, FECHA_SABADO)).toEqual([
+      { desde: 0, hasta: 60 },
+      { desde: 1080, hasta: 1380 },
+    ]);
+  });
+
+  it("cierre 00:00: el domingo llega a las 24:00 y el lunes no recibe madrugada", () => {
+    const filas = [fila(DOMINGO, "08:00", "00:00")];
+
+    expect(ventanasDelDia(filas, FECHA_DOMINGO)).toEqual([{ desde: 480, hasta: 1440 }]);
+    expect(ventanasDelDia(filas, "2030-01-21")).toEqual([{ desde: 480, hasta: 1380 }]);
+  });
+
+  it("día cerrado con madrugada del día anterior: solo la madrugada", () => {
+    const filas = [fila(VIERNES, "18:00", "01:00"), fila(SABADO, "10:00", "10:00")];
+
+    expect(ventanasDelDia(filas, FECHA_SABADO)).toEqual([{ desde: 0, hasta: 60 }]);
+  });
+
+  it("día cerrado sin madrugada del día anterior: ninguna ventana", () => {
+    expect(ventanasDelDia([fila(3, "10:00", "10:00")], MIERCOLES)).toEqual([]);
+  });
+
+  it("10:00 a 10:45 con 60 cuenta la ventana aunque no entre ningún turno", () => {
+    expect(ventanasDelDia([fila(VIERNES, "10:00", "10:45", 60)], FECHA_VIERNES)).toEqual([
+      { desde: 600, hasta: 645 },
+    ]);
   });
 });

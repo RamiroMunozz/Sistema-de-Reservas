@@ -27,7 +27,7 @@ interface GraficosDelTableroProps {
 const POR_INGRESO = "por fecha de ingreso";
 const POR_TURNO = "por fecha del turno";
 const NOTA_DEL_HORARIO =
-  "La ocupación usa el horario de cada cancha o, si no tiene, de 08:00 a 23:00.";
+  "La ocupación usa el horario de cada cancha, o 08:00 a 23:00 si no tiene.";
 
 const cantidad = (valor: number): string => valor.toLocaleString("es-AR");
 

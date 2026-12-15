@@ -1,5 +1,6 @@
 import { BookingStatus } from "@prisma/client";
 import { fechaDelNegocio } from "../../core/tiempo/horaNegocio.js";
+import { MINUTOS_POR_DIA, ventanasDelDia, type FilaHorario } from "../courts/horarios.js";
 import { diasDelRango } from "./recaudacionPorFecha.js";
 
 // Ocupación por fecha del turno (ADM-036 a ADM-038, D19 y D20): funciones puras sobre turnos y canchas.
@@ -19,7 +20,7 @@ export interface CanchaParaOcupacion {
   isActive: boolean;
   /** Instante real de creación de la cancha. */
   createdAt: Date;
-  schedules: { dayOfWeek: number; openTime: Date; closeTime: Date }[];
+  schedules: ReadonlyArray<FilaHorario>;
 }
 
 export interface EstadosDeTurnos {
@@ -93,31 +94,16 @@ const contarEstado = (estados: EstadosDeTurnos, estado: BookingStatus): boolean 
   return true;
 };
 
-// Horario por defecto cuando la cancha no tiene horario para ese día de la semana: 08:00 a 23:00.
-// REGLA DUPLICADA con la disponibilidad pública (`courts/court.service.ts`, `obtenerDisponibilidad`):
-// si cambia una, cambia la otra, hasta que `horarios-por-cancha` (N.º 13) las unifique (D20).
-const APERTURA_POR_DEFECTO = 8;
-const CIERRE_POR_DEFECTO = 23;
+const MS_POR_DIA = MINUTOS_POR_DIA * MS_POR_MINUTO;
 
-/**
- * Horario de la cancha en `fecha` (`YYYY-MM-DD`), en minutos desde la medianoche. Si cierra a la hora
- * que abre o antes de abrir, la apertura y el cierre quedan iguales: no ofrece nada ese día.
- */
-const horarioDelDia = (
-  cancha: CanchaParaOcupacion,
-  fecha: string,
-): { apertura: number; cierre: number } => {
-  const diaDeLaSemana = new Date(`${fecha}T00:00:00.000Z`).getUTCDay();
-  const horario = cancha.schedules.find((elemento) => elemento.dayOfWeek === diaDeLaSemana);
-  const apertura = (horario ? horario.openTime.getUTCHours() : APERTURA_POR_DEFECTO) * 60;
-  const cierre = (horario ? horario.closeTime.getUTCHours() : CIERRE_POR_DEFECTO) * 60;
-
-  return cierre > apertura ? { apertura, cierre } : { apertura, cierre: apertura };
-};
+/** Fecha `YYYY-MM-DD` desplazada `dias` días (puede ser negativo). */
+const desplazarFecha = (fecha: string, dias: number): string =>
+  new Date(Date.parse(`${fecha}T00:00:00.000Z`) + dias * MS_POR_DIA).toISOString().slice(0, 10);
 
 /**
  * Minutos que la cancha ofrece en `fecha`: `null` si está inactiva (no hay historial de activación),
- * 0 antes del día de su creación en el negocio y, desde entonces, los minutos de su horario (ADM-038).
+ * 0 antes del día de su creación en el negocio y, desde entonces, los minutos de las ventanas abiertas
+ * del día calendario, con la madrugada de la fila del día anterior que cruza la medianoche (ADM-038, D8).
  */
 export const minutosOfrecidosDelDia = (cancha: CanchaParaOcupacion, fecha: string): number | null => {
   if (!cancha.isActive) {
@@ -128,30 +114,47 @@ export const minutosOfrecidosDelDia = (cancha: CanchaParaOcupacion, fecha: strin
     return 0;
   }
 
-  const { apertura, cierre } = horarioDelDia(cancha, fecha);
-
-  return cierre - apertura;
+  return ventanasDelDia(cancha.schedules, fecha).reduce(
+    (total, ventana) => total + ventana.hasta - ventana.desde,
+    0,
+  );
 };
 
 /**
- * Minutos del turno que caen dentro del horario de la cancha ese día (ADM-038). 0 si la cancha está
- * inactiva, no existía todavía o su capacidad del día es 0; la parte fuera del horario no cuenta.
+ * Minutos de `[desde, hasta)` (desde la medianoche de `fecha`) que caen dentro de las ventanas abiertas de
+ * la cancha ese día. 0 si la cancha está inactiva, no existía todavía o su capacidad del día es 0.
  */
-const minutosDelTurnoEnHorario = (
-  cancha: CanchaParaOcupacion,
-  fecha: string,
-  inicio: Date,
-  minutos: number,
-): number => {
+const minutosEnVentanas = (cancha: CanchaParaOcupacion, fecha: string, desde: number, hasta: number): number => {
   if ((minutosOfrecidosDelDia(cancha, fecha) ?? 0) === 0) {
     return 0;
   }
 
-  const { apertura, cierre } = horarioDelDia(cancha, fecha);
-  const desdeMinuto = inicio.getUTCHours() * 60 + inicio.getUTCMinutes();
-  const solapado = Math.min(desdeMinuto + minutos, cierre) - Math.max(desdeMinuto, apertura);
+  return ventanasDelDia(cancha.schedules, fecha).reduce(
+    (total, ventana) => total + Math.max(Math.min(hasta, ventana.hasta) - Math.max(desde, ventana.desde), 0),
+    0,
+  );
+};
 
-  return Math.max(solapado, 0);
+/**
+ * Reparto del turno por día calendario (ADM-038, D8): la parte antes de las 24:00 va al día de inicio y la
+ * que pasa de las 24:00, corrida −1440, al día siguiente. Cada parte cuenta solo dentro de su día.
+ */
+const repartirEnHorario = (
+  cancha: CanchaParaOcupacion,
+  fecha: string,
+  inicio: Date,
+  minutos: number,
+): { propio: number; siguiente: number } => {
+  const desdeMinuto = inicio.getUTCHours() * 60 + inicio.getUTCMinutes();
+  const finMinuto = desdeMinuto + minutos;
+
+  return {
+    propio: minutosEnVentanas(cancha, fecha, desdeMinuto, Math.min(finMinuto, MINUTOS_POR_DIA)),
+    siguiente:
+      finMinuto > MINUTOS_POR_DIA
+        ? minutosEnVentanas(cancha, desplazarFecha(fecha, 1), 0, finMinuto - MINUTOS_POR_DIA)
+        : 0,
+  };
 };
 
 export const agruparOcupacion = (
@@ -191,10 +194,34 @@ export const agruparOcupacion = (
   const porHora = Array.from({ length: 24 }, (_, hora) => ({ hora, turnos: 0 }));
   const porDiaSemana = Array.from({ length: 7 }, (_, dia) => ({ dia, turnos: 0 }));
 
+  const diaAnteriorAlPeriodo = desplazarFecha(desde, -1);
+
   for (const turno of turnos) {
-    const elementoDelDia = dias.get(turno.startTime.toISOString().slice(0, 10));
+    const fechaDelTurno = turno.startTime.toISOString().slice(0, 10);
+    const elementoDelDia = dias.get(fechaDelTurno);
+    const minutos = (turno.endTime.getTime() - turno.startTime.getTime()) / MS_POR_MINUTO;
+    const canchaDelTurno = canchasPorId.get(turno.courtId);
+    const delaCancha = porCancha.get(turno.courtId);
 
     if (elementoDelDia === undefined) {
+      // Un turno del día anterior al período que cruza la medianoche aporta solo su madrugada a los minutos
+      // en horario del primer día; no suma en turnos, minutos reservados, estados ni agrupados.
+      const primerDia = dias.get(desde);
+
+      if (
+        fechaDelTurno === diaAnteriorAlPeriodo &&
+        turno.status !== BookingStatus.CANCELLED &&
+        canchaDelTurno !== undefined &&
+        primerDia !== undefined
+      ) {
+        const { siguiente } = repartirEnHorario(canchaDelTurno, fechaDelTurno, turno.startTime, minutos);
+        primerDia.minutosEnHorario += siguiente;
+
+        if (delaCancha !== undefined) {
+          delaCancha.minutosEnHorario += siguiente;
+        }
+      }
+
       continue;
     }
 
@@ -202,13 +229,11 @@ export const agruparOcupacion = (
       continue;
     }
 
-    const minutos = (turno.endTime.getTime() - turno.startTime.getTime()) / MS_POR_MINUTO;
     elementoDelDia.turnos += 1;
     elementoDelDia.minutosReservados += minutos;
 
     const hora = porHora[turno.startTime.getUTCHours()];
     const diaDeLaSemana = porDiaSemana[turno.startTime.getUTCDay()];
-    const delaCancha = porCancha.get(turno.courtId);
 
     if (hora !== undefined) {
       hora.turnos += 1;
@@ -223,16 +248,23 @@ export const agruparOcupacion = (
       delaCancha.minutosReservados += minutos;
     }
 
-    const canchaDelTurno = canchasPorId.get(turno.courtId);
-    const enHorario =
-      canchaDelTurno === undefined
-        ? 0
-        : minutosDelTurnoEnHorario(canchaDelTurno, elementoDelDia.fecha, turno.startTime, minutos);
+    if (canchaDelTurno === undefined) {
+      continue;
+    }
 
-    elementoDelDia.minutosEnHorario += enHorario;
+    const { propio, siguiente } = repartirEnHorario(canchaDelTurno, fechaDelTurno, turno.startTime, minutos);
+    // La parte del día siguiente solo cuenta si ese día está en el período; si no, se descarta.
+    const diaSiguiente = dias.get(desplazarFecha(fechaDelTurno, 1));
+    const enElPeriodo = propio + (diaSiguiente === undefined ? 0 : siguiente);
+
+    elementoDelDia.minutosEnHorario += propio;
+
+    if (diaSiguiente !== undefined) {
+      diaSiguiente.minutosEnHorario += siguiente;
+    }
 
     if (delaCancha !== undefined) {
-      delaCancha.minutosEnHorario += enHorario;
+      delaCancha.minutosEnHorario += enElPeriodo;
     }
   }
 

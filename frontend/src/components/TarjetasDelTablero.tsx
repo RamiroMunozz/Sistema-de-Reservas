@@ -37,7 +37,7 @@ interface TarjetasDelTableroProps {
 }
 
 const NOTA_DEL_HORARIO =
-  "Con el horario de cada cancha o, si no tiene, de 08:00 a 23:00.";
+  "Con el horario de cada cancha, o 08:00 a 23:00 si no tiene.";
 const CRITERIO =
   "Dinero por fecha de ingreso; turnos y ocupación por fecha del turno.";
 const GRILLA = "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 items-stretch gap-6";

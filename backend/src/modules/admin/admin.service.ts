@@ -28,6 +28,7 @@ import {
 } from "./recaudacionPorFecha.js";
 
 const MENSAJE_NEGOCIO_NO_ENCONTRADO = "Negocio no encontrado.";
+const MS_POR_DIA = 24 * 60 * 60 * 1000;
 
 export type RespuestaPoliticaCobro = Pick<Negocio, "politicaCobro">;
 
@@ -248,7 +249,10 @@ export class AdminService {
         where: {
           negocioId: idNegocio,
           startTime: {
-            gte: new Date(`${dto.startDate}T00:00:00.000Z`),
+            // Desde el día anterior al período: una reserva que empieza ese día y cruza la medianoche
+            // aporta su madrugada al primer día (ADM-038, D8). Se toma el día entero: las reservas
+            // anteriores al cambio de horarios pueden tener cualquier duración.
+            gte: new Date(Date.parse(`${dto.startDate}T00:00:00.000Z`) - MS_POR_DIA),
             lte: new Date(`${dto.endDate}T23:59:59.999Z`),
           },
           ...filtroNoVencida(new Date()),
@@ -262,7 +266,9 @@ export class AdminService {
           name: true,
           isActive: true,
           createdAt: true,
-          schedules: { select: { dayOfWeek: true, openTime: true, closeTime: true } },
+          schedules: {
+            select: { dayOfWeek: true, openTime: true, closeTime: true, slotDurationMinutes: true },
+          },
         },
       }),
     ]);
