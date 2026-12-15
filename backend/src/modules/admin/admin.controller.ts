@@ -9,6 +9,7 @@ import {
   idComplejoSchema,
   porcentajeSenaSchema,
   politicaCobroSchema,
+  horariosSchema,
 } from "./admin.dto.js";
 import { idCanchaSchema } from "../courts/court.dto.js";
 import { obtenerIdNegocio } from "../../core/middlewares/negocio.js";
@@ -47,6 +48,25 @@ export class AdminController {
         validatedData,
       );
       res.status(200).json(court);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  reemplazarHorarios = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const { id } = idCanchaSchema.parse(req.params);
+      const datos = horariosSchema.parse(req.body);
+      const horarios = await this.adminService.reemplazarHorarios(
+        obtenerIdNegocio(req),
+        id,
+        datos,
+      );
+      res.status(200).json(horarios);
     } catch (error) {
       next(error);
     }

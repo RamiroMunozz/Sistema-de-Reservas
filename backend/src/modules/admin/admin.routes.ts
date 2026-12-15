@@ -10,6 +10,7 @@ router.use(soloDueno);
 
 router.post("/courts", controller.createCourt);
 router.patch("/courts/:id", controller.updateCourt);
+router.put("/courts/:id/horarios", controller.reemplazarHorarios);
 router.get("/metrics", controller.getMetrics);
 router.get("/recaudacion", controller.obtenerRecaudacion);
 router.get("/ocupacion", controller.obtenerOcupacion);

@@ -72,6 +72,14 @@ describe("GET /admin/complexes: canchas del panel (CAN-016)", () => {
   const complejo = { id: randomUUID(), name: "Complejo", address: "Calle", depositPercent: 30 };
   const canchaActiva = { id: randomUUID(), name: "Cancha 1", isActive: true };
   const canchaInactiva = { id: randomUUID(), name: "Cancha 2", isActive: false };
+  // Filas guardadas: llegan de la base con `Date` en las horas y salen como `HH:MM` (ADM-046).
+  const filaDelViernes = {
+    dayOfWeek: 5,
+    openTime: new Date("1970-01-01T18:00:00.000Z"),
+    closeTime: new Date("1970-01-01T01:00:00.000Z"),
+    slotDurationMinutes: 60,
+  };
+  const vistaDelViernes = { dayOfWeek: 5, openTime: "18:00", closeTime: "01:00", slotDurationMinutes: 60 };
 
   beforeAll(() => {
     vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
@@ -87,8 +95,8 @@ describe("GET /admin/complexes: canchas del panel (CAN-016)", () => {
       {
         ...complejo,
         courts: [
-          { ...canchaActiva, _count: { bookings: 2 } },
-          { ...canchaInactiva, _count: { bookings: 0 } },
+          { ...canchaActiva, _count: { bookings: 2 }, schedules: [filaDelViernes] },
+          { ...canchaInactiva, _count: { bookings: 0 }, schedules: [] },
         ],
       },
     ]);
@@ -106,6 +114,10 @@ describe("GET /admin/complexes: canchas del panel (CAN-016)", () => {
     expect(consulta.select.courts).toEqual({
       orderBy: { name: "asc" },
       include: {
+        schedules: {
+          select: { dayOfWeek: true, openTime: true, closeTime: true, slotDurationMinutes: true },
+          orderBy: { dayOfWeek: "asc" },
+        },
         _count: {
           select: {
             bookings: {
@@ -121,7 +133,7 @@ describe("GET /admin/complexes: canchas del panel (CAN-016)", () => {
     });
   });
 
-  it("devuelve reservasFuturas en cada cancha, sin _count", async () => {
+  it("devuelve reservasFuturas y schedules en HH:MM en cada cancha, sin _count", async () => {
     const respuesta = await consultar();
 
     expect(respuesta.status).toBe(200);
@@ -129,8 +141,8 @@ describe("GET /admin/complexes: canchas del panel (CAN-016)", () => {
       {
         ...complejo,
         courts: [
-          { ...canchaActiva, reservasFuturas: 2 },
-          { ...canchaInactiva, reservasFuturas: 0 },
+          { ...canchaActiva, reservasFuturas: 2, schedules: [vistaDelViernes] },
+          { ...canchaInactiva, reservasFuturas: 0, schedules: [] },
         ],
       },
     ]);

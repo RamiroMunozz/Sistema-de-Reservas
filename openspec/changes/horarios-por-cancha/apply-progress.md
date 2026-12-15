@@ -1,6 +1,6 @@
 # Progreso de aplicación: horarios-por-cancha (N.º 14)
 
-Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-12-15 (T2b1).
+Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-12-15 (T2b2).
 
 ## Hecho
 
@@ -16,10 +16,12 @@ Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-
 
 - T2a2 (tareas 4.5 a 4.12) aplicado y sin commitear (T2a1 ya está en `be9b96d`): `ventanasDelDia` y `VentanaDelDia` en `horarios.ts` (D8); `ocupacion.ts` sin `horarioDelDia` ni constantes en horas enteras, con `minutosOfrecidosDelDia` sobre las ventanas, `minutosEnVentanas`, `repartirEnHorario` (parte antes de las 24:00 al día de inicio, el resto corrido al día siguiente) y `agruparOcupacion` que acepta el turno del día anterior al período solo para `minutosEnHorario` del primer día y de su cancha y descarta la parte de afuera del último día; `CanchaParaOcupacion.schedules` es `ReadonlyArray<FilaHorario>`; `obtenerOcupacion` consulta desde el día anterior al período y selecciona `slotDurationMinutes`; rótulos de `GraficosDelTablero.tsx` y `TarjetasDelTablero.tsx`. Pruebas: 7 casos en `horarios.test.ts` (52), 10 nuevos y 1 reescrito en `ocupacion.test.ts` (38), 2 con base en `ocupacionRutas.test.ts` (25). Verificación: `tsc` sin errores, `test:unit` 1329 a 1346 (57 archivos), `npm test` 1789 a 1808 (83 archivos), lint y build del frontend correctos. Líneas del tramo: 404 (altas + bajas; ligeramente sobre 400, se informa antes del commit). Pendiente: 4.13 (orquestador) y 4.14 (usuario).
 
+- T2b2 (tareas 5.6 a 5.9) aplicado y sin commitear: `reemplazarHorarios` (D11: `buscarCanchaPropia`, `conBloqueoDeCancha`, `deleteMany` y `createMany`, conteo con `filtroReservaFutura` y `validarTurno`) y `schedules` en `listarComplejos` (D12) en `admin.service.ts`; controlador y `PUT /courts/:id/horarios` detrás de `soloDueno`; `horariosCanchaRutas.test.ts` nuevo con base (31 casos, registrado en `archivosConBase.ts`); `complejosAdmin.test.ts` ajustado a `schedules`. Verificación: `tsc` sin errores, `test:unit` 1381 de 1381, `npm test` 1843 a 1874 (85 archivos). Líneas del tramo: 570 (84 de código y 486 de pruebas), sobre 400: se informa antes del commit. Falta 5.10 (orquestador) y 5.11 (usuario).
 - T2b1 (tareas 5.1 a 5.5) aplicado y sin commitear: `DiaDeLaSemana`, `ErrorDeSemana`, `MENSAJE_VENTANA_CORTA`, `MENSAJE_SUPERPOSICION` y `validarSemana` en `horarios.ts` (D10); `horariosSchema` y `HorariosDTO` en `admin.dto.ts` (D9) con `horaSchema`, `duracionSchema`, `diaSchema`, `diaCompleto` y `aDiaDeLaSemana`; 12 casos nuevos en `horarios.test.ts` (64) y `horariosDto.test.ts` nuevo (23 casos). Verificación: `tsc` sin errores, `test:unit` 1346 a 1381 (58 archivos). Líneas del tramo: 413 (altas), ligeramente sobre 400; se informa antes del commit. Sin ruta, servicio ni controlador (T2b2: 5.6 a 5.11).
 
 ## RED observado
 
+- T2b2: 5.6 RED 28 de 31 fallan (404 de Express; `schedules` ausente), 3 pasan por accidente (404 igual, 401/403, aislamiento del listado); `complejosAdmin.test.ts` RED 2 de 6; GREEN 31 de 31 y 6 de 6; también 31 de 31 con `TZ=America/Argentina/Buenos_Aires` (línea de comandos).
 - T2b1: 5.1 6 de 64 fallan por aserción (stub `[]`); 5.3 15 de 21 fallan por aserción (esqueleto que acepta todo); GREEN 5.2 64 de 64 y 5.4 23 de 23. Zod 4.4.3: el `superRefine` del objeto corre tras un fallo de `regex` o `refine` y no corre tras un error de tipo; el diseño no depende de eso (`diaCompleto`).
 - T2a2: 4.5 6 de 7 fallan por aserción (stub `[]`; pasa por accidente el día cerrado sin madrugada); 4.7 9 de 38 fallan (el 08:30 a 22:30 con 840 pasa por accidente: truncar a horas enteras da lo mismo); 4.9 1 de 25 falla (`minutosEnHorario` 0 en lugar de 60; el 840 por día pasa por accidente); GREEN 4.6 52 de 52, 4.8 38 de 38 y 4.10 25 de 25.
 - T2a1: 4.1 11 de 11 casos nuevos fallan por aserción (stub `[]`); 4.3 9 de 20 fallan (los de 60 y 15 minutos y el día cerrado pasan por accidente con el código viejo); GREEN 4.2 45 de 45 y 4.4 20 de 20.

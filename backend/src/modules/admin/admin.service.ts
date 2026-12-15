@@ -1,7 +1,16 @@
 import { BookingStatus, Prisma, type Complex, type Court, type Negocio } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { instanteDesdeHoraDelNegocio } from "../../core/tiempo/horaNegocio.js";
+import { conBloqueoDeCancha } from "../bookings/bloqueoCancha.js";
 import { filtroNoVencida, filtroReservaFutura } from "../bookings/filtrosReserva.js";
+import {
+  horaDeMinutos,
+  minutosDeTexto,
+  validarTurno,
+  vistaDeFila,
+  type FilaHorario,
+  type VistaHorario,
+} from "../courts/horarios.js";
 import {
   buscarCanchaPropia,
   buscarComplejoPropio,
@@ -15,6 +24,7 @@ import {
   CambioPoliticaCobroDTO,
   RecaudacionQueryDTO,
   OcupacionQueryDTO,
+  HorariosDTO,
 } from "./admin.dto.js";
 import { agruparOcupacion, type OcupacionPorFecha } from "./ocupacion.js";
 import { recaudacionDeReserva } from "./recaudacion.js";
@@ -32,7 +42,12 @@ const MS_POR_DIA = 24 * 60 * 60 * 1000;
 
 export type RespuestaPoliticaCobro = Pick<Negocio, "politicaCobro">;
 
-export type CanchaDelPanel = Court & { reservasFuturas: number };
+export type CanchaDelPanel = Court & { reservasFuturas: number; schedules: VistaHorario[] };
+
+export interface RespuestaHorarios {
+  schedules: VistaHorario[];
+  reservasFueraDelHorario: number;
+}
 
 export type ComplejoDelPanel = Pick<Complex, "id" | "name" | "address" | "depositPercent"> & {
   courts: CanchaDelPanel[];
@@ -86,6 +101,11 @@ export class AdminService {
         courts: {
           orderBy: { name: "asc" },
           include: {
+            // Filas guardadas, de 0 a 7: el día sin fila rige con el horario por defecto (ADM-046).
+            schedules: {
+              select: { dayOfWeek: true, openTime: true, closeTime: true, slotDurationMinutes: true },
+              orderBy: { dayOfWeek: "asc" },
+            },
             _count: {
               select: {
                 bookings: { where: { negocioId: idNegocio, ...filtroReservaFutura(ahora) } },
@@ -98,11 +118,51 @@ export class AdminService {
 
     return complejos.map((complejo) => ({
       ...complejo,
-      courts: complejo.courts.map(({ _count, ...cancha }) => ({
+      courts: complejo.courts.map(({ _count, schedules, ...cancha }) => ({
         ...cancha,
         reservasFuturas: _count.bookings,
+        schedules: schedules.map(vistaDeFila),
       })),
     }));
+  }
+
+  /**
+   * Reemplaza el horario semanal de una cancha (CAN-020, D11). Con el bloqueo de la cancha, borra y crea las
+   * filas en una sola transacción y cuenta las reservas futuras que quedan fuera del horario nuevo (CAN-021).
+   * Las reservas no se tocan.
+   */
+  async reemplazarHorarios(
+    idNegocio: string,
+    idCancha: string,
+    dto: HorariosDTO,
+  ): Promise<RespuestaHorarios> {
+    // Una cancha ajena responde igual que una inexistente, antes de tomar el bloqueo (NEG-010).
+    await buscarCanchaPropia(idNegocio, idCancha);
+    const filas: FilaHorario[] = dto.schedules
+      .map((dia) => ({
+        dayOfWeek: dia.dayOfWeek,
+        openTime: horaDeMinutos(minutosDeTexto(dia.openTime)),
+        closeTime: horaDeMinutos(minutosDeTexto(dia.closeTime)),
+        slotDurationMinutes: dia.slotDurationMinutes,
+      }))
+      .sort((a, b) => a.dayOfWeek - b.dayOfWeek);
+
+    return conBloqueoDeCancha(idCancha, async (transaccion) => {
+      await transaccion.courtSchedule.deleteMany({ where: { courtId: idCancha } });
+      await transaccion.courtSchedule.createMany({
+        data: filas.map((fila) => ({ courtId: idCancha, ...fila })),
+      });
+      const futuras = await transaccion.booking.findMany({
+        where: { courtId: idCancha, negocioId: idNegocio, ...filtroReservaFutura(new Date()) },
+        select: { startTime: true, endTime: true },
+      });
+      return {
+        schedules: filas.map(vistaDeFila),
+        reservasFueraDelHorario: futuras.filter(
+          (reserva) => !validarTurno(filas, reserva.startTime, reserva.endTime).valido,
+        ).length,
+      };
+    });
   }
 
   async getDepositPercent(idNegocio: string, id: string) {
