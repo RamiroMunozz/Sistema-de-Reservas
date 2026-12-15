@@ -8,6 +8,10 @@ import {
   minutosDeTexto,
   textoDeMinutos,
   turnosDelDia,
+  MENSAJE_SUPERPOSICION,
+  MENSAJE_VENTANA_CORTA,
+  validarSemana,
+  type DiaDeLaSemana,
   ventanasDelDia,
   validarTurno,
   vistaDeFila,
@@ -473,5 +477,91 @@ describe("ventanasDelDia (ADM-038, D8)", () => {
     expect(ventanasDelDia([fila(VIERNES, "10:00", "10:45", 60)], FECHA_VIERNES)).toEqual([
       { desde: 600, hasta: 645 },
     ]);
+  });
+});
+
+// validarSemana (CAN-020, D10): reglas de la semana completa que el DTO usa tras comprobar la forma.
+describe("validarSemana", () => {
+  const dia = (dayOfWeek: number, apertura: string, cierre: string, duracion = 60): DiaDeLaSemana => ({
+    dayOfWeek,
+    apertura: minutosDeTexto(apertura),
+    cierre: minutosDeTexto(cierre),
+    duracion,
+  });
+
+  /** Semana de 7 días con la apertura 08:00 a 23:00; `cambios` reemplaza días por su `dayOfWeek`. */
+  const semana = (...cambios: DiaDeLaSemana[]): DiaDeLaSemana[] => {
+    const base = [0, 1, 2, 3, 4, 5, 6].map((d) => dia(d, "08:00", "23:00"));
+    return base.map((d) => cambios.find((c) => c.dayOfWeek === d.dayOfWeek) ?? d);
+  };
+
+  describe("superposición con el día siguiente", () => {
+    it("acepta el cierre igual a la apertura del día siguiente", () => {
+      expect(validarSemana(semana(dia(VIERNES, "18:00", "03:00"), dia(SABADO, "03:00", "23:00")))).toEqual([]);
+    });
+
+    it("rechaza el cierre que pasa de la apertura siguiente, en el índice del viernes", () => {
+      const errores = validarSemana(semana(dia(VIERNES, "18:00", "03:00"), dia(SABADO, "02:00", "23:00")));
+      expect(errores).toEqual([{ indice: VIERNES, campo: "closeTime", mensaje: MENSAJE_SUPERPOSICION }]);
+      expect(MENSAJE_SUPERPOSICION).toBe("El cierre no puede pasar de la apertura del día siguiente.");
+    });
+
+    it("no restringe si el día siguiente está cerrado", () => {
+      expect(validarSemana(semana(dia(VIERNES, "18:00", "06:00"), dia(SABADO, "00:00", "00:00")))).toEqual([]);
+    });
+
+    it("compara el sábado con el domingo (dayOfWeek 0)", () => {
+      expect(validarSemana(semana(dia(SABADO, "20:00", "05:00"), dia(DOMINGO, "08:00", "23:00")))).toEqual([]);
+      expect(validarSemana(semana(dia(SABADO, "20:00", "05:00"), dia(DOMINGO, "04:00", "23:00")))).toEqual([
+        { indice: SABADO, campo: "closeTime", mensaje: MENSAJE_SUPERPOSICION },
+      ]);
+    });
+
+    it("un día que no cruza la medianoche no tiene la regla", () => {
+      expect(validarSemana(semana(dia(VIERNES, "18:00", "23:00"), dia(SABADO, "02:00", "23:00")))).toEqual([]);
+    });
+  });
+
+  describe("ventana más corta que el turno", () => {
+    it("rechaza 10:00 a 10:45 con 60 en slotDurationMinutes", () => {
+      expect(validarSemana(semana(dia(LUNES, "10:00", "10:45", 60)))).toEqual([
+        { indice: LUNES, campo: "slotDurationMinutes", mensaje: MENSAJE_VENTANA_CORTA },
+      ]);
+      expect(MENSAJE_VENTANA_CORTA).toBe("La ventana de apertura es más corta que la duración del turno.");
+    });
+
+    it("acepta la ventana igual a la duración", () => {
+      expect(validarSemana(semana(dia(LUNES, "10:00", "11:00", 60)))).toEqual([]);
+    });
+
+    it("cuenta el cierre corrido si cruza la medianoche", () => {
+      expect(validarSemana(semana(dia(LUNES, "23:30", "00:15", 60)))).toEqual([
+        { indice: LUNES, campo: "slotDurationMinutes", mensaje: MENSAJE_VENTANA_CORTA },
+      ]);
+      expect(validarSemana(semana(dia(LUNES, "23:30", "00:30", 60)))).toEqual([]);
+    });
+
+    it("acepta 08:00 a 00:00 con 240 y 10:00 a 12:00 con 90", () => {
+      expect(validarSemana(semana(dia(LUNES, "08:00", "00:00", 240)))).toEqual([]);
+      expect(validarSemana(semana(dia(LUNES, "10:00", "12:00", 90)))).toEqual([]);
+    });
+
+    it("no mide un día cerrado aunque su duración sea grande", () => {
+      expect(validarSemana(semana(dia(DOMINGO, "00:00", "00:00", 240)))).toEqual([]);
+    });
+  });
+
+  it("un día puede devolver los dos errores", () => {
+    const errores = validarSemana(semana(dia(VIERNES, "23:30", "03:00", 240), dia(SABADO, "02:00", "23:00")));
+    expect(errores).toEqual([
+      { indice: VIERNES, campo: "slotDurationMinutes", mensaje: MENSAJE_VENTANA_CORTA },
+      { indice: VIERNES, campo: "closeTime", mensaje: MENSAJE_SUPERPOSICION },
+    ]);
+  });
+
+  it("el índice es la posición en el arreglo recibido y no el dayOfWeek", () => {
+    const desordenada = [...semana(dia(VIERNES, "18:00", "03:00"), dia(SABADO, "02:00", "23:00"))].reverse();
+    expect(desordenada[1].dayOfWeek).toBe(VIERNES);
+    expect(validarSemana(desordenada)).toEqual([{ indice: 1, campo: "closeTime", mensaje: MENSAJE_SUPERPOSICION }]);
   });
 });

@@ -201,3 +201,46 @@ export const ventanasDelDia = (filas: FilasDeHorario, fecha: string): VentanaDel
   }
   return ventanas;
 };
+
+/** Día de la semana en minutos, para validar el horario completo (CAN-020). */
+export interface DiaDeLaSemana {
+  dayOfWeek: number;
+  apertura: number;
+  cierre: number;
+  duracion: number;
+}
+
+export interface ErrorDeSemana {
+  /** Posición del día en el arreglo recibido (no su `dayOfWeek`). */
+  indice: number;
+  campo: "closeTime" | "slotDurationMinutes";
+  mensaje: string;
+}
+
+export const MENSAJE_VENTANA_CORTA = "La ventana de apertura es más corta que la duración del turno.";
+export const MENSAJE_SUPERPOSICION = "El cierre no puede pasar de la apertura del día siguiente.";
+
+/**
+ * Reglas de la semana completa (CAN-020, D10). Precondición que asegura el DTO: exactamente 7 días con un
+ * `dayOfWeek` de 0 a 6 cada uno. Un día cerrado (apertura igual al cierre) no tiene reglas. Un día abierto
+ * debe admitir al menos un turno completo y, si cruza la medianoche, no pasar de la apertura del día
+ * siguiente del propio cuerpo (el `PUT` trae los 7 días: no se aplica el horario por defecto).
+ */
+export const validarSemana = (dias: ReadonlyArray<DiaDeLaSemana>): ErrorDeSemana[] =>
+  dias.flatMap((dia, indice) => {
+    if (dia.apertura === dia.cierre) return [];
+    const cruza = dia.cierre < dia.apertura;
+    const ventana = (cruza ? dia.cierre + MINUTOS_POR_DIA : dia.cierre) - dia.apertura;
+    const errores: ErrorDeSemana[] = [];
+    if (ventana < dia.duracion) {
+      errores.push({ indice, campo: "slotDurationMinutes", mensaje: MENSAJE_VENTANA_CORTA });
+    }
+    if (cruza) {
+      const siguiente = dias.find((candidato) => candidato.dayOfWeek === (dia.dayOfWeek + 1) % 7);
+      const siguienteCerrado = siguiente === undefined || siguiente.apertura === siguiente.cierre;
+      if (!siguienteCerrado && dia.cierre > siguiente.apertura) {
+        errores.push({ indice, campo: "closeTime", mensaje: MENSAJE_SUPERPOSICION });
+      }
+    }
+    return errores;
+  });

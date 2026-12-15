@@ -1,6 +1,14 @@
 import { PoliticaCobro } from "@prisma/client";
 import { z } from "zod";
 import { esFechaExistente, uuidSchema } from "../../core/validacion/esquemas.js";
+import {
+  DURACION_MAXIMA_MINUTOS,
+  DURACION_MINIMA_MINUTOS,
+  GRANULARIDAD_MINUTOS,
+  minutosDeTexto,
+  validarSemana,
+  type DiaDeLaSemana,
+} from "../courts/horarios.js";
 
 // Los máximos coinciden con las columnas de `Court` (VarChar(100) y Decimal(10,2)).
 export const LARGO_MINIMO_NOMBRE_CANCHA = 3;
@@ -91,7 +99,95 @@ export const politicaCobroSchema = z.object({
   ),
 });
 
+// Horario semanal de una cancha (CAN-020, D9). Mensajes exactos de la spec.
+const MENSAJE_SIETE_DIAS = "Se debe enviar el horario de los 7 días de la semana, uno por día.";
+const MENSAJE_FORMATO_HORA = "La hora debe tener el formato HH:MM.";
+const MENSAJE_HORA_MULTIPLO = `La hora debe ser múltiplo de ${GRANULARIDAD_MINUTOS} minutos.`;
+const MENSAJE_DURACION = "La duración del turno debe ser un múltiplo de 15 minutos entre 15 minutos y 4 horas.";
+const FORMATO_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DIAS_DE_LA_SEMANA = 7;
+
+const horaSchema = z
+  .string(MENSAJE_FORMATO_HORA)
+  .regex(FORMATO_HORA, MENSAJE_FORMATO_HORA)
+  .refine(
+    (texto) => !FORMATO_HORA.test(texto) || minutosDeTexto(texto) % GRANULARIDAD_MINUTOS === 0,
+    MENSAJE_HORA_MULTIPLO,
+  );
+
+const duracionSchema = z
+  .number(MENSAJE_DURACION)
+  .int(MENSAJE_DURACION)
+  .min(DURACION_MINIMA_MINUTOS, MENSAJE_DURACION)
+  .max(DURACION_MAXIMA_MINUTOS, MENSAJE_DURACION)
+  // Solo cuando el valor ya es entero y está en rango: así cada valor inválido informa un único error.
+  .refine(
+    (duracion) =>
+      !Number.isInteger(duracion) ||
+      duracion < DURACION_MINIMA_MINUTOS ||
+      duracion > DURACION_MAXIMA_MINUTOS ||
+      duracion % GRANULARIDAD_MINUTOS === 0,
+    MENSAJE_DURACION,
+  );
+
+const diaSchema = z.object({
+  dayOfWeek: z
+    .number(MENSAJE_SIETE_DIAS)
+    .int(MENSAJE_SIETE_DIAS)
+    .min(0, MENSAJE_SIETE_DIAS)
+    .max(DIAS_DE_LA_SEMANA - 1, MENSAJE_SIETE_DIAS),
+  openTime: horaSchema,
+  closeTime: horaSchema,
+  // También se valida en los días cerrados.
+  slotDurationMinutes: duracionSchema,
+});
+
+type DiaDelCuerpo = z.infer<typeof diaSchema>;
+
+/** Un día con forma válida: horas `HH:MM` múltiplos de 15 y duración permitida (sin depender del orden de Zod). */
+const diaCompleto = (dia: DiaDelCuerpo): boolean =>
+  Number.isInteger(dia.dayOfWeek) &&
+  dia.dayOfWeek >= 0 &&
+  dia.dayOfWeek < DIAS_DE_LA_SEMANA &&
+  horaSchema.safeParse(dia.openTime).success &&
+  horaSchema.safeParse(dia.closeTime).success &&
+  duracionSchema.safeParse(dia.slotDurationMinutes).success;
+
+const aDiaDeLaSemana = (dia: DiaDelCuerpo): DiaDeLaSemana => ({
+  dayOfWeek: dia.dayOfWeek,
+  apertura: minutosDeTexto(dia.openTime),
+  cierre: minutosDeTexto(dia.closeTime),
+  duracion: dia.slotDurationMinutes,
+});
+
+export const horariosSchema = z
+  .object({
+    // La cantidad de elementos la comprueba el `superRefine`: así un cuerpo con menos o más de 7 días
+    // informa un único error.
+    schedules: z.array(diaSchema, MENSAJE_SIETE_DIAS),
+  })
+  .superRefine(({ schedules }, contexto) => {
+    if (
+      schedules.length !== DIAS_DE_LA_SEMANA ||
+      new Set(schedules.map((dia) => dia.dayOfWeek)).size !== DIAS_DE_LA_SEMANA
+    ) {
+      contexto.addIssue({ code: "custom", message: MENSAJE_SIETE_DIAS, path: ["schedules"] });
+      return;
+    }
+    // Las reglas de la semana solo se evalúan sobre 7 días bien formados: si alguno no lo está, su error
+    // ya está informado y no se suman errores derivados de un valor inválido.
+    if (!schedules.every(diaCompleto)) return;
+    for (const error of validarSemana(schedules.map(aDiaDeLaSemana))) {
+      contexto.addIssue({
+        code: "custom",
+        message: error.mensaje,
+        path: ["schedules", error.indice, error.campo],
+      });
+    }
+  });
+
 export type CambioPoliticaCobroDTO = z.infer<typeof politicaCobroSchema>;
+export type HorariosDTO = z.infer<typeof horariosSchema>;
 export type CreateCourtDTO = z.infer<typeof createCourtSchema>;
 export type UpdateCourtDTO = z.infer<typeof updateCourtSchema>;
 export type MetricsQueryDTO = z.infer<typeof metricsQuerySchema>;
