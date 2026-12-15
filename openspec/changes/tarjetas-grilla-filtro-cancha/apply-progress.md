@@ -158,3 +158,10 @@ Sin verificar: G5 (táctil real del dueño, 5.1); Firefox (no instalado: sticky 
 
 - 7.1: `docs/producto/glosario.md` ganó cinco filas (tarjeta de la grilla, chip de cobro, ventana de detalle, fila de la grilla y selector de cancha); ninguna existía.
 - 7.3: sin coincidencias que describan la celda de la grilla ni el historial en `docs/arquitectura/` y `docs/operacion/`; sin cambios.
+
+### Guion G5, teléfono real (2026-12-15, usuario)
+
+- Entorno: iPhone, navegador móvil, Wi‑Fi local; `vite dev --host --port 5174 --bypass-lock` con `VITE_API_URL` a la IP local y backend en 3100 (`FRONTEND_URL` a la IP local), base de desarrollo.
+- Resultado: la grilla se desplaza con el dedo en los dos ejes con el encabezado de canchas y la columna de horas fijos; la tarjeta pasa por debajo de la columna de horas sin transparencias; los botones de la tarjeta son cómodos; la ventana de detalle abre y cierra bien.
+- Hallazgo y corrección: `frontend/index.html` declaraba `lang="en"`; el traductor automático del navegador móvil reescribía los textos y el detalle del cobro mostraba datos cruzados al cambiar el medio (React actualiza el texto original, no el traducido). Corregido a `lang="es"`; el usuario confirmó que quedó bien.
+- Sin verificar: Firefox y lector de pantalla real. Anotado como observación fuera de alcance: la tarjeta "Reservas canceladas" mostraba `...` en la captura (probable carga en curso).

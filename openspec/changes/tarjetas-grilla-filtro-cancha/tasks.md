@@ -131,7 +131,7 @@ Sin pruebas automáticas (frontend): lint, build y los guiones G2, G3 y G4. Arch
 
 ## Fase 5: cierre de tramos
 
-- [ ] 5.1 (usuario, opcional) Guion G5: recorrer la grilla y el detalle en el teléfono real del dueño (desplazamiento táctil en los dos ejes y apertura del detalle) y el filtro por cancha. Anotar el resultado; no bloquea el archivo.
+- [x] 5.1 **Hecho (2026-12-15, usuario):** G5 en un iPhone con el navegador móvil (Wi‑Fi local, `vite dev` en 5174 y backend en 3100): grilla, desplazamiento en dos ejes, encabezado y horas fijos, ventana de detalle y botones cómodos; hallazgo: `index.html` declaraba `lang="en"` y el traductor del navegador desordenaba el detalle del cobro; corregido a `lang="es"` y reverificado. (usuario, opcional) Guion G5: recorrer la grilla y el detalle en el teléfono real del dueño (desplazamiento táctil en los dos ejes y apertura del detalle) y el filtro por cancha. Anotar el resultado; no bloquea el archivo.
 - [x] 5.2 Confirmar que no se tocó lo que está fuera de alcance (lectura de `git diff --stat desarrollo~4..desarrollo` o equivalente sobre los cuatro commits, sin editar): sin cambios en `/admin/metrics` ni `/admin/recaudacion`, `CobroReserva.tsx`, `EstadisticasDelPeriodo.tsx`, `FiltroReservas.tsx`, `pertenencia.ts`, el modal de turno manual ni el de edición de cancha. Anotar el resultado. **Hecho (2026-12-15):** `git diff --stat 8f03c47 5ce4e7f` (cinco commits de código y documentos: T1 `46ddab6`, T2 `37b04fe`, T3a `f2a8007`, foco `3a62362` y T3b `5ce4e7f`; 16 archivos). Sin cambios en `/admin/metrics` ni `/admin/recaudacion` (ningún archivo de `backend/src/modules/admin/`), `CobroReserva.tsx`, `EstadisticasDelPeriodo.tsx`, `FiltroReservas.tsx` (solo cambió `utils/filtroReservas.ts`, la lógica) ni `pertenencia.ts`. En `AdminDashboard.tsx` el diff no toca el modal de turno manual (`isManualModalOpen` solo aparece como contexto) ni el de edición de cancha (solo como contexto de una línea). Backend: solo `booking.dto.ts`, `booking.service.ts` y dos pruebas.
 
 ## Fase 6: verificación final
@@ -165,10 +165,10 @@ Sin pruebas automáticas (frontend): lint, build y los guiones G2, G3 y G4. Arch
 | 2 T2 | 8 | 7 |
 | 3 T3a | 9 | 8 |
 | 4 T3b | 9 | 8 |
-| 5 cierre de tramos | 2 | 1 |
+| 5 cierre de tramos | 2 | 2 |
 | 6 verificación final | 4 | 3 |
 | 7 documentación | 3 | 3 |
 | Para el archivo | 6 | 0 |
-| **Total** | **53** | **41** |
+| **Total** | **53** | **42** |
 
-Pendientes: 12 (al 2026-12-15, tras 5.2, 6.1 a 6.3, 7.1 y 7.3: quedan los commits 1.8, 2.8, 3.9 y 4.9, que el usuario ya hizo (`46ddab6`, `37b04fe`, `f2a8007` y `5ce4e7f`) y cuyas casillas se marcan con el commit; 5.1, 6.4 y 7.2 del usuario; y las seis de la fase 8 del archivo).
+Pendientes: 11 (al 2026-12-15, tras 5.2, 6.1 a 6.3, 7.1 y 7.3: quedan los commits 1.8, 2.8, 3.9 y 4.9, que el usuario ya hizo (`46ddab6`, `37b04fe`, `f2a8007` y `5ce4e7f`) y cuyas casillas se marcan con el commit; 5.1, 6.4 y 7.2 del usuario; y las seis de la fase 8 del archivo).
