@@ -224,13 +224,21 @@ describe("Reserva con cuenta según la política (RES-037)", () => {
 
   it("un turno dentro de 30 minutos responde 400 y no 503, aunque falte la conexión", async () => {
     reiniciarConexionesFalsas();
+    // Reloj fijo a las 16:30 del negocio: el turno en punto de las 17:00 queda a 30 minutos (D5).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2030-01-15T19:30:00.000Z"));
     const inicio = new Date(horaDelNegocio(new Date()).getTime() + 30 * 60 * 1000);
     const fin = new Date(inicio.getTime() + 60 * 60 * 1000);
 
-    const respuesta = await request(app)
-      .post(RUTA)
-      .set(conToken())
-      .send({ courtId: ID_CANCHA, startTime: inicio.toISOString(), endTime: fin.toISOString() });
+    let respuesta;
+    try {
+      respuesta = await request(app)
+        .post(RUTA)
+        .set(conToken())
+        .send({ courtId: ID_CANCHA, startTime: inicio.toISOString(), endTime: fin.toISOString() });
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(respuesta.status).toBe(400);
     expect(respuesta.body.detail).toBe(

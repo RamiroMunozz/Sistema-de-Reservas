@@ -729,6 +729,8 @@ describe("Transiciones de estado de una reserva (RES-014, RES-035)", () => {
 
 describe("validarTurnoReservable y el negocio de la cancha (NEG-010, RES-036)", () => {
   const inicio = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+  // En punto, dentro del horario por defecto (D5), como `enDias`.
+  inicio.setUTCHours(10, 0, 0, 0);
   const fin = new Date(inicio.getTime() + 60 * 60 * 1000);
 
   beforeEach(() => {

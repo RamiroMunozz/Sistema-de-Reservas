@@ -38,6 +38,9 @@ const MENSAJE_ANTICIPACION = "Los turnos se pueden reservar hasta 1 hora antes d
 // Ahora y turno ya expresados como hora de reloj del negocio con rótulo UTC.
 const AHORA = "2030-01-15T16:00:00.000Z";
 
+/** Hora de reloj de `court_schedules` (`@db.Time`): fecha base 1970-01-01 en UTC. */
+const horaDeReloj = (hora: number): Date => new Date(Date.UTC(1970, 0, 1, hora, 0));
+
 const errorDe = (accion: () => void): unknown => {
   try {
     accion();
@@ -147,6 +150,9 @@ describe("regla de anticipación por vía (RES-004, RES-005, RES-016, RES-019)",
         depositPercent: 30,
         negocio: { politicaCobro: "EN_EL_LUGAR" },
       },
+      // El martes cierra a las 00:00, como el escenario "Cambio de día UTC antes que el día local" de RES-004:
+      // el turno de 23:00 a 24:00 entra en el horario (D5).
+      schedules: [{ dayOfWeek: 2, openTime: horaDeReloj(8), closeTime: horaDeReloj(0), slotDurationMinutes: 60 }],
     });
     crearReserva.mockReset().mockResolvedValue(filaDeReservaDePrueba());
   });
@@ -171,11 +177,12 @@ describe("regla de anticipación por vía (RES-004, RES-005, RES-016, RES-019)",
     });
 
     it.each([
-      ["a menos de 60 minutos", "2030-01-15T16:30:00.000Z", MENSAJE_ANTICIPACION],
-      ["ya iniciado", "2030-01-15T15:00:00.000Z", MENSAJE_PASADO],
-      ["que empieza en este momento", "2030-01-15T16:00:00.000Z", MENSAJE_PASADO],
-    ])("rechaza con 400 un turno %s y no crea la reserva", async (_caso, inicio, mensaje) => {
-      const respuesta = await pedirTurno(RUTA_JUGADOR, "JUGADOR", A_LAS_16, inicio);
+      // Se mueve el "ahora", no el turno: los turnos son en punto (17:00 es la próxima hora del horario).
+      ["a menos de 60 minutos (son las 16:30)", "2030-01-15T19:30:00.000Z", "2030-01-15T17:00:00.000Z", MENSAJE_ANTICIPACION],
+      ["ya iniciado", A_LAS_16, "2030-01-15T15:00:00.000Z", MENSAJE_PASADO],
+      ["que empieza en este momento", A_LAS_16, "2030-01-15T16:00:00.000Z", MENSAJE_PASADO],
+    ])("rechaza con 400 un turno %s y no crea la reserva", async (_caso, instante, inicio, mensaje) => {
+      const respuesta = await pedirTurno(RUTA_JUGADOR, "JUGADOR", instante, inicio);
 
       expect(respuesta.status).toBe(400);
       expect(respuesta.body.detail).toBe(mensaje);
@@ -183,7 +190,7 @@ describe("regla de anticipación por vía (RES-004, RES-005, RES-016, RES-019)",
     });
 
     it("un dueño que reserva como jugador recibe la regla del jugador", async () => {
-      const respuesta = await pedirTurno(RUTA_JUGADOR, "DUENO", A_LAS_16, "2030-01-15T16:30:00.000Z");
+      const respuesta = await pedirTurno(RUTA_JUGADOR, "DUENO", "2030-01-15T19:30:00.000Z", "2030-01-15T17:00:00.000Z");
 
       expect(respuesta.status).toBe(400);
       expect(respuesta.body.detail).toBe(MENSAJE_ANTICIPACION);
@@ -197,7 +204,7 @@ describe("regla de anticipación por vía (RES-004, RES-005, RES-016, RES-019)",
 
     it.each([
       ["a 10 minutos", A_LAS_16_50, "2030-01-15T17:00:00.000Z"],
-      ["a 30 minutos, que el jugador no puede tomar", "2030-01-15T19:00:00.000Z", "2030-01-15T16:30:00.000Z"],
+      ["a 30 minutos, que el jugador no puede tomar", "2030-01-15T19:30:00.000Z", "2030-01-15T17:00:00.000Z"],
     ])("crea CONFIRMED la reserva de un turno %s", async (_caso, instante, inicio) => {
       const respuesta = await pedirTurno(RUTA_DUENO, "DUENO", instante, inicio);
 
@@ -229,10 +236,11 @@ describe("regla de anticipación por vía (RES-004, RES-005, RES-016, RES-019)",
     });
 
     it.each([
-      ["que empezó hace 1 minuto", "2030-01-15T16:49:00.000Z"],
-      ["que empieza en este momento", "2030-01-15T16:50:00.000Z"],
-    ])("rechaza con 400 un turno %s y no crea la reserva", async (_caso, inicio) => {
-      const respuesta = await pedirTurno(RUTA_DUENO, "DUENO", A_LAS_16_50, inicio);
+      // Se mueve el "ahora", no el turno: el turno es el de las 17:00 (20:01Z son las 17:01 del negocio).
+      ["que empezó hace 1 minuto", "2030-01-15T20:01:00.000Z"],
+      ["que empieza en este momento", "2030-01-15T20:00:00.000Z"],
+    ])("rechaza con 400 un turno %s y no crea la reserva", async (_caso, instante) => {
+      const respuesta = await pedirTurno(RUTA_DUENO, "DUENO", instante, "2030-01-15T17:00:00.000Z");
 
       expect(respuesta.status).toBe(400);
       expect(respuesta.body.detail).toBe(MENSAJE_PASADO);

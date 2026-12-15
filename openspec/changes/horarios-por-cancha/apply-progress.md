@@ -1,12 +1,14 @@
 # Progreso de aplicación: horarios-por-cancha (N.º 14)
 
-Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-12-15.
+Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-12-15 (T1b1).
 
 ## Hecho
 
 - Fase 0 completa (0.1 a 0.5): línea de base antes de tocar código: `tsc` sin errores, `test:unit` 1252 de 1252 (56 archivos), `npm test` contra `reservas_prueba` 1680 de 1680 (81 archivos), lint y build del frontend correctos. Recuento de D5: 54 líneas en 21 archivos y 50 en 13.
 - T1a (tareas 1.1 a 1.10) aplicado y sin commitear: `backend/src/modules/courts/horarios.ts` (nuevo, 144 líneas) y `backend/tests/horarios.test.ts` (nuevo, 316 líneas, 32 casos).
 - Verificación del tramo: `test:unit` con `DATABASE_URL` inalcanzable 1284 de 1284 (57 archivos); `tsc --noEmit` sin errores.
+
+- T1b1 (tareas 2.1 a 2.5) aplicado y sin commitear: solo horas de datos en `anticipacionReserva.test.ts` (`:165`, `:174`, `:186`, `:200`, `:232`, `:233`), `reservaCuentaSegunPolitica.test.ts` (`:227`) y `validacionReservas.test.ts` (`:731`); sin cambios en código de producción. Sin RED propio (D5). Verificación: `tsc` sin errores, `test:unit` 1284 de 1284 (igual que antes), `npm test` 1712 de 1712 (82 archivos; 1680 de la base más las 32 de T1a). Líneas del tramo: 48.
 
 ## RED observado
 
@@ -18,7 +20,7 @@ Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-
 ## Pendiente y decisión
 
 - **Tamaño de T1a: 460 líneas (altas), sobre las ~280-340 previstas y sobre el presupuesto de 400.** Por la regla del cambio se detuvo antes del commit y se consulta: commitear T1a como un solo tramo (`size:exception`, 316 líneas son pruebas) o partir en funciones de validación y conversiones. No se recortó nada.
-- 1.11 (commit del usuario) pendiente. Siguen T1b1 (fase 2) y siguientes.
+- 1.11 y 2.6 (commits del usuario) pendientes. Sigue T1b2 (fase 3).
 
 ## Desvíos del diseño
 
