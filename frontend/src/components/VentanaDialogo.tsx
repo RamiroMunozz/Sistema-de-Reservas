@@ -25,14 +25,20 @@ export const VentanaDialogo: React.FC<VentanaDialogoProps> = ({
   // El clic en el fondo solo cierra si el `pointerdown` también empezó ahí (una
   // selección de texto arrastrada hacia afuera no cierra la ventana).
   const pulsoEnElFondo = useRef(false);
+  // Elemento que tenía el foco al abrir. Se guarda una sola vez: con el doble montaje
+  // de StrictMode la segunda pasada del efecto vería el botón "Cerrar" como anterior.
+  const origenDelFoco = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const elemento = dialogo.current;
     if (!elemento) return;
-    const anterior =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
+    if (origenDelFoco.current === null) {
+      origenDelFoco.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+    }
+    const anterior = origenDelFoco.current;
     // Guarda contra el doble montaje de StrictMode: `showModal()` lanza si ya está abierto.
     if (!elemento.open) elemento.showModal();
     botonCerrar.current?.focus();
