@@ -504,6 +504,37 @@ describe("POST /negocios/:slug/bookings (RES-023 a RES-025, RES-030 a RES-032, P
       expect(respuesta.status).toBe(400);
       expect(crearReserva).not.toHaveBeenCalled();
     });
+
+    // 2031-03-10 es lunes. Horario del lunes: de 08:30 a 22:30 con turnos de 90 minutos (RES-004).
+    const lunesDe90 = [
+      {
+        dayOfWeek: 1,
+        openTime: new Date("1970-01-01T08:30:00.000Z"),
+        closeTime: new Date("1970-01-01T22:30:00.000Z"),
+        slotDurationMinutes: 90,
+      },
+      // Martes cerrado: apertura igual al cierre.
+      {
+        dayOfWeek: 2,
+        openTime: new Date("1970-01-01T00:00:00.000Z"),
+        closeTime: new Date("1970-01-01T00:00:00.000Z"),
+        slotDurationMinutes: 60,
+      },
+    ];
+
+    it.each([
+      ["día cerrado", "2031-03-11T10:00:00.000Z", "2031-03-11T11:30:00.000Z"],
+      ["turno desalineado", "2031-03-10T18:00:00.000Z", "2031-03-10T19:30:00.000Z"],
+    ])("responde 400 fuera del horario de la cancha (%s) y no crea reserva ni preferencia", async (_caso, startTime, endTime) => {
+      buscarCancha.mockResolvedValue(cancha({ schedules: lunesDe90 }));
+
+      const respuesta = await request(app).post(RUTA).send(cuerpo({ startTime, endTime }));
+
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body.detail).toBe("El turno está fuera del horario de la cancha.");
+      expect(crearReserva).not.toHaveBeenCalled();
+      expect(crearPreferencia).not.toHaveBeenCalled();
+    });
   });
 
   describe("solapamiento y orden del bloqueo (RES-007, RES-025, RES-026, RES-031)", () => {

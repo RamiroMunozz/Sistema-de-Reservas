@@ -59,6 +59,7 @@ vi.mock("../src/core/config/prisma.js", () => {
 });
 
 const { default: app } = await import("../src/app.js");
+const horariosReales = await import("../src/modules/courts/horarios.js");
 const { puedeTransicionar, validarTurnoReservable } = await import(
   "../src/modules/bookings/booking.service.js"
 );
@@ -761,5 +762,123 @@ describe("validarTurnoReservable y el negocio de la cancha (NEG-010, RES-036)", 
     await expect(
       validarTurnoReservable(ID_CANCHA, inicio, fin, ID_NEGOCIO_DE_PRUEBA, "PUBLICA"),
     ).rejects.toThrow("La cancha no existe.");
+  });
+});
+
+describe("validarTurnoReservable: turno dentro del horario de la cancha (RES-004, D4)", () => {
+  const MENSAJE = "El turno está fuera del horario de la cancha.";
+  const { horaDeMinutos } = horariosReales;
+
+  beforeAll(() => {
+    vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
+    vi.stubEnv("FRONTEND_URL", "https://reservas.ejemplo.test");
+  });
+
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
+  // Fechas de 2031 (futuras): 2031-01-03 es viernes, 04 sábado, 05 domingo y 06 lunes.
+  const VIERNES = "2031-01-03";
+  const SABADO = "2031-01-04";
+  const DOMINGO = "2031-01-05";
+  const LUNES = "2031-01-06";
+
+  const fila = (dayOfWeek: number, apertura: string, cierre: string, duracion: number) => {
+    const [ha = 0, ma = 0] = apertura.split(":").map(Number);
+    const [hc = 0, mc = 0] = cierre.split(":").map(Number);
+    return {
+      dayOfWeek,
+      openTime: horaDeMinutos(ha * 60 + ma),
+      closeTime: horaDeMinutos(hc * 60 + mc),
+      slotDurationMinutes: duracion,
+    };
+  };
+  const turno = (dia: string, desde: string, hasta: string) => {
+    const hasta24 = hasta === "24:00";
+    const finDia = hasta24 ? new Date(`${dia}T00:00:00.000Z`) : new Date(`${dia}T${hasta}:00.000Z`);
+    if (hasta24) finDia.setUTCDate(finDia.getUTCDate() + 1);
+    return [new Date(`${dia}T${desde}:00.000Z`), finDia] as const;
+  };
+  const reservar = (schedules: unknown, dia: string, desde: string, hasta: string) => {
+    buscarCancha.mockReset().mockResolvedValue({ ...canchaActiva, schedules });
+    const [inicio, fin] = turno(dia, desde, hasta);
+    return validarTurnoReservable(ID_CANCHA, inicio, fin, ID_NEGOCIO_DE_PRUEBA, "PUBLICA");
+  };
+
+  const lunes = [fila(1, "08:30", "22:30", 90)];
+  const noche = [fila(5, "18:00", "01:00", 60), fila(6, "00:00", "00:00", 60)];
+
+  it.each([
+    ["día cerrado (fila con apertura igual al cierre)", [fila(0, "00:00", "00:00", 60)], DOMINGO, "10:00", "11:00"],
+    ["inicio desalineado", lunes, LUNES, "09:00", "10:30"],
+    ["duración distinta", [fila(1, "18:00", "23:00", 60)], LUNES, "18:00", "19:30"],
+    ["fin pasado el cierre", [fila(1, "10:00", "12:00", 90)], LUNES, "11:30", "13:00"],
+    ["madrugada fuera de la fila", noche, SABADO, "01:00", "02:00"],
+    ["sin filas, desalineado", undefined, LUNES, "18:30", "19:30"],
+    ["sin filas, antes de abrir", [], LUNES, "03:10", "04:10"],
+    ["sin filas, pasado el cierre", [], LUNES, "23:00", "24:00"],
+  ])("rechaza con 400 y el mensaje exacto: %s", async (_caso, filas, dia, desde, hasta) => {
+    await expect(reservar(filas, dia, desde, hasta)).rejects.toMatchObject({
+      message: MENSAJE,
+      statusCode: 400,
+    });
+  });
+
+  it.each([
+    ["turno válido de 90", [fila(1, "08:30", "22:30", 90)], LUNES, "10:00", "11:30"],
+    ["madrugada del viernes en el sábado cerrado", noche, SABADO, "00:00", "01:00"],
+    ["sin filas (indefinido)", undefined, LUNES, "18:00", "19:00"],
+    ["sin filas (vacío) hasta las 23:00", [], LUNES, "22:00", "23:00"],
+    ["cierre 00:00", [fila(1, "08:00", "00:00", 60)], LUNES, "23:00", "24:00"],
+  ])("acepta: %s", async (_caso, filas, dia, desde, hasta) => {
+    await expect(reservar(filas, dia, desde, hasta)).resolves.toMatchObject({ idNegocio: expect.any(String) });
+  });
+
+  it("una cancha inexistente o ajena sigue con 'La cancha no existe.' aunque el turno esté fuera de horario", async () => {
+    buscarCancha.mockReset().mockResolvedValue(null);
+    const [inicio, fin] = turno(DOMINGO, "03:10", "04:10");
+
+    await expect(
+      validarTurnoReservable(ID_CANCHA, inicio, fin, ID_NEGOCIO_DE_PRUEBA, "PUBLICA"),
+    ).rejects.toThrow("La cancha no existe.");
+  });
+
+  it("una cancha inactiva sigue con 'La cancha no está disponible.' aunque el turno esté fuera de horario", async () => {
+    buscarCancha.mockReset().mockResolvedValue({ ...canchaActiva, isActive: false, schedules: [] });
+    const [inicio, fin] = turno(DOMINGO, "03:10", "04:10");
+
+    await expect(
+      validarTurnoReservable(ID_CANCHA, inicio, fin, ID_NEGOCIO_DE_PRUEBA, "PUBLICA"),
+    ).rejects.toThrow("La cancha no está disponible.");
+  });
+
+  it("un turno fuera de horario y pasado recibe el mensaje de horario (va antes que la regla temporal)", async () => {
+    await expect(reservar([], "2020-01-06", "03:10", "04:10")).rejects.toThrow(MENSAJE);
+  });
+
+  it("un turno dentro del horario y pasado sigue con 'No se puede reservar un turno pasado.'", async () => {
+    await expect(reservar([], "2020-01-06", "10:00", "11:00")).rejects.toThrow(
+      "No se puede reservar un turno pasado.",
+    );
+  });
+
+  it("el dueño (POST /bookings/admin/create) también es rechazado fuera del horario", async () => {
+    buscarCancha
+      .mockReset()
+      .mockResolvedValue({ ...canchaActiva, schedules: [...lunes, fila(0, "00:00", "00:00", 60)] });
+
+    const respuesta = await request(app)
+      .post(`${RUTA_RESERVAS}/admin/create`)
+      .set(conToken("DUENO"))
+      .send({
+        courtId: ID_CANCHA,
+        startTime: `${DOMINGO}T10:00:00.000Z`,
+        endTime: `${DOMINGO}T11:00:00.000Z`,
+      });
+
+    expect(respuesta.status).toBe(400);
+    expect(respuesta.body.detail).toBe(MENSAJE);
+    expect(crearReserva).not.toHaveBeenCalled();
   });
 });

@@ -143,6 +143,9 @@ describe("Reserva con cuenta según la política (RES-037)", () => {
           negocio: { select: { politicaCobro: true } },
         },
       },
+      schedules: {
+        select: { dayOfWeek: true, openTime: true, closeTime: true, slotDurationMinutes: true },
+      },
     });
   });
 

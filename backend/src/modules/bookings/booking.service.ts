@@ -6,6 +6,7 @@ import { horaDelNegocio } from "../../core/tiempo/horaNegocio.js";
 import { validarAnticipacion, type ReglaAnticipacion } from "./anticipacion.js";
 import { bloquearTitular, conBloqueoDeCancha } from "./bloqueoCancha.js";
 import { cancelarEnTransaccion } from "./cancelacionReserva.js";
+import { validarTurno, type FilaHorario } from "../courts/horarios.js";
 import { buscarCanchaPropia, buscarReservaPropia } from "../negocios/pertenencia.js";
 import type { ListadoAdminDTO } from "./booking.dto.js";
 import { filtroOcupaTurno, rangoDelListado } from "./filtrosReserva.js";
@@ -25,6 +26,20 @@ export interface CreateBookingInput {
 const validarHorario = (inicio: Date, fin: Date) => {
   if (inicio >= fin) {
     throw new AppError("La hora de inicio debe ser anterior a la hora de fin.");
+  }
+};
+
+// Texto exacto de RES-004: es el mismo para el jugador, el invitado y el dueño.
+const MENSAJE_FUERA_DE_HORARIO = "El turno está fuera del horario de la cancha.";
+
+// `filas` indefinido o vacío equivale al horario por defecto (D5). El mensaje no revela el horario.
+const validarTurnoEnHorario = (
+  filas: ReadonlyArray<FilaHorario> | undefined,
+  inicio: Date,
+  fin: Date,
+) => {
+  if (!validarTurno(filas, inicio, fin).valido) {
+    throw new AppError(MENSAJE_FUERA_DE_HORARIO);
   }
 };
 
@@ -90,6 +105,10 @@ export const validarTurnoReservable = async (
           negocio: { select: { politicaCobro: true } },
         },
       },
+      // Las filas del horario (7 como máximo): hacen falta la del día y la del anterior (madrugada).
+      schedules: {
+        select: { dayOfWeek: true, openTime: true, closeTime: true, slotDurationMinutes: true },
+      },
     },
   });
 
@@ -101,6 +120,14 @@ export const validarTurnoReservable = async (
     throw new AppError("La cancha no está disponible.");
   }
 
+  // 3. El turno cae dentro del horario de la cancha (RES-004). Va después de "cancha activa" para no
+  // revelar el horario de una cancha ajena y antes de la regla temporal.
+  validarTurnoEnHorario(court.schedules, start, end);
+
+  // 4. Punto de enganche del N.º 15 (bloqueo de turnos): "turno no bloqueado" se agrega aquí,
+  // antes de la regla temporal.
+
+  // 5. Regla temporal.
   validarAnticipacion(start, regla, horaDelNegocio(new Date()));
 
   return {

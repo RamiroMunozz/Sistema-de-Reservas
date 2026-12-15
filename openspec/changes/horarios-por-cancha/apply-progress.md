@@ -1,6 +1,6 @@
 # Progreso de aplicación: horarios-por-cancha (N.º 14)
 
-Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-12-15 (T1b1).
+Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-12-15 (T1b2).
 
 ## Hecho
 
@@ -10,7 +10,11 @@ Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-
 
 - T1b1 (tareas 2.1 a 2.5) aplicado y sin commitear: solo horas de datos en `anticipacionReserva.test.ts` (`:165`, `:174`, `:186`, `:200`, `:232`, `:233`), `reservaCuentaSegunPolitica.test.ts` (`:227`) y `validacionReservas.test.ts` (`:731`); sin cambios en código de producción. Sin RED propio (D5). Verificación: `tsc` sin errores, `test:unit` 1284 de 1284 (igual que antes), `npm test` 1712 de 1712 (82 archivos; 1680 de la base más las 32 de T1a). Líneas del tramo: 48.
 
+- T1b2 (tareas 3.1 a 3.7) aplicado y sin commitear: `booking.service.ts` (paso 3 "dentro del horario" de `validarTurnoReservable`, `schedules` en el `include`, punto de enganche del N.º 15), 18 casos en `validacionReservas.test.ts`, 2 en `reservaInvitadoCrear.test.ts`, `horarioReservasRutas.test.ts` nuevo (32 casos con base, registrado en `archivosConBase.ts`), `include` esperado en `reservaCuentaSegunPolitica.test.ts` y ajuste de "solapamiento parcial" en `concurrenciaReservas.test.ts` (fuera del recuento de D5: la reserva de 2 horas se inserta directo). Verificación: `tsc` sin errores, `test:unit` 1284 a 1304, `npm test` 1712 a 1764 (83 archivos). Líneas del tramo: 411 (sobre 400; se consulta antes del commit). Pendientes: 3.8 (orquestador) y 3.9 (usuario).
+
 ## RED observado
+
+- T1b2: 3.1 10 de 18 fallan por la razón esperada; 3.2 los 2 casos dan 201 en lugar de 400; 3.3 27 de 32 fallan (rechazos con 201, válidos posteriores con 409); 3.5 falla tras 3.4 por el `toEqual` y se ajusta.
 
 - Conversiones y `vistaDeFila`: 5 de 6 fallan por aserción con esqueletos neutros.
 - `horarioDelDia`: 6 de 7 (pasó por accidente "apertura igual al cierre").

@@ -26,6 +26,11 @@ const horario = (horaInicio: number, horaFin: number) => ({
   endTime: `2030-01-15T${String(horaFin).padStart(2, "0")}:00:00.000Z`,
 });
 
+const fechasDe = (datos: { startTime: string; endTime: string }) => ({
+  startTime: new Date(datos.startTime),
+  endTime: new Date(datos.endTime),
+});
+
 describe.skipIf(!URL_BASE_DE_PRUEBA)("Concurrencia de reservas", () => {
   let idUsuario: string;
   let idComplejo: string;
@@ -164,9 +169,21 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Concurrencia de reservas", () => {
   });
 
   it("rechaza un solapamiento parcial", async () => {
-    await reservar(horario(10, 12));
+    // La primera dura dos horas: la cancha ofrece turnos de 60 minutos (RES-004), así que se inserta
+    // directo. El pedido siguiente cae sobre la segunda hora de esa reserva.
+    await prisma.booking.create({
+      data: {
+        courtId: idCancha,
+        userId: idUsuario,
+        negocioId: idNegocio,
+        ...fechasDe(horario(10, 12)),
+        totalPrice: 2000,
+        status: "CONFIRMED",
+        politicaCobro: "EN_EL_LUGAR",
+      },
+    });
 
-    const respuesta = await reservar(horario(11, 13));
+    const respuesta = await reservar(horario(11, 12));
 
     expect(respuesta.status).toBe(409);
   });
