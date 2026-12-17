@@ -8,7 +8,7 @@ description: Glosario, reglas inmutables y mapa de módulos del sistema de reser
 ## Glosario breve
 
 - **Negocio** (`Negocio`): unidad de aislamiento, con `nombre`, `slug` único (URL pública `/<slug>`) y `activo`. Los complejos, las reservas y el dueño le pertenecen por `negocioId`.
-- **Complejo** (`Complex`) agrupa **canchas** (`Court`); cada cancha tiene **horarios** (`CourtSchedule`) por día de la semana.
+- **Complejo** (`Complex`) agrupa **canchas** (`Court`); cada cancha tiene **horarios** (`CourtSchedule`) por día de la semana (a lo sumo una fila por día: apertura, cierre y duración del turno, múltiplos de 15 minutos). Sin fila rige 08:00 a 23:00 con turnos de 60; apertura igual a cierre es día cerrado y un cierre menor que la apertura cruza la medianoche (el turno pertenece al día calendario en que empieza). Toda reserva (jugador, invitado y dueño) se valida contra el horario (RES-004: 400 "El turno está fuera del horario de la cancha."). Módulo único de reglas: `backend/src/modules/courts/horarios.ts`.
 - **Reserva** (`Booking`): ocupa una cancha entre `startTime` y `endTime`; estados `PENDING`, `CONFIRMED`, `CANCELLED`, `COMPLETED` y `EXPIRED`. Toda reserva distinta de `CANCELLED` y `EXPIRED` bloquea el turno.
 - **Pago de reserva** (`BookingPayment`): una fila por cada pago aprobado de Mercado Pago (`mpPaymentId` único, `amount`, `isValid`, `refundReason`, `refundedAt`). Se clasifica al recibir el webhook, bajo el bloqueo de cancha. A lo sumo un pago válido sin reembolsar por reserva.
 - **Motivos de reembolso** (`RefundReason`): `AMOUNT_MISMATCH`, `SLOT_TAKEN`, `PAID_AFTER_CANCEL`, `DUPLICATE_PAYMENT` (obligatorios) y `OWNER_DISCRETION` (pago válido de una reserva cancelada, a criterio del canchero). Se guardan, no se derivan.
