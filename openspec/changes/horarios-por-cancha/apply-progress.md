@@ -47,3 +47,5 @@ Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-
 - T2a2: el reparto del turno que cruza la medianoche usa `desplazarFecha` en `ocupacion.ts` (sin dependencia nueva); la consulta resta un día entero con una constante `MS_POR_DIA` local en `admin.service.ts`. Sin desvíos de comportamiento respecto de D8.
 
 - T3: sin RED (frontend, sin pruebas automáticas). Desvíos: `celdaDeLaGrilla` recibe el turno completo (`TurnoDelDia`) en la celda `libre` y las filas son minutos de inicio (como pide la tarea 6.3); `manualTime` guarda el `inicio` ISO y arranca vacío (el turno efectivo se deriva en cada render). Sin otros desvíos.
+
+- T3, verificación G1 (6.8 y 6.9, 2026-12-17): datos de prueba cargados en `reservas_prueba` y guion G1 correcto en Chromium (ver 6.8 y 6.9 en `tasks.md` para ids, limpieza y mediciones). Observación sin corregir: la grilla del dueño toma `schedules` de `GET /admin/complexes` al cargar; un cambio de horario hecho por fuera (SQL u otra sesión) no se ve hasta recargar la página (esperable; el editor de T5 aplicará la respuesta del `PUT` con `reemplazarHorarios`). Sin defectos de código encontrados.
