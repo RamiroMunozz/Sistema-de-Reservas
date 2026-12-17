@@ -12,10 +12,15 @@ En esta delta:
 
 | Requisito | Tramo |
 |---|---|
-| RES-007, RES-010, RES-011, RES-013, RES-014, RES-016, RES-022 (exclusiones y vistas) | T2 |
-| RES-041 a RES-043 (pedido, vista previa y creación) | T3a |
+| RES-014 (sin transiciones desde ni hacia `BLOCKED`) | T1a |
+| RES-041 (fechas, fin y tope de 12 meses: reglas puras) | T1a |
+| RES-041 a RES-043 (expansión, clasificación, motivos y su precedencia: reglas puras) | T1b |
+| RES-010, RES-011, RES-045 (exclusiones de listados, cancelación, link de pago, webhook, topes y estadísticas) | T2a |
+| RES-013, RES-016 (vista del dueño con `nota` y `serieId`) | T2b |
+| RES-041 (validación del cuerpo y 400) | T3a1 |
+| RES-007, RES-041 (404 y 400 de cancha, tope de turnos), RES-042, RES-043 (vista previa y creación) | T3a2 |
 | RES-044 (liberación) | T3b |
-| RES-045 (el bloqueo no es una reserva) | T2 |
+| RES-022 (la grilla no ofrece acciones de reserva sobre un bloqueo) | T4 |
 
 ## AGREGADO
 
@@ -35,6 +40,7 @@ Las fechas del pedido son `fecha` y sus repeticiones. El turno equivalente de un
 DEBE responder 400, sin leer ni escribir ningún dato de reservas, con la lista `errors` con el campo que falla (formato de CAN-003), en estos casos:
 
 - Falta un campo obligatorio, `fecha` no es una fecha de calendario que exista, `turnos` está vacío o repite un par, `idCancha` no es un UUID, o `horaInicio` no tiene el formato `HH:MM` válido: "El pedido de bloqueo no es válido.", en el campo que falla.
+- `turnos` tiene más de 200 elementos: "El pedido no puede seleccionar más de 200 turnos a la vez.", en el campo `turnos`. Es un tope técnico sobre el tamaño del cuerpo, distinto del tope de 200 turnos reales del pedido (más abajo): se aplica a la cantidad de elementos de `turnos` (pares cancha y hora seleccionados) antes de leer ningún dato y de expandir las fechas, con otro mensaje, y no depende de las repeticiones ni de que los turnos existan.
 - `horaInicio` no es múltiplo de 15 minutos: "La hora debe ser múltiplo de 15 minutos.".
 - `nota` supera los 200 caracteres: "La nota no puede superar los 200 caracteres.".
 - `tipo` es `SEMANAL` o `DIARIA` y no se envía ni `hasta` ni `cantidad`, o se envían los dos: "La repetición debe terminar en una fecha o en una cantidad de veces, pero no en las dos.", en el campo `repeticion`.
@@ -70,6 +76,11 @@ Motivo: el dueño necesita sacar de la venta muchos turnos de una vez, con repet
 - Dado un cuerpo con `turnos` vacío, o con el mismo par `idCancha` y `horaInicio` dos veces
 - Cuando el dueño lo envía
 - Entonces responde 400 con `errors` que incluye el campo `turnos`
+
+#### Escenario: Más de 200 elementos en `turnos`
+- Dado un cuerpo con 201 elementos distintos en `turnos`
+- Cuando el dueño lo envía (a la vista previa o a la creación)
+- Entonces responde 400 con "El pedido no puede seleccionar más de 200 turnos a la vez." en el campo `turnos`, sin leer ni escribir ningún dato de reservas; con 200 elementos distintos el cuerpo pasa esta validación
 
 #### Escenario: Nota de 200 caracteres
 - Dada una nota de exactamente 200 caracteres
@@ -150,6 +161,8 @@ El sistema DEBE devolver con `POST /api/v1/bookings/admin/bloqueos/vista-previa`
 - `OCUPADO_POR_RESERVA`: el intervalo del turno se solapa con una reserva de la cancha con estado distinto de `CANCELLED` y `EXPIRED` (RES-007), sin contar una `PENDING` vencida (RES-026), que no ocupa el turno.
 - `OCUPADO_POR_BLOQUEO`: el intervalo se solapa solo con bloqueos. Si se solapa con una reserva y con un bloqueo, el motivo es `OCUPADO_POR_RESERVA`.
 
+Cuando a un turno candidato le corresponden varios motivos, DEBE informarse un solo motivo: el primero de este orden de precedencia: `FUERA_DE_HORARIO`, `YA_INICIADO`, `OCUPADO_POR_RESERVA`, `OCUPADO_POR_BLOQUEO`. Un turno candidato aparece una sola vez en `omitidos`.
+
 La vista previa NO DEBE crear, modificar ni borrar ningún bloqueo ni ninguna reserva (la liberación normal de las `PENDING` vencidas de RES-026 no cuenta como modificación). Un turno que no empieza a esa hora pero se solapa con la parte de otro turno (por ejemplo, una reserva de 90 minutos sobre un turno de 60) cuenta como ocupado. El resultado es una fotografía: la creación vuelve a calcularlo (RES-043). Con todos los turnos ocupados u omitidos, `aBloquear` es 0 y responde 200.
 
 Motivo: con repetición las fechas futuras no se ven en la grilla; el dueño necesita saber qué turnos están ocupados antes de confirmar, sin que se cancele ninguna reserva.
@@ -189,6 +202,31 @@ Motivo: con repetición las fechas futuras no se ven en la grilla; el dueño nec
 - Cuando el dueño pide la vista previa del turno de las 21:00
 - Entonces figura en `omitidos` con `motivo` `OCUPADO_POR_RESERVA` (el turno de 21:00 a 22:00 se solapa con la reserva)
 
+#### Escenario: Precedencia entre fuera de horario y ya iniciado
+- Dada una fecha de hoy en que el turno de las 07:00 no existe en el horario de la cancha (abre a las 10:00) y el ahora del negocio es las 09:00
+- Cuando el dueño pide la vista previa de ese turno
+- Entonces figura en `omitidos` con `motivo` `FUERA_DE_HORARIO` (no `YA_INICIADO`)
+
+#### Escenario: Precedencia entre fuera de horario y ocupado
+- Dada una reserva `CONFIRMED` de 20:00 a 21:30 en una cancha con turnos de 60 minutos y el turno pedido de las 20:30, que no existe en el horario
+- Cuando el dueño pide la vista previa de ese turno
+- Entonces figura en `omitidos` con `motivo` `FUERA_DE_HORARIO` (no `OCUPADO_POR_RESERVA`)
+
+#### Escenario: Precedencia entre ya iniciado y ocupado por reserva
+- Dados el ahora del negocio `2030-02-12T21:30:00.000Z` y una reserva `CONFIRMED` del turno de las 20:00 de ese día
+- Cuando el dueño pide la vista previa de ese turno
+- Entonces figura en `omitidos` con `motivo` `YA_INICIADO` (no `OCUPADO_POR_RESERVA`)
+
+#### Escenario: Precedencia entre ya iniciado y ocupado por bloqueo
+- Dados el mismo ahora y un bloqueo del turno de las 20:00 de ese día
+- Cuando el dueño pide la vista previa de ese turno
+- Entonces figura en `omitidos` con `motivo` `YA_INICIADO` (no `OCUPADO_POR_BLOQUEO`)
+
+#### Escenario: Precedencia entre ocupado por reserva y ocupado por bloqueo
+- Dado un turno futuro que se solapa con una reserva `CONFIRMED` y con un bloqueo
+- Cuando el dueño pide la vista previa de ese turno
+- Entonces figura una sola vez en `omitidos` con `motivo` `OCUPADO_POR_RESERVA`
+
 #### Escenario: Sin turnos libres
 - Dado un pedido cuyos turnos están todos ocupados
 - Cuando el dueño pide la vista previa
@@ -201,7 +239,7 @@ Motivo: con repetición las fechas futuras no se ven en la grilla; el dueño nec
 
 ### RES-043: Creación de bloqueos en lote, omitiendo los ocupados
 
-El sistema DEBE crear con `POST /api/v1/bookings/admin/bloqueos` (cuerpo y validación de RES-041; solo `DUENO`) un bloqueo por cada turno del pedido que esté libre, y omitir los demás (los mismos motivos que RES-042), sin cancelar, mover ni modificar nunca una reserva ni un bloqueo existente. Cada bloqueo creado DEBE tener: estado `BLOCKED`, `userId` el del dueño autenticado, el negocio de la cancha, `startTime` y `endTime` del turno equivalente de su fecha (CAN-022), `totalPrice` 0, sin monto en línea, sin vencimiento, `nota` la del pedido (o nula) y, cuando `repeticion.tipo` no es `NINGUNA`, el mismo `serieId` (un UUID nuevo por pedido) en todos los bloqueos creados por ese pedido, en todas las canchas y fechas; con `NINGUNA`, `serieId` nulo.
+El sistema DEBE crear con `POST /api/v1/bookings/admin/bloqueos` (cuerpo y validación de RES-041; solo `DUENO`) un bloqueo por cada turno del pedido que esté libre, y omitir los demás (los mismos motivos que RES-042, con el mismo orden de precedencia), sin cancelar, mover ni modificar nunca una reserva ni un bloqueo existente. Cada bloqueo creado DEBE tener: estado `BLOCKED`, `userId` el del dueño autenticado, el negocio de la cancha, `startTime` y `endTime` del turno equivalente de su fecha (CAN-022), `totalPrice` 0, sin monto en línea, sin vencimiento, `nota` la del pedido (o nula) y, cuando `repeticion.tipo` no es `NINGUNA`, el mismo `serieId` (un UUID nuevo por pedido) en todos los bloqueos creados por ese pedido, en todas las canchas y fechas; con `NINGUNA`, `serieId` nulo.
 
 La escritura DEBE hacerse por cancha, dentro del bloqueo de esa cancha (RES-008), recalculando dentro de la transacción qué turnos están ocupados (lo que estaba libre al ver la grilla o la vista previa pudo ocuparse después) y creando los libres de esa cancha en una sola operación, de modo que es atómica dentro de cada cancha: o se crean todos los bloqueos libres de la cancha o ninguno. NO es atómica entre canchas. Un solape resuelto por la restricción de la base de datos (RES-009) NO DEBE producir un error: el turno se informa como omitido. Si la escritura de una cancha falla por un error inesperado, DEBE responder 500, NO DEBE quedar ningún bloqueo parcial de esa cancha, y los bloqueos de las canchas que ya se escribieron se conservan (el dueño los ve en la grilla). Antes de calcular, una `PENDING` vencida deja de ocupar el turno (RES-026).
 
@@ -376,6 +414,7 @@ El sistema NO DEBE tratar un bloqueo (estado `BLOCKED`) como una reserva en ning
 - **Operaciones sobre reservas.** `PATCH /bookings/:id/cancel` sobre un bloqueo responde 404 (RES-011); `PATCH /bookings/admin/:id/status` responde 409 (RES-014); `PUT` y `DELETE /bookings/admin/:id/cobro` responden 409, igual que para toda reserva que no está `CONFIRMED` ni `COMPLETED` (PAG-030, PAG-031). El bloqueo no se cancela, no se cobra y no se marca jugado: solo se libera (RES-044).
 - **Topes.** NO DEBE contar para el tope de `PENDING` por teléfono ni por cuenta (RES-031, RES-038) ni para el de reservas futuras con pago en el lugar (RES-039), ni siquiera el del propio dueño.
 - **Estadísticas.** NO DEBE contar en las métricas, la recaudación ni la ocupación (ADM-004, ADM-005, ADM-026, ADM-037).
+- **Link de pago y webhook.** `POST /payments/create-preference/:id` sobre un bloqueo responde 404, con la misma respuesta que para una reserva inexistente (no 409), sin crear ninguna preferencia ni llamar a Mercado Pago. El webhook de pagos NO DEBE registrar ningún pago contra un bloqueo (ni crear fila de pago ni cambiar el bloqueo): si un pago aprobado llega con el id de un bloqueo, DEBE dejar un aviso de revisión manual en el log de la aplicación, como para un pago que no se puede asignar a una reserva del negocio, y responder 200 como en ese caso.
 - **Pagos tardíos.** Un pago aprobado de una reserva `EXPIRED` cuyo turno quedó bloqueado se trata como turno ocupado por otra reserva: la reserva no se reactiva y el pago queda con motivo `SLOT_TAKEN` (PAG-012, PAG-015).
 
 Motivo: el bloqueo reutiliza la fila de reserva para ocupar el turno con las mismas garantías de no solapamiento, pero no es un cliente: no puede aparecer ni contar como tal.
@@ -419,6 +458,16 @@ Motivo: el bloqueo reutiliza la fila de reserva para ocupar el turno con las mis
 - Dado un jugador que crea una reserva y consulta `my-bookings` en un negocio con bloqueos
 - Cuando recibe las respuestas
 - Entonces ninguna incluye `BLOCKED`, `nota` ni `serieId`
+
+#### Escenario: Link de pago sobre un bloqueo
+- Dado un bloqueo
+- Cuando alguien llama a `POST /payments/create-preference/:id` con su id (el dueño o un jugador)
+- Entonces responde 404, igual que para una reserva inexistente (no 409 "Esta reserva no se puede pagar."), y no se crea ninguna preferencia ni se llama a Mercado Pago
+
+#### Escenario: Webhook con el id de un bloqueo
+- Dado un bloqueo y un aviso del webhook con un pago aprobado cuya referencia es el id del bloqueo
+- Cuando se procesa
+- Entonces no se registra ningún pago, el bloqueo no cambia, el log de la aplicación deja un aviso de revisión manual y el bloqueo se puede liberar igual (RES-044)
 
 #### Escenario: Pago tardío sobre un turno bloqueado
 - Dada una reserva `EXPIRED` de invitado cuyo turno el dueño bloqueó después
@@ -863,4 +912,4 @@ Esta sección no es un requisito: no debe copiarse dentro de ningún requisito a
   - 19. La liberación es un borrado físico y no deja rastro en la base: quién liberó y qué solo queda en el log de la aplicación (RES-044). Quién bloqueó sale de `userId` y `createdAt`.
   - 20. La creación en lote es atómica por cancha y no entre canchas (RES-043): ante un error inesperado en la segunda cancha, la primera ya quedó bloqueada.
   - 21. "Esta y las siguientes de la serie" libera solo la misma cancha y la misma hora de inicio; los bloqueos de la misma serie en otras canchas u otras horas se conservan (RES-044). El `serieId` es uno por pedido, no uno por celda.
-- Evidencia (agregar al implementar; los números son los del código al escribir esta delta): RES-007 `booking.service.ts:127-128`, `bloqueoCancha.ts:18-31`, `filtrosReserva.ts:16-19`; RES-010 `booking.service.ts:202-213`; RES-011 `booking.service.ts:215-277` (guarda de estados en `:242-254`); RES-013 `booking.service.ts:333-354`, `vistaAdmin.ts:84-117`; RES-014 `booking.service.ts:46-54`, `booking.dto.ts:34`; RES-016 `vistaAdmin.ts`, `booking.routes.ts:13`; RES-022 `frontend/src/pages/AdminDashboard.tsx`; RES-041 a RES-045 al implementar (módulo `backend/src/modules/bookings/bloqueos.ts`, servicio, DTO, controlador y rutas bajo `/bookings/admin/bloqueos`; `booking.routes.ts:10-15` para el orden de las rutas). Pruebas: la prueba de consumidores de T2 y las pruebas de T3a y T3b.
+- Evidencia (agregar al implementar; los números son los del código al escribir esta delta): RES-007 `booking.service.ts:127-128`, `bloqueoCancha.ts:18-31`, `filtrosReserva.ts:16-19`; RES-010 `booking.service.ts:202-213`; RES-011 `booking.service.ts:215-277` (guarda de estados en `:242-254`); RES-013 `booking.service.ts:333-354`, `vistaAdmin.ts:84-117`; RES-014 `booking.service.ts:46-54`, `booking.dto.ts:34`; RES-016 `vistaAdmin.ts`, `booking.routes.ts:13`; RES-022 `frontend/src/pages/AdminDashboard.tsx`; RES-041 a RES-045 al implementar (módulo `backend/src/modules/bookings/bloqueos.ts`, servicio, DTO, controlador y rutas bajo `/bookings/admin/bloqueos`; `booking.routes.ts:10-15` para el orden de las rutas). Pruebas: la prueba de consumidores de T2a y las pruebas de T1a, T1b, T3a1, T3a2 y T3b. RES-045 (link de pago y webhook) en `payment.service.ts`, al implementar T2a.

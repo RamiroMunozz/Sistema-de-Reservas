@@ -11,21 +11,22 @@ En esta delta:
 
 | Requisito | Tramo |
 |---|---|
-| ADM-004, ADM-005, ADM-037 (los bloqueos no cuentan en métricas ni en ocupación) | T2 |
+| ADM-004, ADM-005, ADM-037 (los bloqueos no cuentan en métricas ni en ocupación) | T2a |
 | ADM-012 (celda "Bloqueado" y precedencia) y ADM-051 (detalle y liberación) | T4 |
-| ADM-048 y ADM-049 (modo y selección) | T5a |
+| ADM-048 y ADM-049 (modo y selección por clic y teclado) | T5a1 |
+| ADM-049 (arrastre, captura del puntero y desplazamiento automático) | T5a2 |
 | ADM-050 (barra flotante) | T5b |
-| ADM-047 (aviso de bloqueos fuera del nuevo horario) | T2 (backend) y T5b (aviso del editor) |
+| ADM-047 (aviso de bloqueos fuera del nuevo horario) | T2b (backend) y T5b (aviso del editor) |
 
 ## AGREGADO
 
 ### ADM-048: Modo "Bloquear turnos" de la grilla del día
 
-La pestaña "Grilla del Día" DEBE ofrecer un botón "Bloquear turnos" junto a "Nuevo turno manual" que activa y desactiva el modo "Bloquear turnos". El botón DEBE indicar su estado de forma accesible (`aria-pressed` verdadero con el modo activo) y, con el modo activo, DEBE verse distinto del inactivo sin depender solo del color. Con el modo activo DEBE mostrarse una indicación de uso: "Elige turnos libres: arrastra sobre la grilla o haz clic en el inicio y luego en el final.". El modo es un estado del panel y NO persiste: se desactiva al cambiar de pestaña, al cambiar la fecha de la grilla y al recargar la página. También se desactiva al pulsar de nuevo el botón y con la tecla `Esc` cuando no hay una selección en curso (con una selección en curso, `Esc` solo la cancela, ADM-049).
+La pestaña "Grilla del Día" DEBE ofrecer un botón "Bloquear turnos" junto a "Cargar Turno Manual" que activa y desactiva el modo "Bloquear turnos". El botón DEBE indicar su estado de forma accesible (`aria-pressed` verdadero con el modo activo) y, con el modo activo, DEBE verse distinto del inactivo sin depender solo del color. Con el modo activo DEBE mostrarse una indicación de uso: "Elige turnos libres: arrastra sobre la grilla o haz clic en el inicio y luego en el final.". El modo es un estado del panel y NO persiste: se desactiva al cambiar de pestaña, al cambiar la fecha de la grilla y al recargar la página. También se desactiva al pulsar de nuevo el botón y con la tecla `Esc` cuando no hay una selección en curso (con una selección en curso, `Esc` solo la cancela, ADM-049).
 
 **Fuera del modo, la grilla DEBE comportarse exactamente como antes del cambio** (ADM-012, ADM-044, ADM-045): tarjetas, acciones, ventana de detalle de la reserva, desplazamiento en dos ejes y encabezados fijos NO DEBEN cambiar, no DEBE haber manejadores de selección activos y el desplazamiento táctil nativo de la grilla DEBE conservarse. La única diferencia fuera del modo es la celda "Bloqueado" (ADM-012) y su detalle (ADM-051).
 
-**Dentro del modo**, la grilla sigue siendo la misma tabla con las mismas filas y celdas, y DEBE conservar sus encabezados fijos y su desplazamiento en dos ejes por rueda, barras y teclado. Las tarjetas de reserva y las celdas que no son "Libre" ("En curso", "Fuera de horario", "No disponible" y "Bloqueado") NO DEBEN abrir detalles ni ejecutar acciones mientras el modo está activo (la grilla es solo de selección); sus acciones vuelven al salir del modo. El arrastre dentro de la grilla DEBE seleccionar y NO DEBE desplazarla, también en una pantalla táctil (ADM-049). El botón "Nuevo turno manual" conserva su comportamiento.
+**Dentro del modo**, la grilla sigue siendo la misma tabla con las mismas filas y celdas, y DEBE conservar sus encabezados fijos y su desplazamiento en dos ejes por rueda, barras y teclado. Las tarjetas de reserva y las celdas que no son "Libre" ("En curso", "Fuera de horario", "No disponible" y "Bloqueado") NO DEBEN abrir detalles ni ejecutar acciones mientras el modo está activo (la grilla es solo de selección); sus acciones vuelven al salir del modo. El arrastre que empieza sobre una celda "Libre" DEBE seleccionar y NO DEBE desplazar la grilla, también en una pantalla táctil; el que empieza en la columna del horario o en el encabezado desplaza (ADM-049). El botón "Cargar Turno Manual" conserva su comportamiento.
 
 Tras confirmar con éxito un bloqueo (ADM-050) la grilla DEBE recargarse con los datos del día y la selección DEBE limpiarse; el modo permanece activo para poder seguir bloqueando.
 
@@ -77,7 +78,7 @@ Dentro del modo (ADM-048), el dueño DEBE poder seleccionar un rectángulo de ce
 
 La selección DEBE poder hacerse de dos formas, ambas obligatorias:
 
-- **Arrastre.** Presionar sobre una celda "Libre", mover y soltar sobre otra define el rectángulo. El arrastre DEBE usar eventos de puntero con captura del puntero, de modo que siga mientras el puntero esté dentro o fuera de la grilla, y DEBE seleccionar sin desplazar la grilla, también en una pantalla táctil (el desplazamiento táctil de la grilla se desactiva solo mientras dura el arrastre dentro del modo). Mientras el puntero se mantiene cerca de un borde de la grilla durante el arrastre, la grilla DEBE desplazarse sola en ese sentido, en los dos ejes, a una velocidad que aumenta con la cercanía al borde, y DEBE detenerse al soltar, al salir del borde o al cancelar; el desplazamiento automático NO DEBE activarse fuera de un arrastre. Al soltar, la selección queda completa y se abre la barra flotante (ADM-050).
+- **Arrastre.** Presionar sobre una celda "Libre" seleccionable, mover y soltar sobre otra define el rectángulo. El arrastre DEBE usar eventos de puntero con captura del puntero, de modo que siga mientras el puntero esté dentro o fuera de la grilla. Con el ratón, el arrastre sobre la grilla selecciona. En una pantalla táctil, el navegador decide al empezar el toque si desplaza: dentro del modo, un arrastre que empieza sobre una celda "Libre" seleccionable DEBE seleccionar y NO DEBE desplazar la grilla, y un arrastre que empieza en la columna del horario, en el encabezado de canchas o en una celda que no es "Libre" seleccionable DEBE desplazar la grilla como siempre (para desplazar sin salir del modo se arrastra desde esas zonas). Mientras el puntero se mantiene cerca de un borde de la grilla durante el arrastre, la grilla DEBE desplazarse sola en ese sentido, en los dos ejes, a una velocidad que aumenta con la cercanía al borde, y DEBE detenerse al soltar, al salir del borde o al cancelar; el desplazamiento automático NO DEBE activarse fuera de un arrastre. Al soltar, la selección queda completa y se abre la barra flotante (ADM-050).
 - **Clic de inicio y clic de final (o Shift+clic), operable con teclado.** Un clic o toque sin arrastre sobre una celda "Libre" fija el inicio; el siguiente clic sobre otra celda "Libre" (o un Shift+clic) fija el final y completa la selección. Entre ambos, el rectángulo DEBE actualizarse al mover el puntero o el foco. Las celdas "Libre" seleccionables DEBEN poder recibir foco, con un nombre accesible que incluya la cancha y la hora (por ejemplo, "Libre, Cancha 1, 20:00 hs"), moverse entre ellas con el teclado y activarse con `Enter` o `Espacio`, con las mismas dos activaciones (inicio y final). Un clic o `Enter` sobre la misma celda de inicio como final selecciona esa sola celda.
 
 Mientras hay una selección o un inicio fijado, las celdas "Libre" incluidas DEBEN resaltarse sin depender solo del color (por ejemplo, con borde y marca) y las celdas del rectángulo omitidas DEBEN verse atenuadas. DEBE anunciarse la cantidad de turnos seleccionados en una región con `aria-live` ("1 turno seleccionado", "N turnos seleccionados"). `Esc` DEBE cancelar la selección o el inicio fijado y el botón "Cancelar" de la barra también (ADM-050). Una nueva selección reemplaza a la anterior. Si el rectángulo no incluye ninguna celda "Libre" seleccionable, NO DEBE abrirse la barra flotante y DEBE mostrarse el aviso "No hay turnos libres en la selección.".
@@ -91,8 +92,23 @@ Motivo: el arrastre es el atajo natural con el mouse y el dedo, pero no es acces
 
 #### Escenario: El arrastre no desplaza la grilla
 - Dado el modo activo en una pantalla táctil
-- Cuando el dueño arrastra el dedo sobre las celdas
+- Cuando el dueño empieza el arrastre del dedo sobre una celda "Libre" seleccionable
 - Entonces la grilla no se desplaza con el dedo y el rectángulo se actualiza con el arrastre
+
+#### Escenario: Desplazar con el dedo desde la columna de horas
+- Dado el modo activo en una pantalla táctil y una grilla con más filas de las que caben
+- Cuando el dueño empieza el arrastre del dedo en la columna del horario o en el encabezado de canchas
+- Entonces la grilla se desplaza como siempre y no se inicia ninguna selección
+
+#### Escenario: Desplazar con el dedo desde una celda no seleccionable
+- Dado el modo activo en una pantalla táctil
+- Cuando el dueño empieza el arrastre del dedo sobre una reserva, una celda "En curso" o una "Fuera de horario"
+- Entonces la grilla se desplaza como siempre y no se inicia ninguna selección
+
+#### Escenario: Arrastre con el ratón
+- Dado el modo activo con el ratón
+- Cuando el dueño presiona sobre una celda "Libre", mueve y suelta sobre otra
+- Entonces se selecciona el rectángulo y la grilla no se desplaza por el arrastre
 
 #### Escenario: Desplazamiento automático cerca del borde
 - Dada una grilla con más filas de las que caben y un arrastre en curso
@@ -248,7 +264,7 @@ Motivo: el dueño decidió que la nota, la repetición y la confirmación se hag
 
 Fuera del modo (ADM-048), tocar una celda "Bloqueado" de la grilla (con el mouse, o con `Enter` o `Espacio` estando la celda enfocada, para lo cual la celda DEBE poder recibir foco) DEBE abrir la ventana de detalle del bloqueo. La ventana DEBE ser la misma ventana accesible de la reserva de ADM-045 (diálogo modal con `role="dialog"` y `aria-modal="true"`, foco atrapado, cierre con `Esc` y con un botón "Cerrar", foco devuelto a la celda que la abrió, y cerrar sin acción sin enviar ningún pedido), con el nombre accesible "Detalle del bloqueo de <cancha>". DEBE mostrar: la cancha, la fecha y la hora de inicio y de fin del turno en UTC, la nota completa sin recortar ("Sin nota" si no tiene), y, si el bloqueo es de una serie, la indicación "Parte de una serie". NO DEBE mostrar teléfono, precio, estado de cobro ni acciones de reserva ("Marcar como jugado", "Desmarcar jugado", "Cancelar turno", cobro).
 
-Para un turno futuro DEBE ofrecer "Liberar turno" y, solo si el bloqueo tiene `serieId`, "Liberar esta y las siguientes de la serie", cada una con una confirmación explícita antes de enviar (la de la serie aclara que se liberan esta y las siguientes de la misma cancha y hora; no las anteriores). "Liberar turno" DEBE invocar `DELETE /bookings/admin/bloqueos/:id` y la de la serie `DELETE /bookings/admin/bloqueos/:id/serie` (RES-044). Para un turno que ya empezó, la ventana NO DEBE ofrecer ninguna de las dos acciones y DEBE decir "Este turno ya empezó y no se puede liberar.". Con la respuesta correcta DEBE cerrar la ventana, recargar la grilla y mostrar un aviso visible con la cantidad liberada ("Se liberó 1 turno." o "Se liberaron N turnos."); los turnos liberados vuelven a verse "Libre". Ante un error DEBE mostrar el `detail` o `message` del servidor, conservar la ventana abierta y no cambiar la grilla; si responde 404 (otra sesión ya lo liberó), DEBE mostrar su mensaje y recargar la grilla. Un bloqueo en una cancha inactiva se puede abrir y liberar igual.
+Para un turno futuro DEBE ofrecer "Liberar turno" y, solo si el bloqueo tiene `serieId`, "Liberar esta y las siguientes de la serie", cada una con una confirmación explícita antes de enviar (la de la serie aclara que se liberan esta y las siguientes de la misma cancha y hora; no las anteriores). "Liberar turno" DEBE invocar `DELETE /bookings/admin/bloqueos/:id` y la de la serie `DELETE /bookings/admin/bloqueos/:id/serie` (RES-044). Para un turno que ya empezó, la ventana NO DEBE ofrecer ninguna de las dos acciones y DEBE decir "Este turno ya empezó y no se puede liberar.". Con la respuesta correcta DEBE cerrar la ventana, recargar la grilla y mostrar un aviso visible con la cantidad liberada ("Se liberó 1 turno." o "Se liberaron N turnos."); los turnos liberados vuelven a verse "Libre". Ante un error DEBE mostrar el `detail` o `message` del servidor, conservar la ventana abierta y no cambiar la grilla; si responde 404 (otra sesión ya lo liberó), DEBE cerrar la ventana, mostrar el mensaje del servidor en el aviso de la grilla (el mismo aviso de la liberación correcta) y recargar la grilla. Un bloqueo en una cancha inactiva se puede abrir y liberar igual.
 
 Motivo: sin listado de bloqueos, la liberación se hace donde se ve el bloqueo; "esta y las siguientes" evita liberar una serie turno por turno, y los turnos pasados quedan como registro (P2).
 
@@ -299,8 +315,8 @@ Motivo: sin listado de bloqueos, la liberación se hace donde se ve el bloqueo; 
 
 #### Escenario: Ya liberado desde otra sesión
 - Dado un bloqueo que otra sesión ya liberó
-- Cuando el dueño intenta liberarlo y el servidor responde 404
-- Entonces se muestra el mensaje del servidor y la grilla se recarga
+- Cuando el dueño intenta liberarlo y el servidor responde 404 con "Bloqueo no encontrado."
+- Entonces la ventana se cierra, el aviso de la grilla muestra "Bloqueo no encontrado." y la grilla se recarga sin ese bloqueo
 
 #### Escenario: Cerrar sin acción
 - Dada la ventana abierta
@@ -906,5 +922,5 @@ Esta sección no es un requisito: no debe copiarse dentro de ningún requisito a
   - 31. Un bloqueo que empieza un día y termina el siguiente (por ejemplo, 23:30 a 00:30) no se ve "En curso" en la grilla del día siguiente: igual limitación que la observación 26, porque la agenda trae solo las filas que empiezan en el día elegido.
   - 32. El bloqueo no cuenta como turno ni resta capacidad (ADM-037): una cancha totalmente bloqueada figura con ocupación 0 % y capacidad completa. Es la decisión 2 del cambio, no una omisión.
   - 33. Dentro del modo "Bloquear turnos" la grilla es solo de selección (ADM-048): las tarjetas y las demás celdas no abren detalles ni ejecutan acciones hasta salir del modo.
-- Evidencia (agregar al implementar; los números son los del código al escribir esta delta): ADM-004 y ADM-005 `backend/src/modules/admin/admin.service.ts:339-376` (`getMetrics`, filtro en `:348`) y `backend/src/modules/bookings/filtrosReserva.ts:22-25`; ADM-012 `frontend/src/utils/grillaDelDia.ts:22-23,46-59,65-84` (precedencia y filas), `frontend/src/pages/AdminDashboard.tsx` y `TarjetaReservaGrilla.tsx`; ADM-037 `admin.service.ts:304-337` (`obtenerOcupacion`, filtro en `:318`) y `backend/src/modules/admin/ocupacion.ts:80-95,199-249` (`contarEstado`, `agruparOcupacion`); ADM-047 `frontend/src/components/EditorHorarios.tsx:80-86,268` y `admin.service.ts:134-166`; ADM-048 a ADM-051: archivos del frontend nuevos (utilidad pura de selección en `frontend/src/utils/`, capa de selección, barra flotante y detalle del bloqueo en `frontend/src/components/`) y `AdminDashboard.tsx`, al implementar T4, T5a y T5b. Sin pruebas automáticas del frontend (`calidad-ci`, N.º 18): se verifica con lint, build y los guiones del navegador (escritorio, táctil, teclado y regresión fuera del modo).
+- Evidencia (agregar al implementar; los números son los del código al escribir esta delta): ADM-004 y ADM-005 `backend/src/modules/admin/admin.service.ts:339-376` (`getMetrics`, filtro en `:348`) y `backend/src/modules/bookings/filtrosReserva.ts:22-25`; ADM-012 `frontend/src/utils/grillaDelDia.ts:22-23,46-59,65-84` (precedencia y filas), `frontend/src/pages/AdminDashboard.tsx` y `TarjetaReservaGrilla.tsx`; ADM-037 `admin.service.ts:304-337` (`obtenerOcupacion`, filtro en `:318`) y `backend/src/modules/admin/ocupacion.ts:80-95,199-249` (`contarEstado`, `agruparOcupacion`); ADM-047 `frontend/src/components/EditorHorarios.tsx:80-86,268` y `admin.service.ts:134-166`; ADM-048 a ADM-051: archivos del frontend nuevos (utilidad pura de selección en `frontend/src/utils/`, capa de selección, barra flotante y detalle del bloqueo en `frontend/src/components/`) y `AdminDashboard.tsx`, al implementar T4, T5a1, T5a2 y T5b. Sin pruebas automáticas del frontend (`calidad-ci`, N.º 18): se verifica con lint, build y los guiones del navegador (escritorio, táctil, teclado y regresión fuera del modo).
 - Propósito: agregar que el dueño bloquea y libera turnos desde la grilla del día.

@@ -10,8 +10,8 @@ En esta delta:
 
 | Requisito | Tramo |
 |---|---|
-| CAN-006 (ocupación de los turnos de la disponibilidad) | T2 |
-| CAN-021 (aviso al cambiar el horario) | T2 |
+| CAN-006 (ocupación de los turnos de la disponibilidad) | T2a |
+| CAN-021 (aviso al cambiar el horario) | T2b (backend) y T5b (aviso del editor, ADM-047) |
 
 ## MODIFICADO
 
@@ -178,4 +178,4 @@ Esta sección no es un requisito: no debe copiarse dentro de ningún requisito a
 - Agregar la observación 17 (las últimas vigentes son 1 a 16): al editar el horario, los bloqueos futuros que quedan fuera de él se conservan y solo se informa cuántos son, aparte de las reservas (CAN-021): no se borran ni se mueven; el dueño los libera a mano si ya no los quiere.
 - Observación 16 (el horario no contempla precios por franja, feriados ni excepciones por fecha; "el bloqueo de turnos es un cambio posterior"): reescribir la mención final como "el bloqueo de turnos (`bloqueo-de-turnos`) ocupa turnos concretos pero no cambia el horario".
 - Observación 5: sigue vigente; la ocupación del turno de madrugada de un día por un bloqueo sigue la misma regla (se marca ocupado solo por filas que empiezan en ese día calendario).
-- Evidencia: actualizar las de CAN-006 (`court.service.ts:112-125`) y CAN-021 (`admin.service.ts:134-166`; `bloqueosFueraDelHorario` al implementar T2) y agregar `frontend/src/components/EditorHorarios.tsx:80-86,268` para el aviso (ADM-047).
+- Evidencia: actualizar las de CAN-006 (`court.service.ts:112-125`) y CAN-021 (`admin.service.ts:134-166`; `bloqueosFueraDelHorario` al implementar T2b) y agregar `frontend/src/components/EditorHorarios.tsx:80-86,268` para el aviso (ADM-047).
