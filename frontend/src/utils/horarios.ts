@@ -27,6 +27,12 @@ export const minutosDeTexto = (texto: string): number => {
   return horas * 60 + minutos;
 };
 
+/** Las 96 horas del día (de 00:00 a 23:45, de a 15 minutos) para los selectores del editor. */
+export const HORAS_DEL_DIA: readonly string[] = Array.from(
+  { length: MINUTOS_POR_DIA / GRANULARIDAD_MINUTOS },
+  (_, i) => textoDeMinutos(i * GRANULARIDAD_MINUTOS),
+);
+
 /** Un cierre menor que la apertura cruza la medianoche (el cierre `00:00` es 24:00). */
 export const cruzaLaMedianoche = (openTime: string, closeTime: string): boolean =>
   minutosDeTexto(closeTime) < minutosDeTexto(openTime);
@@ -98,3 +104,61 @@ export const turnosDelDia = (
   agregar(horarioDelDia(schedules, dia), 0);
   return turnos.sort((a, b) => a.minutoDeInicio - b.minutoDeInicio);
 };
+
+export const MENSAJE_VENTANA_CORTA =
+  "La ventana de apertura es más corta que la duración del turno.";
+export const MENSAJE_SUPERPOSICION =
+  "El cierre no puede pasar de la apertura del día siguiente.";
+
+/** Un día del cuerpo del `PUT` de horarios, en minutos desde la medianoche (apertura igual a cierre: cerrado). */
+export interface DiaDeLaSemana {
+  dayOfWeek: number;
+  apertura: number;
+  cierre: number;
+  duracion: number;
+}
+
+export interface ErrorDeSemana {
+  /** Índice del día en la lista recibida (no el `dayOfWeek`). */
+  indice: number;
+  campo: "closeTime" | "slotDurationMinutes";
+  mensaje: string;
+}
+
+/**
+ * Copia de `validarSemana` del backend (CAN-020, D10): ventana más corta que el turno y cierre
+ * contra la apertura del día siguiente. Precondición: los 7 días, un `dayOfWeek` de 0 a 6 cada uno.
+ * El servidor sigue siendo la autoridad; esto solo evita pedidos que ya se sabe que va a rechazar.
+ */
+export const validarSemana = (
+  dias: ReadonlyArray<DiaDeLaSemana>,
+): ErrorDeSemana[] =>
+  dias.flatMap((dia, indice) => {
+    if (dia.apertura === dia.cierre) return [];
+    const cruza = dia.cierre < dia.apertura;
+    const ventana =
+      (cruza ? dia.cierre + MINUTOS_POR_DIA : dia.cierre) - dia.apertura;
+    const errores: ErrorDeSemana[] = [];
+    if (ventana < dia.duracion) {
+      errores.push({
+        indice,
+        campo: "slotDurationMinutes",
+        mensaje: MENSAJE_VENTANA_CORTA,
+      });
+    }
+    if (cruza) {
+      const siguiente = dias.find(
+        (candidato) => candidato.dayOfWeek === (dia.dayOfWeek + 1) % 7,
+      );
+      const siguienteCerrado =
+        siguiente === undefined || siguiente.apertura === siguiente.cierre;
+      if (!siguienteCerrado && dia.cierre > siguiente.apertura) {
+        errores.push({
+          indice,
+          campo: "closeTime",
+          mensaje: MENSAJE_SUPERPOSICION,
+        });
+      }
+    }
+    return errores;
+  });

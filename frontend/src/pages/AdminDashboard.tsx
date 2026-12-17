@@ -27,6 +27,7 @@ import { SeccionPoliticaCobro } from "../components/SeccionPoliticaCobro";
 import { CobroReserva } from "../components/CobroReserva";
 import { DetalleReserva } from "../components/DetalleReserva";
 import { TarjetaReservaGrilla } from "../components/TarjetaReservaGrilla";
+import { EditorHorarios } from "../components/EditorHorarios";
 import { TableroEstadisticas } from "../components/TableroEstadisticas";
 import { EstadisticasDelPeriodo } from "../components/EstadisticasDelPeriodo";
 import {
@@ -74,6 +75,7 @@ import {
   columnasDeLaGrilla,
   opcionesDeCancha,
   reemplazarCancha,
+  reemplazarHorarios,
   textoConfirmacionDesactivar,
 } from "../utils/canchasPanel";
 import {
@@ -385,6 +387,9 @@ export const AdminDashboard: React.FC = () => {
   const [canchaEditada, setCanchaEditada] = useState<CanchaAdmin | null>(null);
   const [guardandoEdicion, setGuardandoEdicion] = useState(false);
   const [errorEdicion, setErrorEdicion] = useState<string | null>(null);
+  // Cancha cuyo editor de horarios está abierto (ADM-047); se deriva del listado para ver el horario vigente.
+  const [idCanchaHorarios, setIdCanchaHorarios] = useState<string | null>(null);
+  const canchaHorarios = courts.find((c) => c.id === idCanchaHorarios);
 
   // Grilla Diaria de Turnos
   const [selectedDate, setSelectedDate] = useState<string>(() =>
@@ -1383,6 +1388,14 @@ export const AdminDashboard: React.FC = () => {
                       </button>
                       <button
                         type="button"
+                        onClick={() => setIdCanchaHorarios(court.id)}
+                        disabled={canchaEnCurso !== null}
+                        className="px-2 py-1 border text-[11px] font-semibold rounded-lg transition disabled:opacity-50 bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700"
+                      >
+                        Horarios
+                      </button>
+                      <button
+                        type="button"
                         onClick={() =>
                           court.isActive
                             ? handleDesactivarCancha(court.id)
@@ -1619,6 +1632,20 @@ export const AdminDashboard: React.FC = () => {
           precio={formatearMonto(Number(reservaDetalle.totalPrice))}
           cobro={muestraCobro(reservaDetalle.status) ? renderCobro(reservaDetalle) : null}
           onCerrar={() => setIdReservaDetalle(null)}
+        />
+      )}
+
+      {/* Editor de horarios de la cancha (ADM-047) */}
+      {canchaHorarios && (
+        <EditorHorarios
+          key={canchaHorarios.id}
+          cancha={canchaHorarios}
+          onGuardado={(respuesta) =>
+            setComplejos((prev) =>
+              reemplazarHorarios(prev, canchaHorarios.id, respuesta.schedules),
+            )
+          }
+          onCerrar={() => setIdCanchaHorarios(null)}
         />
       )}
 

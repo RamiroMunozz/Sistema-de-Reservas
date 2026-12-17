@@ -4,6 +4,7 @@ import type {
   ComplejoAdmin,
   Court,
   DatosCancha,
+  VistaHorario,
 } from "../types/index.js";
 import type { ValoresFormularioCancha } from "../components/FormularioCancha";
 
@@ -102,6 +103,22 @@ export const reemplazarCancha = (
     };
   });
 };
+
+/**
+ * Aplica la respuesta del `PUT` de horarios (ADM-047): reemplaza `schedules` de la cancha y conserva
+ * el resto, incluido `reservasFuturas`.
+ */
+export const reemplazarHorarios = (
+  complejos: ComplejoAdmin[],
+  idCancha: string,
+  schedules: VistaHorario[],
+): ComplejoAdmin[] =>
+  complejos.map((complejo) => ({
+    ...complejo,
+    courts: complejo.courts.map((cancha) =>
+      cancha.id === idCancha ? { ...cancha, schedules } : cancha,
+    ),
+  }));
 
 /** Confirmación de la desactivación: dice cuántas reservas conserva, también 0 (CAN-019). */
 export const textoConfirmacionDesactivar = (
