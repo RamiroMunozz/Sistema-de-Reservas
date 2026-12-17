@@ -586,3 +586,77 @@ describe("minutos en horario con el cruce de la medianoche (ADM-038, D8)", () =>
     expect(dia(resultado, SABADO).minutosEnHorario).toBe(60);
   });
 });
+
+describe("agruparOcupacion: los bloqueos de turnos no cuentan (ADM-037, RES-045)", () => {
+  const bloqueo = (inicio: string, minutos = 60, datos: Partial<TurnoParaOcupacion> = {}) =>
+    turno(inicio, minutos, { status: BookingStatus.BLOCKED, ...datos });
+
+  it("un BLOCKED no suma en turnos, minutos, estados, horas, días de la semana ni canchas", () => {
+    const sinBloqueo = agruparOcupacion(
+      [turno("2026-12-10T10:00:00"), turno("2026-12-10T11:00:00")],
+      [cancha({ schedules: [horario(4, "08:00", "23:00")] })],
+      "2026-12-10",
+      "2026-12-10",
+    );
+    const conBloqueos = agruparOcupacion(
+      [
+        turno("2026-12-10T10:00:00"),
+        bloqueo("2026-12-10T12:00:00"),
+        turno("2026-12-10T11:00:00"),
+        bloqueo("2026-12-10T13:00:00"),
+        bloqueo("2026-12-10T14:00:00"),
+      ],
+      [cancha({ schedules: [horario(4, "08:00", "23:00")] })],
+      "2026-12-10",
+      "2026-12-10",
+    );
+
+    expect(conBloqueos).toEqual(sinBloqueo);
+    expect(dia(conBloqueos, "2026-12-10").estados).toEqual({
+      confirmados: 2,
+      jugados: 0,
+      pendientes: 0,
+      cancelados: 0,
+    });
+    expect(dia(conBloqueos, "2026-12-10")).toMatchObject({ turnos: 2, minutosReservados: 120 });
+  });
+
+  it("la madrugada y la parte que cruza la medianoche de un bloqueo tampoco cuentan en horario", () => {
+    const viernes = "2026-12-11";
+    const sabado = "2026-12-12";
+    const conCruce = cancha({ schedules: [horario(5, "18:00", "03:00")] });
+    const resultado = agruparOcupacion([bloqueo(`${viernes}T23:00:00`, 120)], [conCruce], viernes, sabado);
+
+    expect(resultado.total).toMatchObject({ turnos: 0, minutosReservados: 0, minutosEnHorario: 0 });
+    expect(dia(resultado, sabado).minutosEnHorario).toBe(0);
+  });
+
+  it("un bloqueo del día anterior al período no aporta su madrugada al primer día", () => {
+    const viernes = "2026-12-11";
+    const sabado = "2026-12-12";
+    const conCruce = cancha({ schedules: [horario(5, "18:00", "03:00")] });
+    const resultado = agruparOcupacion([bloqueo(`${viernes}T23:00:00`, 120)], [conCruce], sabado, sabado);
+
+    expect(dia(resultado, sabado).minutosEnHorario).toBe(0);
+  });
+
+  it("una cancha inactiva con solo un bloqueo no figura en porCancha", () => {
+    const resultado = agruparOcupacion(
+      [bloqueo("2026-12-10T10:00:00")],
+      [cancha({ isActive: false })],
+      "2026-12-10",
+      "2026-12-10",
+    );
+
+    expect(resultado.porCancha).toEqual([]);
+  });
+
+  it("minutosOfrecidos no cambia con bloqueos", () => {
+    const canchas = [cancha({ schedules: [horario(4, "08:00", "23:00")] })];
+    const sin = agruparOcupacion([], canchas, "2026-12-10", "2026-12-10");
+    const con = agruparOcupacion([bloqueo("2026-12-10T10:00:00")], canchas, "2026-12-10", "2026-12-10");
+
+    expect(con.total.minutosOfrecidos).toBe(sin.total.minutosOfrecidos);
+    expect(con.porCancha[0]?.minutosOfrecidos).toBe(sin.porCancha[0]?.minutosOfrecidos);
+  });
+});

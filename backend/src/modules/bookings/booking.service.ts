@@ -9,7 +9,7 @@ import { cancelarEnTransaccion } from "./cancelacionReserva.js";
 import { validarTurno, type FilaHorario } from "../courts/horarios.js";
 import { buscarCanchaPropia, buscarReservaPropia } from "../negocios/pertenencia.js";
 import type { ListadoAdminDTO } from "./booking.dto.js";
-import { filtroOcupaTurno, rangoDelListado } from "./filtrosReserva.js";
+import { filtroOcupaTurno, filtroReservaReal, rangoDelListado } from "./filtrosReserva.js";
 import { invalidarLinkDePago } from "./linkDePago.js";
 import { condicionesDeCobro, saldoPendiente } from "./politicaCobro.js";
 import { liberarReservasVencidas } from "./vencimiento.js";
@@ -51,6 +51,8 @@ const TRANSICIONES_PERMITIDAS: Record<BookingStatus, BookingStatus[]> = {
   [BookingStatus.COMPLETED]: [BookingStatus.CONFIRMED],
   // Solo la produce el vencimiento (RES-035); no se entra ni se sale por la API.
   [BookingStatus.EXPIRED]: [],
+  // Un bloqueo de turno se libera (se borra), no cambia de estado (RES-014, RES-044).
+  [BookingStatus.BLOCKED]: [],
 };
 
 // Estados en los que el dueño puede registrar, cambiar o borrar el cobro en el lugar (PAG-030, PAG-031).
@@ -124,8 +126,9 @@ export const validarTurnoReservable = async (
   // revelar el horario de una cancha ajena y antes de la regla temporal.
   validarTurnoEnHorario(court.schedules, start, end);
 
-  // 4. Punto de enganche del N.º 15 (bloqueo de turnos): "turno no bloqueado" se agrega aquí,
-  // antes de la regla temporal.
+  // 4. Turno no bloqueado (RES-007): no hay verificación aquí. Un bloqueo es una fila `BLOCKED` que la
+  // restricción `bookings_sin_solapamiento` ya trata como ocupada, así que la reserva sobre un turno
+  // bloqueado responde 409 al insertarse, igual que ante cualquier otro solape.
 
   // 5. Regla temporal.
   validarAnticipacion(start, regla, horaDelNegocio(new Date()));
@@ -201,7 +204,7 @@ export class BookingService {
 
   async getUserBookings(userId: string) {
     const reservas = await prisma.booking.findMany({
-      where: { userId },
+      where: { userId, ...filtroReservaReal() },
       include: incluirParaVistaJugador,
       orderBy: {
         startTime: "desc",
@@ -215,7 +218,7 @@ export class BookingService {
   async cancelBooking(bookingId: string, userId: string) {
     // Una reserva ajena o de invitado (sin userId) responde igual que una inexistente (RES-011).
     const existente = await prisma.booking.findFirst({
-      where: { id: bookingId, userId },
+      where: { id: bookingId, userId, ...filtroReservaReal() },
       select: { courtId: true },
     });
 
@@ -232,7 +235,7 @@ export class BookingService {
         await liberarReservasVencidas(transaccion, courtId);
 
         const booking = await transaccion.booking.findFirst({
-          where: { id: bookingId, userId },
+          where: { id: bookingId, userId, ...filtroReservaReal() },
         });
 
         if (!booking) {
@@ -317,6 +320,7 @@ export class BookingService {
     const reservas = await prisma.booking.findMany({
       where: {
         negocioId: idNegocio,
+        ...filtroReservaReal(),
         ...(filtro.courtId ? { courtId: filtro.courtId } : {}),
         ...(rango ? { startTime: rango } : {}),
       },

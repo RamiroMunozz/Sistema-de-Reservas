@@ -1,8 +1,8 @@
 import { BookingStatus, Prisma, type Complex, type Court, type Negocio } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
-import { instanteDesdeHoraDelNegocio } from "../../core/tiempo/horaNegocio.js";
+import { horaDelNegocio, instanteDesdeHoraDelNegocio } from "../../core/tiempo/horaNegocio.js";
 import { conBloqueoDeCancha } from "../bookings/bloqueoCancha.js";
-import { filtroNoVencida, filtroReservaFutura } from "../bookings/filtrosReserva.js";
+import { filtroNoVencida, filtroReservaFutura, filtroReservaReal } from "../bookings/filtrosReserva.js";
 import {
   horaDeMinutos,
   minutosDeTexto,
@@ -47,6 +47,8 @@ export type CanchaDelPanel = Court & { reservasFuturas: number; schedules: Vista
 export interface RespuestaHorarios {
   schedules: VistaHorario[];
   reservasFueraDelHorario: number;
+  /** Bloqueos de turnos futuros que quedan fuera del horario nuevo; se informan aparte (CAN-021). */
+  bloqueosFueraDelHorario: number;
 }
 
 export type ComplejoDelPanel = Pick<Complex, "id" | "name" | "address" | "depositPercent"> & {
@@ -128,8 +130,8 @@ export class AdminService {
 
   /**
    * Reemplaza el horario semanal de una cancha (CAN-020, D11). Con el bloqueo de la cancha, borra y crea las
-   * filas en una sola transacción y cuenta las reservas futuras que quedan fuera del horario nuevo (CAN-021).
-   * Las reservas no se tocan.
+   * filas en una sola transacción y cuenta, por separado, las reservas y los bloqueos de turnos futuros que
+   * quedan fuera del horario nuevo (CAN-021). Ni las reservas ni los bloqueos se tocan.
    */
   async reemplazarHorarios(
     idNegocio: string,
@@ -156,11 +158,22 @@ export class AdminService {
         where: { courtId: idCancha, negocioId: idNegocio, ...filtroReservaFutura(new Date()) },
         select: { startTime: true, endTime: true },
       });
+      // Un bloqueo creado por la API coincide con un turno, así que la misma regla aplica sin caso especial.
+      const bloqueosFuturos = await transaccion.booking.findMany({
+        where: {
+          courtId: idCancha,
+          negocioId: idNegocio,
+          status: BookingStatus.BLOCKED,
+          startTime: { gt: horaDelNegocio(new Date()) },
+        },
+        select: { startTime: true, endTime: true },
+      });
+      const fueraDelHorario = (turnos: { startTime: Date; endTime: Date }[]): number =>
+        turnos.filter((turno) => !validarTurno(filas, turno.startTime, turno.endTime).valido).length;
       return {
         schedules: filas.map(vistaDeFila),
-        reservasFueraDelHorario: futuras.filter(
-          (reserva) => !validarTurno(filas, reserva.startTime, reserva.endTime).valido,
-        ).length,
+        reservasFueraDelHorario: fueraDelHorario(futuras),
+        bloqueosFueraDelHorario: fueraDelHorario(bloqueosFuturos),
       };
     });
   }
@@ -316,6 +329,7 @@ export class AdminService {
             lte: new Date(`${dto.endDate}T23:59:59.999Z`),
           },
           ...filtroNoVencida(new Date()),
+          ...filtroReservaReal(),
         },
         select: { courtId: true, startTime: true, endTime: true, status: true },
       }),
@@ -346,6 +360,7 @@ export class AdminService {
         negocioId: idNegocio,
         createdAt: { gte: start, lte: end },
         ...filtroNoVencida(new Date()),
+        ...filtroReservaReal(),
       },
       include: {
         court: {

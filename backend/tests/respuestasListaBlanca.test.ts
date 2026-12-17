@@ -117,10 +117,12 @@ const CLAVES_VISTA_DUENO = [
   "id",
   "medioCobroLugar",
   "medioFinal",
+  "nota",
   "paymentMethod",
   "payments",
   "refundDue",
   "saldoPendiente",
+  "serieId",
   "startTime",
   "status",
   "totalPrice",
@@ -189,6 +191,8 @@ const reservaCompleta = (cambios: Record<string, unknown> = {}) => ({
   politicaCobro: null,
   medioCobroLugar: null,
   cobradoEnLugarEn: null,
+  nota: null,
+  serieId: null,
   createdAt: fecha("2031-03-01T10:00:00.000Z"),
   updatedAt: fecha("2031-03-01T10:00:00.000Z"),
   negocioId: ID_NEGOCIO,
@@ -347,7 +351,7 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
       expect(respuesta.status).toBe(200);
       expect(respuesta.body).toEqual([]);
       expect(listarReservas).toHaveBeenCalledWith({
-        where: { userId: ID_USUARIO },
+        where: { userId: ID_USUARIO, NOT: { status: "BLOCKED" } },
         include: INCLUDE_VISTA_JUGADOR,
         orderBy: { startTime: "desc" },
       });
@@ -391,6 +395,8 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
         depositStatus: null,
         refundDue: null,
         payments: [],
+        nota: null,
+        serieId: null,
         cobradoOnline: 0,
         saldoPendiente: 25000,
         medioCobroLugar: null,

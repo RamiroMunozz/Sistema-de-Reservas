@@ -269,10 +269,14 @@ describe("Cancelación y cambio de estado bajo el bloqueo de la cancha", () => {
       await request(app).patch(RUTA_CANCELAR).set(conToken("JUGADOR"));
 
       expect(buscarCanchaFuera).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: ID_RESERVA, userId: ID_USUARIO } }),
+        expect.objectContaining({
+          where: { id: ID_RESERVA, userId: ID_USUARIO, NOT: { status: "BLOCKED" } },
+        }),
       );
       expect(leerDentro).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: ID_RESERVA, userId: ID_USUARIO } }),
+        expect.objectContaining({
+          where: { id: ID_RESERVA, userId: ID_USUARIO, NOT: { status: "BLOCKED" } },
+        }),
       );
     });
 

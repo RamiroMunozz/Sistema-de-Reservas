@@ -62,6 +62,9 @@ export type VistaReservaAdmin = Omit<
   /** Instante real del cobro en el lugar. */
   cobradoEnLugarEn: string | null;
   medioFinal: MedioCobro | null;
+  /** Solo un bloqueo de turno los trae con valor (CHECK `bookings_bloqueo_coherente`); el resto, `null`. */
+  nota: string | null;
+  serieId: string | null;
 };
 
 const armarVistaPago = (pago: BookingPayment): VistaPagoAdmin => ({
@@ -114,4 +117,6 @@ export const armarVistaAdmin = (
     ? reserva.cobradoEnLugarEn.toISOString()
     : null,
   medioFinal: derivarMedioFinal(reserva, reserva.payments),
+  nota: reserva.nota,
+  serieId: reserva.serieId,
 });

@@ -197,6 +197,12 @@ export const agruparOcupacion = (
   const diaAnteriorAlPeriodo = desplazarFecha(desde, -1);
 
   for (const turno of turnos) {
+    // Un bloqueo de turno no es una reserva: no cuenta en nada, ni su madrugada ni sus estados (RES-045).
+    // La consulta ya lo excluye; esta guarda evita que `contarEstado` lo cuente como confirmado.
+    if (turno.status === BookingStatus.BLOCKED) {
+      continue;
+    }
+
     const fechaDelTurno = turno.startTime.toISOString().slice(0, 10);
     const elementoDelDia = dias.get(fechaDelTurno);
     const minutos = (turno.endTime.getTime() - turno.startTime.getTime()) / MS_POR_MINUTO;

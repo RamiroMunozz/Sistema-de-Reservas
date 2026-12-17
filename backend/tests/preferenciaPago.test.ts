@@ -299,7 +299,9 @@ describe("POST /payments/create-preference", () => {
 
     expect(respuesta.status).toBe(200);
     expect(buscarReserva).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: ID_RESERVA, userId: ID_DUENO } }),
+      expect.objectContaining({
+        where: { id: ID_RESERVA, userId: ID_DUENO, NOT: { status: "BLOCKED" } },
+      }),
     );
   });
 

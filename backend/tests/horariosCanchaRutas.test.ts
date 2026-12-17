@@ -37,6 +37,7 @@ interface Dia {
 interface RespuestaHorarios {
   schedules: Dia[];
   reservasFueraDelHorario: number;
+  bloqueosFueraDelHorario: number;
 }
 
 const hora = (texto: string) => new Date(`1970-01-01T${texto}:00.000Z`);
@@ -60,6 +61,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Horario de la cancha desde el panel del du
   let idComplejoA: string;
   let idComplejoB: string;
   let idJugador: string;
+  let idDueno: string;
   let tokenDueno: { Authorization: string };
   const idsUsuarios: string[] = [];
 
@@ -130,6 +132,22 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Horario de la cancha desde el panel del du
       },
     });
 
+  // Bloqueo de turno (RES-045): `BLOCKED` del dueño, sin precio, con nota y serie opcionales.
+  const crearBloqueo = (idCancha: string, fecha: string, desde: string, hasta: string, nota: string | null = null, serieId: string | null = null) =>
+    prisma.booking.create({
+      data: {
+        userId: idDueno,
+        courtId: idCancha,
+        negocioId: negocioA.id,
+        startTime: new Date(`${fecha}T${desde}:00.000Z`),
+        endTime: new Date(`${fecha}T${hasta}:00.000Z`),
+        totalPrice: 0,
+        status: "BLOCKED",
+        nota,
+        serieId,
+      },
+    });
+
   const complejosDelPanel = async (token = tokenDueno) => {
     const respuesta = await request(app).get("/api/v1/admin/complexes").set(token);
     expect(respuesta.status).toBe(200);
@@ -152,7 +170,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Horario de la cancha desde el panel del du
     idComplejoA = complejoA.id;
     idComplejoB = complejoB.id;
     idJugador = await crearUsuario("JUGADOR", null);
-    const idDueno = await crearUsuario("DUENO", negocioA.id);
+    idDueno = await crearUsuario("DUENO", negocioA.id);
     tokenDueno = conToken(payloadDePrueba("DUENO", idDueno, negocioA.id));
   });
 
@@ -177,7 +195,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Horario de la cancha desde el panel del du
       const respuesta = await guardar(idCancha, { schedules: [...cuerpo.slice(1), cuerpo[0]] });
 
       expect(respuesta.status).toBe(200);
-      expect(respuesta.body).toEqual({ schedules: cuerpo, reservasFueraDelHorario: 0 });
+      expect(respuesta.body).toEqual({ schedules: cuerpo, reservasFueraDelHorario: 0, bloqueosFueraDelHorario: 0 });
       expect(await filasGuardadas(idCancha)).toEqual(cuerpo);
 
       const lunes = await request(app).get(
@@ -401,6 +419,80 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Horario de la cancha desde el panel del du
       expect((respuesta.body as RespuestaHorarios).reservasFueraDelHorario).toBe(0);
       expect(await filasGuardadas(idOtra)).toEqual(semana());
       expect(await prisma.booking.findUniqueOrThrow({ where: { id: otraReserva.id } })).toEqual(otraReserva);
+    });
+  });
+
+  describe("bloqueosFueraDelHorario (CAN-021)", () => {
+    const horarioDesdeLas10 = semana({ 1: { openTime: "10:00", closeTime: "20:00" } });
+    const bloqueosDe = (respuesta: { body: unknown }) => (respuesta.body as RespuestaHorarios).bloqueosFueraDelHorario;
+    const reservasDe = (respuesta: { body: unknown }) => (respuesta.body as RespuestaHorarios).reservasFueraDelHorario;
+
+    it("cuenta el bloqueo futuro fuera del horario aparte de las reservas y lo conserva con su turno, nota y serie", async () => {
+      const idCancha = await crearCancha(idComplejoA, "Bloqueo fuera");
+      const bloqueo = await crearBloqueo(idCancha, LUNES[0], "08:00", "09:00", "Torneo", randomUUID());
+
+      const respuesta = await guardar(idCancha, { schedules: horarioDesdeLas10 });
+
+      expect(bloqueosDe(respuesta)).toBe(1);
+      expect(reservasDe(respuesta)).toBe(0);
+      expect(await prisma.booking.findUniqueOrThrow({ where: { id: bloqueo.id } })).toEqual(bloqueo);
+    });
+
+    it("cuenta por separado 2 reservas y 3 bloqueos fuera del nuevo horario", async () => {
+      const idCancha = await crearCancha(idComplejoA, "Mezcla");
+      await crearReserva(idCancha, LUNES[0], "08:00", "09:00");
+      await crearReserva(idCancha, LUNES[1], "08:00", "09:00");
+      await crearBloqueo(idCancha, LUNES[2], "08:00", "09:00");
+      await crearBloqueo(idCancha, LUNES[3], "08:00", "09:00");
+      await crearBloqueo(idCancha, LUNES[4], "08:00", "09:00");
+
+      const respuesta = await guardar(idCancha, { schedules: horarioDesdeLas10 });
+
+      expect(reservasDe(respuesta)).toBe(2);
+      expect(bloqueosDe(respuesta)).toBe(3);
+    });
+
+    it("un bloqueo dentro del nuevo horario no cuenta", async () => {
+      const idCancha = await crearCancha(idComplejoA, "Bloqueo dentro");
+      await crearBloqueo(idCancha, LUNES[0], "10:00", "11:00");
+
+      const respuesta = await guardar(idCancha, { schedules: horarioDesdeLas10 });
+
+      expect(bloqueosDe(respuesta)).toBe(0);
+    });
+
+    it("un bloqueo que ya empezó y otro de una fecha pasada no cuentan", async () => {
+      const idCancha = await crearCancha(idComplejoA, "Bloqueo pasado");
+      // Martes 2030-01-15, 16:00 en Buenos Aires: el de las 16:00 ya empezó y el de 2020 es pasado.
+      await crearBloqueo(idCancha, "2030-01-15", "16:00", "17:00");
+      await crearBloqueo(idCancha, "2020-01-06", "08:00", "09:00");
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2030-01-15T19:00:00.000Z"));
+
+      const respuesta = await guardar(idCancha, { schedules: semana({ 2: { openTime: "08:00", closeTime: "08:00" }, 1: { openTime: "10:00", closeTime: "20:00" } }) });
+
+      expect(bloqueosDe(respuesta)).toBe(0);
+    });
+
+    it("un bloqueo de otra cancha no cuenta", async () => {
+      const idCancha = await crearCancha(idComplejoA, "Sin bloqueos");
+      const idOtra = await crearCancha(idComplejoA, "Con bloqueo");
+      await crearBloqueo(idOtra, LUNES[0], "08:00", "09:00");
+
+      const respuesta = await guardar(idCancha, { schedules: horarioDesdeLas10 });
+
+      expect(bloqueosDe(respuesta)).toBe(0);
+    });
+
+    it("la madrugada del sábado: el bloqueo de 00:00 a 01:00 entra con el viernes hasta 01:00 y no con el viernes hasta 23:00", async () => {
+      const idCancha = await crearCancha(idComplejoA, "Bloqueo madrugada");
+      await crearBloqueo(idCancha, "2031-03-08", "00:00", "01:00");
+
+      const cruza = await guardar(idCancha, { schedules: semana({ 5: { openTime: "18:00", closeTime: "01:00" } }) });
+      const noCruza = await guardar(idCancha, { schedules: semana({ 5: { openTime: "18:00", closeTime: "23:00" }, 6: { openTime: "08:00", closeTime: "23:00" } }) });
+
+      expect(bloqueosDe(cruza)).toBe(0);
+      expect(bloqueosDe(noCruza)).toBe(1);
     });
   });
 

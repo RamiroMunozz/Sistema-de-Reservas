@@ -42,6 +42,8 @@ export const filaDeReservaDePrueba = (
     politicaCobro: null,
     medioCobroLugar: null,
     cobradoEnLugarEn: null,
+    nota: null,
+    serieId: null,
     createdAt: creada,
     updatedAt: creada,
     court: {

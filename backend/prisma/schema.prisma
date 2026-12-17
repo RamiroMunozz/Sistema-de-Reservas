@@ -38,6 +38,7 @@ enum BookingStatus {
   CANCELLED
   COMPLETED
   EXPIRED
+  BLOCKED
 }
 
 enum PaymentMethod {
@@ -249,6 +250,8 @@ model CourtSchedule {
 //   igual al del complejo de su cancha).
 // - 20261208163641_politica_cobro:bookings_cobro_en_lugar_coherente (medio_cobro_lugar y
 //   cobrado_en_lugar_en van juntos o ninguno).
+// - 20261217120100_bloqueo_de_turnos: bookings_bloqueo_coherente (un BLOCKED va a nombre del dueño,
+//   sin precio, invitado, cobro ni vencimiento; nota y serie_id existen solo en un BLOCKED).
 model Booking {
   id                  String        @id @default(uuid()) @db.Uuid
   userId              String?       @map("user_id") @db.Uuid
@@ -273,7 +276,10 @@ model Booking {
   medioCobroLugar     MedioCobro?    @map("medio_cobro_lugar")
   // Instante real (no hora del negocio).
   cobradoEnLugarEn    DateTime?      @map("cobrado_en_lugar_en") @db.Timestamptz()
-  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  // Solo en BLOCKED (bookings_bloqueo_coherente): texto libre del dueño y serie del pedido con repetición.
+  nota                String?        @db.VarChar(200)
+  serieId             String?        @map("serie_id") @db.Uuid
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz()
 
   user     User?            @relation(fields: [userId], references: [id], onDelete: Restrict)
@@ -286,6 +292,7 @@ model Booking {
   @@index([status, expiresAt])
   @@index([negocioId, startTime])
   @@index([negocioId, guestPhone, status])
+  @@index([serieId, courtId, startTime])
   @@map("bookings")
 }
 

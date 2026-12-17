@@ -240,6 +240,21 @@ describe("POST /payments/webhook", () => {
       expect(advertencia).toContain("requiere revisión manual");
     });
 
+    it("rama 2b: el id de un bloqueo de turno avisa para revisión manual y no registra el pago (RES-045)", async () => {
+      obtenerPago.mockResolvedValue(pago("approved"));
+      buscarReserva.mockResolvedValue(reserva("BLOCKED"));
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(200);
+      expect(crearPago).not.toHaveBeenCalled();
+      expect(actualizarReservas).not.toHaveBeenCalled();
+      const advertencia = String(vi.mocked(console.warn).mock.calls[0]?.[0]);
+      expect(advertencia).toContain(ID_RESERVA);
+      expect(advertencia).toContain("el id corresponde a un bloqueo de turno");
+      expect(advertencia).toContain("requiere revisión manual");
+    });
+
     it("rama 3: sin monto relee el pago una vez y, si sigue sin monto, avisa y no registra", async () => {
       obtenerPago.mockResolvedValue({
         status: "approved",
@@ -839,11 +854,11 @@ describe("POST /payments/webhook", () => {
 
       expect(buscarReserva).toHaveBeenCalledTimes(2);
       expect(buscarReserva).toHaveBeenNthCalledWith(1, {
-        where: { id: ID_RESERVA, negocioId: ID_NEGOCIO },
+        where: { id: ID_RESERVA, negocioId: ID_NEGOCIO, NOT: { status: "BLOCKED" } },
         select: { courtId: true },
       });
       expect(buscarReserva).toHaveBeenNthCalledWith(2, {
-        where: { id: ID_RESERVA, negocioId: ID_NEGOCIO },
+        where: { id: ID_RESERVA, negocioId: ID_NEGOCIO, NOT: { status: "BLOCKED" } },
       });
     });
 

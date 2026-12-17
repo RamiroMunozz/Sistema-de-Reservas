@@ -24,7 +24,7 @@ import type { ClienteMercadoPago } from "../../core/integraciones/mercadoPago.js
 import { conBloqueoDeCancha } from "../bookings/bloqueoCancha.js";
 import { estadoEfectivo, pagoValidoVigente } from "../bookings/estadoSena.js";
 import type { PagoDeReserva } from "../bookings/estadoSena.js";
-import { filtroOcupaTurno } from "../bookings/filtrosReserva.js";
+import { filtroOcupaTurno, filtroReservaReal } from "../bookings/filtrosReserva.js";
 import {
   mensajeReservaNoPagable,
   reemplazarPreferenciaVigente,
@@ -139,7 +139,7 @@ export class PaymentService {
   async createPaymentPreference(bookingId: string, idUsuario: string) {
     // Una reserva ajena o de invitado (sin userId) responde igual que una inexistente (PAG-003).
     const booking = await prisma.booking.findFirst({
-      where: { id: bookingId, userId: idUsuario },
+      where: { id: bookingId, userId: idUsuario, ...filtroReservaReal() },
       include: {
         court: true,
         user: true,
@@ -445,7 +445,7 @@ export class PaymentService {
   ) {
     // Por id y por negocio a la vez: una reserva de otro negocio responde igual que una inexistente.
     const reservaPrevia = await prisma.booking.findFirst({
-      where: { id: idReserva, negocioId: contexto.idNegocio },
+      where: { id: idReserva, negocioId: contexto.idNegocio, ...filtroReservaReal() },
       select: { courtId: true },
     });
 
@@ -521,7 +521,7 @@ export class PaymentService {
     }
 
     const reserva = await transaccion.booking.findFirst({
-      where: { id: idReserva, negocioId: contexto.idNegocio },
+      where: { id: idReserva, negocioId: contexto.idNegocio, ...filtroReservaReal() },
     });
 
     if (!reserva) {
@@ -622,6 +622,14 @@ export class PaymentService {
           monto,
           registrarComoValido,
           marcarReactivacion,
+        );
+        break;
+      case BookingStatus.BLOCKED:
+        // Un bloqueo de turno no es una reserva: no admite pagos (RES-045).
+        this.advertirRevisionManual(
+          idReserva,
+          idPago,
+          "el id corresponde a un bloqueo de turno",
         );
         break;
       default: {

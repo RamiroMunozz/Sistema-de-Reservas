@@ -25,6 +25,15 @@ export const filtroNoVencida = (ahora: Date): Prisma.BookingWhereInput => ({
 });
 
 /**
+ * Reservas de clientes: excluye los bloqueos de turnos (RES-045). Usa la clave `NOT` para componerse por
+ * expansión con los otros filtros, que ya ocupan `status` y `OR`: un segundo `status` en el mismo objeto
+ * pisaría al primero. Un `where` futuro con otro `NOT` lo pisaría a él; la prueba de consumidores lo detecta.
+ */
+export const filtroReservaReal = (): Prisma.BookingWhereInput => ({
+  NOT: { status: BookingStatus.BLOCKED },
+});
+
+/**
  * Rango del listado del dueño sobre `startTime` (ADM-008). `startTime` es hora de reloj del negocio
  * con rótulo UTC: el día y el mes se arman en UTC directo, sin convertir zonas. Sin filtro no hay rango.
  */

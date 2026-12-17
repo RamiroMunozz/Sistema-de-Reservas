@@ -723,6 +723,22 @@ describe("Transiciones de estado de una reserva (RES-014, RES-035)", () => {
     }
   });
 
+  describe("un bloqueo de turno no tiene transiciones (RES-014)", () => {
+    const TODOS = [...ESTADOS, "BLOCKED"] as const;
+
+    it("BLOCKED no pasa a ningún estado, ni siquiera a BLOCKED", () => {
+      for (const destino of TODOS) {
+        expect(puedeTransicionar("BLOCKED", destino)).toBe(false);
+      }
+    });
+
+    it("ningún estado pasa a BLOCKED", () => {
+      for (const origen of TODOS) {
+        expect(puedeTransicionar(origen, "BLOCKED")).toBe(false);
+      }
+    });
+  });
+
   it("validarTurnoReservable está exportada", () => {
     expect(typeof validarTurnoReservable).toBe("function");
   });
