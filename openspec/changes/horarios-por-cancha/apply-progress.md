@@ -1,6 +1,6 @@
 # Progreso de aplicación: horarios-por-cancha (N.º 14)
 
-Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-12-17 (T3).
+Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-12-17 (T4).
 
 ## Hecho
 
@@ -20,6 +20,7 @@ Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-
 - T2b1 (tareas 5.1 a 5.5) aplicado y sin commitear: `DiaDeLaSemana`, `ErrorDeSemana`, `MENSAJE_VENTANA_CORTA`, `MENSAJE_SUPERPOSICION` y `validarSemana` en `horarios.ts` (D10); `horariosSchema` y `HorariosDTO` en `admin.dto.ts` (D9) con `horaSchema`, `duracionSchema`, `diaSchema`, `diaCompleto` y `aDiaDeLaSemana`; 12 casos nuevos en `horarios.test.ts` (64) y `horariosDto.test.ts` nuevo (23 casos). Verificación: `tsc` sin errores, `test:unit` 1346 a 1381 (58 archivos). Líneas del tramo: 413 (altas), ligeramente sobre 400; se informa antes del commit. Sin ruta, servicio ni controlador (T2b2: 5.6 a 5.11).
 
 - T3 (tareas 6.1 a 6.7) aplicado y sin commitear (frontend, sin pruebas automáticas): tipos `VistaHorario`, `RespuestaHorarios` y `schedules` en `CanchaAdmin` (`types/index.ts`); `utils/horarios.ts` nuevo (100 líneas: copia de `turnosDelDia`, `HORARIO_POR_DEFECTO`, `DURACIONES_PERMITIDAS`, `minutosDeTexto`, `textoDeMinutos` y `cruzaLaMedianoche`); `utils/grillaDelDia.ts` nuevo (84 líneas: `filasDeLaGrilla` y `celdaDeLaGrilla` con la precedencia de ADM-012); `reemplazarCancha` conserva `schedules`; `AdminDashboard.tsx` sin `timeSlots` ni `getBookingForSlot`: filas por unión, celdas "En curso" y "Fuera de horario" del mismo alto que "Libre", aviso "No hay turnos para este día." y turno manual con los turnos de la cancha, `endTime` real y "La cancha no tiene turnos este día.". Verificación: `tsc --noEmit` sin errores, `lint` sin errores, `build` correcto. Líneas del tramo: 361 (sin partir). Pendiente: 6.8 y 6.9 (orquestador, G1) y 6.10 (usuario). Sin guiones del navegador todavía.
+- T4 (tareas 7.1 a 7.4) aplicado y sin commitear (frontend, sin pruebas automáticas): `types/index.ts` suma `TurnoDisponible` y `DisponibilidadCancha`; `BookingsPage.tsx` pide `GET /negocios/:slug/courts/:id/availability?date=` por cancha, guarda `Record<idCancha, TurnoDisponible[]>`, dibuja los turnos reales en el orden del servidor (sin `timeSlots` ni `isSlotOccupied`), muestra "Esta cancha no ofrece turnos este día." sin turnos, `SlotItem` lleva `startTime` y `endTime` del servidor, las dos reservas (jugador e invitado) los envían (sin "inicio más una hora") y el modal dice "de HH:MM a HH:MM hs". Verificación: `tsc --noEmit` sin errores, `lint` sin errores, `build` correcto. Líneas del tramo: 130 (64 altas y 66 bajas en `BookingsPage.tsx`; 16 altas en `types/index.ts`), sin partir. Pendiente: 7.5 (G2, orquestador) y 7.6 (usuario).
 
 ## RED observado
 
@@ -49,3 +50,5 @@ Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-
 - T3: sin RED (frontend, sin pruebas automáticas). Desvíos: `celdaDeLaGrilla` recibe el turno completo (`TurnoDelDia`) en la celda `libre` y las filas son minutos de inicio (como pide la tarea 6.3); `manualTime` guarda el `inicio` ISO y arranca vacío (el turno efectivo se deriva en cada render). Sin otros desvíos.
 
 - T3, verificación G1 (6.8 y 6.9, 2026-12-17): datos de prueba cargados en `reservas_prueba` y guion G1 correcto en Chromium (ver 6.8 y 6.9 en `tasks.md` para ids, limpieza y mediciones). Observación sin corregir: la grilla del dueño toma `schedules` de `GET /admin/complexes` al cargar; un cambio de horario hecho por fuera (SQL u otra sesión) no se ve hasta recargar la página (esperable; el editor de T5 aplicará la respuesta del `PUT` con `reemplazarHorarios`). Sin defectos de código encontrados.
+
+- T4: sin RED (frontend, sin pruebas automáticas). Sin desvíos del diseño D15. Se agregó la función local `textoDeHora` (getUTCHours y getUTCMinutes) en `BookingsPage.tsx`; no se reutilizó `utils/horarios.ts` porque la página consume los turnos ya generados por el servidor. `getOccupiedSlots` y su ruta quedan sin consumidores (se borran en otro cambio).
