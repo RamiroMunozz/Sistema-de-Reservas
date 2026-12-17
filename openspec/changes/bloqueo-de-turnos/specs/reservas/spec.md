@@ -161,7 +161,7 @@ El sistema DEBE devolver con `POST /api/v1/bookings/admin/bloqueos/vista-previa`
 - `OCUPADO_POR_RESERVA`: el intervalo del turno se solapa con una reserva de la cancha con estado distinto de `CANCELLED` y `EXPIRED` (RES-007), sin contar una `PENDING` vencida (RES-026), que no ocupa el turno.
 - `OCUPADO_POR_BLOQUEO`: el intervalo se solapa solo con bloqueos. Si se solapa con una reserva y con un bloqueo, el motivo es `OCUPADO_POR_RESERVA`.
 
-Cuando a un turno candidato le corresponden varios motivos, DEBE informarse un solo motivo: el primero de este orden de precedencia: `FUERA_DE_HORARIO`, `YA_INICIADO`, `OCUPADO_POR_RESERVA`, `OCUPADO_POR_BLOQUEO`. Un turno candidato aparece una sola vez en `omitidos`.
+Cuando a un turno candidato le corresponden varios motivos, DEBE informarse un solo motivo: el primero de este orden de precedencia: `FUERA_DE_HORARIO`, `YA_INICIADO`, `OCUPADO_POR_RESERVA`, `OCUPADO_POR_BLOQUEO`. Un turno candidato aparece una sola vez en `omitidos`. Los turnos candidatos duplicados del pedido (el mismo `idCancha`, `fecha` y `horaInicio` obtenido más de una vez al expandir las fechas) se cuentan una sola vez y NO se informan como omitidos.
 
 La vista previa NO DEBE crear, modificar ni borrar ningún bloqueo ni ninguna reserva (la liberación normal de las `PENDING` vencidas de RES-026 no cuenta como modificación). Un turno que no empieza a esa hora pero se solapa con la parte de otro turno (por ejemplo, una reserva de 90 minutos sobre un turno de 60) cuenta como ocupado. El resultado es una fotografía: la creación vuelve a calcularlo (RES-043). Con todos los turnos ocupados u omitidos, `aBloquear` es 0 y responde 200.
 
@@ -227,6 +227,11 @@ Motivo: con repetición las fechas futuras no se ven en la grilla; el dueño nec
 - Cuando el dueño pide la vista previa de ese turno
 - Entonces figura una sola vez en `omitidos` con `motivo` `OCUPADO_POR_RESERVA`
 
+#### Escenario: Turno candidato duplicado
+- Dado un pedido cuya expansión obtiene dos veces el mismo turno (misma cancha, misma fecha y misma `horaInicio`), por ejemplo por filas de horario superpuestas cargadas por SQL
+- Cuando el dueño pide la vista previa
+- Entonces ese turno cuenta una sola vez en `aBloquear` y no figura en `omitidos`
+
 #### Escenario: Sin turnos libres
 - Dado un pedido cuyos turnos están todos ocupados
 - Cuando el dueño pide la vista previa
@@ -241,7 +246,7 @@ Motivo: con repetición las fechas futuras no se ven en la grilla; el dueño nec
 
 El sistema DEBE crear con `POST /api/v1/bookings/admin/bloqueos` (cuerpo y validación de RES-041; solo `DUENO`) un bloqueo por cada turno del pedido que esté libre, y omitir los demás (los mismos motivos que RES-042, con el mismo orden de precedencia), sin cancelar, mover ni modificar nunca una reserva ni un bloqueo existente. Cada bloqueo creado DEBE tener: estado `BLOCKED`, `userId` el del dueño autenticado, el negocio de la cancha, `startTime` y `endTime` del turno equivalente de su fecha (CAN-022), `totalPrice` 0, sin monto en línea, sin vencimiento, `nota` la del pedido (o nula) y, cuando `repeticion.tipo` no es `NINGUNA`, el mismo `serieId` (un UUID nuevo por pedido) en todos los bloqueos creados por ese pedido, en todas las canchas y fechas; con `NINGUNA`, `serieId` nulo.
 
-La escritura DEBE hacerse por cancha, dentro del bloqueo de esa cancha (RES-008), recalculando dentro de la transacción qué turnos están ocupados (lo que estaba libre al ver la grilla o la vista previa pudo ocuparse después) y creando los libres de esa cancha en una sola operación, de modo que es atómica dentro de cada cancha: o se crean todos los bloqueos libres de la cancha o ninguno. NO es atómica entre canchas. Un solape resuelto por la restricción de la base de datos (RES-009) NO DEBE producir un error: el turno se informa como omitido. Si la escritura de una cancha falla por un error inesperado, DEBE responder 500, NO DEBE quedar ningún bloqueo parcial de esa cancha, y los bloqueos de las canchas que ya se escribieron se conservan (el dueño los ve en la grilla). Antes de calcular, una `PENDING` vencida deja de ocupar el turno (RES-026).
+La escritura DEBE hacerse por cancha, dentro del bloqueo de esa cancha (RES-008), recalculando dentro de la transacción qué turnos están ocupados (lo que estaba libre al ver la grilla o la vista previa pudo ocuparse después) y creando los libres de esa cancha en una sola operación, de modo que es atómica dentro de cada cancha: o se crean todos los bloqueos libres de la cancha o ninguno. NO es atómica entre canchas. Un solape resuelto por la restricción de la base de datos (RES-009) NO DEBE producir un error: el turno se informa como omitido, con el motivo `OCUPADO_POR_RESERVA` u `OCUPADO_POR_BLOQUEO` según lo que lo ocupe cuando pueda determinarse y, si no, `OCUPADO_POR_RESERVA`, y el pedido sigue con las demás canchas. Si la escritura de una cancha falla por un error inesperado, DEBE responder 500, NO DEBE quedar ningún bloqueo parcial de esa cancha, y los bloqueos de las canchas que ya se escribieron se conservan (el dueño los ve en la grilla). Antes de calcular, una `PENDING` vencida deja de ocupar el turno (RES-026).
 
 DEBE responder 201 con `{ serieId, creados, omitidos }` cuando se creó al menos un bloqueo, y 200 con el mismo cuerpo (`serieId` nulo, `creados` vacío) cuando todos se omitieron. `creados` es la lista de `{ id, idCancha, startTime, endTime }` de lo creado, ordenada por `startTime` y luego `idCancha`; `omitidos` tiene la forma y el orden de RES-042, calculados con el estado de la base dentro de la transacción de cada cancha.
 
@@ -286,6 +291,11 @@ Motivo: el dueño decidió "omitir ocupados" (decisión 1): se bloquea lo libre,
 - Dados dos pedidos concurrentes que bloquean el mismo turno libre
 - Cuando se procesan
 - Entonces exactamente uno crea el bloqueo, el otro lo informa en `omitidos` (con `motivo` `OCUPADO_POR_BLOQUEO`), ninguno responde 409 ni 500 y no hay deadlocks
+
+#### Escenario: Solape rechazado por la restricción de la base
+- Dado un turno libre del pedido que la restricción de no solape de la base rechaza durante la escritura de su cancha
+- Cuando el dueño crea el pedido
+- Entonces ese turno figura en `omitidos` con `OCUPADO_POR_RESERVA` u `OCUPADO_POR_BLOQUEO` según lo que lo ocupe, no responde 409 ni 500 y no queda ningún bloqueo parcial de esa cancha
 
 #### Escenario: Todo ocupado
 - Dado un pedido cuyos turnos están todos ocupados

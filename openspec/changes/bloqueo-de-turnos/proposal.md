@@ -66,7 +66,7 @@ Tomados de las recomendaciones de la exploración. Rigen esta propuesta mientras
 - **Ventana de detalle del bloqueo (frontend)**: tocar la celda "Bloqueado" abre `VentanaDialogo` con la nota, la cancha y el horario, "Liberar turno" y "Liberar esta y las siguientes de la serie" (esta última solo si tiene `serieId`), con confirmación; solo para turnos futuros; informa la cantidad liberada.
 - **Modo "Bloquear turnos" (frontend)**: botón junto a "Nuevo turno manual" que activa y desactiva el modo. Dentro del modo: selección de un rectángulo de un solo día con Pointer Events (`setPointerCapture`) y `touch-action` para que el arrastre pinte sin desplazar la grilla, también en táctil; desplazamiento automático en dos ejes cerca de los bordes; alternativa por clic de inicio y clic de final (o Shift+clic) operable con teclado; resaltado de las celdas "Libre" incluidas; las demás celdas del rectángulo se omiten. La traducción de rectángulo a turnos es una utilidad pura en `frontend/src/utils/`. Fuera del modo, tarjetas, celdas y ventanas no cambian.
 - **Barra flotante (frontend)**: aparece al soltar o al completar la selección; "Bloquear N turnos", nota opcional (hasta 200 caracteres), repetición ("No repetir", "Cada semana" o "Todos los días", hasta una fecha o por cantidad), vista previa del servidor cuando hay repetición (cantidad y fechas ocupadas), confirmar o cancelar, y resumen final de creados y omitidos; muestra el 400 del tope (P1) con su motivo.
-- **Tipos del frontend**: `BookingStatus` y los `Record<BookingStatus, ...>` (unas 39 menciones en 11 archivos) cubren `BLOCKED`.
+- **Tipos del frontend**: un tipo `EstadoAgenda = BookingStatus | "BLOCKED"` para las vistas del dueño y sus `Record<EstadoAgenda, ...>` cubren `BLOCKED`; `BookingStatus` no cambia. (Nota: esta línea decía que `BookingStatus` cubría `BLOCKED`; rige el diseño, D14, para que las pantallas del jugador y del invitado, que nunca reciben `BLOCKED`, no inventen rótulos.)
 - **Textos y documentos**: glosario, skill `dominio-reservas` y el comentario del paso 4 de `validarTurnoReservable` (deja de ser un "punto de enganche pendiente": el `EXCLUDE` ya responde 409 ante un solape con un bloqueo).
 - **Specs**: delta specs de `reservas`, `administracion` y `canchas` (ver "Capacidades").
 
@@ -123,7 +123,7 @@ Ninguna como dominio nuevo: todo cae dentro de `reservas`, `administracion` y `c
 Enfoque recomendado por la exploración: `BLOCKED` sobre `Booking` (supuesto a).
 
 - **Un solo lugar de verdad para "ocupado".** El `EXCLUDE` y `filtroOcupaTurno` ya incluyen el estado nuevo: un bloqueo no se crea sobre una reserva viva y una reserva no se crea sobre un bloqueo (409), sin código nuevo en la validación. El paso 4 de `validarTurnoReservable` no se usa; solo se actualiza su comentario.
-- **Exclusión explícita y probada.** El riesgo del enfoque es que un `BLOCKED` se cuele en un consumidor. Se crea un filtro único de "reserva real" en `filtrosReserva.ts` y una prueba que, con un bloqueo presente, recorre cada consumidor listado en el alcance. `Record<BookingStatus, ...>` exhaustivos hacen que el compilador marque cada lugar que debe decidir qué hace con `BLOCKED`.
+- **Exclusión explícita y probada.** El riesgo del enfoque es que un `BLOCKED` se cuele en un consumidor. Se crea un filtro único de "reserva real" en `filtrosReserva.ts` y una prueba que, con un bloqueo presente, recorre cada consumidor listado en el alcance. `Record<EstadoAgenda, ...>` exhaustivos en las vistas del dueño hacen que el compilador marque cada lugar que debe decidir qué hace con `BLOCKED`.
 - **La grilla elige turnos reales; el servidor decide.** Cada celda "Libre" ya trae su turno real, así que el pedido viaja como fecha base, turnos seleccionados (cancha y hora de inicio) y regla de repetición, nunca como un rango libre. El módulo puro del backend expande la repetición con `turnosDelDia` de cada fecha, aplica tope y anticipación y separa libres de ocupados; el servidor solo lee ocupados, toma el lock y escribe. El frontend no calcula fechas futuras.
 - **Vista previa y confirmación con el mismo cálculo.** La vista previa no escribe; la confirmación vuelve a calcular dentro de la transacción de cada cancha y omite lo que se haya ocupado entre medio, informándolo. El resultado de la confirmación es el que vale.
 - **Escritura por cancha.** `conBloqueoDeCancha` una vez por cancha, con `createMany` y el tope por pedido para no acercarse a `timeout: 10000` y `lock_timeout 5s` (`bloqueoCancha.ts:10,24`).
@@ -154,7 +154,7 @@ Estrategia `ask-on-risk`; un commit por tramo en `desarrollo`, hecho por el usua
 | T5a | Frontend: modo "Bloquear turnos" (botón, utilidad pura de rectángulo a turnos libres, Pointer Events con captura y `touch-action`, desplazamiento automático en dos ejes, alternativa por teclado con clic de inicio y final o Shift+clic, resaltado de la selección) | 350-450 |
 | T5b | Frontend: barra flotante con cantidad, nota, repetición, vista previa del servidor, confirmación "omitir ocupados", resumen y error de tope | 300-400 |
 | Cierre | Guiones del navegador (incluida la regresión de la grilla fuera del modo y la prueba en táctil), verificación, glosario, skill `dominio-reservas`, fusión de specs y archivo | solo documentos |
-| Total | | ~2.200-2.750 |
+| Total | | ~2.200-2.750 (estimación de la propuesta; la real del diseño, D21, es de 2.940 a 3.580 líneas por las particiones y la prueba de consumidores) |
 
 Riesgo contra el presupuesto de 400: alto para el total, bajo a medio por tramo. T1 y T5a rondan o pasan el límite; si al medir antes del commit pasan de 400, se parten (T1: migraciones y transiciones por un lado, módulo puro por otro; T5a: utilidad pura y selección con puntero por un lado, desplazamiento automático y teclado por otro). La cadena se confirma con el usuario antes de aplicar.
 
@@ -172,7 +172,7 @@ Riesgo contra el presupuesto de 400: alto para el total, bajo a medio por tramo.
 | Vista del dueño (lista blanca de ADM-008) | Modificado | `nota` y `serieId` |
 | `backend/src/modules/negocios/pertenencia.ts`, `bloqueoCancha.ts`, `horarios.ts` | Sin cambio previsto | Se reutilizan |
 | `backend/tests/` | Modificado / Nuevo | Prueba de consumidores, pruebas del lote y de la liberación; ajuste de pruebas que simulan listas de estados |
-| `frontend/src/types/index.ts` y los `Record<BookingStatus, ...>` | Modificado | Estado nuevo |
+| `frontend/src/types/index.ts` y los `Record<EstadoAgenda, ...>` del panel | Modificado | Tipo `EstadoAgenda` (`BookingStatus` no cambia, D14) |
 | `frontend/src/utils/grillaDelDia.ts` | Modificado | Celda "Bloqueado" en la precedencia |
 | `frontend/src/utils/` (selección de la grilla; nombre a fijar) | Nuevo | Rectángulo a turnos libres, sin DOM |
 | `frontend/src/pages/AdminDashboard.tsx` | Modificado | Botón y estado del modo, montaje de la barra flotante, apertura del detalle del bloqueo |
@@ -185,7 +185,7 @@ Riesgo contra el presupuesto de 400: alto para el total, bajo a medio por tramo.
 
 | Riesgo | Probabilidad | Mitigación |
 |---|---|---|
-| Fuga de `BLOCKED` en un consumidor olvidado (métricas, ocupación, "Mis reservas", historial, tarjetas) | Alta | Riesgo principal. T2 antes de las rutas de creación; filtro único de "reserva real"; prueba que recorre cada consumidor con un bloqueo presente; `Record<BookingStatus, ...>` exhaustivos |
+| Fuga de `BLOCKED` en un consumidor olvidado (métricas, ocupación, "Mis reservas", historial, tarjetas) | Alta | Riesgo principal. T2 antes de las rutas de creación; filtro único de "reserva real"; prueba que recorre cada consumidor con un bloqueo presente; `Record<EstadoAgenda, ...>` exhaustivos |
 | El cancelar del jugador deja pasar un `BLOCKED` (`booking.service.ts:242-254`) | Alta sin cambio | Guarda explícita con 404, en T2 |
 | El dueño ve sus bloqueos en "Mis reservas" (`getUserBookings` filtra solo por `userId`) | Alta sin cambio | Exclusión en T2 con prueba |
 | La ocupación cuenta un bloqueo como confirmado (`contarEstado`, rama `else`) | Alta sin cambio | Exclusión en T2; escenario en ADM-037 |
