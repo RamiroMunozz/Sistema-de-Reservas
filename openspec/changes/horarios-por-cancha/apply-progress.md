@@ -84,3 +84,10 @@ Fecha de todos los guiones: 2026-12-17. Navegador: Chromium (chrome-devtools). B
   - Comportamiento de `<input type="time">`: no se consultó (el editor usa `<select>`).
   - Cierre `00:00` solo probado por API en G4 (no en la grilla del dueño ni en la pantalla del jugador).
   - Claves duplicadas de React en modo desarrollo (el build de producción no las emite), selección de valores con teclado real, error 500 del editor, la pantalla del jugador tras recargar el cierre del editor, la carrera entre un `PUT` y una reserva concurrente (D11) y tokens de un segundo dueño.
+
+## Fase 10: documentación (10.1 a 10.3, 2026-12-17)
+
+- **10.1:** `docs/producto/glosario.md`: actualizadas "Horario de cancha" y "Turno" (ya existían, desactualizadas) y agregadas "Día calendario de un turno", "Cierre pasada la medianoche", "Turno de madrugada", "Día cerrado", "En curso" y "Fuera de horario" y "Editor de horarios".
+- **10.2:** línea 11 de `.claude/skills/dominio-reservas/SKILL.md` actualizada con el horario por cancha y día, el valor por defecto, el cruce de la medianoche, RES-004 y el módulo `horarios.ts`.
+- **10.3:** `docs/arquitectura/vision-general.md` y `docs/operacion/` no describen el horario fijo, `CourtSchedule` como solo de semilla ni la grilla de 15 filas: sin cambios. Reversa manual si hiciera falta volver una cancha al horario por defecto: `DELETE FROM court_schedules WHERE court_id = '<id>'` (no se agregó a operación).
+- 10.4 queda para el usuario.
