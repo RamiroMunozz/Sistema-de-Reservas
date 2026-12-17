@@ -1,6 +1,6 @@
 # Progreso de aplicación: horarios-por-cancha (N.º 14)
 
-Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-12-15 (T2b2).
+Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-12-17 (T3).
 
 ## Hecho
 
@@ -18,6 +18,8 @@ Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-
 
 - T2b2 (tareas 5.6 a 5.9) aplicado y sin commitear: `reemplazarHorarios` (D11: `buscarCanchaPropia`, `conBloqueoDeCancha`, `deleteMany` y `createMany`, conteo con `filtroReservaFutura` y `validarTurno`) y `schedules` en `listarComplejos` (D12) en `admin.service.ts`; controlador y `PUT /courts/:id/horarios` detrás de `soloDueno`; `horariosCanchaRutas.test.ts` nuevo con base (31 casos, registrado en `archivosConBase.ts`); `complejosAdmin.test.ts` ajustado a `schedules`. Verificación: `tsc` sin errores, `test:unit` 1381 de 1381, `npm test` 1843 a 1874 (85 archivos). Líneas del tramo: 570 (84 de código y 486 de pruebas), sobre 400: se informa antes del commit. Falta 5.10 (orquestador) y 5.11 (usuario).
 - T2b1 (tareas 5.1 a 5.5) aplicado y sin commitear: `DiaDeLaSemana`, `ErrorDeSemana`, `MENSAJE_VENTANA_CORTA`, `MENSAJE_SUPERPOSICION` y `validarSemana` en `horarios.ts` (D10); `horariosSchema` y `HorariosDTO` en `admin.dto.ts` (D9) con `horaSchema`, `duracionSchema`, `diaSchema`, `diaCompleto` y `aDiaDeLaSemana`; 12 casos nuevos en `horarios.test.ts` (64) y `horariosDto.test.ts` nuevo (23 casos). Verificación: `tsc` sin errores, `test:unit` 1346 a 1381 (58 archivos). Líneas del tramo: 413 (altas), ligeramente sobre 400; se informa antes del commit. Sin ruta, servicio ni controlador (T2b2: 5.6 a 5.11).
+
+- T3 (tareas 6.1 a 6.7) aplicado y sin commitear (frontend, sin pruebas automáticas): tipos `VistaHorario`, `RespuestaHorarios` y `schedules` en `CanchaAdmin` (`types/index.ts`); `utils/horarios.ts` nuevo (100 líneas: copia de `turnosDelDia`, `HORARIO_POR_DEFECTO`, `DURACIONES_PERMITIDAS`, `minutosDeTexto`, `textoDeMinutos` y `cruzaLaMedianoche`); `utils/grillaDelDia.ts` nuevo (84 líneas: `filasDeLaGrilla` y `celdaDeLaGrilla` con la precedencia de ADM-012); `reemplazarCancha` conserva `schedules`; `AdminDashboard.tsx` sin `timeSlots` ni `getBookingForSlot`: filas por unión, celdas "En curso" y "Fuera de horario" del mismo alto que "Libre", aviso "No hay turnos para este día." y turno manual con los turnos de la cancha, `endTime` real y "La cancha no tiene turnos este día.". Verificación: `tsc --noEmit` sin errores, `lint` sin errores, `build` correcto. Líneas del tramo: 361 (sin partir). Pendiente: 6.8 y 6.9 (orquestador, G1) y 6.10 (usuario). Sin guiones del navegador todavía.
 
 ## RED observado
 
@@ -43,3 +45,5 @@ Modo: TDD estricto (backend), artefactos `hybrid`. Última actualización: 2026-
 - Tipo auxiliar `FilasDeHorario = ReadonlyArray<FilaHorario> | undefined` y `VistaHorario` ya declarado en T1a (D12 lo ubicaba en T2b). Sin cambio de comportamiento.
 - La RED de 1.4 se observó junto con la de 1.2 (los esqueletos eran independientes); el resto sigue RED, GREEN en orden.
 - T2a2: el reparto del turno que cruza la medianoche usa `desplazarFecha` en `ocupacion.ts` (sin dependencia nueva); la consulta resta un día entero con una constante `MS_POR_DIA` local en `admin.service.ts`. Sin desvíos de comportamiento respecto de D8.
+
+- T3: sin RED (frontend, sin pruebas automáticas). Desvíos: `celdaDeLaGrilla` recibe el turno completo (`TurnoDelDia`) en la celda `libre` y las filas son minutos de inicio (como pide la tarea 6.3); `manualTime` guarda el `inicio` ISO y arranca vacío (el turno efectivo se deriva en cada render). Sin otros desvíos.
