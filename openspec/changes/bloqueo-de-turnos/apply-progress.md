@@ -1,0 +1,175 @@
+# Progreso del apply: bloqueo-de-turnos (N.º 15)
+
+Modo: TDD estricto (backend). Almacén: híbrido (`openspec/` y Engram). Estrategia de entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit del usuario por tramo en `desarrollo`, sin PR).
+
+## Tramo T1a (fase 0 salvo 0.1, 0.4 a 0.10 del orquestador, y fase 1 salvo 1.13): implementado; `size:exception` aceptada
+
+Tareas marcadas `[x]`: 0.2, 0.3, 0.4, 0.11, 1.1 a 1.12. Pendiente de este tramo: 1.13 (commit del usuario). No son de este tramo: 0.1, 0.5 a 0.10.
+
+### Línea de base (0.3)
+
+`tsc` sin errores; `test:unit` 1381 de 1381 (58 archivos); `npm test` con base 1874 de 1874 (85 archivos); frontend `lint` y `build` correctos.
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | Red de seguridad | RED | GREEN | TRIANGULAR | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 1.1 y 1.4 | `tests/migracionBloqueoTurnos.test.ts` | Integración (base) | N/A (nuevo) | 15 de 15 fallos (`column "nota" ... does not exist`) | 15 de 15 | 15 casos (válidos, 5 columnas del CHECK, `nota`/`serie_id` fuera de `BLOCKED`, 200 y 201 caracteres, 3 solapes, trigger) | Sin cambios necesarios |
+| 1.5 y 1.6 | `tests/validacionReservas.test.ts` | Unitaria | 91/91 previas | 2 fallos (`TypeError` por falta de la entrada) | 93 de 93 | 2 casos (desde y hacia `BLOCKED`, sobre los 6 estados) | Sin cambios necesarios |
+| 1.7 y 1.8 | `tests/webhookPago.test.ts` | Unitaria (Prisma simulado) | 76/76 previas | 1 fallo (solo el mensaje) | 77 de 77 | Triangulación omitida: una única rama; las demás ramas del `switch` ya tienen sus pruebas | Sin cambios necesarios |
+| 1.9 y 1.10 | `tests/bloqueos.test.ts` | Unitaria (módulo puro) | N/A (nuevo) | 25 de 31 fallos (6 pasaron por accidente con el esqueleto neutro) | 31 de 31 | 31 casos (bisiesto, fin de mes, `hasta` y `cantidad`, semanal y diaria, límites de 12 meses, `cantidad` enorme) | Constantes y ayudantes extraídos |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm.cmd run test:unit -- tests/bloqueos.test.ts` 31 de 31; `npx.cmd vitest run --project db tests/migracionBloqueoTurnos.test.ts` 15 de 15 |
+| Verificación en ejecución | `migrate deploy` desde una base vacía temporal (`bloqueo_migracion_tmp`): 12 migraciones aplicadas, `bookings_bloqueo_coherente` presente y validada; base borrada |
+| Cierre | `tsc --noEmit` sin errores; `test:unit` con `DATABASE_URL` inalcanzable 1415 de 1415 (59 archivos); semilla recargada y `npm test` con base 1923 de 1923 (87 archivos) |
+| Límite de reversa | Migración 2 por una migración nueva que quite CHECK, índice y columnas (el valor del enum queda sin uso); `bloqueos.ts` y su prueba, la entrada `BLOCKED: []` y el `case` del webhook se revierten con `git revert` |
+
+### Archivos
+
+Modificados: `backend/prisma/schema.prisma` (+8 -1), `backend/src/modules/bookings/booking.service.ts` (+2), `backend/src/modules/bookings/vistaAdmin.ts` (+3), `backend/src/modules/payments/payment.service.ts` (+8, CRLF conservado), `backend/tests/ayudantes/reservasDePrueba.ts` (+2), `backend/tests/clasificacion/archivosConBase.ts` (+1), `backend/tests/validacionReservas.test.ts` (+16), `backend/tests/webhookPago.test.ts` (+15).
+Nuevos: `backend/prisma/migrations/20261217120000_estado_bloqueado/migration.sql` (4), `backend/prisma/migrations/20261217120100_bloqueo_de_turnos/migration.sql` (25), `backend/src/modules/bookings/bloqueos.ts` (82), `backend/tests/bloqueos.test.ts` (145), `backend/tests/migracionBloqueoTurnos.test.ts` (216).
+
+### Tamaño
+
+Unas 528 líneas (56 en archivos existentes y 472 en archivos nuevos) contra las ~230-300 previstas: pasa de 400. Se detuvo el cierre (1.11 queda sin marcar) y se consulta: `size:exception` (una unidad cohesiva: casi 60 % son pruebas) o partir (migraciones, transiciones y webhook frente a `bloqueos.ts` y su prueba). No se recortaron pruebas ni comentarios.
+
+### Desvíos y hallazgos
+
+- `tsc` falló en dos lugares no previstos en 1.4: `VistaReservaAdmin` (un `Omit` del tipo de Prisma exigía `nota` y `serieId`; se agregaron al `Omit`, sin cambiar la respuesta, hasta que T2b los incorpore) y el ayudante `reservasDePrueba.ts` (`nota: null` y `serieId: null`).
+- `prisma generate` imprime `EPERM` al reemplazar `query_engine-windows.dll.node` (lo tiene abierto otro proceso); los tipos sí se regeneraron. Conviene correr `npx.cmd prisma generate` de nuevo con los servidores cerrados.
+- El RED de 1.1 falló por `column "nota" ... does not exist` y no por el literal del enum (el `INSERT` nombra las columnas primero).
+- `pasaDeDoceMeses` con `cantidad` compara en días para tolerar cantidades fuera del rango de `Date` (D7 dice "comparando", sin detallar).
+- `prisma migrate dev --create-only` aplicó la migración 1 sobre `reservas_prueba` antes de crear la 2 (comportamiento esperado de `migrate dev`).
+- El recuento 0.11(a) dio 31 archivos de prueba que mencionan los estados (la propuesta citaba 17); no hizo falta tocar ninguno.
+
+### Decisión de tamaño
+
+El usuario aceptó `size:exception` para T1a (528 líneas, ~60 % pruebas): 1.11 marcada. El commit (1.13) es del usuario y no se tocó.
+
+## Tramo T1b (fase 2: 2.1 a 2.7 hechas; 2.8 sin cerrar por tamaño; 2.9 es del usuario)
+
+Archivos: `backend/src/modules/bookings/bloqueos.ts` (de 82 a 212 líneas) y `backend/tests/bloqueos.test.ts` (de 145 a 531). Módulo puro, sin Prisma (solo `BookingStatus` como valor del enum); reutiliza `turnosDelDia`, `minutosDeTexto` y `FilasDeHorario` de `courts/horarios.ts` sin modificarlo.
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | Red de seguridad | RED | GREEN | TRIANGULAR | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 2.2 y 2.3 | `tests/bloqueos.test.ts` | Unitaria (módulo puro) | 31/31 previas | 6 de 37 fallos por aserción (esqueleto neutro) | 37 de 37 | 6 casos (fin real con duración distinta, día cerrado, fuera de horario y desalineada, madrugada del sábado y no del viernes, defecto con tres formas de "sin filas", producto de canchas por fechas por horas, duplicado por filas superpuestas) | Sin cambios necesarios |
+| 2.4 y 2.5 | `tests/bloqueos.test.ts` | Unitaria | 37/37 previas | 8 de 46 fallos (1 caso pasó por accidente: libres sin ocupados) | 46 de 46 | 9 casos (`ahora` posterior, igual y anterior; contiguos libres; bloqueo; reserva y bloqueo a la vez; precedencia; solape interno con entrada invertida; ocupado por reserva no bloquea; cada candidato una vez) | Ayudantes `seSolapan` y `omitir` |
+| 2.6 y 2.7 | `tests/bloqueos.test.ts` | Unitaria | 46/46 previas | 1 de 50 fallo (`ordenarOmitidos`); las pruebas del tope pasaron como resguardo | 50 de 50 | Orden en tres claves y sin mutar la entrada; tope con 200 y 204 candidatos; inexistentes fuera del tope (180 y 28) | Sin cambios necesarios |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm.cmd run test:unit -- tests/bloqueos.test.ts` 50 de 50 (19 nuevas) |
+| Verificación en ejecución | N/A: módulo puro sin frontera de ejecución (sin Prisma, red ni reloj) |
+| Cierre | `tsc --noEmit` sin errores; control de clasificación (`DATABASE_URL` inalcanzable) `test:unit` 1434 de 1434 (59 archivos). `npm test` con base no se corrió: el tramo no toca la base |
+| Límite de reversa | Quitar las funciones y tipos de D8 de `bloqueos.ts` y las secciones `expandirPedido`, `clasificarCandidatos`, `ordenarOmitidos` y tope de `bloqueos.test.ts`; T1a queda intacto |
+
+### Tamaño
+
+Unas 516 líneas contra las ~250-330 previstas (`bloqueos.ts` +130, `bloqueos.test.ts` +386; ~75 % pruebas): pasa de 400. Se detuvo el cierre (2.8 sin marcar) y se consulta: `size:exception` (una unidad cohesiva) o partir (`expandirPedido` frente a `clasificarCandidatos` y `ordenarOmitidos`). No se recortaron pruebas ni comentarios.
+
+### Desvíos y hallazgos
+
+- Prueba del tope (2.6): el caso "SEMANAL de 52 fechas con 4 turnos donde 1 turno no existe en 26 fechas" no es construible: las fechas semanales caen en el mismo día de la semana, así que un turno existe en todas o en ninguna. Se probó con `DIARIA` de 52 días (208 combinaciones) y cierre a las 21:00 de viernes a lunes: 180 candidatos y 28 inexistentes (26 no es alcanzable con 52 días desde un martes). Misma idea: los inexistentes no cuentan para el tope.
+- `clasificarCandidatos` procesa por `inicio` ascendente (D8 dice "otro libre anterior"; el orden hace determinista la regla del solape interno aunque la entrada llegue desordenada). Solo los candidatos libres bloquean a los siguientes.
+- Duda 8 cerrada en el código y en la prueba: el solape con otro candidato libre del mismo pedido se informa `OCUPADO_POR_BLOQUEO` (D8 manda).
+- `expandirPedido` deduplica por `idCancha`, `fecha` y `horaInicio`, también los inexistentes (misma clave, mismo resultado).
+
+### Decisión de tamaño
+
+El usuario aceptó `size:exception` para T1b (516 líneas, ~75 % pruebas): 2.8 marcada. El commit (2.9) es del usuario y no se tocó.
+
+### Siguiente (histórico, superado por T2a)
+
+Decisión de tamaño de T1b; luego los commits del usuario: 1.13 (`feat(reservas): agregar el estado BLOCKED y las fechas del pedido de bloqueo`) y 2.9 (`feat(reservas): expandir y clasificar los turnos de un pedido de bloqueo`). Después T2a (fase 3).
+
+## Tramo T2a (fase 3: 3.1 a 3.8 y 3.10 hechas; 3.9 sin cerrar por tamaño; 3.11 es del usuario). También 0.5
+
+Archivos: ver la lista al final. Módulo `filtrosReserva.ts` con `filtroReservaReal()` y los consumidores de D5 (métricas, ocupación, "Mis reservas", cancelar, "Todas las Reservas", link de pago y webhook).
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | Red de seguridad | RED | GREEN | TRIANGULAR | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 3.1, 3.5 | `tests/filtroReservaReal.test.ts` | Unitaria | N/A (nuevo) | 4 de 4 fallos (`filtroReservaReal` inexistente) | 4 de 4 | Forma exacta, composición con `filtroNoVencida` y con `filtroOcupaTurno`, claves `NOT`, `OR` y `status` | Sin cambios necesarios |
+| 3.1, 3.6 | `tests/ocupacion.test.ts` | Unitaria | 43/43 previas | 4 de 5 fallos por aserción (1 por accidente: `minutosOfrecidos`) | 47 de 47 | Estados, minutos, madrugada y cruce de medianoche, día anterior al período, cancha inactiva, capacidad | Sin cambios necesarios |
+| 3.2, 3.3, 3.4, 3.6, 3.7 | `tests/bloqueoConsumidores.test.ts` | Integración (base) | N/A (nuevo) | 8 de 23 fallos (`metrics`, `ocupacion`, `all`, `my-bookings` x2, `cancel`, link de pago, webhook); 15 pasan por accidente o como resguardo (recaudación, `complexes`, 409 y 400 de estado, 409 de cobro, disponibilidad, agenda, `SLOT_TAKEN`, vistas del jugador y topes) | 23 de 23 | Con y sin bloqueos por consumidor; cancha activa e inactiva; rango por `date`, `month` y `courtId`; dueño y jugador; invitado y cuenta; destinos de estado | Sin cambios necesarios |
+| 3.8 | `cancelacionBajoBloqueo`, `preferenciaPago`, `respuestasListaBlanca` y `webhookPago` | Unitarias (Prisma simulado) | 1443/1443 previas salvo 4 | 4 fallos por el `where` nuevo (esperado) | 1443 de 1443 | N/A: ajuste del `where` esperado | N/A |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npx.cmd vitest run --project db tests/bloqueoConsumidores.test.ts` 23 de 23; `npm.cmd run test:unit -- tests/filtroReservaReal.test.ts tests/ocupacion.test.ts` 47 de 47 |
+| Verificación en ejecución | Backend en 3101 contra `reservas_prueba` con un bloqueo por SQL (PID 24160, detenido por PID): `metrics`, `ocupacion` y `all` idénticos con y sin la fila; `my-bookings` vacío; cancelar 404; disponibilidad `isAvailable: false`; estado 409; link de pago 404; agenda con `BLOCKED` y `totalPrice` 0. Fila borrada, puerto libre |
+| Cierre | `tsc --noEmit` sin errores; `test:unit` con `DATABASE_URL` inalcanzable 1443 de 1443 (60 archivos); semilla recargada y `npm test` con base 1974 de 1974 (89 archivos) |
+| Límite de reversa | `git revert` del tramo: seguro solo sin filas `BLOCKED` (sin el filtro, métricas, listados y pagos las contarían) |
+
+### Archivos
+
+Modificados (aporte de T2a): `backend/src/modules/bookings/filtrosReserva.ts` (+9), `backend/src/modules/admin/admin.service.ts` (+3 -1), `backend/src/modules/admin/ocupacion.ts` (+6), `backend/src/modules/bookings/booking.service.ts` (+8 -6, además de los +2 de T1a), `backend/src/modules/payments/payment.service.ts` (+4 -4, CRLF conservado, además de los +8 de T1a), `backend/tests/ocupacion.test.ts` (+74, CRLF), `backend/tests/cancelacionBajoBloqueo.test.ts` (+6 -2, CRLF), `backend/tests/preferenciaPago.test.ts` (+3 -1), `backend/tests/respuestasListaBlanca.test.ts` (+1 -1), `backend/tests/webhookPago.test.ts` (+2 -2, además de los +15 de T1a), `backend/tests/clasificacion/archivosConBase.ts` (+1).
+Nuevos: `backend/tests/filtroReservaReal.test.ts` (40), `backend/tests/bloqueoConsumidores.test.ts` (498).
+
+### Tamaño
+
+Unas 672 líneas contra las ~330-420 previstas (134 en archivos existentes y 538 en nuevos; ~90 % pruebas): pasa de 400. Se detuvo el cierre (3.9 sin marcar) y se consulta. El corte previsto (3.7 y su parte de la prueba, ~120 líneas) deja ~550 en el primer commit: no alcanza. Un corte que sí alcanzaría: administración y listados (3.1 a 3.3 de administración, 3.5 y 3.6 de `admin.service.ts`, `ocupacion.ts` y `ocupacion.test.ts`) frente a jugador, pagos y operaciones; o `size:exception`. No se recortaron pruebas ni comentarios.
+
+### Desvíos y hallazgos
+
+- 0.5: Context7 no indexa Prisma 5.22; el respaldo son las pruebas 3.1 y 3.2, observadas en ejecución.
+- El link de pago es `POST /payments/create-preference` con `bookingId` en el cuerpo; la tarea decía `/:id`.
+- El webhook, antes del filtro, registraba un pago sobre un bloqueo cuyo monto no coincidía (`totalPrice` 0): quedaba una fila en `booking_payments` que, por la FK `ON DELETE RESTRICT`, habría impedido liberar el bloqueo. El filtro lo evita (justo lo que D5 anticipaba).
+- La cuenta usada para las vistas del jugador y los topes tiene que ser nueva: con las reservas de la propia prueba daba 429 por el tope de futuras.
+- `bloqueoConsumidores.test.ts` no cubre todavía `nota` y `serieId` en la agenda (T2b, 4.1).
+- La agenda del día aún no informa `nota` ni `serieId` (T2b).
+
+### Siguiente
+
+Histórico, superado: el usuario aceptó `size:exception` para T2a (672 líneas, ~90 % pruebas) y 3.9 quedó marcada. Commits del usuario pendientes: 1.13, 2.9 y 3.11 (`feat(reservas): excluir los bloqueos de turnos de las reservas, las métricas y los pagos`).
+
+## Tramo T2b (fase 4: 4.1 a 4.6 hechas; 4.7 es del usuario)
+
+Vista del dueño con `nota` y `serieId` (D13) y aviso `bloqueosFueraDelHorario` de CAN-021. También se marcó 3.9 (`size:exception` de T2a aceptada por el usuario, 672 líneas).
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | Red de seguridad | RED | GREEN | TRIANGULAR | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 4.1 y 4.2 | `tests/respuestasListaBlanca.test.ts` | Unitaria (Prisma simulado) | 14/14 previas | 4 de 14 fallos (claves `nota` y `serieId` ausentes en alta, `PATCH` de estado, agenda y listado) | 14 de 14 | Las 4 rutas de la vista del dueño comparan el conjunto exacto de claves; el alta afirma `nota` y `serieId` en `null` | Fixture `reservaCompleta` con `nota` y `serieId` en `null` (Prisma real siempre los devuelve) |
+| 4.1 y 4.2 | `tests/bloqueoConsumidores.test.ts` | Integración (base) | 23/23 previas | 1 de 24 fallo (`nota` y `serieId` ausentes en el bloqueo de la agenda) | 24 de 24 | Bloqueo con nota y serie, bloqueo sin ambos, reserva con ambos nulos, bloqueo de otro negocio y bloqueo liberado ausentes; `depositAmount`, `depositStatus`, `payments` y `saldoPendiente` del bloqueo | Sin cambios necesarios |
+| 4.3 y 4.4 | `tests/horariosCanchaRutas.test.ts` | Integración (base) | 30/30 previas | 7 de 37 fallos (la aserción de `:180` y 6 casos nuevos: campo ausente) | 37 de 37 | Bloqueo fuera y conservado, 2 reservas y 3 bloqueos por separado, dentro, ya empezado y pasado, otra cancha, madrugada con y sin cruce | Ayudante local `fueraDelHorario` para las dos cuentas |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npx.cmd vitest run --project db tests/horariosCanchaRutas.test.ts tests/bloqueoConsumidores.test.ts` 61 de 61; `npm.cmd run test:unit -- tests/respuestasListaBlanca.test.ts` 14 de 14 |
+| Verificación en ejecución | Backend en 3101 contra `reservas_prueba` (PID 17100, detenido por PID) con cancha temporal y un bloqueo por SQL: `PUT .../horarios` (10:00 a 20:00) 200 con `reservasFueraDelHorario` 0 y `bloqueosFueraDelHorario` 1; la agenda devuelve el bloqueo con `nota` "Torneo", `serieId`, `totalPrice` 0 y sin datos de cobro. Datos borrados, 0 `BLOCKED`, puerto libre |
+| Cierre | `tsc --noEmit` sin errores; `test:unit` con `DATABASE_URL` inalcanzable 1443 de 1443 (60 archivos); semilla recargada y `npm test` con base 1981 de 1981 (89 archivos) |
+| Límite de reversa | `git revert` del tramo: quita `nota`, `serieId` y `bloqueosFueraDelHorario` de las respuestas; el `Omit` provisorio de T1a deja de existir (sin él, `tsc` fallaría al revertir solo `vistaAdmin.ts`) |
+
+### Archivos (aporte de T2b)
+
+Modificados: `backend/src/modules/bookings/vistaAdmin.ts` (+5 -3: las 3 quitadas son el `Omit` provisorio de T1a), `backend/src/modules/admin/admin.service.ts` (+19 -6), `backend/tests/horariosCanchaRutas.test.ts` (+94 -2), `backend/tests/respuestasListaBlanca.test.ts` (+6), `backend/tests/bloqueoConsumidores.test.ts` (+34, archivo nuevo de T2a). Finales de línea conservados (todos LF).
+
+### Tamaño
+
+Unas 169 líneas contra las ~150-220 previstas; dentro del presupuesto de 400. 4.5 marcada.
+
+### Desvíos y hallazgos
+
+- Sin desvíos de diseño. `bloqueosFueraDelHorario` usa la misma regla `validarTurno` y el ahora del negocio (`horaDelNegocio`).
+- La prueba del "bloqueo ya empezado" usa el martes con horario cerrado: con el horario de lunes no habría bloqueo fuera del horario salvo por la fecha, y lo que se prueba es que el filtro de futuro (`gt ahora`) lo excluye.
+- El fixture `reservaCompleta` de `respuestasListaBlanca.test.ts` es una fila escrita a mano: sin `nota` y `serieId` las claves faltaban en el JSON (undefined), no por la vista.
+- Runtime: `PUT /horarios` reemplaza los 7 días de la cancha, por eso se usó una cancha temporal y no una de la semilla.
+
+### Siguiente
+
+Commits del usuario: 1.13, 2.9, 3.11 y 4.7 (`feat(reservas): informar la nota y la serie del bloqueo y los bloqueos fuera del nuevo horario`). Después T3a1 (fase 5, pide antes 0.6 del orquestador).
