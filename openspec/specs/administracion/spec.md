@@ -2,7 +2,7 @@
 
 ## Propósito
 
-Describe el comportamiento vigente del área de administración (incluye la recaudación por fecha de ingreso del dinero, `GET /admin/recaudacion`, ADM-026, y las estadísticas de turnos y ocupación por fecha del turno, `GET /admin/ocupacion`, ADM-036; la grilla del día tiene filas y tarjetas de tamaño fijo con un detalle accesible en una ventana, ADM-044 y ADM-045, y el historial del dueño se filtra también por cancha, ADM-008 y ADM-013): la protección de las rutas `/api/v1/admin`, las métricas de reservas (`GET /admin/metrics`), el listado completo de reservas para el administrador (`GET /bookings/admin/all`) y el panel `AdminDashboard` del frontend. El alta y la modificación de canchas, la operación de reservas y la autenticación se documentan en `canchas`, `reservas` y `autenticacion`, y aquí solo se referencian. Estado actual: multi-tenant; cada dueño administra solo los datos de su negocio (ADM-019).
+Describe el comportamiento vigente del área de administración (incluye la recaudación por fecha de ingreso del dinero, `GET /admin/recaudacion`, ADM-026, y las estadísticas de turnos y ocupación por fecha del turno, `GET /admin/ocupacion`, ADM-036; la grilla del día tiene filas y tarjetas de tamaño fijo con un detalle accesible en una ventana, ADM-044 y ADM-045, y el historial del dueño se filtra también por cancha, ADM-008 y ADM-013; el dueño edita el horario de cada cancha y la grilla del día muestra los turnos reales de cada cancha, ADM-012, ADM-046 y ADM-047): la protección de las rutas `/api/v1/admin`, las métricas de reservas (`GET /admin/metrics`), el listado completo de reservas para el administrador (`GET /bookings/admin/all`) y el panel `AdminDashboard` del frontend. El alta y la modificación de canchas, la operación de reservas y la autenticación se documentan en `canchas`, `reservas` y `autenticacion`, y aquí solo se referencian. Estado actual: multi-tenant; cada dueño administra solo los datos de su negocio (ADM-019).
 
 ## Requisitos
 
@@ -559,12 +559,18 @@ Motivo: el usuario decidió el 2026-12-12 (P3) quitar el resumen de sobre las pe
 
 ### ADM-012: Grilla del día del panel
 
-La pestaña "Grilla del Día" DEBE pedir `GET /bookings/admin/daily?date=<fecha elegida>` (fecha inicial: el día actual del negocio, `America/Argentina/Buenos_Aires`, sin depender de la zona horaria del navegador) y mostrar una tabla con una fila por cada hora de 08:00 a 22:00 y una columna por cada cancha activa del negocio, más una columna por cada cancha inactiva que tenga alguna reserva no cancelada ni vencida en la fecha elegida (las que devuelve la agenda, RES-013). La columna de una cancha inactiva DEBE rotularse "Inactiva"; una cancha inactiva sin reservas en esa fecha NO DEBE tener columna. La carga de un turno manual DEBE partir de esa misma fecha inicial y su selector de cancha DEBE ofrecer, y preseleccionar, únicamente canchas activas. Cada celda DEBE mostrar la reserva cuya cancha coincide y cuya hora de inicio en UTC (`getUTCHours()`, `getUTCMinutes()`) coincide con la fila, ignorando las reservas `CANCELLED`; si no hay ninguna, DEBE mostrar "Libre" en una cancha activa y "No disponible" en una inactiva. La reserva DEBE mostrarse como una tarjeta compacta de tamaño fijo (ADM-044) con: el nombre del usuario (`firstName` y `lastName`, o la parte local del correo, o "Cliente"), la marca de invitado cuando corresponde (ADM-016), un único chip de estado de cobro (ADM-025), el precio formateado `es-AR` y, a un clic, las acciones de contacto (ADM-016), "Marcar como jugado" o "Desmarcar jugado" (el mismo botón, en el mismo lugar de la tarjeta, según el estado de la reserva) y "Cancelar turno" (RES-022). Tocar la tarjeta abre el detalle de la reserva (ADM-045). La tarjeta NO DEBE mostrar el teléfono, el medio de cobro, la fecha del cobro ni botones de cobro, que están en el detalle, y NO DEBE mostrar una etiqueta de pago derivada de `paymentMethod`. La operación sobre esas reservas, también en canchas inactivas, y la carga de turnos manuales se rigen por `reservas` (RES-016 y RES-022).
+La pestaña "Grilla del Día" DEBE pedir `GET /bookings/admin/daily?date=<fecha elegida>` (fecha inicial: el día actual del negocio, `America/Argentina/Buenos_Aires`, sin depender de la zona horaria del navegador) y mostrar una tabla con una columna por cada cancha activa del negocio, más una columna por cada cancha inactiva que tenga alguna reserva no cancelada ni vencida en la fecha elegida (las que devuelve la agenda, RES-013), y con las filas que se definen más abajo. La columna de una cancha inactiva DEBE rotularse "Inactiva"; una cancha inactiva sin reservas en esa fecha NO DEBE tener columna. La carga de un turno manual DEBE partir de esa misma fecha inicial y su selector de cancha DEBE ofrecer, y preseleccionar, únicamente canchas activas.
 
-La tabla DEBE ser simétrica con cualquier cantidad de canchas: todas las columnas de canchas tienen el mismo ancho, con un ancho mínimo por cancha de 200 px, y la columna del horario tiene un ancho fijo. Todas las filas tienen el mismo alto (ADM-044). Cuando las columnas no caben en pantalla, la tabla DEBE desplazarse en horizontal y la columna del horario DEBE quedar fija a la izquierda, con fondo propio, durante el desplazamiento; el desplazamiento vertical y el encabezado fijo se rigen por ADM-044. Un nombre de cancha o de usuario más largo que su columna NO DEBE ensanchar la columna: se recorta y el nombre completo de la cancha queda disponible como texto del encabezado. La fecha se elige con el campo de fecha de ADM-034.
+Las filas de la tabla DEBEN ser la unión, sin repetir, de las horas de inicio de los turnos de las canchas con columna en el día calendario elegido (CAN-022: incluidos los turnos de madrugada que provienen del horario del día anterior, y las canchas sin horario cargado, que ofrecen 08:00 a 23:00 con turnos de 60 minutos) y de las horas de inicio de las reservas no canceladas del día que devuelve la agenda, ordenadas de forma ascendente por hora de inicio (00:00 primero), con la hora de cada fila como "HH:MM hs". La grilla del día cubre hasta las 24:00: los turnos de un horario que empiezan el día siguiente (por ejemplo, de 00:00 a 01:00 de un viernes que cierra a la 01:00) se muestran en la grilla de ese día siguiente. Una reserva del día NUNCA DEBE quedar fuera de la grilla: si su hora de inicio no coincide con ningún turno de ninguna cancha (por ejemplo, porque se cambió el horario o la duración después de reservar), igual DEBE tener su fila. Una cancha sin ningún turno ni reserva ese día y sin otras canchas con turnos produce una grilla sin filas, con un aviso "No hay turnos para este día.".
 
-Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mostraba "Efectivo" para Mercado Pago; con muchas canchas las columnas tomaban el ancho de su contenido y la grilla se deformaba; y la celda ocupada, sin alto propio, hacía que las filas y las tarjetas vecinas midieran distinto.
-(Previously: la celda mostraba nombre, los datos de cobro completos de ADM-025 y el precio; el ancho mínimo por cancha era de 176 px y las filas tenían el alto de su contenido; la celda libre era más baja que la ocupada.)
+Cada celda de una cancha en una fila (hora de inicio `t`) DEBE mostrar, en este orden de precedencia: (1) la tarjeta de la reserva de esa cancha, no cancelada, cuya hora de inicio en UTC (`getUTCHours()`, `getUTCMinutes()`) coincide con `t`; (2) si no, y si una reserva de esa cancha, no cancelada, empezó antes de `t` y termina después de `t`, una celda atenuada "En curso" (sin tarjeta, sin acciones); (3) si no, y la cancha es inactiva, "No disponible"; (4) si no, y la cancha tiene un turno que empieza exactamente en `t`, "Libre"; (5) en cualquier otro caso, una celda atenuada "Fuera de horario". Las reservas `CANCELLED` no cuentan para (1) ni (2). La reserva DEBE mostrarse como una tarjeta compacta de tamaño fijo (ADM-044) con: el nombre del usuario (`firstName` y `lastName`, o la parte local del correo, o "Cliente"), la marca de invitado cuando corresponde (ADM-016), un único chip de estado de cobro (ADM-025), el precio formateado `es-AR` y, a un clic, las acciones de contacto (ADM-016), "Marcar como jugado" o "Desmarcar jugado" (el mismo botón, en el mismo lugar de la tarjeta, según el estado de la reserva) y "Cancelar turno" (RES-022). Tocar la tarjeta abre el detalle de la reserva (ADM-045). La tarjeta NO DEBE mostrar el teléfono, el medio de cobro, la fecha del cobro ni botones de cobro, que están en el detalle, y NO DEBE mostrar una etiqueta de pago derivada de `paymentMethod`. Las celdas "En curso" y "Fuera de horario" NO DEBEN ofrecer ninguna acción ni abrir el detalle. La operación sobre esas reservas, también en canchas inactivas, y la carga de turnos manuales se rigen por `reservas` (RES-016 y RES-022).
+
+La carga de un turno manual DEBE ofrecer en su selector de horario únicamente los turnos de la cancha elegida en la fecha elegida (CAN-022), con el rótulo de su hora de inicio ("HH:MM hs"); si la cancha no tiene turnos ese día, el selector DEBE quedar vacío con "La cancha no tiene turnos este día." y NO DEBE permitir confirmar. DEBE enviar `startTime` y `endTime` del turno elegido tal como los informa su horario (el fin real, no el inicio más una hora). El turno manual se valida igual que cualquier reserva (RES-004): el dueño NO puede cargar turnos fuera del horario de la cancha.
+
+La tabla DEBE ser simétrica con cualquier cantidad de canchas: todas las columnas de canchas tienen el mismo ancho, con un ancho mínimo por cancha de 200 px, y la columna del horario tiene un ancho fijo. Todas las filas tienen el mismo alto (ADM-044), también las de las celdas "En curso" y "Fuera de horario" y las de madrugada. Cuando las columnas no caben en pantalla, la tabla DEBE desplazarse en horizontal y la columna del horario DEBE quedar fija a la izquierda, con fondo propio, durante el desplazamiento; el desplazamiento vertical y el encabezado fijo se rigen por ADM-044. Un nombre de cancha o de usuario más largo que su columna NO DEBE ensanchar la columna: se recorta y el nombre completo de la cancha queda disponible como texto del encabezado. La fecha se elige con el campo de fecha de ADM-034.
+
+Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mostraba "Efectivo" para Mercado Pago; con muchas canchas las columnas tomaban el ancho de su contenido y la grilla se deformaba; la celda ocupada, sin alto propio, hacía que las filas y las tarjetas vecinas midieran distinto; y la grilla era fija (08:00 a 22:00, una fila por hora) y buscaba la reserva por coincidencia exacta de la hora de inicio, por lo que no podía mostrar turnos de otra duración, con minutos o de madrugada, y una reserva fuera de esas horas desaparecía.
+(Previously: la tabla tenía una fila por cada hora de 08:00 a 22:00 y las celdas eran "Libre" o "No disponible"; el turno manual enviaba un fin de una hora después del inicio.)
 
 #### Escenario: Turno ocupado
 
@@ -592,7 +598,7 @@ Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mo
 
 #### Escenario: Reserva cancelada
 
-- Dada una reserva `CANCELLED` en ese horario en una cancha activa
+- Dada una reserva `CANCELLED` en ese horario en una cancha activa con un turno que empieza a esa hora
 - Cuando se muestra la grilla
 - Entonces la celda muestra "Libre"
 
@@ -610,7 +616,7 @@ Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mo
 
 #### Escenario: Hora vacía en una cancha inactiva
 
-- Dada la columna de una cancha inactiva con una reserva a las 18:00 UTC
+- Dada la columna de una cancha inactiva con una reserva a las 18:00 UTC y una fila "19:00 hs" que existe por las otras canchas
 - Cuando se muestra la grilla
 - Entonces la celda de esa columna en la fila "19:00 hs" muestra "No disponible"
 
@@ -667,6 +673,84 @@ Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mo
 - Dado un ancho de pantalla de 375 píxeles
 - Cuando se muestra la grilla
 - Entonces cada cancha conserva su ancho mínimo y la tabla se desplaza en horizontal
+
+#### Escenario: Canchas sin horario cargado
+
+- Dado un negocio cuyas canchas no tienen filas de horario
+- Cuando se muestra la grilla de cualquier día
+- Entonces tiene 15 filas, de "08:00 hs" a "22:00 hs", igual que antes del cambio, con "Libre" en las celdas sin reserva
+
+#### Escenario: Filas por unión de turnos de distinta duración
+
+- Dado un negocio con una cancha de turnos de 60 minutos de 10:00 a 13:00 y otra de turnos de 90 minutos de 10:00 a 14:30, y sin reservas
+- Cuando se muestra la grilla
+- Entonces las filas son 10:00, 11:00, 11:30, 12:00 y 13:00; la primera cancha muestra "Libre" en 10:00, 11:00 y 12:00 y "Fuera de horario" en 11:30 y 13:00; la segunda muestra "Libre" en 10:00, 11:30 y 13:00 y "Fuera de horario" en 11:00 y 12:00
+
+#### Escenario: Celda en curso
+
+- Dada una reserva `CONFIRMED` de la cancha de 90 minutos de 10:00 a 11:30
+- Cuando se muestra la grilla del escenario anterior
+- Entonces la tarjeta está en la fila "10:00 hs" de esa cancha y su celda en la fila "11:00 hs" se muestra atenuada con "En curso", sin acciones, y las filas conservan el mismo alto
+
+#### Escenario: Reserva fuera del horario actual
+
+- Dada una reserva `CONFIRMED` de las 07:00 a las 08:00 en una cancha cuyo horario actual abre a las 10:00
+- Cuando se muestra la grilla de ese día
+- Entonces existe la fila "07:00 hs" con la tarjeta de la reserva en esa cancha y la celda "Fuera de horario" en las demás canchas sin turno a esa hora
+
+#### Escenario: Reserva con otra duración
+
+- Dada una reserva `CONFIRMED` de las 10:00 a las 11:30 en una cancha cuyo horario actual tiene turnos de 60 minutos
+- Cuando se muestra la grilla
+- Entonces la tarjeta figura en la fila "10:00 hs", la celda de las 11:00 de esa cancha dice "En curso" y no se ve "Libre" en un turno ocupado
+
+#### Escenario: Turnos de madrugada en el día siguiente
+
+- Dada una cancha con el viernes de 18:00 a 01:00 y el sábado de 18:00 a 23:00 con turnos de 60 minutos
+- Cuando se muestra la grilla del sábado
+- Entonces la primera fila es "00:00 hs" con "Libre" en esa cancha, las siguientes son 18:00 a 22:00, y no hay filas entre las 01:00 y las 18:00 salvo que otra cancha o una reserva las genere
+
+#### Escenario: Reserva de madrugada
+
+- Dado el mismo horario y una reserva `CONFIRMED` del sábado de 00:00 a 01:00
+- Cuando se muestra la grilla del sábado
+- Entonces la fila "00:00 hs" tiene la tarjeta de esa reserva, y la grilla del viernes no la muestra
+
+#### Escenario: El viernes llega hasta las 24:00
+
+- Dado el mismo horario
+- Cuando se muestra la grilla del viernes
+- Entonces las filas son de 18:00 a 23:00 (más las de otras canchas) y el turno de 00:00 a 01:00 no figura en el viernes
+
+#### Escenario: Mismo alto en filas de madrugada y de celdas especiales
+
+- Dada la grilla del sábado con filas de madrugada, celdas "En curso" y "Fuera de horario"
+- Cuando se muestra
+- Entonces todas las filas miden lo mismo, con una diferencia máxima de 1 px (ADM-044)
+
+#### Escenario: Sin ningún turno
+
+- Dado un negocio con una sola cancha cerrada el día elegido y sin reservas ni turnos de madrugada
+- Cuando se muestra la grilla
+- Entonces muestra "No hay turnos para este día." y ninguna fila
+
+#### Escenario: Turno manual con el fin real
+
+- Dada una cancha con turnos de 90 minutos y el turno de 10:00 a 11:30 libre
+- Cuando el dueño lo elige en el turno manual y confirma
+- Entonces se envía `POST /bookings/admin/create` con `startTime` de las 10:00 y `endTime` de las 11:30 (UTC)
+
+#### Escenario: Horarios del turno manual
+
+- Dada una cancha con horario de 08:30 a 22:30 y turnos de 90 minutos, elegida en el turno manual
+- Cuando el dueño abre el selector de horario
+- Entonces ofrece solo los 9 turnos de esa cancha ese día, de 08:30 a 20:30
+
+#### Escenario: Turno manual fuera del horario
+
+- Dado un turno manual con un horario que el servidor rechaza con "El turno está fuera del horario de la cancha."
+- Cuando el dueño confirma
+- Entonces el modal muestra ese mensaje y no se crea la reserva
 
 ### ADM-013: Historial de reservas del panel
 
@@ -1901,13 +1985,14 @@ Motivo: el tablero cuenta turnos por la fecha del turno y no por la de creación
 
 ### ADM-038: Capacidad ofrecida por cancha
 
-El sistema DEBE calcular la capacidad ofrecida de cada cancha activa para cada día del período con la misma regla que la disponibilidad pública: el horario de la cancha para el día de la semana de ese día (`openTime` y `closeTime`, tomando las horas enteras en UTC) o, si la cancha no tiene horario para ese día de la semana, de 08:00 a 23:00 (900 minutos). La capacidad del día son los minutos entre la hora de apertura y la de cierre.
+El sistema DEBE calcular la capacidad ofrecida de cada cancha activa para cada día calendario del período con la misma regla que la disponibilidad pública (CAN-022): los minutos de la ventana abierta del horario de la cancha que caen en ese día calendario, medidos con horas y minutos (`openTime`, `closeTime`, horas de reloj del negocio tomadas en UTC sin conversión), no con horas enteras. Para un día calendario `D` la capacidad es la suma de: (a) los minutos de la fila del día de la semana de `D`, desde su apertura hasta su cierre si no cruza la medianoche, o hasta las 24:00 si la cruza; y (b) si la fila del día anterior cruza la medianoche, los minutos de madrugada de esa fila, de las 00:00 a su cierre. Si la cancha no tiene fila para un día de la semana, ese día es de 08:00 a 23:00 (900 minutos). Un día cerrado (apertura igual a cierre) aporta 0 de (a). Los minutos corresponden a la ventana abierta del horario, aunque el último tramo no alcance para un turno completo.
 
-Si el horario cierra a la misma hora que abre o antes de abrir, la capacidad de ese día DEBE ser 0: NO DEBE interpretarse como un horario que cruza la medianoche ni dar capacidad negativa. Una cancha inactiva DEBE tener `minutosOfrecidos` nulo y NO DEBE sumar a la capacidad ofrecida (no hay historial de activación). Una cancha creada dentro del período DEBE ofrecer capacidad desde el día de su creación en el negocio (`America/Argentina/Buenos_Aires`) y 0 los días anteriores. La capacidad ofrecida del negocio de un día o del período es la suma de la de sus canchas activas.
+Un cierre menor que la apertura NO es capacidad 0: el horario cruza la medianoche y sus minutos se reparten entre el día de la apertura y el siguiente. Una cancha inactiva DEBE tener `minutosOfrecidos` nulo y NO DEBE sumar a la capacidad ofrecida (no hay historial de activación). Una cancha creada dentro del período DEBE ofrecer capacidad desde el día de su creación en el negocio (`America/Argentina/Buenos_Aires`) y 0 los días anteriores. La capacidad ofrecida del negocio de un día o del período es la suma de la de sus canchas activas.
 
-Los minutos en horario (`minutosEnHorario`) de una cancha en un día DEBEN ser los minutos de sus turnos ocupados (ADM-037) que caen dentro de su horario de ese día; la parte de un turno fuera del horario, o todo un turno en un día de capacidad 0 o en un día anterior a la creación de la cancha, NO DEBE contarse. Los turnos de canchas inactivas NO DEBEN sumar a `minutosEnHorario`. Así, `minutosEnHorario` nunca supera a `minutosOfrecidos` y la ocupación (`minutosEnHorario / minutosOfrecidos`) NO DEBE superar el 100 %. Los turnos fuera del horario SÍ DEBEN contar en `turnos` y en `minutosReservados` (el dueño los atendió). Cuando `minutosOfrecidos` es 0, la ocupación DEBE considerarse no disponible y no un cociente (sin dividir por 0).
+Los minutos en horario (`minutosEnHorario`) de una cancha en un día calendario DEBEN ser los minutos de sus turnos ocupados (ADM-037) que caen dentro de la ventana abierta de ese día calendario; la parte de un turno fuera del horario, o todo un turno en un día de capacidad 0 o en un día anterior a la creación de la cancha, NO DEBE contarse. Un turno que cruza la medianoche DEBE repartirse por día calendario: la parte anterior a las 24:00 en el día en que empieza y el resto en el día siguiente, igual que la capacidad; así, la ocupación de un día nunca supera el 100 %. Los turnos de canchas inactivas NO DEBEN sumar a `minutosEnHorario`. Así, `minutosEnHorario` nunca supera a `minutosOfrecidos` y la ocupación (`minutosEnHorario / minutosOfrecidos`) NO DEBE superar el 100 %. Los turnos fuera del horario SÍ DEBEN contar en `turnos` y en `minutosReservados` (el dueño los atendió, antes de este cambio, o la reserva se hizo antes de editar el horario); `turnos` y `minutosReservados` siguen asignándose al día calendario en que empieza el turno (ADM-037). Cuando `minutosOfrecidos` es 0, la ocupación DEBE considerarse no disponible y no un cociente (sin dividir por 0).
 
-Motivo: hasta el cambio `horarios-por-cancha` (N.º 13) las canchas casi no tienen horario propio; esta regla evita ocupaciones superiores a 100 % o capacidades negativas por un horario inconsistente o por turnos cargados fuera de horario, y coincide con lo que se ofrece al público.
+Motivo: la capacidad usaba horas enteras en UTC, repetía el horario por defecto en dos lugares y trataba un cierre anterior a la apertura como capacidad 0; con minutos y cierres pasada la medianoche el cálculo debe salir del mismo módulo que la disponibilidad y la validación, y coincidir con lo que se ofrece al público.
+(Previously: la capacidad tomaba las horas enteras de `openTime` y `closeTime`; "cierra antes de abrir" daba capacidad 0; y el motivo citaba el cambio `horarios-por-cancha` (N.º 13) como pendiente.)
 
 #### Escenario: Capacidad por defecto
 - Dada una cancha activa sin horario propio, en un período de una semana
@@ -1919,15 +2004,40 @@ Motivo: hasta el cambio `horarios-por-cancha` (N.º 13) las canchas casi no tien
 - Cuando se consulta una semana completa
 - Entonces ofrece 240 minutos el sábado y 900 cada uno de los otros seis días, 5640 en total
 
-#### Escenario: Cierra antes de abrir
-- Dada una cancha con horario de 22:00 a 02:00 un día
+#### Escenario: Apertura con minutos
+- Dada una cancha con horario de 08:30 a 22:30 un día
 - Cuando se consulta ese día
-- Entonces ofrece 0 minutos ese día, no un valor negativo ni un horario nocturno
+- Entonces ofrece 840 minutos (no 900 ni 780)
+
+#### Escenario: Cierra pasada la medianoche
+- Dada una cancha con el viernes de 18:00 a 01:00, el sábado de 18:00 a 23:00 y sin otras filas, en una semana de lunes a domingo
+- Cuando se consulta
+- Entonces el viernes ofrece 360 minutos (18:00 a 24:00), el sábado ofrece 360 (60 de madrugada del viernes más 300 propios) y la semana suma 5.220 (de lunes a jueves y el domingo, sin fila, 900 cada uno: 4.500, más 360 y 360)
+
+#### Escenario: Cierre "00:00"
+- Dada una cancha con un día de 08:00 a 00:00
+- Cuando se consulta ese día
+- Entonces ofrece 960 minutos y el día siguiente no suma madrugada por ese horario
 
 #### Escenario: Cierra a la hora que abre
 - Dada una cancha con horario de 10:00 a 10:00 un día y un turno de 60 minutos a las 10:00 ese día
 - Cuando se consulta ese día
 - Entonces `minutosOfrecidos` es 0, `minutosEnHorario` es 0, el turno cuenta en `turnos` y `minutosReservados` y la ocupación no está disponible
+
+#### Escenario: Día cerrado con madrugada del día anterior
+- Dada una cancha con el viernes de 18:00 a 01:00 y el sábado cerrado
+- Cuando se consulta el sábado
+- Entonces ofrece 60 minutos (la madrugada del viernes) y no 0
+
+#### Escenario: Turno de madrugada
+- Dada la cancha anterior y un turno de 60 minutos del sábado de 00:00 a 01:00
+- Cuando se consulta el sábado
+- Entonces el turno cuenta en `turnos`, `minutosReservados` y `minutosEnHorario` del sábado (60) y no del viernes, y la ocupación del sábado es del 100 %
+
+#### Escenario: Turno que cruza la medianoche
+- Dada una cancha con el viernes de 19:00 a 01:00 con turnos de 120 minutos y un turno del viernes de 23:00 a 01:00
+- Cuando se consulta el viernes y el sábado
+- Entonces el turno cuenta en `turnos` y en `minutosReservados` (120) del viernes; `minutosEnHorario` suma 60 el viernes y 60 el sábado, y ningún día supera el 100 %
 
 #### Escenario: Turno fuera del horario
 - Dada una cancha con horario de 10:00 a 22:00 y un turno de 60 minutos de las 23:00 a las 24:00
@@ -2435,6 +2545,122 @@ Motivo: con la tarjeta de tamaño fijo (ADM-044) ya no entra el teléfono ni los
 - Cuando se abre el detalle
 - Entonces el nombre se muestra completo
 
+### ADM-046: Horario de cada cancha en el listado del panel
+
+`GET /api/v1/admin/complexes` (CAN-016) DEBE incluir además, en cada cancha de cada complejo, activa o inactiva, `schedules`: la lista de las filas de horario guardadas de esa cancha, ordenadas por `dayOfWeek` ascendente, cada una con `dayOfWeek` (0 a 6, 0 es domingo), `openTime` y `closeTime` (texto `HH:MM` de 24 horas, hora de reloj del negocio con rótulo UTC, sin conversión) y `slotDurationMinutes`. Son las filas guardadas, no la semana efectiva: un `dayOfWeek` ausente de `schedules` significa que ese día rige el horario por defecto (08:00 a 23:00 con turnos de 60 minutos, CAN-022), y una cancha sin filas DEBE devolver `schedules` como lista vacía; el servidor NO DEBE inventar filas para los días que no tienen ni agregar otro campo para marcarlo. Una fila con `openTime` igual a `closeTime` es un día cerrado, distinto de un día ausente. El resto del contenido, el orden y el aislamiento por negocio de CAN-016 NO cambian. NO DEBE incluir horarios de canchas de otros negocios.
+
+Motivo: el panel necesita el horario de cada cancha para dibujar la grilla del día y editarlo; hasta ahora no había forma de leerlo.
+
+#### Escenario: Cancha con horario
+- Dada una cancha con 7 filas de horario, el viernes de 18:00 a 01:00 con turnos de 60 minutos
+- Cuando el dueño llama a `GET /api/v1/admin/complexes`
+- Entonces la cancha trae `schedules` con 7 elementos ordenados por `dayOfWeek` y el viernes (5) con `openTime` "18:00", `closeTime` "01:00" y `slotDurationMinutes` 60
+
+#### Escenario: Cancha sin horario cargado
+- Dada una cancha sin filas de `CourtSchedule`
+- Cuando el dueño consulta sus complejos
+- Entonces la cancha trae `schedules` vacío, no 7 filas inventadas
+
+#### Escenario: Cancha con filas de algunos días
+- Dada una cancha con filas solo de lunes a viernes
+- Cuando el dueño consulta sus complejos
+- Entonces `schedules` trae 5 elementos y no incluye el sábado ni el domingo
+
+#### Escenario: Cancha inactiva
+- Dada una cancha inactiva con horario
+- Cuando el dueño consulta sus complejos
+- Entonces la cancha figura con su `schedules`
+
+#### Escenario: Hora en HH:MM
+- Dada una fila de `openTime` 08:30 guardada como hora de reloj del negocio
+- Cuando el dueño consulta sus complejos
+- Entonces `openTime` es "08:30", sin conversión de zona horaria
+
+#### Escenario: Aislamiento entre negocios
+- Dados los negocios A y B, cada uno con canchas con horario
+- Cuando el dueño de A consulta sus complejos
+- Entonces la respuesta solo contiene los horarios de las canchas de A
+
+### ADM-047: Editor de horarios de la pestaña "Canchas"
+
+La pestaña "Canchas" DEBE ofrecer "Horarios" en cada cancha de la lista, activa o inactiva, que abre un editor con los 7 días de la semana, de lunes a domingo. Cada día DEBE permitir dejarlo cerrado o elegir la apertura, el cierre y la duración del turno. Las horas DEBEN ofrecerse en pasos de 15 minutos (de 00:00 a 23:45) y la duración entre 15 minutos y 4 horas en pasos de 15 minutos, con los mismos límites del servidor (CAN-020). El editor DEBE partir de `schedules` de la cancha (ADM-046); un día sin fila DEBE mostrarse con el horario por defecto (08:00 a 23:00 con turnos de 60 minutos), abierto, y un día con `openTime` igual a `closeTime` DEBE mostrarse cerrado.
+
+Con un cierre menor que la apertura el editor DEBE aceptarlo y mostrar la nota "cierra al día siguiente a las HH:MM" (con la hora de cierre elegida, también si es 00:00), para que no parezca un error. El editor DEBE impedir el guardado y mostrar un aviso junto al día, sin enviar el pedido, en los dos casos de la semana que el servidor rechaza (CAN-020), que el servidor valida igual: cuando el cierre de un día que cruza la medianoche pasa de la apertura del día siguiente, con "El cierre no puede pasar de la apertura del día siguiente.", y cuando la ventana de un día abierto es más corta que su duración de turno, con "La ventana de apertura es más corta que la duración del turno.".
+
+Al guardar DEBE enviar `PUT /admin/courts/:id/horarios` con los 7 días (CAN-020), también si no se modificó ningún día. Tras una respuesta correcta DEBE reflejar los horarios devueltos por el servidor en la lista, en la grilla del día y en el turno manual, sin recargar la página, conservando el resto de los datos de la cancha (incluido `reservasFuturas`), y DEBE mostrar el aviso de CAN-021 con la cantidad devuelta: "Horario guardado." si `reservasFueraDelHorario` es 0, "Horario guardado. 1 reserva futura queda fuera del nuevo horario: se conserva sin cambios." si es 1, y "Horario guardado. N reservas futuras quedan fuera del nuevo horario: se conservan sin cambios." si es mayor que 1. Ante un error DEBE mostrar el `detail` o `message` del servidor seguido de los mensajes de `errors` cuando la respuesta los trae (un 400 de validación trae los mensajes de CAN-020 en `errors`), o un mensaje genérico si no hay ninguno, y conservar los horarios mostrados antes. Cerrar el editor sin guardar NO DEBE enviar ningún pedido ni cambiar ningún dato.
+
+Motivo: el modelo de horarios existía, pero el dueño solo podía dejar a todas sus canchas con el mismo horario fijo.
+
+#### Escenario: Abrir el editor
+- Dada una cancha con horario de lunes a viernes de 18:00 a 23:00 con turnos de 60 minutos y sábado y domingo cerrados
+- Cuando el dueño pulsa "Horarios"
+- Entonces ve los 7 días de lunes a domingo con esos valores y el sábado y el domingo marcados cerrados
+
+#### Escenario: Cancha sin horario cargado
+- Dada una cancha sin filas de horario
+- Cuando el dueño abre el editor
+- Entonces los 7 días figuran abiertos de 08:00 a 23:00 con turnos de 60 minutos
+
+#### Escenario: Guardar un horario
+- Dado el editor con el sábado cambiado a 10:00 a 22:00 con turnos de 90 minutos y el domingo cerrado
+- Cuando el dueño guarda y el servidor responde 200 con `reservasFueraDelHorario` 0
+- Entonces se envía `PUT /admin/courts/:id/horarios` con los 7 días, el editor muestra "Horario guardado." y la grilla del día del sábado y el turno manual usan los turnos nuevos sin recargar
+
+#### Escenario: Cierre pasada la medianoche
+- Dado el viernes con apertura 18:00 y cierre 01:00
+- Cuando el dueño elige ese cierre
+- Entonces el día muestra la nota "cierra al día siguiente a las 01:00" y el guardado no se bloquea
+
+#### Escenario: Superposición con la apertura siguiente
+- Dado el viernes de 18:00 a 03:00 y el sábado que abre a las 02:00
+- Cuando el dueño intenta guardar
+- Entonces el editor muestra "El cierre no puede pasar de la apertura del día siguiente." junto al viernes y no envía el pedido
+
+#### Escenario: Ventana más corta que el turno
+- Dado el martes de 10:00 a 10:45 con turnos de 60 minutos
+- Cuando el dueño intenta guardar
+- Entonces el editor muestra "La ventana de apertura es más corta que la duración del turno." junto al martes y no envía el pedido
+
+#### Escenario: Guardar sin cambios
+- Dada una cancha sin filas de horario y el editor abierto sin modificar ningún día
+- Cuando el dueño guarda
+- Entonces se envía el `PUT` con los 7 días de 08:00 a 23:00 con turnos de 60 minutos y la cancha queda con 7 filas
+
+#### Escenario: Error de validación del servidor
+- Dado que el servidor responde 400 con `errors` que incluye "La ventana de apertura es más corta que la duración del turno."
+- Cuando el dueño guarda
+- Entonces el editor muestra ese mensaje y conserva lo escrito
+
+#### Escenario: Aviso de reservas fuera del nuevo horario
+- Dada una cancha con 3 reservas futuras que el nuevo horario deja fuera
+- Cuando el dueño guarda y el servidor responde `reservasFueraDelHorario` 3
+- Entonces el editor muestra "Horario guardado. 3 reservas futuras quedan fuera del nuevo horario: se conservan sin cambios."
+
+#### Escenario: Una sola reserva fuera
+- Dado que el servidor responde `reservasFueraDelHorario` 1
+- Cuando el dueño guarda
+- Entonces el aviso dice "Horario guardado. 1 reserva futura queda fuera del nuevo horario: se conserva sin cambios."
+
+#### Escenario: Error del servidor
+- Dado que el servidor responde 400 o 500 con un `detail`
+- Cuando el dueño guarda
+- Entonces el editor muestra ese `detail`, no cambia los horarios mostrados en la lista y conserva lo escrito en el editor
+
+#### Escenario: Cerrar sin guardar
+- Dado el editor con un día modificado
+- Cuando el dueño lo cierra sin guardar
+- Entonces no se envía ningún pedido y la cancha conserva su horario
+
+#### Escenario: Cancha inactiva
+- Dada una cancha inactiva
+- Cuando el dueño abre y guarda su horario
+- Entonces se guarda igual y la cancha sigue inactiva
+
+#### Escenario: Duración fuera de rango
+- Dada una duración de 5 o de 300 minutos
+- Cuando el dueño intenta elegirla
+- Entonces el editor no la ofrece (solo múltiplos de 15 de 15 a 240 minutos)
+
 ## Fuera de alcance
 
 - Alta y modificación de canchas (`POST` y `PATCH /admin/courts`) y su pestaña en el panel: dominio `canchas` (CAN-009 a CAN-011 y CAN-014).
@@ -2457,18 +2683,22 @@ Motivo: con la tarjeta de tamaño fijo (ADM-044) ya no entra el teléfono ni los
 11. **Resuelta por `panel-dueno-recaudacion` (ADM-014 y ADM-033).** El panel no consume `details` ni `period` de las métricas, y las tarjetas solo se piden al montar: cambiar el estado desde la "Grilla del Día" (marcar jugado o cancelar) no las actualiza. Solo la cancelación desde el historial ajusta los contadores y únicamente `confirmedCount` y `cancelledCount`, no la recaudación (ADM-014), y la reserva puede ser de otro mes.
 12. **Resuelta por `panel-dueno-recaudacion` (ADM-011).** Si `GET /admin/metrics` o `GET /admin/complexes` fallan, `Promise.all` descarta también la otra respuesta: la lista de canchas queda vacía y la grilla no tiene columnas, sin ningún aviso al administrador (ADM-011).
 13. **Resuelta por `politica-cobro` (ADM-012 y ADM-025)**. En la grilla del día la etiqueta de pago muestra "Efectivo" para `MERCADOPAGO` y cualquier valor distinto de `TRANSFER`.
-14. **Parcialmente resuelta por `edicion-canchas` (2026-12-07): las canchas inactivas con reservas ese día ya tienen columna (ADM-012).** Sigue vigente que la grilla usa una lista fija de horas (08:00 a 22:00) sin relación con `CourtSchedule`: una reserva fuera de esas horas no se ve en la grilla, aunque la agenda del backend la devuelva.
+14. **Resuelta por `horarios-por-cancha`**, ver ADM-012: la grilla ya no usa una lista fija de horas; sus filas son la unión de los turnos de las canchas y de las reservas del día, y una reserva fuera del horario actual sigue visible. (Antes, parcialmente resuelta por `edicion-canchas` (2026-12-07): las canchas inactivas con reservas ese día ya tenían columna.)
 15. **Obsoleta**: el rol del panel es `DUENO` (ADM-001 y ADM-009), no `ADMIN`; lo siguiente describe el texto anterior. El rol se compara en el frontend sin distinguir mayúsculas (`toUpperCase()`), mientras el backend compara exactamente `"ADMIN"` (`role.middleware.ts:10`). La coherencia depende de que el rol del token sea siempre `ADMIN`; no hay prueba que lo cubra.
 16. **Resuelta por `correccion-pertenencia-invitado`**: métricas, listado y agenda se limitan al negocio del dueño (ADM-002, ADM-008 y RES-013).
 17. Cancelar una reserva con el cobro en el lugar registrado hace que ese monto deje de sumar en el día en que se cobró, porque lo cobrado en el lugar exige `CONFIRMED` o `COMPLETED` (ADM-028); el sistema no registra la devolución del efectivo. Un mes ya consultado puede bajar.
 18. La fecha de un pago en línea es el instante de su registro por el webhook (`BookingPayment.createdAt`), no la aprobación en Mercado Pago: un pago aprobado cerca de medianoche puede caer el día siguiente si el webhook demora.
 19. Una misma reserva puede sumar en dos días (la seña el día del pago y el saldo el día del cobro) y un día o mes puede tener neto negativo cuando se devuelven pagos de períodos anteriores (ADM-026 y ADM-035); el panel ya no lo aclara en una lista por día.
-20. La capacidad ofrecida (denominador de la ocupación) usa el horario de la cancha por día de la semana o, si no lo tiene, de 08:00 a 23:00 (ADM-038); la regla está repetida en la disponibilidad pública (`court.service.ts`) y en la ocupación hasta que `horarios-por-cancha` (N.º 13) las unifique. Una cancha inactiva hoy no suma capacidad (no hay historial de activación) y una creada a mitad del período ofrece desde su creación.
-21. El tablero mezcla dos criterios de fecha rotulados en cada bloque: el dinero por fecha de ingreso (ADM-026) y los turnos por fecha del turno (ADM-037); las tarjetas de "Grilla del Día" y "Todas las Reservas" (ADM-035) conservan los conteos por fecha de creación (ADM-004). Los turnos cargados fuera del horario de la cancha cuentan en `turnos` pero no en la ocupación.
+20. La capacidad ofrecida (denominador de la ocupación) usa el horario de la cancha por día de la semana, en minutos y con el cierre pasada la medianoche, desde el mismo módulo que la disponibilidad y la validación de reservas (ADM-038, CAN-022), o 08:00 a 23:00 si la cancha no tiene fila para ese día. Una cancha inactiva hoy no suma capacidad (no hay historial de activación) y una creada a mitad del período ofrece desde su creación.
+21. El tablero mezcla dos criterios de fecha rotulados en cada bloque: el dinero por fecha de ingreso (ADM-026) y los turnos por fecha del turno (ADM-037); las tarjetas de "Grilla del Día" y "Todas las Reservas" (ADM-035) conservan los conteos por fecha de creación (ADM-004). Los turnos cargados fuera del horario de la cancha cuentan en `turnos` pero no en la ocupación: eso vale para reservas anteriores al cambio o hechas antes de editar el horario; desde `horarios-por-cancha` el dueño ya no puede cargar un turno fuera del horario (RES-004).
 22. Al registrar un cobro en el lugar sobre una reserva anterior (sin política ni medio de cobro en el lugar registrados), sus pagos pasan del día de `createdAt` de la reserva al día de `createdAt` del pago, y vuelven al borrar el cobro; el cambio puede mover dinero entre días y meses ya consultados. Limitación aceptada por `panel-dueno-recaudacion` (escenario de cobro sobre una reserva anterior de ADM-029).
 23. El chip de estado de cobro de la tarjeta (ADM-025) resume el cobro con cuatro textos fijos y no muestra el medio ni la fecha del cobro: "Pagada" no distingue si se cobró en línea o en el lugar; esa distinción está solo en el detalle (ADM-045). Cobrar desde la grilla cuesta ahora tres clics (tarjeta, "Registrar cobro" y medio) en lugar de dos; se decidió no agregar un botón "Cobrar" a la tarjeta.
 24. El modal de carga de un turno manual de la grilla no tiene `role="dialog"` ni `aria-modal`, ni trampa de foco; solo el detalle de ADM-045 cumple esos criterios. Pendiente para un cambio posterior.
 25. Con una cancha elegida en "Todas las Reservas", las tarjetas de estadísticas siguen siendo de todo el negocio (ADM-035) y solo el título lo aclara; las estadísticas por cancha (`/admin/metrics` y `/admin/recaudacion` con `courtId`) quedan para un cambio posterior. La "Grilla del Día" tampoco se filtra por cancha.
+26. La "Grilla del Día" no muestra una reserva que empezó el día anterior y termina el siguiente (por ejemplo, 23:30 a 00:30): la agenda trae solo las reservas que empiezan en el día elegido, así que en la fila de las 00:00 del día siguiente no figura como "En curso" y la celda puede verse "Libre" o "Fuera de horario". Con horarios consistentes (PUT de CAN-020) un turno nuevo no se superpone con ese, pero puede ocurrir con reservas anteriores a un cambio de horario.
+27. Con canchas de distinta duración la grilla tiene más filas que antes (inicios de 15 en 15 minutos como máximo) y el desplazamiento vertical es más largo (ADM-044).
+28. `minutosEnHorario` se reparte por día calendario para los turnos que cruzan la medianoche, mientras `turnos` y `minutosReservados` siguen asignándose al día en que empieza el turno: la suma de `minutosEnHorario` de un período puede diferir en esos casos de la de `minutosReservados` sin que haya turnos fuera del horario.
+29. El editor de horarios no reordena ni mueve las reservas conservadas fuera del nuevo horario (CAN-021); el dueño las ve en la grilla ("Fuera de horario" en las demás canchas, tarjeta en la propia) y en "Todas las Reservas" hasta que se cancelen o se jueguen.
 
 ## Evidencia
 
@@ -2495,5 +2725,9 @@ Motivo: con la tarjeta de tamaño fijo (ADM-044) ya no entra el teléfono ni los
 - ADM-026 a ADM-043: la delta de `panel-dueno-recaudacion` no trae referencias de evidencia; quedan pendientes de cargar desde el código del cambio (ver `openspec/changes/archive/2026-12-14-panel-dueno-recaudacion/`).
 - ADM-044: `frontend/src/components/TarjetaReservaGrilla.tsx`; `frontend/src/utils/canchasPanel.ts:24-28` (`ANCHO_MINIMO_CANCHA`, `ALTO_TARJETA_GRILLA`, `RELLENO_CELDA_GRILLA`); grilla de `frontend/src/pages/AdminDashboard.tsx` (contenedor único con `overflow-auto`, encabezado, esquina y horas con `sticky`); sin pruebas automáticas (el frontend no las tiene): guion G2 del 2026-12-15 (13 columnas y 15 filas de 113 px a 1400, 800 y 375 px) y G5 en un teléfono real el 2026-12-15.
 - ADM-045: `frontend/src/components/VentanaDialogo.tsx` (`<dialog>` nativo con `showModal()`), `frontend/src/components/DetalleReserva.tsx`; `resumenDeCobro` en `frontend/src/utils/cobroPanel.ts`; cableado en `AdminDashboard.tsx` (`idReservaDetalle`, `aplicarCambioDeCobro`); guiones G3 y G4 en Chromium (dev y preview); Firefox y lector de pantalla real sin verificar.
+- ADM-012 (grilla por unión de turnos, desde `horarios-por-cancha`): `frontend/src/utils/grillaDelDia.ts` (`filasDeLaGrilla`, `celdaDeLaGrilla`), `frontend/src/utils/horarios.ts` (`turnosDelDia`) y la grilla y el turno manual de `frontend/src/pages/AdminDashboard.tsx`; sin pruebas automáticas (el frontend no las tiene): guion G1 del 2026-12-17 (36 filas el sábado, todas de 113 px) y G4 (madrugada de punta a punta).
+- ADM-038 (capacidad en minutos, desde `horarios-por-cancha`): `backend/src/modules/admin/ocupacion.ts` (`minutosOfrecidosDelDia`, `repartirEnHorario`), `backend/src/modules/courts/horarios.ts` (`ventanasDelDia`), `admin.service.ts` (`obtenerOcupacion`); `backend/tests/ocupacion.test.ts` y `backend/tests/ocupacionRutas.test.ts`.
+- ADM-046: `backend/src/modules/admin/admin.service.ts` (`listarComplejos` con `schedules` ordenados por `dayOfWeek` y convertidos con `vistaDeFila`); `backend/tests/horariosCanchaRutas.test.ts` y `backend/tests/complejosAdmin.test.ts`.
+- ADM-047: `frontend/src/components/EditorHorarios.tsx` sobre `VentanaDialogo`; `validarSemana` en `frontend/src/utils/horarios.ts`; `reemplazarHorarios` en `frontend/src/utils/canchasPanel.ts`; botón "Horarios" en `AdminDashboard.tsx`; sin pruebas automáticas: guion G3 del 2026-12-17 en Chromium (Firefox sin verificar).
 - ADM-008 (`courtId`): `backend/src/modules/bookings/booking.dto.ts` y `booking.service.ts` (`getAllBookingsForAdmin` con `buscarCanchaPropia`); `backend/tests/listadoAdmin.test.ts` (28 casos) y `backend/tests/listadoAdminFiltros.test.ts` (31 casos, con base).
 - ADM-013 y ADM-035 (selector de cancha, título "(todas las canchas)" y avisos): `frontend/src/components/SelectorCancha.tsx`, `frontend/src/utils/filtroReservas.ts` y `canchasPanel.ts` (`opcionesDeCancha`); guion G1 del 2026-12-14 con los 10 puntos correctos.
