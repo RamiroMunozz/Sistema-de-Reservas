@@ -70,10 +70,27 @@ export interface Court {
   complex?: Complex;
 }
 
+/** Fila de horario de una cancha (CAN-022): horas `HH:MM` de reloj del negocio, sin conversión. */
+export interface VistaHorario {
+  /** 0 es domingo. */
+  dayOfWeek: number;
+  openTime: string;
+  closeTime: string;
+  slotDurationMinutes: number;
+}
+
+/** Respuesta de `PUT /admin/courts/:id/horarios` (CAN-020). */
+export interface RespuestaHorarios {
+  schedules: VistaHorario[];
+  reservasFueraDelHorario: number;
+}
+
 /** Cancha del panel del dueño, activa o inactiva (CAN-016). */
 export interface CanchaAdmin extends Court {
   /** PENDING no vencidas y CONFIRMED cuyo turno no empezó (GET /admin/complexes). */
   reservasFuturas: number;
+  /** Filas guardadas (ADM-046): un día ausente rige el horario por defecto; sin filas, lista vacía. */
+  schedules: VistaHorario[];
 }
 
 /** Complejo del negocio del dueño con todas sus canchas (`GET /admin/complexes`, CAN-016). */

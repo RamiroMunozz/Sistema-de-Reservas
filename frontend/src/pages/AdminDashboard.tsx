@@ -50,6 +50,8 @@ import type {
 import { armarEnlaceWhatsApp, formatearTurnoUTC } from "../utils/whatsapp";
 import { mensajeDeError } from "../utils/mensajeDeError";
 import { fechaDelNegocio } from "../utils/horaNegocio";
+import { turnosDelDia, textoDeMinutos, type TurnoDelDia } from "../utils/horarios";
+import { celdaDeLaGrilla, filasDeLaGrilla } from "../utils/grillaDelDia";
 import { etiquetaDelDia } from "../utils/meses";
 import CampoFecha from "../components/CampoFecha";
 import FiltroReservas from "../components/FiltroReservas";
@@ -398,7 +400,8 @@ export const AdminDashboard: React.FC = () => {
   // Modal Cargar Turno Manual
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
   const [manualCourtId, setManualCourtId] = useState("");
-  const [manualTime, setManualTime] = useState("18:00");
+  // Inicio (ISO) del turno elegido; el turno efectivo se deriva en cada render.
+  const [manualTime, setManualTime] = useState("");
   const [manualLoading, setManualLoading] = useState(false);
   const [manualError, setManualError] = useState<string | null>(null);
   // Cancha efectiva del turno manual: la elegida solo si sigue activa; si no, la primera activa (ADM-012).
@@ -406,6 +409,14 @@ export const AdminDashboard: React.FC = () => {
   const canchaManual = canchasParaTurnoManual.some((c) => c.id === manualCourtId)
     ? manualCourtId
     : (canchasParaTurnoManual[0]?.id ?? "");
+  // Turnos de la cancha efectiva en la fecha elegida (ADM-012, CAN-022) y turno efectivo: el elegido
+  // si sigue en la lista de la cancha, si no el primero.
+  const turnosManual: TurnoDelDia[] = turnosDelDia(
+    courts.find((c) => c.id === canchaManual)?.schedules ?? [],
+    selectedDate,
+  );
+  const turnoManual: TurnoDelDia | undefined =
+    turnosManual.find((t) => t.inicio === manualTime) ?? turnosManual[0];
 
   // Historial de Todas las Reservas
   const [allBookings, setAllBookings] = useState<AdminBooking[]>([]);
@@ -457,24 +468,6 @@ export const AdminDashboard: React.FC = () => {
   const [formLoading, setFormLoading] = useState(false);
   const [errorAlta, setErrorAlta] = useState<string | null>(null);
   const [exitoAlta, setExitoAlta] = useState<string | null>(null);
-
-  const timeSlots = [
-    "08:00",
-    "09:00",
-    "10:00",
-    "11:00",
-    "12:00",
-    "13:00",
-    "14:00",
-    "15:00",
-    "16:00",
-    "17:00",
-    "18:00",
-    "19:00",
-    "20:00",
-    "21:00",
-    "22:00",
-  ];
 
   // 1. Cargar las canchas existentes al montar. El resumen del mes tiene su propia carga
   // (TableroEstadisticas), así que un fallo de una no vacía la otra (ADM-011).
@@ -763,22 +756,17 @@ export const AdminDashboard: React.FC = () => {
   // Crear turno manual
   const handleCreateManualBooking = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canchaManual) return;
+    if (!canchaManual || !turnoManual) return;
 
     setManualLoading(true);
     setManualError(null);
 
     try {
-      const startTime = `${selectedDate}T${manualTime}:00.000Z`;
-      const endHour = (parseInt(manualTime.split(":")[0], 10) + 1)
-        .toString()
-        .padStart(2, "0");
-      const endTime = `${selectedDate}T${endHour}:00:00.000Z`;
-
+      // Se envía el turno tal como lo informa el horario de la cancha, con su fin real (ADM-012).
       await api.post("/bookings/admin/create", {
         courtId: canchaManual,
-        startTime,
-        endTime,
+        startTime: turnoManual.inicio,
+        endTime: turnoManual.fin,
       });
 
       setIsManualModalOpen(false);
@@ -821,7 +809,10 @@ export const AdminDashboard: React.FC = () => {
           complejo.id === res.data.complexId
             ? {
                 ...complejo,
-                courts: [...complejo.courts, { ...res.data, reservasFuturas: 0 }],
+                courts: [
+                  ...complejo.courts,
+                  { ...res.data, reservasFuturas: 0, schedules: [] },
+                ],
               }
             : complejo,
         ),
@@ -938,37 +929,13 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  const getBookingForSlot = (courtId: string, time: string) => {
-    if (!Array.isArray(dailyBookings)) return undefined;
-
-    return dailyBookings.find((b) => {
-      // Validar que el objeto exista y tenga startTime
-      if (
-        !b ||
-        !b.startTime ||
-        b.status === "CANCELLED" ||
-        b.status === "EXPIRED"
-      )
-        return false;
-
-      // Coincidencia de cancha
-      const matchedCourtId = b.courtId || b.court?.id;
-      if (matchedCourtId !== courtId) return false;
-
-      try {
-        const d = new Date(b.startTime);
-        if (isNaN(d.getTime())) return false;
-
-        const hours = String(d.getUTCHours()).padStart(2, "0");
-        const minutes = String(d.getUTCMinutes()).padStart(2, "0");
-        return `${hours}:${minutes}` === time;
-      } catch {
-        return false;
-      }
-    });
-  };
-
   const columnas = columnasDeLaGrilla(courts, dailyBookings);
+  // Filas de la grilla (ADM-012): unión de los inicios de turno de las columnas y de las reservas del día.
+  const agenda = Array.isArray(dailyBookings) ? dailyBookings : [];
+  const turnosPorCancha = new Map<string, TurnoDelDia[]>(
+    columnas.map((c) => [c.id, turnosDelDia(c.schedules, selectedDate)]),
+  );
+  const filasDeHorario = filasDeLaGrilla(turnosPorCancha, agenda);
 
   // Se deriva de la agenda en cada render (ADM-045): tras un cobro la ventana se repinta
   // sin cerrarse, y si la reserva desaparece no se dibuja.
@@ -1139,6 +1106,10 @@ export const AdminDashboard: React.FC = () => {
             <div className="text-center py-16 text-slate-400 text-sm">
               Cargando grilla del día...
             </div>
+          ) : filasDeHorario.length === 0 ? (
+            <div className="text-center py-16 text-slate-400 text-sm">
+              No hay turnos para este día.
+            </div>
           ) : (
             <div className="max-h-[max(20rem,calc(100dvh-10rem))] overflow-auto bg-slate-900 border border-slate-800 rounded-2xl shadow-lg">
               <table
@@ -1177,16 +1148,25 @@ export const AdminDashboard: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {timeSlots.map((time) => (
-                    <tr key={time}>
+                  {filasDeHorario.map((fila) => {
+                    const hora = textoDeMinutos(fila);
+                    return (
+                    <tr key={fila}>
                       <td className="sticky left-0 z-10 bg-slate-900 border-b border-slate-800/60 py-3 px-4 text-xs font-semibold text-slate-400">
                         <div className="flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 text-slate-500" />
-                          {time} hs
+                          {hora} hs
                         </div>
                       </td>
                       {columnas.map((court) => {
-                        const booking = getBookingForSlot(court.id, time);
+                        const celda = celdaDeLaGrilla(
+                          fila,
+                          court,
+                          turnosPorCancha.get(court.id) ?? [],
+                          agenda,
+                        );
+                        const booking =
+                          celda.tipo === "reserva" ? celda.reserva : undefined;
                         const contacto = booking
                           ? contactoDeReserva(booking, usuarioActual?.id)
                           : null;
@@ -1204,7 +1184,7 @@ export const AdminDashboard: React.FC = () => {
                                 resumen={resumenDeCobro(booking.status, booking)}
                                 precio={formatearMonto(Number(booking.totalPrice))}
                                 completada={booking.status === "COMPLETED"}
-                                hora={time}
+                                hora={hora}
                                 contacto={
                                   <BotonWhatsApp
                                     contacto={contacto}
@@ -1236,16 +1216,29 @@ export const AdminDashboard: React.FC = () => {
                             ) : (
                               <div
                                 style={{ height: ALTO_TARJETA_GRILLA }}
-                                className="overflow-hidden rounded-lg border border-dashed border-slate-800 flex items-center justify-center text-[10px] text-slate-600 font-medium"
+                                className={`overflow-hidden rounded-lg border flex items-center justify-center text-[10px] font-medium ${
+                                  celda.tipo === "enCurso"
+                                    ? "border-dashed border-slate-700 bg-slate-950/60 text-slate-500"
+                                    : celda.tipo === "fueraDeHorario"
+                                      ? "border-slate-900 bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(30_41_59/0.5)_6px_12px)] bg-slate-950 text-slate-600"
+                                      : "border-dashed border-slate-800 text-slate-600"
+                                }`}
                               >
-                                {court.isActive ? "Libre" : "No disponible"}
+                                {celda.tipo === "enCurso"
+                                  ? "En curso"
+                                  : celda.tipo === "fueraDeHorario"
+                                    ? "Fuera de horario"
+                                    : celda.tipo === "noDisponible"
+                                      ? "No disponible"
+                                      : "Libre"}
                               </div>
                             )}
                           </td>
                         );
                       })}
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1726,16 +1719,22 @@ export const AdminDashboard: React.FC = () => {
                   Horario
                 </label>
                 <select
-                  value={manualTime}
+                  value={turnoManual?.inicio ?? ""}
                   onChange={(e) => setManualTime(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                  disabled={turnosManual.length === 0}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 disabled:opacity-50"
                 >
-                  {timeSlots.map((t) => (
-                    <option key={t} value={t}>
-                      {t} hs
+                  {turnosManual.map((t) => (
+                    <option key={t.inicio} value={t.inicio}>
+                      {textoDeMinutos(t.minutoDeInicio)} hs
                     </option>
                   ))}
                 </select>
+                {turnosManual.length === 0 && (
+                  <p className="mt-1 text-xs text-slate-400">
+                    La cancha no tiene turnos este día.
+                  </p>
+                )}
               </div>
 
               <div className="flex gap-2 pt-2">
@@ -1748,7 +1747,7 @@ export const AdminDashboard: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={manualLoading}
+                  disabled={manualLoading || !turnoManual}
                   className="w-1/2 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm transition disabled:opacity-50"
                 >
                   {manualLoading ? "Guardando..." : "Confirmar Turno"}

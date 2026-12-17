@@ -76,17 +76,18 @@ export const columnasDeLaGrilla = (
 
 /**
  * Aplica la cancha devuelta por el servidor: la ubica en su complejo, ordenada
- * por nombre. La respuesta no trae `reservasFuturas`, así que se conserva el
- * anterior (CAN-019).
+ * por nombre. La respuesta no trae `reservasFuturas` ni `schedules`, así que se
+ * conservan los anteriores (CAN-019, ADM-046).
  */
 export const reemplazarCancha = (
   complejos: ComplejoAdmin[],
   cancha: Court,
 ): ComplejoAdmin[] => {
-  const reservasFuturas =
-    complejos
-      .flatMap((complejo) => complejo.courts)
-      .find((anterior) => anterior.id === cancha.id)?.reservasFuturas ?? 0;
+  const anterior = complejos
+    .flatMap((complejo) => complejo.courts)
+    .find((existente) => existente.id === cancha.id);
+  const reservasFuturas = anterior?.reservasFuturas ?? 0;
+  const schedules = anterior?.schedules ?? [];
 
   return complejos.map((complejo) => {
     const otras = complejo.courts.filter((c) => c.id !== cancha.id);
@@ -94,7 +95,7 @@ export const reemplazarCancha = (
       ...complejo,
       courts:
         complejo.id === cancha.complexId
-          ? [...otras, { ...cancha, reservasFuturas }].sort((a, b) =>
+          ? [...otras, { ...cancha, reservasFuturas, schedules }].sort((a, b) =>
               a.name.localeCompare(b.name, "es"),
             )
           : otras,
