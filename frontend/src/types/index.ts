@@ -79,6 +79,22 @@ export interface VistaHorario {
   slotDurationMinutes: number;
 }
 
+/** Turno de la disponibilidad pública (CAN-005): `startTime` y `endTime` con rótulo UTC. */
+export interface TurnoDisponible {
+  startTime: string;
+  endTime: string;
+  isAvailable: boolean;
+}
+
+/** Respuesta de `GET /negocios/:slug/courts/:id/availability` (CAN-005). */
+export interface DisponibilidadCancha {
+  courtId: string;
+  courtName: string;
+  pricePerSlot: number | string;
+  date: string;
+  slots: TurnoDisponible[];
+}
+
 /** Respuesta de `PUT /admin/courts/:id/horarios` (CAN-020). */
 export interface RespuestaHorarios {
   schedules: VistaHorario[];

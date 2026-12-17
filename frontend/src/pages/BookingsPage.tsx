@@ -28,13 +28,25 @@ import type {
   EstadoNavegacionReserva,
   NegocioPublico,
   PoliticaCobro,
+  DisponibilidadCancha,
   ReservaInvitadoCreada,
   Sport,
+  TurnoDisponible,
   VistaReservaJugador,
 } from "../types/index.js";
 
+/** Hora de reloj del negocio (rótulo UTC) de un instante ISO del servidor, como `HH:MM`. */
+const textoDeHora = (iso: string): string => {
+  const fecha = new Date(iso);
+  return `${String(fecha.getUTCHours()).padStart(2, "0")}:${String(
+    fecha.getUTCMinutes(),
+  ).padStart(2, "0")}`;
+};
+
 interface SlotItem {
-  time: string;
+  /** Inicio y fin del turno tal como los entrega el servidor (el fin puede ser del día siguiente). */
+  startTime: string;
+  endTime: string;
   isAvailable: boolean;
   courtId: string;
   price: number | string;
@@ -139,9 +151,9 @@ export const BookingsPage: React.FC = () => {
   // Instante de referencia; se renueva al cargar la disponibilidad.
   const [ahora, setAhora] = useState<number>(() => Date.now());
 
-  // Mapa de horarios ocupados por ID de cancha: { [courtId: string]: string[] }
-  const [occupiedSlotsByCourt, setOccupiedSlotsByCourt] = useState<
-    Record<string, string[]>
+  // Turnos reales del día por ID de cancha, en el orden del servidor (CAN-005).
+  const [turnosPorCancha, setTurnosPorCancha] = useState<
+    Record<string, TurnoDisponible[]>
   >({});
 
   // Estado del Modal de Pago
@@ -175,15 +187,15 @@ export const BookingsPage: React.FC = () => {
 
         // 2. Obtener disponibilidad para la fecha seleccionada
         if (loadedCourts.length > 0 && selectedDate) {
-          const availabilityMap: Record<string, string[]> = {};
+          const availabilityMap: Record<string, TurnoDisponible[]> = {};
 
           await Promise.all(
             loadedCourts.map(async (court) => {
               try {
-                const res = await api.get<string[]>(
-                  `/negocios/${encodeURIComponent(slug)}/bookings/availability?courtId=${court.id}&date=${selectedDate}`,
+                const res = await api.get<DisponibilidadCancha>(
+                  `/negocios/${encodeURIComponent(slug)}/courts/${court.id}/availability?date=${selectedDate}`,
                 );
-                availabilityMap[court.id] = res.data;
+                availabilityMap[court.id] = res.data.slots;
               } catch {
                 availabilityMap[court.id] = [];
               }
@@ -191,7 +203,7 @@ export const BookingsPage: React.FC = () => {
           );
 
           if (isMounted) {
-            setOccupiedSlotsByCourt(availabilityMap);
+            setTurnosPorCancha(availabilityMap);
             setAhora(Date.now());
           }
         }
@@ -216,52 +228,26 @@ export const BookingsPage: React.FC = () => {
     };
   }, [slug, selectedDate, refreshKey]);
 
-  const timeSlots = [
-    "08:00",
-    "09:00",
-    "10:00",
-    "11:00",
-    "12:00",
-    "13:00",
-    "14:00",
-    "15:00",
-    "16:00",
-    "17:00",
-    "18:00",
-    "19:00",
-    "20:00",
-    "21:00",
-    "22:00",
-  ];
-
   const filteredCourts =
     selectedSport === "ALL"
       ? courts
       : courts.filter((c) => c.sport === selectedSport);
 
-  const isSlotOccupied = (courtId: string, time: string): boolean => {
-    const occupiedList = occupiedSlotsByCourt[courtId];
-    return Array.isArray(occupiedList) && occupiedList.includes(time);
-  };
-
-  // El turno se arma como startTime (hora de reloj del negocio con rótulo UTC),
-  // así que `ahora` (instante real) se convierte antes de comparar.
+  // El startTime del turno es hora de reloj del negocio con rótulo UTC, así que
+  // `ahora` (instante real) se convierte antes de comparar.
   const ahoraNegocio = horaDelNegocio(new Date(ahora));
-  const estadoDelHorario = (time: string): EstadoTemporalTurno =>
-    estadoTemporalDelTurno(
-      new Date(`${selectedDate}T${time}:00.000Z`),
-      ahoraNegocio,
-    );
+  const estadoDelHorario = (turno: TurnoDisponible): EstadoTemporalTurno =>
+    estadoTemporalDelTurno(new Date(turno.startTime), ahoraNegocio);
 
-  const handleOpenBookingModal = (court: Court, time: string) => {
-    if (isSlotOccupied(court.id, time) || estadoDelHorario(time) !== "ABIERTO")
-      return;
+  const handleOpenBookingModal = (court: Court, turno: TurnoDisponible) => {
+    if (!turno.isAvailable || estadoDelHorario(turno) !== "ABIERTO") return;
 
     setSelectedSlot({
       courtId: court.id,
       courtName: court.name,
       price: Number(court.pricePerSlot),
-      time,
+      startTime: turno.startTime,
+      endTime: turno.endTime,
       isAvailable: true,
       depositPercent: court.complex?.depositPercent ?? null,
     });
@@ -279,18 +265,12 @@ export const BookingsPage: React.FC = () => {
     let reservaCreada = false;
 
     try {
-      const startTime = `${selectedDate}T${selectedSlot.time}:00.000Z`;
-      const endHour = (parseInt(selectedSlot.time.split(":")[0], 10) + 1)
-        .toString()
-        .padStart(2, "0");
-      const endTime = `${selectedDate}T${endHour}:00:00.000Z`;
-
       const bookingRes = await api.post<VistaReservaJugador>(
         "/bookings",
         {
           courtId: selectedSlot.courtId,
-          startTime,
-          endTime,
+          startTime: selectedSlot.startTime,
+          endTime: selectedSlot.endTime,
         },
       );
       reservaCreada = true;
@@ -337,12 +317,6 @@ export const BookingsPage: React.FC = () => {
     setBookingError(null);
 
     try {
-      const startTime = `${selectedDate}T${selectedSlot.time}:00.000Z`;
-      const endHour = (parseInt(selectedSlot.time.split(":")[0], 10) + 1)
-        .toString()
-        .padStart(2, "0");
-      const endTime = `${selectedDate}T${endHour}:00:00.000Z`;
-
       const telefono = telefonoInternacional(formulario.telefono);
       if (!telefono) {
         setBookingError(MENSAJE_TELEFONO_INVALIDO);
@@ -352,8 +326,8 @@ export const BookingsPage: React.FC = () => {
       const correo = formulario.correo.trim();
       const payload: CrearReservaInvitadoPayload = {
         courtId: selectedSlot.courtId,
-        startTime,
-        endTime,
+        startTime: selectedSlot.startTime,
+        endTime: selectedSlot.endTime,
         guestFirstName: formulario.nombre.trim(),
         guestLastName: formulario.apellido.trim(),
         // Formato internacional: lo necesita el enlace wa.me del panel (ADM-016)
@@ -504,17 +478,23 @@ export const BookingsPage: React.FC = () => {
                   Horarios:
                 </span>
 
+                {(turnosPorCancha[court.id] ?? []).length === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    Esta cancha no ofrece turnos este día.
+                  </p>
+                ) : (
                 <div className="grid grid-cols-3 gap-2">
-                  {timeSlots.map((time) => {
-                    const occupied = isSlotOccupied(court.id, time);
-                    const estado = estadoDelHorario(time);
+                  {(turnosPorCancha[court.id] ?? []).map((turno) => {
+                    const occupied = !turno.isAvailable;
+                    const estado = estadoDelHorario(turno);
                     const deshabilitado = occupied || estado !== "ABIERTO";
+                    const time = textoDeHora(turno.startTime);
 
                     return (
                       <button
-                        key={time}
+                        key={turno.startTime}
                         disabled={deshabilitado}
-                        onClick={() => handleOpenBookingModal(court, time)}
+                        onClick={() => handleOpenBookingModal(court, turno)}
                         className={`py-2 rounded-lg text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border ${
                           deshabilitado
                             ? "bg-slate-950/60 border-slate-800 text-slate-600 cursor-not-allowed opacity-50 line-through"
@@ -539,6 +519,7 @@ export const BookingsPage: React.FC = () => {
                     );
                   })}
                 </div>
+                )}
               </div>
             </div>
           ))}
@@ -560,8 +541,9 @@ export const BookingsPage: React.FC = () => {
               Confirmar Reserva
             </h3>
             <p className="text-xs text-slate-400 mb-4">
-              {selectedSlot.courtName} • {selectedDate} a las{" "}
-              {selectedSlot.time} hs
+              {selectedSlot.courtName} • {selectedDate} de{" "}
+              {textoDeHora(selectedSlot.startTime)} a{" "}
+              {textoDeHora(selectedSlot.endTime)} hs
             </p>
 
             <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 mb-4 flex justify-between items-center">
