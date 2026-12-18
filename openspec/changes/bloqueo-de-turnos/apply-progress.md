@@ -173,3 +173,39 @@ Unas 169 líneas contra las ~150-220 previstas; dentro del presupuesto de 400. 4
 ### Siguiente
 
 Commits del usuario: 1.13, 2.9, 3.11 y 4.7 (`feat(reservas): informar la nota y la serie del bloqueo y los bloqueos fuera del nuevo horario`). Después T3a1 (fase 5, pide antes 0.6 del orquestador).
+
+## Tramo T3a1 (fase 5: 5.1 a 5.5 hechas, y 0.6; 5.6 es del usuario)
+
+DTO del pedido de bloqueo (D9, RES-041). Archivos: `backend/src/modules/bookings/bloqueo.dto.ts` (nuevo, 114), `backend/tests/bloqueoDto.test.ts` (nuevo, 314) y `backend/src/modules/admin/admin.dto.ts` (+1 -1: `export` de `FORMATO_HORA`, decisión del usuario).
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | Red de seguridad | RED | GREEN | TRIANGULAR | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 5.1 | `tests/horariosDto.test.ts` | Unitaria | 23/23 | N/A (preparación sin RED propio) | 23 de 23 | N/A | N/A |
+| 5.2 a 5.4 | `tests/bloqueoDto.test.ts` | Unitaria (esquema) | N/A (nuevo) | 41 de 49 fallos por aserción (8 pasaron por accidente con el esqueleto: cuerpos válidos que afirman `[]`) | 49 de 49 | 49 casos (válidos, forma, múltiplo de 15, tope de 200 elementos, nota, fin de la repetición, tope de 12 meses, varios errores a la vez) | Sin cambios necesarios |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm.cmd run test:unit -- tests/bloqueoDto.test.ts` 49 de 49 |
+| Verificación en ejecución | N/A: DTO sin ruta todavía (la ruta llega en T3a2) |
+| Cierre | `tsc --noEmit` sin errores; `test:unit` con `DATABASE_URL` inalcanzable 1492 de 1492 (61 archivos); `npm test` con base no se corrió (no toca la base) |
+| Límite de reversa | Borrar `bloqueo.dto.ts` y `bloqueoDto.test.ts` y quitar el `export` de `FORMATO_HORA`; nada más depende de ellos hasta T3a2 |
+
+### Tamaño
+
+Unas 430 líneas (prueba 314, código 114 y 2 de `admin.dto.ts`; ~73 % pruebas) contra las ~200-280 previstas: pasa de 400. Consulta de tamaño pendiente (`size:exception` o partir: forma y múltiplo de 15 frente a nota y repetición). No se recortó nada.
+
+### Desvíos y hallazgos
+
+- `fecha`, `idCancha` y `hasta` informan "El pedido de bloqueo no es válido." (la spec lo pide en el campo que falla); D9 y 5.4 mencionaban `uuidSchema("La cancha")`, que da otro mensaje. Se usó `z.uuid(MENSAJE_PEDIDO)`.
+- `fechaSchema` de `booking.dto.ts` no se reutilizó (sus mensajes son otros y no está exportado): el DTO tiene el suyo, con la misma regla de existencia (`esFechaExistente`) y un guardado para que una fecha mal formada no duplique el error.
+- `hasta` anterior y `cantidad` inválida se informan en `repeticion.hasta` y `repeticion.cantidad` (la spec no fija el campo; el fin exclusivo, `NINGUNA` con fin y los 12 meses van en `repeticion`).
+- 0.6 cerrada: el `superRefine` corre tras fallos de `regex`, `refine`, `min` y `max` y no corre ante un error de tipo (observado).
+- Con más de 200 elementos y alguno mal formado se informan los dos errores (`turnos` y `turnos.N.campo`); la spec dice "antes de leer ningún dato" (eso se cumple: el 400 sale del DTO).
+
+### Siguiente
+
+Consulta de tamaño de T3a1; commit del usuario 5.6 (`feat(reservas): validar el pedido de bloqueo de turnos`); después T3a2 (fase 6, pide antes 0.7 del orquestador). Commits pendientes del usuario además: 1.13, 2.9, 3.11 y 4.7 si siguen sin hacer.
