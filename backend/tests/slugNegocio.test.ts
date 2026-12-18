@@ -7,6 +7,8 @@ import {
 } from "../src/modules/negocios/slug.js";
 import {
   altaNegocioSchema,
+  edicionNegocioSchema,
+  nombreNegocioSchema,
   slugSchema,
 } from "../src/modules/negocios/negocio.dto.js";
 
@@ -167,5 +169,88 @@ describe("altaNegocioSchema", () => {
     expect(
       altaNegocioSchema.safeParse(alta({}, { password: "Valida123" })).success,
     ).toBe(true);
+  });
+});
+
+describe("nombreNegocioSchema", () => {
+  it("recorta los espacios antes de medir el largo", () => {
+    expect(nombreNegocioSchema.parse("  ab  ")).toBe("ab");
+    expect(nombreNegocioSchema.safeParse(" a ").success).toBe(false);
+  });
+});
+
+// Campos con error de una edición rechazada, con su mensaje (la cantidad exacta de errores cambia entre
+// versiones de Zod: se afirma la presencia).
+const erroresDeEdicion = (cuerpo: unknown): Map<string, string[]> => {
+  const resultado = edicionNegocioSchema.safeParse(cuerpo);
+  const porCampo = new Map<string, string[]>();
+  if (!resultado.success) {
+    for (const issue of resultado.error.issues) {
+      const campo = issue.path.join(".");
+      porCampo.set(campo, [...(porCampo.get(campo) ?? []), issue.message]);
+    }
+  }
+  return porCampo;
+};
+
+describe("edicionNegocioSchema (ADM-053)", () => {
+  it.each([
+    ["un cuerpo vacío", {}],
+    ["un cuerpo solo con claves ajenas", { activo: false }],
+  ])("%s falla en nombre y en slug con el mismo mensaje", (_titulo, cuerpo) => {
+    const errores = erroresDeEdicion(cuerpo);
+
+    expect(errores.get("nombre")).toContain("Envíe el nombre, la dirección o ambos");
+    expect(errores.get("slug")).toContain("Envíe el nombre, la dirección o ambos");
+  });
+
+  it.each([
+    ["1 carácter", "a"],
+    ["solo espacios", "     "],
+    ["151 caracteres", "n".repeat(151)],
+  ])("rechaza un nombre de %s", (_titulo, nombre) => {
+    expect(erroresDeEdicion({ nombre }).has("nombre")).toBe(true);
+  });
+
+  it.each([
+    ["2 caracteres con espacios", "  ab  ", "ab"],
+    ["150 caracteres con espacios", `  ${"n".repeat(150)}  `, "n".repeat(150)],
+  ])("acepta un nombre de %s y lo recorta", (_titulo, nombre, esperado) => {
+    const resultado = edicionNegocioSchema.safeParse({ nombre });
+
+    expect(resultado.success).toBe(true);
+    if (resultado.success) expect(resultado.data).toEqual({ nombre: esperado });
+  });
+
+  it.each([
+    ["con mayúsculas y espacio", "Cancha Norte"],
+    ["de 2 caracteres", "ab"],
+    ["con guion inicial", "-norte"],
+    ["con guiones consecutivos", "norte--2"],
+    ["de 41 caracteres", "a".repeat(41)],
+    ["reservado", "admin"],
+    ["reservado de ruta", "mis-reservas"],
+  ])("rechaza una dirección %s", (_titulo, slug) => {
+    expect(erroresDeEdicion({ slug }).has("slug")).toBe(true);
+  });
+
+  it("acepta solo el nombre, solo la dirección o ambos", () => {
+    expect(edicionNegocioSchema.parse({ nombre: "Pádel Sur" })).toEqual({ nombre: "Pádel Sur" });
+    expect(edicionNegocioSchema.parse({ slug: "padel-sur" })).toEqual({ slug: "padel-sur" });
+    expect(edicionNegocioSchema.parse({ nombre: "Pádel Sur", slug: "padel-sur" })).toEqual({
+      nombre: "Pádel Sur",
+      slug: "padel-sur",
+    });
+  });
+
+  it("descarta las claves ajenas (activo, política, identificadores)", () => {
+    const resultado = edicionNegocioSchema.parse({
+      nombre: "Pádel Sur",
+      activo: false,
+      politicaCobro: "EN_LUGAR",
+      id: "5c0a1f0e-7d1b-4a3e-9b52-0c2f6a1d8e47",
+    });
+
+    expect(resultado).toEqual({ nombre: "Pádel Sur" });
   });
 });

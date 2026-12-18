@@ -18,6 +18,32 @@ export const conBloqueoDeSlugs = async <T>(
     return operacion(transaccion);
   }, OPCIONES_DE_TRANSACCION);
 
+// Cuántas direcciones anteriores conserva cada negocio (NEG-026). Al superarlas se descartan las más antiguas.
+export const TOPE_DIRECCIONES_ANTERIORES = 5;
+
+/**
+ * Borra las direcciones anteriores que exceden el tope, de la más antigua a la más reciente (con el slug como
+ * desempate). La descartada deja de resolver y queda libre para cualquier negocio (NEG-026). Se llama dentro de
+ * `conBloqueoDeSlugs`.
+ */
+export const descartarExcedentes = async (
+  transaccion: Prisma.TransactionClient,
+  idNegocio: string,
+): Promise<void> => {
+  const direcciones = await transaccion.direccionAnteriorNegocio.findMany({
+    where: { negocioId: idNegocio },
+    orderBy: [{ createdAt: "asc" }, { slug: "asc" }],
+    select: { id: true },
+  });
+  const excedentes = direcciones.slice(0, Math.max(0, direcciones.length - TOPE_DIRECCIONES_ANTERIORES));
+
+  if (excedentes.length > 0) {
+    await transaccion.direccionAnteriorNegocio.deleteMany({
+      where: { id: { in: excedentes.map((direccion) => direccion.id) } },
+    });
+  }
+};
+
 /**
  * Un slug está ocupado si es el vigente o una dirección anterior de otro negocio, activo o inactivo
  * (NEG-004, NEG-028). Una sola consulta, y por tanto una sola instantánea, para las dos tablas. Con
