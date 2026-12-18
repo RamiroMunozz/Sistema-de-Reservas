@@ -104,7 +104,7 @@ const MENSAJE_SIETE_DIAS = "Se debe enviar el horario de los 7 días de la seman
 const MENSAJE_FORMATO_HORA = "La hora debe tener el formato HH:MM.";
 const MENSAJE_HORA_MULTIPLO = `La hora debe ser múltiplo de ${GRANULARIDAD_MINUTOS} minutos.`;
 const MENSAJE_DURACION = "La duración del turno debe ser un múltiplo de 15 minutos entre 15 minutos y 4 horas.";
-const FORMATO_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const FORMATO_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DIAS_DE_LA_SEMANA = 7;
 
 const horaSchema = z
