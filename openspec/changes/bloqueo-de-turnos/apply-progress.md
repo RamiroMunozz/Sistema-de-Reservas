@@ -255,3 +255,58 @@ Unas 1.204 líneas (pruebas 891 + 1, código 270 + 37 + 5; ~74 % pruebas) contra
 ### Siguiente
 
 Consulta de tamaño de T3a2; 6.11 (orquestador, curl en 3101) y 6.12 (commit del usuario: `feat(reservas): crear bloqueos de turnos en lote con vista previa`). Después T3b (fase 7).
+
+### 6.11 Verificación en ejecución (2026-12-18)
+
+Backend en 3101 contra `reservas_prueba` (semilla recargada, política `EN_EL_LUGAR` y un negocio ajeno con una cancha solo para la prueba). Todos los casos pasaron: suelto 201 con fila `BLOCKED`; rectángulo 2x3 201 con 6 filas; semanal con reserva ocupada 201 con 3 creados y el 09/04 omitido `OCUPADO_POR_RESERVA` (reserva intacta); todo ocupado 200; 400 por 201 elementos, por 200 turnos reales y por 12 meses; 404 con cancha ajena (también en vista previa); concurrencia: 201 y 200 con `OCUPADO_POR_BLOQUEO`, una sola fila; disponibilidad con `isAvailable: false` sin nota; jugador 409. Datos borrados (semilla recargada) y proceso detenido por PID.
+
+Observaciones: con 201 elementos duplicados el 400 trae dos errores (tope y "no es válido" por la repetición); con 201 únicos, uno solo. El tope de 200 turnos reales responde con `AppError` (detail "El pedido no puede superar los 200 turnos.") y no con la lista `errors[]`.
+
+## T3b, liberación por turno y por serie (2026-12-18, fase 7)
+
+Modo: Strict TDD. Tareas 7.1 a 7.5 hechas; 7.6 con verificación hecha y sin marcar (tamaño); 7.7 es del orquestador y 7.8 del usuario.
+
+| Tarea | Prueba | Capa | RED | GREEN | Triangulación | Refactor |
+|---|---|---|---|---|---|---|
+| 7.2, 7.3 | `backend/tests/bloqueoLiberacion.test.ts` | Integración (con base) | 10 de 12 fallaban contra los esqueletos | 12 de 12 | turno suelto, serie semanal, serie de 2 canchas y 2 horas, sin serie, empezado, igual al ahora, 404 triple, 400, log, CAN-021, FK de pagos | `liberarBajoBloqueo` y `borrar` compartidos |
+| 7.4 | idem | idem | idem | `buscarBloqueoPropio` | ajeno, inexistente y reserva dan el mismo 404 | no hizo falta |
+| 7.5 | idem | idem | idem | `liberar` y `liberarSerie` | idem | idem |
+
+Verificación: `tsc --noEmit` sin errores; `test:unit` 1492 de 1492 (61 archivos); `npm test` con base 2080 de 2080 (92 archivos), semilla recargada.
+
+Archivos: nuevo `backend/tests/bloqueoLiberacion.test.ts` (415); modificados `bloqueo.service.ts` (+80), `bloqueo.controller.ts` (+35), `pertenencia.ts` (+20), `booking.routes.ts` (+2), `archivosConBase.ts` (+1). Tamaño ~553 líneas (pruebas ~75 %) contra ~220-300 previstas: `size:exception` a consultar.
+
+Desvíos: ninguno de diseño. El log de la serie dice `liberó N bloqueos de la serie <serieId> desde <id>` y, sin serie, `liberó N bloqueos (sin serie) <id>`. Las pruebas no dependen de detalles de Zod (solo el campo `id` en `errors[]`). Pendiente del orquestador: 7.7 (curl en 3101, 404, 409 con bloqueo pasado por SQL, 400, log `[BLOQUEO]`).
+
+### 7.7 Verificación en ejecución (2026-12-18)
+
+Backend en 3101 contra `reservas_prueba` (semilla recargada, política `EN_EL_LUGAR`, un negocio ajeno con cancha y un bloqueo, un bloqueo pasado y una reserva `CONFIRMED` cargados por SQL). Todos los casos pasaron:
+
+- `POST /bookings/admin/bloqueos` semanal x4 desde 12/02: 201, 4 filas `BLOCKED` con el mismo `serieId`.
+- `DELETE /bloqueos/:id` sobre el del 05/03: 200 `{"liberados":1}`; quedan 12/02, 19/02 y 26/02.
+- `DELETE /bloqueos/:id/serie` desde el del 19/02: 200 `{"liberados":2}`; el del 12/02 se conserva.
+- 404 "Bloqueo no encontrado." con el mismo cuerpo (salvo `instance`) para bloqueo de otro negocio, UUID inexistente e id de una reserva (también por `/serie`); la reserva y el bloqueo ajeno siguen intactos.
+- 409 "El turno ya empezó y no se puede liberar." por turno y por serie con un bloqueo pasado cargado por SQL; la fila se conserva.
+- 400 con `errors[].field = "id"` para `abc`; 401 sin token.
+- Log `[BLOQUEO]` en la salida: "liberó el bloqueo <id> (1)" y "liberó 2 bloqueos de la serie <serieId> desde <id>" con el id del dueño.
+- El jugador reservó el turno liberado del 19/02 a las 20:00: 201 `CONFIRMED`.
+
+Observación: la creación no registra `[BLOQUEO]` en esta corrida (solo se pidió el log de la liberación). Datos borrados (semilla recargada, 0 reservas) y proceso detenido por PID (puerto 3101 sin escucha).
+
+## T4, celda "Bloqueado", detalle y liberación (2026-12-18, fase 8)
+
+Modo: estándar (frontend sin pruebas hasta `calidad-ci`). Tareas 8.1 a 8.8 hechas; 8.9 y 8.10 son del orquestador y 8.11 del usuario.
+
+| Evidencia | Valor |
+|---|---|
+| Comando de verificación | `npm.cmd run lint` sin errores; `npm.cmd run build` (`tsc -b && vite build`) correcto sin `VITE_API_URL` (1915 módulos) |
+| Arnés en ejecución | N/A en este turno: el guion G1 (8.10) lo corre el orquestador con los datos de 8.9; no se levantó backend ni se tocó ninguna base |
+| Límite de reversa | `git revert` del tramo: quita `CeldaBloqueoGrilla.tsx`, `DetalleBloqueo.tsx`, los tipos nuevos, la variante `bloqueo` de la grilla y el cableado de `AdminDashboard.tsx`; el ensanche de `BookingStatus` a `EstadoAgenda` en `cobroPanel.ts` y `CobroReserva.tsx` es inocuo por sí solo |
+
+Archivos: nuevos `frontend/src/components/CeldaBloqueoGrilla.tsx` (52) y `DetalleBloqueo.tsx` (159); modificados `types/index.ts` (+56), `utils/grillaDelDia.ts` (+9 -4), `utils/cobroPanel.ts` (6 líneas), `components/CobroReserva.tsx` (2 líneas) y `pages/AdminDashboard.tsx` (+102 -8). Tamaño ~406 líneas (agregadas más borradas): al límite de 400, sin partir.
+
+Menciones de `BookingStatus` (8.1, con 0.11 c): cambian a `EstadoAgenda` `AdminDashboard.tsx` (`AdminBooking`, `ETIQUETAS_ESTADO`, `CLASES_ESTADO`, `sePuedeCancelar`), `utils/cobroPanel.ts` (4 funciones) y `components/CobroReserva.tsx` (prop `estado`, no estaba en la lista de 0.11 pero recibe `AdminBooking.status`). No cambian: `types/index.ts` (la definición), `MyBookingsPage.tsx` y `ReservaInvitadoPage.tsx` (vistas del jugador y del invitado, RES-045).
+
+Desvíos: (1) `CobroReserva.tsx` también pasa a `EstadoAgenda` (lo exigía `tsc`, porque recibe `AdminBooking.status`); (2) `DetalleBloqueo` recibe `onLiberar` que devuelve el mensaje de error o `null`, y el contenedor resuelve el 404 (aviso, cierre y recarga) como pide D16; (3) los textos de confirmación del turno suelto ("Se libera este turno.") no estaban en la spec; la de la serie es la literal. Decisión: la región `role="status"` del aviso queda siempre montada, para que el lector de pantalla anuncie el texto al aparecer.
+
+Pendiente del orquestador: 8.9 (datos) y 8.10 (G1). Sin verificar en navegador: foco y `Esc` del detalle, contraste del texto violeta, escala de grises y las medidas de fila de 113 px.
