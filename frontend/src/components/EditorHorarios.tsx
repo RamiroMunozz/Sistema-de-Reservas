@@ -77,12 +77,20 @@ const diaInicial = (
   };
 };
 
-const textoDelAviso = (fueraDelHorario: number): string => {
-  if (fueraDelHorario === 0) return "Horario guardado.";
-  if (fueraDelHorario === 1) {
-    return "Horario guardado. 1 reserva futura queda fuera del nuevo horario: se conserva sin cambios.";
+/** Aviso tras guardar (ADM-047): una frase por cada cantidad mayor que 0, primero las reservas y aparte los bloqueos. */
+const textoDelAviso = (reservasFuera: number, bloqueosFuera: number): string => {
+  const frases = ["Horario guardado."];
+  if (reservasFuera === 1) {
+    frases.push("1 reserva futura queda fuera del nuevo horario: se conserva sin cambios.");
+  } else if (reservasFuera > 1) {
+    frases.push(`${reservasFuera} reservas futuras quedan fuera del nuevo horario: se conservan sin cambios.`);
   }
-  return `Horario guardado. ${fueraDelHorario} reservas futuras quedan fuera del nuevo horario: se conservan sin cambios.`;
+  if (bloqueosFuera === 1) {
+    frases.push("1 bloqueo futuro queda fuera del nuevo horario: se conserva sin cambios.");
+  } else if (bloqueosFuera > 1) {
+    frases.push(`${bloqueosFuera} bloqueos futuros quedan fuera del nuevo horario: se conservan sin cambios.`);
+  }
+  return frases.join(" ");
 };
 
 /** Índice del día del cuerpo enviado en un `field` como `schedules.3.closeTime`. */
@@ -265,7 +273,9 @@ export const EditorHorarios: React.FC<EditorHorariosProps> = ({
         { schedules: cuerpo },
       );
       onGuardado(respuesta.data);
-      setAviso(textoDelAviso(respuesta.data.reservasFueraDelHorario));
+      setAviso(
+        textoDelAviso(respuesta.data.reservasFueraDelHorario, respuesta.data.bloqueosFueraDelHorario),
+      );
     } catch (error) {
       setErrorGeneral(mensajeDeError(error, "No se pudo guardar el horario."));
       if (isAxiosError<{ errors?: { field: string; message: string }[] }>(error)) {

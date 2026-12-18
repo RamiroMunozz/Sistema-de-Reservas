@@ -11,7 +11,8 @@ interface CeldaLibreSeleccionableProps {
   marca: MarcaDeCelda;
   fila: number;
   columna: number;
-  onElegir: () => void;
+  /** `porTeclado` es verdadero con `Enter` o `Espacio` (un clic de ratón o de dedo trae `detail` mayor que 0). */
+  onElegir: (porTeclado: boolean) => void;
   /** El puntero entra en la celda o recibe el foco: el rectángulo se actualiza antes de completar. */
   onMover: () => void;
 }
@@ -35,7 +36,7 @@ export const CeldaLibreSeleccionable: React.FC<CeldaLibreSeleccionableProps> = (
     aria-label={`Libre, ${cancha}, ${hora} hs`}
     data-fila={fila}
     data-columna={columna}
-    onClick={onElegir}
+    onClick={(evento) => onElegir(evento.detail === 0)}
     onPointerEnter={onMover}
     onFocus={onMover}
     style={{ height: ALTO_TARJETA_GRILLA }}

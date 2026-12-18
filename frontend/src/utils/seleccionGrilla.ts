@@ -4,6 +4,7 @@
 // minutos mezclados. El ahora del negocio es hora de reloj con rótulo UTC, igual que los turnos.
 import type { CeldaDeLaGrilla } from "./grillaDelDia";
 import { textoDeMinutos } from "./horarios";
+import type { MotivoOmision, ResultadoBloqueo, TurnoOmitido } from "../types";
 
 /** Posición de una celda en la grilla visible (índices, no minutos ni ids). */
 export interface PuntoDeGrilla {
@@ -95,6 +96,54 @@ export const turnosDelRectangulo = (
 
 export const textoDeCantidad = (cantidad: number): string =>
   cantidad === 1 ? "1 turno seleccionado" : `${cantidad} turnos seleccionados`;
+
+const MOTIVOS_DE_OMISION: Record<MotivoOmision, string> = {
+  OCUPADO_POR_RESERVA: "Reserva existente",
+  OCUPADO_POR_BLOQUEO: "Bloqueo existente",
+  FUERA_DE_HORARIO: "Fuera de horario",
+  YA_INICIADO: "Ya empezó",
+};
+
+/** Línea de un turno omitido: "dd/mm/aaaa, HH:MM hs, <cancha>: <motivo>" (ADM-050). */
+export const textoDeOmitido = (omitido: TurnoOmitido, nombreCancha: string): string => {
+  const [anio, mes, dia] = omitido.fecha.split("-");
+  return `${dia}/${mes}/${anio}, ${omitido.horaInicio} hs, ${nombreCancha}: ${MOTIVOS_DE_OMISION[omitido.motivo]}`;
+};
+
+/** Texto del botón de confirmación de la barra: "Bloquear 1 turno" o "Bloquear N turnos". */
+export const textoDeBotonBloquear = (cantidad: number): string =>
+  cantidad === 1 ? "Bloquear 1 turno" : `Bloquear ${cantidad} turnos`;
+
+/** Vista previa: "Se bloquearán X turnos." (ADM-050). */
+export const textoDeVistaPrevia = (aBloquear: number): string =>
+  aBloquear === 1 ? "Se bloqueará 1 turno." : `Se bloquearán ${aBloquear} turnos.`;
+
+/** Encabezado de la lista de omitidos de la vista previa. */
+export const tituloDeOmitidosDeVistaPrevia = (omitidos: number): string =>
+  omitidos === 1
+    ? "No se bloqueará 1 turno porque ya está ocupado o fuera de horario:"
+    : `No se bloquearán ${omitidos} turnos porque ya están ocupados o fuera de horario:`;
+
+/** Resumen del aviso del panel tras crear el lote: lo creado y, si hubo, la lista de omitidos (una por línea). */
+export const resumenDelBloqueo = (
+  resultado: ResultadoBloqueo,
+  nombreDeCancha: (idCancha: string) => string,
+): string => {
+  const creados = resultado.creados.length;
+  const lineas = [creados === 1 ? "Se bloqueó 1 turno." : `Se bloquearon ${creados} turnos.`];
+  const omitidos = resultado.omitidos.length;
+  if (omitidos > 0) {
+    lineas.push(
+      omitidos === 1
+        ? "Se omitió 1 turno ocupado o fuera de horario:"
+        : `Se omitieron ${omitidos} turnos ocupados o fuera de horario:`,
+    );
+    for (const omitido of resultado.omitidos) {
+      lineas.push(textoDeOmitido(omitido, nombreDeCancha(omitido.idCancha)));
+    }
+  }
+  return lineas.join("\n");
+};
 
 export interface ResultadoDeElegir {
   estado: EstadoSeleccion;

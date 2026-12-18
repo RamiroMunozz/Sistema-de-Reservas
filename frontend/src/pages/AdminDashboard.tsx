@@ -31,6 +31,7 @@ import { DetalleReserva } from "../components/DetalleReserva";
 import { TarjetaReservaGrilla } from "../components/TarjetaReservaGrilla";
 import { CeldaBloqueoGrilla } from "../components/CeldaBloqueoGrilla";
 import { CeldaLibreSeleccionable } from "../components/CeldaLibreSeleccionable";
+import { BarraBloqueo } from "../components/BarraBloqueo";
 import { DetalleBloqueo, type AlcanceLiberacion } from "../components/DetalleBloqueo";
 import { EditorHorarios } from "../components/EditorHorarios";
 import { TableroEstadisticas } from "../components/TableroEstadisticas";
@@ -52,6 +53,7 @@ import type {
   CobroReservaAdmin,
   MedioCobro,
   RegistrarCobroPayload,
+  ResultadoBloqueo,
   ResultadoLiberacion,
 } from "../types/index.js";
 import { armarEnlaceWhatsApp, formatearTurnoUTC } from "../utils/whatsapp";
@@ -68,6 +70,7 @@ import {
   moverSobre,
   rectanguloDeLaSeleccion,
   rectanguloEntre,
+  resumenDelBloqueo,
   textoDeCantidad,
   turnosDelRectangulo,
   type EstadoSeleccion,
@@ -441,6 +444,10 @@ export const AdminDashboard: React.FC = () => {
   // Modo "Bloquear turnos" (ADM-048) y su selección (ADM-049): estado del panel, no persiste.
   const [modoBloqueo, setModoBloqueo] = useState(false);
   const [seleccion, setSeleccion] = useState<EstadoSeleccion>(SELECCION_VACIA);
+  // Barra flotante (ADM-050): si la selección se completó con el teclado el foco pasa a su nota, y su alto
+  // se guarda para dejar un espaciador al final de la página.
+  const [enfocarNota, setEnfocarNota] = useState(false);
+  const [altoBarra, setAltoBarra] = useState(0);
 
   // Modal Cargar Turno Manual
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
@@ -1046,13 +1053,14 @@ export const AdminDashboard: React.FC = () => {
     ? turnosDelRectangulo(rectanguloSeleccionado, filasDeHorario, columnas, esPuntoSeleccionable)
         .length
     : 0;
-  const elegirPunto = (punto: PuntoDeGrilla) => {
+  const elegirPunto = (punto: PuntoDeGrilla, porTeclado = false) => {
     const resultado = elegirCelda(
       seleccion,
       punto,
       (rectangulo) =>
         turnosDelRectangulo(rectangulo, filasDeHorario, columnas, esPuntoSeleccionable).length,
     );
+    setEnfocarNota(porTeclado && resultado.estado.fase === "completa");
     setSeleccion(resultado.estado);
     setAvisoGrilla(resultado.sinTurnos ? "No hay turnos libres en la selección." : null);
   };
@@ -1069,12 +1077,27 @@ export const AdminDashboard: React.FC = () => {
       const rectangulo = rectanguloEntre(inicio, fin);
       const hayTurnos =
         turnosDelRectangulo(rectangulo, filasDeHorario, columnas, esPuntoSeleccionable).length > 0;
+      setEnfocarNota(false);
       setSeleccion(hayTurnos ? { fase: "completa", rectangulo } : SELECCION_VACIA);
       setAvisoGrilla(hayTurnos ? null : "No hay turnos libres en la selección.");
     },
-    alClic: elegirPunto,
+    alClic: (punto) => elegirPunto(punto),
     alCancelar: () => setSeleccion(SELECCION_VACIA),
   });
+  // Barra flotante (ADM-050): aparece con una selección completa de al menos un turno libre.
+  const turnosSeleccionados =
+    modoBloqueo && seleccion.fase === "completa"
+      ? turnosDelRectangulo(seleccion.rectangulo, filasDeHorario, columnas, esPuntoSeleccionable)
+      : [];
+  const nombreDeCancha = (idCancha: string) =>
+    columnas.find((columna) => columna.id === idCancha)?.name ?? "Cancha";
+  // Éxito: el resumen va al aviso del panel, la selección se limpia, la grilla se recarga y el modo sigue activo.
+  const alConfirmarBloqueo = (resultado: ResultadoBloqueo) => {
+    setAvisoGrilla(resumenDelBloqueo(resultado, nombreDeCancha));
+    setSeleccion(SELECCION_VACIA);
+    setLoadingDaily(true);
+    setRefreshGridKey((prev) => prev + 1);
+  };
   const alternarModoBloqueo = () => {
     setIdReservaDetalle(null);
     setIdBloqueoDetalle(null);
@@ -1274,7 +1297,7 @@ export const AdminDashboard: React.FC = () => {
           {/* Aviso del panel de la grilla (ADM-051): la región está siempre montada para que se anuncie */}
           <div role="status" aria-live="polite">
             {avisoGrilla && (
-              <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400">
+              <p className="max-h-64 overflow-y-auto whitespace-pre-line rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400">
                 {avisoGrilla}
               </p>
             )}
@@ -1399,7 +1422,7 @@ export const AdminDashboard: React.FC = () => {
                                 marca={marca}
                                 fila={indiceFila}
                                 columna={indiceColumna}
-                                onElegir={() => elegirPunto(punto)}
+                                onElegir={(porTeclado) => elegirPunto(punto, porTeclado)}
                                 onMover={() => setSeleccion((actual) => moverSobre(actual, punto))}
                               />
                             ) : celda.tipo === "bloqueo" ? (
@@ -1475,6 +1498,21 @@ export const AdminDashboard: React.FC = () => {
                 </tbody>
               </table>
             </div>
+          )}
+
+          {turnosSeleccionados.length > 0 && (
+            <>
+              <div aria-hidden="true" style={{ height: altoBarra }} />
+              <BarraBloqueo
+                fecha={selectedDate}
+                turnos={turnosSeleccionados}
+                nombreDeCancha={nombreDeCancha}
+                enfocarNota={enfocarNota}
+                onAlto={setAltoBarra}
+                onCancelar={() => setSeleccion(SELECCION_VACIA)}
+                onConfirmado={alConfirmarBloqueo}
+              />
+            </>
           )}
         </div>
       )}
