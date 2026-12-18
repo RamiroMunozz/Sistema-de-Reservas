@@ -21,6 +21,7 @@ import {
   Percent,
   CreditCard,
   ChartColumn,
+  Lock,
 } from "lucide-react";
 import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
 import { SeccionPoliticaCobro } from "../components/SeccionPoliticaCobro";
@@ -28,6 +29,7 @@ import { CobroReserva } from "../components/CobroReserva";
 import { DetalleReserva } from "../components/DetalleReserva";
 import { TarjetaReservaGrilla } from "../components/TarjetaReservaGrilla";
 import { CeldaBloqueoGrilla } from "../components/CeldaBloqueoGrilla";
+import { CeldaLibreSeleccionable } from "../components/CeldaLibreSeleccionable";
 import { DetalleBloqueo, type AlcanceLiberacion } from "../components/DetalleBloqueo";
 import { EditorHorarios } from "../components/EditorHorarios";
 import { TableroEstadisticas } from "../components/TableroEstadisticas";
@@ -57,6 +59,18 @@ import { fechaDelNegocio, horaDelNegocio } from "../utils/horaNegocio";
 import { turnosDelDia, textoDeMinutos, type TurnoDelDia } from "../utils/horarios";
 import { celdaDeLaGrilla, filasDeLaGrilla } from "../utils/grillaDelDia";
 import { etiquetaDelDia } from "../utils/meses";
+import {
+  SELECCION_VACIA,
+  elegirCelda,
+  esSeleccionable,
+  marcaDeCelda,
+  moverSobre,
+  rectanguloDeLaSeleccion,
+  textoDeCantidad,
+  turnosDelRectangulo,
+  type EstadoSeleccion,
+  type PuntoDeGrilla,
+} from "../utils/seleccionGrilla";
 import CampoFecha from "../components/CampoFecha";
 import FiltroReservas from "../components/FiltroReservas";
 import SelectorCancha from "../components/SelectorCancha";
@@ -422,8 +436,27 @@ export const AdminDashboard: React.FC = () => {
     return () => clearInterval(intervalo);
   }, []);
 
+  // Modo "Bloquear turnos" (ADM-048) y su selección (ADM-049): estado del panel, no persiste.
+  const [modoBloqueo, setModoBloqueo] = useState(false);
+  const [seleccion, setSeleccion] = useState<EstadoSeleccion>(SELECCION_VACIA);
+
   // Modal Cargar Turno Manual
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
+
+  // `Esc` del modo (D17): con una selección en curso solo la cancela; sin ella sale del modo. Con un diálogo
+  // abierto no actúa (el diálogo se cierra solo). El estado cambia en el manejador, no en el cuerpo del efecto.
+  const haySeleccion = seleccion.fase !== "vacia";
+  useEffect(() => {
+    if (!modoBloqueo) return;
+    const alPulsarTecla = (evento: KeyboardEvent) => {
+      if (evento.key !== "Escape" || isManualModalOpen) return;
+      if (document.querySelector("dialog[open]")) return;
+      if (haySeleccion) setSeleccion(SELECCION_VACIA);
+      else setModoBloqueo(false);
+    };
+    document.addEventListener("keydown", alPulsarTecla);
+    return () => document.removeEventListener("keydown", alPulsarTecla);
+  }, [modoBloqueo, haySeleccion, isManualModalOpen]);
   const [manualCourtId, setManualCourtId] = useState("");
   // Inicio (ISO) del turno elegido; el turno efectivo se deriva en cada render.
   const [manualTime, setManualTime] = useState("");
@@ -993,6 +1026,42 @@ export const AdminDashboard: React.FC = () => {
   );
   const filasDeHorario = filasDeLaGrilla(turnosPorCancha, agenda);
 
+  // Selección del modo "Bloquear turnos" (ADM-049, D18): la celda de un punto sale de las mismas funciones
+  // que dibujan la grilla, así lo que se cuenta es lo que se ve.
+  const celdaEnPunto = (punto: PuntoDeGrilla) => {
+    const cancha = columnas[punto.columna];
+    const minutos = filasDeHorario[punto.fila];
+    return cancha && minutos !== undefined
+      ? celdaDeLaGrilla(minutos, cancha, turnosPorCancha.get(cancha.id) ?? [], agenda)
+      : null;
+  };
+  const esPuntoSeleccionable = (punto: PuntoDeGrilla): boolean => {
+    const celda = celdaEnPunto(punto);
+    return celda !== null && esSeleccionable(celda, ahoraNegocio);
+  };
+  const rectanguloSeleccionado = modoBloqueo ? rectanguloDeLaSeleccion(seleccion) : null;
+  const cantidadSeleccionada = rectanguloSeleccionado
+    ? turnosDelRectangulo(rectanguloSeleccionado, filasDeHorario, columnas, esPuntoSeleccionable)
+        .length
+    : 0;
+  const elegirPunto = (punto: PuntoDeGrilla) => {
+    const resultado = elegirCelda(
+      seleccion,
+      punto,
+      (rectangulo) =>
+        turnosDelRectangulo(rectangulo, filasDeHorario, columnas, esPuntoSeleccionable).length,
+    );
+    setSeleccion(resultado.estado);
+    setAvisoGrilla(resultado.sinTurnos ? "No hay turnos libres en la selección." : null);
+  };
+  const alternarModoBloqueo = () => {
+    setIdReservaDetalle(null);
+    setIdBloqueoDetalle(null);
+    setAvisoGrilla(null);
+    setSeleccion(SELECCION_VACIA);
+    setModoBloqueo((activo) => !activo);
+  };
+
   // Se deriva de la agenda en cada render (ADM-045): tras un cobro la ventana se repinta
   // sin cerrarse, y si la reserva desaparece no se dibuja.
   const reservaDetalle = idReservaDetalle
@@ -1013,6 +1082,8 @@ export const AdminDashboard: React.FC = () => {
     setIdReservaDetalle(null);
     setIdBloqueoDetalle(null);
     setAvisoGrilla(null);
+    setModoBloqueo(false);
+    setSeleccion(SELECCION_VACIA);
     setActiveTab(pestana);
   };
 
@@ -1131,6 +1202,8 @@ export const AdminDashboard: React.FC = () => {
                   setIdReservaDetalle(null);
                   setIdBloqueoDetalle(null);
                   setAvisoGrilla(null);
+                  setModoBloqueo(false);
+                  setSeleccion(SELECCION_VACIA);
                   setLoadingDaily(true);
                   setSelectedDate(fecha);
                 }}
@@ -1144,6 +1217,24 @@ export const AdminDashboard: React.FC = () => {
               >
                 <Plus className="w-4 h-4" />
                 Cargar Turno Manual
+              </button>
+              <button
+                type="button"
+                aria-pressed={modoBloqueo}
+                onClick={alternarModoBloqueo}
+                className={`w-full md:w-auto px-4 py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-2 border transition ${
+                  modoBloqueo
+                    ? "bg-violet-500 border-violet-300 text-slate-950"
+                    : "bg-slate-950 border-slate-700 text-slate-200 hover:border-slate-500"
+                }`}
+              >
+                <Lock className="w-4 h-4" aria-hidden="true" />
+                Bloquear turnos
+                {modoBloqueo && (
+                  <span className="rounded bg-slate-950 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-violet-200">
+                    Activo
+                  </span>
+                )}
               </button>
               <button
                 onClick={() => {
@@ -1167,6 +1258,22 @@ export const AdminDashboard: React.FC = () => {
               </p>
             )}
           </div>
+
+          {/* Indicación de uso del modo y anuncio de la cantidad seleccionada (ADM-048, ADM-049) */}
+          {modoBloqueo && (
+            <div className="space-y-2">
+              <p className="rounded-xl border border-violet-400/40 bg-violet-950/40 px-4 py-3 text-sm text-violet-100">
+                Elige turnos libres: arrastra sobre la grilla o haz clic en el inicio y luego en el final.
+              </p>
+              <p
+                role="status"
+                aria-live="polite"
+                className={cantidadSeleccionada > 0 ? "text-sm text-slate-300" : "sr-only"}
+              >
+                {cantidadSeleccionada > 0 ? textoDeCantidad(cantidadSeleccionada) : ""}
+              </p>
+            </div>
+          )}
 
           {/* Estadísticas del día elegido en la grilla (ADM-035) */}
           {selectedDate && (
@@ -1224,7 +1331,7 @@ export const AdminDashboard: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {filasDeHorario.map((fila) => {
+                  {filasDeHorario.map((fila, indiceFila) => {
                     const hora = textoDeMinutos(fila);
                     return (
                     <tr key={fila}>
@@ -1234,13 +1341,18 @@ export const AdminDashboard: React.FC = () => {
                           {hora} hs
                         </div>
                       </td>
-                      {columnas.map((court) => {
+                      {columnas.map((court, indiceColumna) => {
                         const celda = celdaDeLaGrilla(
                           fila,
                           court,
                           turnosPorCancha.get(court.id) ?? [],
                           agenda,
                         );
+                        const punto: PuntoDeGrilla = { fila: indiceFila, columna: indiceColumna };
+                        const seleccionable = modoBloqueo && esSeleccionable(celda, ahoraNegocio);
+                        const marca = modoBloqueo
+                          ? marcaDeCelda(rectanguloSeleccionado, punto, seleccionable)
+                          : "fuera";
                         const booking =
                           celda.tipo === "reserva" ? celda.reserva : undefined;
                         const contacto = booking
@@ -1251,9 +1363,21 @@ export const AdminDashboard: React.FC = () => {
                           <td
                             key={court.id}
                             style={{ padding: RELLENO_CELDA_GRILLA }}
-                            className="min-w-0 border-b border-slate-800/60"
+                            /* Dentro del modo solo se selecciona: lo que no es "Libre" queda inerte (D17). */
+                            inert={modoBloqueo && celda.tipo !== "libre"}
+                            className={`min-w-0 border-b border-slate-800/60${marca === "omitida" ? " opacity-40" : ""}`}
                           >
-                            {celda.tipo === "bloqueo" ? (
+                            {seleccionable ? (
+                              <CeldaLibreSeleccionable
+                                cancha={court.name}
+                                hora={hora}
+                                marca={marca}
+                                fila={indiceFila}
+                                columna={indiceColumna}
+                                onElegir={() => elegirPunto(punto)}
+                                onMover={() => setSeleccion((actual) => moverSobre(actual, punto))}
+                              />
+                            ) : celda.tipo === "bloqueo" ? (
                               <CeldaBloqueoGrilla
                                 cancha={court.name}
                                 hora={hora}
