@@ -16,6 +16,7 @@ import {
   type TurnoCandidato,
   type TurnoOmitido,
 } from "./bloqueos.js";
+import { buscarBloqueoPropio } from "../negocios/pertenencia.js";
 import { filtroOcupaTurno } from "./filtrosReserva.js";
 import { liberarReservasVencidas } from "./vencimiento.js";
 
@@ -38,6 +39,18 @@ export interface ResultadoBloqueo {
   serieId: string | null;
   creados: BloqueoCreado[];
   omitidos: TurnoOmitido[];
+}
+
+/** Respuesta de la liberación de bloqueos (RES-044). */
+export interface ResultadoLiberacion {
+  liberados: number;
+}
+
+interface BloqueoALiberar {
+  id: string;
+  courtId: string;
+  startTime: Date;
+  serieId: string | null;
 }
 
 interface CanchaDelPedido {
@@ -102,6 +115,73 @@ export class BloqueoService {
       creados,
       omitidos: ordenarOmitidos(omitidos),
     };
+  }
+
+  /** Libera un bloqueo futuro (RES-044, D11). Uno ajeno, inexistente o que no es un bloqueo responde 404. */
+  async liberar(idNegocio: string, idDueno: string, idBloqueo: string): Promise<ResultadoLiberacion> {
+    const liberados = await this.liberarBajoBloqueo(idNegocio, idBloqueo, async (transaccion, bloqueo) =>
+      this.borrar(transaccion, idNegocio, [bloqueo.id]),
+    );
+    console.info(`[BLOQUEO] El dueño ${idDueno} liberó el bloqueo ${idBloqueo} (${liberados}).`);
+    return { liberados };
+  }
+
+  /**
+   * Libera "esta y las siguientes" (RES-044, D12): el bloqueo indicado y los de su serie, de la misma cancha y la
+   * misma hora de inicio, posteriores a él. Sin `serieId` libera solo el indicado.
+   */
+  async liberarSerie(idNegocio: string, idDueno: string, idBloqueo: string): Promise<ResultadoLiberacion> {
+    let serieDelBloqueo: string | null = null;
+    const liberados = await this.liberarBajoBloqueo(idNegocio, idBloqueo, async (transaccion, bloqueo) => {
+      serieDelBloqueo = bloqueo.serieId;
+      if (!bloqueo.serieId) return this.borrar(transaccion, idNegocio, [bloqueo.id]);
+
+      const delaSerie = await transaccion.booking.findMany({
+        where: {
+          negocioId: idNegocio,
+          status: BookingStatus.BLOCKED,
+          serieId: bloqueo.serieId,
+          courtId: bloqueo.courtId,
+          startTime: { gte: bloqueo.startTime },
+        },
+        select: { id: true, startTime: true },
+      });
+      const mismaHora = delaSerie.filter(
+        (fila) =>
+          fila.startTime.getUTCHours() === bloqueo.startTime.getUTCHours() &&
+          fila.startTime.getUTCMinutes() === bloqueo.startTime.getUTCMinutes(),
+      );
+      return this.borrar(transaccion, idNegocio, mismaHora.map((fila) => fila.id));
+    });
+    const detalle = serieDelBloqueo ? `de la serie ${serieDelBloqueo} desde ${idBloqueo}` : `(sin serie) ${idBloqueo}`;
+    console.info(`[BLOQUEO] El dueño ${idDueno} liberó ${liberados} bloqueos ${detalle}.`);
+    return { liberados };
+  }
+
+  /**
+   * Busca el bloqueo propio, toma el bloqueo de su cancha, lo relee (otra sesión pudo liberarlo: 404) y rechaza
+   * con 409 el que ya empezó. Un bloqueo fuera del horario o en una cancha inactiva se libera igual (CAN-021).
+   */
+  private async liberarBajoBloqueo(
+    idNegocio: string,
+    idBloqueo: string,
+    liberar: (transaccion: Prisma.TransactionClient, bloqueo: BloqueoALiberar) => Promise<number>,
+  ): Promise<number> {
+    const buscado = await buscarBloqueoPropio(idNegocio, idBloqueo);
+    return conBloqueoDeCancha(buscado.courtId, async (transaccion) => {
+      const bloqueo = await buscarBloqueoPropio(idNegocio, idBloqueo, undefined, transaccion);
+      if (bloqueo.startTime <= horaDelNegocio(new Date())) {
+        throw new ConflictError("El turno ya empezó y no se puede liberar.");
+      }
+      return liberar(transaccion, bloqueo);
+    });
+  }
+
+  private async borrar(transaccion: Prisma.TransactionClient, idNegocio: string, ids: string[]): Promise<number> {
+    const { count } = await transaccion.booking.deleteMany({
+      where: { id: { in: ids }, negocioId: idNegocio, status: BookingStatus.BLOCKED },
+    });
+    return count;
   }
 
   /**

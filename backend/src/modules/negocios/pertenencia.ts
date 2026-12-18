@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { BookingStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { NotFoundError } from "../../core/errors/AppError.js";
 
@@ -56,6 +56,25 @@ export async function buscarReservaPropia(
   }
 
   return reserva;
+}
+
+// Un bloqueo de turnos es un `Booking` con estado BLOCKED: uno de otro negocio, uno inexistente y el id de una
+// reserva real responden igual (RES-044).
+export async function buscarBloqueoPropio(
+  idNegocio: string,
+  id: string,
+  mensaje = "Bloqueo no encontrado.",
+  cliente: Cliente = prisma,
+) {
+  const bloqueo = await cliente.booking.findFirst({
+    where: { id, negocioId: idNegocio, status: BookingStatus.BLOCKED },
+  });
+
+  if (!bloqueo) {
+    throw new NotFoundError(mensaje);
+  }
+
+  return bloqueo;
 }
 
 // Para las escrituras que filtran por negocio en su propio `where`: si ninguna fila cumple, Prisma

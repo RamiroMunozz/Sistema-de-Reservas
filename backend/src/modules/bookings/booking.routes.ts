@@ -12,6 +12,8 @@ const bloqueoController = new BloqueoController();
 // Bloqueo de turnos: antes de las /admin/:id/..., que de otro modo capturarían estas rutas.
 router.post("/admin/bloqueos/vista-previa", soloDueno, bloqueoController.vistaPrevia);
 router.post("/admin/bloqueos", soloDueno, bloqueoController.crear);
+router.delete("/admin/bloqueos/:id/serie", soloDueno, bloqueoController.liberarSerie);
+router.delete("/admin/bloqueos/:id", soloDueno, bloqueoController.liberar);
 router.get("/admin/daily", soloDueno, bookingController.getDailyAdmin);
 router.get("/admin/all", soloDueno, bookingController.getAllAdmin);
 router.patch("/admin/:id/status", soloDueno, bookingController.updateStatus);
