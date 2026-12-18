@@ -512,7 +512,7 @@ De `958bd94` a `HEAD`: 44 archivos de `backend/` y `frontend/` (+5.400 y -59 lí
 | G3 (arrastre y autoscroll; T5a2) | Correcto con salvedades | 2026-12-18, Chromium, `reservas_prueba` |
 | G4 (barra, vista previa y confirmación; T5b) | Correcto con salvedades | 2026-12-18, Chromium, `reservas_prueba` |
 | Regresión de G1 a G4 de `tarjetas-grilla-filtro-cancha` (12.3) | Correcto, sin defectos, en escritorio 1400x900 y táctil emulado 375 px | 2026-12-18, Chromium (chrome-devtools), backend 3101 y vite 5190, `reservas_prueba` |
-| G5 (teléfono real) | PENDIENTE (12.2, con el usuario) | |
+| G5 (teléfono real, 12.2) | Correcto en los 8 pasos (arrastre sin desplazar, desplazamiento desde horas y encabezado, autoscroll en dos ejes, barra con teclado virtual y `showPicker()`, lote, detalle y liberación por turno y serie, jugador e invitado ven el turno ocupado sin nota y reciben 409); modelo y navegador del teléfono sin registrar | 2026-12-18, teléfono real en la misma red, `vite dev --host` 5190, backend 3101, `reservas_prueba` con política `EN_EL_LUGAR` (restaurada por la semilla) |
 
 La regresión de 12.3 usó 13 canchas y 15 filas de 113 px (celdas de 96 y 200 px), encabezado y horas fijos con scroll en los dos ejes, `touch-action` en `auto` fuera del modo y consola sin errores ni advertencias. No cargó todas las variantes C1 a C9 ni las series.
 
@@ -531,4 +531,14 @@ Cubiertos los criterios 1 a 12 y 14 por pruebas con base, HTTP real (6.11 y 7.7)
 - Contraste medido de los chips y de `COMPLETED`, `prefers-reduced-motion` y cancelar turno con confirmación.
 - Pruebas unitarias contra Zod 4.4.3: ya no aplica (se corrió con 4.6.7).
 - 8.9: reservas en estados distintos de `CONFIRMED` y una serie de exactamente cuatro fechas.
-- La CI en verde (12.8) y Context7 para Prisma 5.22 (sin documentación; la 0.9 se aplicó sin esa consulta).
+- La CI en verde (12.8) y Context7 para Prisma 5.22 (sin documentación; la 0.9 se aplicó sin esa consulta). Actualización: la CI quedó en verde en `3328156` y `8565079` (12.8 hecha).
+
+### Responsividad de los botones (2026-12-18, tras el G5; pedido del usuario)
+
+Medición con chrome-devtools (emulate mobile y táctil) a 320, 360 y 412 px, y a 320 px con `html{font-size:24px}`:
+
+- **Defecto encontrado:** con el modo activo, la fila de botones de la grilla (`AdminDashboard.tsx`, sin `flex-wrap`) desbordaba la página a 320 y 360 px (`scrollWidth` 372 y 373); el navegador agrandaba el viewport de layout y la barra fija quedaba cortada 52 px. La barra y la ventana de detalle no se rompían por sí solas. Además, varios botones medían menos de 40 px (32 a 38 px) y el botón del calendario de `CampoFecha` 16x16 px.
+- **Arreglo (solo clases de Tailwind, 9 líneas en 4 archivos):** la fila pasa a `flex-wrap` con `md:flex-nowrap` y `min-h-11` en "Cargar Turno Manual", "Bloquear turnos" y "Refrescar"; `min-h-11` en "Cancelar" y "Bloquear N turnos" de la barra y en los botones de `DetalleBloqueo`; `min-h-10` en "Reintentar"; el botón del calendario con área `w-9` y alto completo.
+- **Reverificado:** sin desborde a 320, 360 y 412 px; la barra mide el viewport completo; botones de 44 px; ventana de detalle dentro del viewport; ningún texto cortado; a 1400 px el panel no cambió.
+- **Cambio de comportamiento:** a 360 y 412 px los tres botones de la fila ahora se apilan en tres líneas a ancho completo (antes, a 412 px cabían en una).
+- **Pendiente, sin arreglar:** el botón del calendario mide 36x34 px (el campo de fecha mide 34); el botón de cerrar de `VentanaDialogo` mide 28x28 px (fuera del alcance de este cambio); el select de repetición mide 35 px y los radios de fin de repetición 13x13 px; con el texto al 150 % la página desborda por el `h1` "Panel Administrativo" (357 px), ajeno a este cambio.
