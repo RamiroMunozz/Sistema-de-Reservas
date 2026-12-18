@@ -1254,10 +1254,10 @@ export const AdminDashboard: React.FC = () => {
               />
             </div>
 
-            <div className="flex items-center gap-3 w-full md:w-auto">
+            <div className="flex flex-wrap items-center gap-3 w-full md:w-auto md:flex-nowrap">
               <button
                 onClick={() => setIsManualModalOpen(true)}
-                className="w-full md:w-auto px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-500/20"
+                className="w-full md:w-auto min-h-11 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-500/20"
               >
                 <Plus className="w-4 h-4" />
                 Cargar Turno Manual
@@ -1266,7 +1266,7 @@ export const AdminDashboard: React.FC = () => {
                 type="button"
                 aria-pressed={modoBloqueo}
                 onClick={alternarModoBloqueo}
-                className={`w-full md:w-auto px-4 py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-2 border transition ${
+                className={`w-full md:w-auto min-h-11 px-4 py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-2 border transition ${
                   modoBloqueo
                     ? "bg-violet-500 border-violet-300 text-slate-950"
                     : "bg-slate-950 border-slate-700 text-slate-200 hover:border-slate-500"
@@ -1286,7 +1286,7 @@ export const AdminDashboard: React.FC = () => {
                   setLoadingDaily(true);
                   setRefreshGridKey((prev) => prev + 1);
                 }}
-                className="p-2 bg-slate-950 border border-slate-800 text-slate-300 hover:text-white rounded-xl transition"
+                className="flex min-h-11 min-w-11 items-center justify-center p-2 bg-slate-950 border border-slate-800 text-slate-300 hover:text-white rounded-xl transition"
                 title="Refrescar"
               >
                 <RefreshCw className="w-4 h-4" />

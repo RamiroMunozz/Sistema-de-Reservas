@@ -253,7 +253,7 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
                 <button
                   type="button"
                   onClick={() => setIntento((anterior) => anterior + 1)}
-                  className="rounded-lg border border-red-400/50 px-3 py-1 font-semibold text-red-200 hover:bg-red-500/20"
+                  className="min-h-10 rounded-lg border border-red-400/50 px-3 py-1 font-semibold text-red-200 hover:bg-red-500/20"
                 >
                   Reintentar
                 </button>
@@ -290,7 +290,7 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
             type="button"
             onClick={onCancelar}
             disabled={enviando}
-            className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-300 transition hover:bg-slate-700 disabled:opacity-50"
+            className="min-h-11 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-300 transition hover:bg-slate-700 disabled:opacity-50"
           >
             Cancelar
           </button>
@@ -298,7 +298,7 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
             type="button"
             onClick={() => void confirmar()}
             disabled={!puedeConfirmar}
-            className="flex items-center justify-center gap-2 rounded-xl bg-violet-500 px-4 py-2 text-sm font-bold text-slate-950 transition hover:bg-violet-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-violet-500 px-4 py-2 text-sm font-bold text-slate-950 transition hover:bg-violet-400 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Lock className="h-4 w-4" aria-hidden="true" />
             {conRepeticion && resultadoPrevio === null ? "Bloquear turnos" : textoDeBotonBloquear(cantidadAConfirmar)}

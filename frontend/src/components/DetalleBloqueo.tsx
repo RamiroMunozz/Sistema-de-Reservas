@@ -41,7 +41,7 @@ const Fila: React.FC<{ rotulo: string; children: React.ReactNode }> = ({ rotulo,
 );
 
 const CLASES_BOTON =
-  "rounded-lg px-3 py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:cursor-not-allowed disabled:opacity-50";
+  "min-h-11 rounded-lg px-3 py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:cursor-not-allowed disabled:opacity-50";
 
 const TEXTO_CONFIRMACION: Record<AlcanceLiberacion, string> = {
   turno: "Se libera este turno.",
