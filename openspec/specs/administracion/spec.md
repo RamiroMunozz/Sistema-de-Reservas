@@ -2,7 +2,7 @@
 
 ## Propósito
 
-Describe el comportamiento vigente del área de administración (incluye la recaudación por fecha de ingreso del dinero, `GET /admin/recaudacion`, ADM-026, y las estadísticas de turnos y ocupación por fecha del turno, `GET /admin/ocupacion`, ADM-036; la grilla del día tiene filas y tarjetas de tamaño fijo con un detalle accesible en una ventana, ADM-044 y ADM-045, y el historial del dueño se filtra también por cancha, ADM-008 y ADM-013; el dueño edita el horario de cada cancha y la grilla del día muestra los turnos reales de cada cancha, ADM-012, ADM-046 y ADM-047): la protección de las rutas `/api/v1/admin`, las métricas de reservas (`GET /admin/metrics`), el listado completo de reservas para el administrador (`GET /bookings/admin/all`) y el panel `AdminDashboard` del frontend. El alta y la modificación de canchas, la operación de reservas y la autenticación se documentan en `canchas`, `reservas` y `autenticacion`, y aquí solo se referencian. Estado actual: multi-tenant; cada dueño administra solo los datos de su negocio (ADM-019).
+Describe el comportamiento vigente del área de administración (incluye la recaudación por fecha de ingreso del dinero, `GET /admin/recaudacion`, ADM-026, y las estadísticas de turnos y ocupación por fecha del turno, `GET /admin/ocupacion`, ADM-036; la grilla del día tiene filas y tarjetas de tamaño fijo con un detalle accesible en una ventana, ADM-044 y ADM-045, y el historial del dueño se filtra también por cancha, ADM-008 y ADM-013; el dueño edita el horario de cada cancha y la grilla del día muestra los turnos reales de cada cancha, ADM-012, ADM-046 y ADM-047): la protección de las rutas `/api/v1/admin`, las métricas de reservas (`GET /admin/metrics`), el listado completo de reservas para el administrador (`GET /bookings/admin/all`) y el panel `AdminDashboard` del frontend. El alta y la modificación de canchas, la operación de reservas y la autenticación se documentan en `canchas`, `reservas` y `autenticacion`, y aquí solo se referencian. El dueño bloquea y libera turnos desde la grilla del día, con un modo de selección y una barra flotante (ADM-012 y ADM-048 a ADM-051). Estado actual: multi-tenant; cada dueño administra solo los datos de su negocio (ADM-019).
 
 ## Requisitos
 
@@ -108,10 +108,10 @@ Motivo: una fecha con formato válido pero inexistente (`2026-02-31`) se desbord
 
 ### ADM-004: Período de las métricas
 
-El sistema DEBE considerar las reservas cuyo `createdAt` (fecha de creación de la reserva, un instante real) cae, según la hora de `America/Argentina/Buenos_Aires`, entre las `00:00:00.000` de `startDate` y las `23:59:59.999` de `endDate`, ambos extremos incluidos. Con el desfase vigente de esa zona (UTC-3), el período de agosto de 2026 va de `2026-08-01T03:00:00.000Z` a `2026-09-01T02:59:59.999Z`. El resultado NO DEBE depender de la zona horaria del servidor. NO DEBE filtrar por la fecha del turno (`startTime`), por la cancha ni por el estado, con una única excepción: NO DEBE considerar las reservas vencidas, es decir las `EXPIRED` y las `PENDING` con `expiresAt` menor o igual al instante actual. Las reservas vencidas se EXCLUYEN de las métricas: no se cuentan en `totalBookings`, no figuran en `details` y no suman a ningún contador (en particular, NO cuentan en `cancelledCount`), de modo que el resultado es el mismo antes y después de que el barrido las pase a `EXPIRED`. Este período por `createdAt` rige para los conteos, el detalle y `totalRevenueARS` de `GET /admin/metrics`; la recaudación por fecha de ingreso del dinero se rige por ADM-026.
+El sistema DEBE considerar las reservas cuyo `createdAt` (fecha de creación de la reserva, un instante real) cae, según la hora de `America/Argentina/Buenos_Aires`, entre las `00:00:00.000` de `startDate` y las `23:59:59.999` de `endDate`, ambos extremos incluidos. Con el desfase vigente de esa zona (UTC-3), el período de agosto de 2026 va de `2026-08-01T03:00:00.000Z` a `2026-09-01T02:59:59.999Z`. El resultado NO DEBE depender de la zona horaria del servidor. NO DEBE filtrar por la fecha del turno (`startTime`), por la cancha ni por el estado, con dos excepciones: NO DEBE considerar las reservas vencidas, es decir las `EXPIRED` y las `PENDING` con `expiresAt` menor o igual al instante actual, ni los bloqueos de turnos (estado `BLOCKED`, RES-045), que no son reservas. Las reservas vencidas se EXCLUYEN de las métricas: no se cuentan en `totalBookings`, no figuran en `details` y no suman a ningún contador (en particular, NO cuentan en `cancelledCount`), de modo que el resultado es el mismo antes y después de que el barrido las pase a `EXPIRED`. Los bloqueos se EXCLUYEN igual: no se cuentan en `totalBookings`, no figuran en `details` y no suman a ningún contador, tengan la fecha de creación que tengan. Este período por `createdAt` rige para los conteos, el detalle y `totalRevenueARS` de `GET /admin/metrics`; la recaudación por fecha de ingreso del dinero se rige por ADM-026.
 
-Motivo: con límites UTC, las reservas creadas entre las 21:00 y las 24:00 del último día local quedaban en el mes siguiente; y la recaudación del panel pasa a imputarse por la fecha de ingreso (ADM-026).
-(Previously: los límites del período eran `startDate` a las `00:00:00.000Z` y `endDate` a las `23:59:59.999Z`, en UTC; no distinguía la recaudación por fecha de ingreso.)
+Motivo: con límites UTC, las reservas creadas entre las 21:00 y las 24:00 del último día local quedaban en el mes siguiente; la recaudación del panel pasa a imputarse por la fecha de ingreso (ADM-026); y el bloqueo de turnos no es una reserva y no debe contar en las estadísticas (decisión 2).
+(Previously: los límites del período eran `startDate` a las `00:00:00.000Z` y `endDate` a las `23:59:59.999Z`, en UTC; no distinguía la recaudación por fecha de ingreso; la única excepción al filtro por estado eran las reservas vencidas.)
 
 #### Escenario: Límite final inclusivo
 
@@ -178,12 +178,24 @@ Motivo: con límites UTC, las reservas creadas entre las 21:00 y las 24:00 del �
 - Cuando se consultan las métricas de noviembre y la recaudación de diciembre
 - Entonces la reserva se cuenta en noviembre en los conteos y su seña suma en diciembre en `GET /admin/recaudacion`
 
+#### Escenario: Bloqueos creados dentro del período
+
+- Dados 5 bloqueos creados dentro del período, de turnos de cualquier fecha
+- Cuando se consultan las métricas
+- Entonces no se cuentan en `totalBookings`, no figuran en `details` y no suman a `confirmedCount`, `cancelledCount` ni `totalRevenueARS`: el resultado es el mismo que sin ellos
+
+#### Escenario: Bloqueos entre reservas
+
+- Dado un período con 2 reservas `CONFIRMED`, 1 `CANCELLED` y 3 bloqueos
+- Cuando se consultan las métricas
+- Entonces `totalBookings` es 3, `confirmedCount` es 2 y `cancelledCount` es 1
+
 ### ADM-005: Resumen de las métricas
 
-El sistema DEBE responder `period` con `from` y `to` iguales a los parámetros recibidos, y `summary` con `totalBookings` (cantidad de reservas del período, de cualquier estado salvo las vencidas, ADM-004), `confirmedCount` (reservas `CONFIRMED`), `cancelledCount` (reservas `CANCELLED`) y `totalRevenueARS` (calculada según ADM-006). Las reservas `PENDING` y `COMPLETED` cuentan en `totalBookings` pero no en `confirmedCount` ni en `cancelledCount`. Las reservas `EXPIRED` y las `PENDING` vencidas no cuentan en ningún valor. `totalRevenueARS` se conserva en la respuesta por compatibilidad, con el criterio por creación de ADM-006; el panel NO DEBE mostrarlo (la recaudación del panel se rige por ADM-026).
+El sistema DEBE responder `period` con `from` y `to` iguales a los parámetros recibidos, y `summary` con `totalBookings` (cantidad de reservas del período, de cualquier estado salvo las vencidas y los bloqueos, ADM-004), `confirmedCount` (reservas `CONFIRMED`), `cancelledCount` (reservas `CANCELLED`) y `totalRevenueARS` (calculada según ADM-006). Las reservas `PENDING` y `COMPLETED` cuentan en `totalBookings` pero no en `confirmedCount` ni en `cancelledCount`. Las reservas `EXPIRED` y las `PENDING` vencidas no cuentan en ningún valor, y los bloqueos (estado `BLOCKED`) tampoco. `totalRevenueARS` se conserva en la respuesta por compatibilidad, con el criterio por creación de ADM-006; el panel NO DEBE mostrarlo (la recaudación del panel se rige por ADM-026).
 
-Motivo: `EXPIRED` no es una cancelación y se excluye de las métricas (ADM-004); y la recaudación por fecha de ingreso tiene su propio endpoint.
-(Previously: no indicaba que el panel dejara de mostrar `totalRevenueARS`.)
+Motivo: `EXPIRED` no es una cancelación y se excluye de las métricas (ADM-004); la recaudación por fecha de ingreso tiene su propio endpoint; y el bloqueo de turnos no es una reserva (decisión 2).
+(Previously: no indicaba que el panel dejara de mostrar `totalRevenueARS`; no mencionaba los bloqueos.)
 
 #### Escenario: Conteo por estado
 - Dado un período con 2 reservas `CONFIRMED`, 1 `CANCELLED` y 1 `COMPLETED`
@@ -204,6 +216,11 @@ Motivo: `EXPIRED` no es una cancelación y se excluye de las métricas (ADM-004)
 - Dado un período cualquiera
 - Cuando se consultan las métricas
 - Entonces `summary` incluye `totalRevenueARS` con el criterio de ADM-006, sin cambios en la forma de la respuesta
+
+#### Escenario: Período con solo bloqueos
+- Dado un período con solo bloqueos creados
+- Cuando se consultan las métricas
+- Entonces `summary` tiene los cuatro valores en 0 y `details` es una lista vacía
 
 ### ADM-006: Recaudación de las métricas
 
@@ -283,7 +300,7 @@ El sistema DEBE devolver en `details` una entrada por cada reserva del período,
 
 ### ADM-008: Listado completo de reservas del dueño
 
-El sistema DEBE devolver con `GET /api/v1/bookings/admin/all` (solo `DUENO`) las reservas del negocio del dueño, de cualquier estado (incluidas las `EXPIRED`, necesarias para gestionar su reembolso), de usuario o de invitado, ordenadas por `startTime` descendente (la más reciente primero), cada una con su cancha completa, su usuario limitado a `id`, `firstName`, `lastName`, `email` y `phone` (`phone` es `null` si la cuenta no tiene teléfono; el usuario es `null` si es una reserva de invitado) y, para las de invitado, `guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`, `depositAmount`, `depositStatus` y `refundDue` (PAG-023) y la lista de sus pagos registrados, cada uno con su `id`, `amount`, `isValid`, `refundReason` y `refundedAt` (PAG-026); las reservas con cuenta también incluyen `refundDue` y sus pagos. NO DEBE incluir reservas de otros negocios. NO DEBE exponer la contraseña del usuario, el hash del token de acceso ni el token. Una reserva `PENDING` vencida que el barrido aún no pasó a `EXPIRED` DEBE listarse con estado `EXPIRED`. La ruta pertenece al módulo de reservas y el control de acceso se rige por `reservas` (RES-017).
+El sistema DEBE devolver con `GET /api/v1/bookings/admin/all` (solo `DUENO`) las reservas del negocio del dueño, de cualquier estado (incluidas las `EXPIRED`, necesarias para gestionar su reembolso, salvo los bloqueos de turnos, estado `BLOCKED`, RES-045, que no son reservas y no figuran con ningún filtro), de usuario o de invitado, ordenadas por `startTime` descendente (la más reciente primero), cada una con su cancha completa, su usuario limitado a `id`, `firstName`, `lastName`, `email` y `phone` (`phone` es `null` si la cuenta no tiene teléfono; el usuario es `null` si es una reserva de invitado) y, para las de invitado, `guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`, `depositAmount`, `depositStatus` y `refundDue` (PAG-023) y la lista de sus pagos registrados, cada uno con su `id`, `amount`, `isValid`, `refundReason` y `refundedAt` (PAG-026); las reservas con cuenta también incluyen `refundDue` y sus pagos. NO DEBE incluir reservas de otros negocios. NO DEBE exponer la contraseña del usuario, el hash del token de acceso ni el token. Una reserva `PENDING` vencida que el barrido aún no pasó a `EXPIRED` DEBE listarse con estado `EXPIRED`. La ruta pertenece al módulo de reservas y el control de acceso se rige por `reservas` (RES-017).
 
 El listado PUEDE filtrarse por la fecha del turno con uno de dos parámetros de consulta opcionales y excluyentes: `date` (`YYYY-MM-DD`, una fecha de calendario que exista) devuelve las reservas cuyo `startTime` cae en ese día, de las `00:00:00.000` a las `23:59:59.999` en UTC, y `month` (`YYYY-MM`, con mes de 01 a 12) devuelve las de ese mes, desde el día 1 a las `00:00:00.000` en UTC hasta antes del día 1 del mes siguiente. El filtro se aplica sobre `startTime` (hora de reloj del negocio con rótulo UTC) directamente, como la agenda diaria (RES-013), sin convertir zonas horarias, y conserva el aislamiento por negocio, el orden y todos los estados. Sin parámetros, el listado es el completo, igual que antes. DEBE responder 400, sin devolver reservas, si se envían `date` y `month` juntos, si alguno tiene un formato incorrecto o una fecha inexistente, o si un parámetro se repite. El listado no tiene paginación.
 
@@ -447,6 +464,12 @@ Motivo: el dueño no podía ver un día ni un mes del historial, ni las reservas
 - Cuando el dueño de A llama con `?courtId=<id de la cancha de B>&date=` de ese día
 - Entonces responde 404 y no devuelve reservas de B
 
+#### Escenario: Bloqueos fuera del listado
+
+- Dado un negocio con reservas y con bloqueos de turnos (estado `BLOCKED`)
+- Cuando el dueño llama a `GET /api/v1/bookings/admin/all` sin parámetros, con `?date=`, con `?month=` o con `?courtId=` que los cubren
+- Entonces la lista no contiene ningún bloqueo
+
 ### ADM-009: Acceso al panel en el frontend
 
 El frontend DEBE exponer el panel en la ruta `/admin` envuelta en `ProtectedRoute` con `requiredRole="DUENO"`: mientras carga la sesión muestra un indicador de carga, sin sesión redirige a `/login` conservando la ubicación de origen, y con una sesión cuyo rol no es `DUENO` (comparado sin distinguir mayúsculas) redirige a `/`. La `Navbar` DEBE mostrar el enlace "Panel Canchero" a `/admin` solo si el rol del usuario es `DUENO`. Esta protección es de interfaz; la protección efectiva es la de ADM-001.
@@ -559,18 +582,22 @@ Motivo: el usuario decidió el 2026-12-12 (P3) quitar el resumen de sobre las pe
 
 ### ADM-012: Grilla del día del panel
 
-La pestaña "Grilla del Día" DEBE pedir `GET /bookings/admin/daily?date=<fecha elegida>` (fecha inicial: el día actual del negocio, `America/Argentina/Buenos_Aires`, sin depender de la zona horaria del navegador) y mostrar una tabla con una columna por cada cancha activa del negocio, más una columna por cada cancha inactiva que tenga alguna reserva no cancelada ni vencida en la fecha elegida (las que devuelve la agenda, RES-013), y con las filas que se definen más abajo. La columna de una cancha inactiva DEBE rotularse "Inactiva"; una cancha inactiva sin reservas en esa fecha NO DEBE tener columna. La carga de un turno manual DEBE partir de esa misma fecha inicial y su selector de cancha DEBE ofrecer, y preseleccionar, únicamente canchas activas.
+La pestaña "Grilla del Día" DEBE pedir `GET /bookings/admin/daily?date=<fecha elegida>` (fecha inicial: el día actual del negocio, `America/Argentina/Buenos_Aires`, sin depender de la zona horaria del navegador) y mostrar una tabla con una columna por cada cancha activa del negocio, más una columna por cada cancha inactiva que tenga alguna reserva no cancelada ni vencida, o algún bloqueo, en la fecha elegida (las que devuelve la agenda, RES-013), y con las filas que se definen más abajo. La columna de una cancha inactiva DEBE rotularse "Inactiva"; una cancha inactiva sin reservas ni bloqueos en esa fecha NO DEBE tener columna. La carga de un turno manual DEBE partir de esa misma fecha inicial y su selector de cancha DEBE ofrecer, y preseleccionar, únicamente canchas activas.
 
-Las filas de la tabla DEBEN ser la unión, sin repetir, de las horas de inicio de los turnos de las canchas con columna en el día calendario elegido (CAN-022: incluidos los turnos de madrugada que provienen del horario del día anterior, y las canchas sin horario cargado, que ofrecen 08:00 a 23:00 con turnos de 60 minutos) y de las horas de inicio de las reservas no canceladas del día que devuelve la agenda, ordenadas de forma ascendente por hora de inicio (00:00 primero), con la hora de cada fila como "HH:MM hs". La grilla del día cubre hasta las 24:00: los turnos de un horario que empiezan el día siguiente (por ejemplo, de 00:00 a 01:00 de un viernes que cierra a la 01:00) se muestran en la grilla de ese día siguiente. Una reserva del día NUNCA DEBE quedar fuera de la grilla: si su hora de inicio no coincide con ningún turno de ninguna cancha (por ejemplo, porque se cambió el horario o la duración después de reservar), igual DEBE tener su fila. Una cancha sin ningún turno ni reserva ese día y sin otras canchas con turnos produce una grilla sin filas, con un aviso "No hay turnos para este día.".
+Las filas de la tabla DEBEN ser la unión, sin repetir, de las horas de inicio de los turnos de las canchas con columna en el día calendario elegido (CAN-022: incluidos los turnos de madrugada que provienen del horario del día anterior, y las canchas sin horario cargado, que ofrecen 08:00 a 23:00 con turnos de 60 minutos) y de las horas de inicio de las reservas no canceladas y de los bloqueos del día que devuelve la agenda, ordenadas de forma ascendente por hora de inicio (00:00 primero), con la hora de cada fila como "HH:MM hs". La grilla del día cubre hasta las 24:00: los turnos de un horario que empiezan el día siguiente (por ejemplo, de 00:00 a 01:00 de un viernes que cierra a la 01:00) se muestran en la grilla de ese día siguiente. Una reserva o un bloqueo del día NUNCA DEBE quedar fuera de la grilla: si su hora de inicio no coincide con ningún turno de ninguna cancha (por ejemplo, porque se cambió el horario o la duración después de reservar o de bloquear), igual DEBE tener su fila. Una cancha sin ningún turno ni reserva ni bloqueo ese día y sin otras canchas con turnos produce una grilla sin filas, con un aviso "No hay turnos para este día.".
 
-Cada celda de una cancha en una fila (hora de inicio `t`) DEBE mostrar, en este orden de precedencia: (1) la tarjeta de la reserva de esa cancha, no cancelada, cuya hora de inicio en UTC (`getUTCHours()`, `getUTCMinutes()`) coincide con `t`; (2) si no, y si una reserva de esa cancha, no cancelada, empezó antes de `t` y termina después de `t`, una celda atenuada "En curso" (sin tarjeta, sin acciones); (3) si no, y la cancha es inactiva, "No disponible"; (4) si no, y la cancha tiene un turno que empieza exactamente en `t`, "Libre"; (5) en cualquier otro caso, una celda atenuada "Fuera de horario". Las reservas `CANCELLED` no cuentan para (1) ni (2). La reserva DEBE mostrarse como una tarjeta compacta de tamaño fijo (ADM-044) con: el nombre del usuario (`firstName` y `lastName`, o la parte local del correo, o "Cliente"), la marca de invitado cuando corresponde (ADM-016), un único chip de estado de cobro (ADM-025), el precio formateado `es-AR` y, a un clic, las acciones de contacto (ADM-016), "Marcar como jugado" o "Desmarcar jugado" (el mismo botón, en el mismo lugar de la tarjeta, según el estado de la reserva) y "Cancelar turno" (RES-022). Tocar la tarjeta abre el detalle de la reserva (ADM-045). La tarjeta NO DEBE mostrar el teléfono, el medio de cobro, la fecha del cobro ni botones de cobro, que están en el detalle, y NO DEBE mostrar una etiqueta de pago derivada de `paymentMethod`. Las celdas "En curso" y "Fuera de horario" NO DEBEN ofrecer ninguna acción ni abrir el detalle. La operación sobre esas reservas, también en canchas inactivas, y la carga de turnos manuales se rigen por `reservas` (RES-016 y RES-022).
+Cada celda de una cancha en una fila (hora de inicio `t`) DEBE mostrar, en este orden de precedencia: (1) la tarjeta de la reserva de esa cancha, no cancelada y que no sea un bloqueo, cuya hora de inicio en UTC (`getUTCHours()`, `getUTCMinutes()`) coincide con `t`; (2) si no, y si hay un bloqueo (estado `BLOCKED`) de esa cancha cuya hora de inicio en UTC coincide con `t`, la celda "Bloqueado"; (3) si no, y si una reserva o un bloqueo de esa cancha, no cancelados, empezó antes de `t` y termina después de `t`, una celda atenuada "En curso" (sin tarjeta, sin acciones); (4) si no, y la cancha es inactiva, "No disponible"; (5) si no, y la cancha tiene un turno que empieza exactamente en `t`, "Libre"; (6) en cualquier otro caso, una celda atenuada "Fuera de horario". Las reservas `CANCELLED` no cuentan para (1) ni (3).
 
-La carga de un turno manual DEBE ofrecer en su selector de horario únicamente los turnos de la cancha elegida en la fecha elegida (CAN-022), con el rótulo de su hora de inicio ("HH:MM hs"); si la cancha no tiene turnos ese día, el selector DEBE quedar vacío con "La cancha no tiene turnos este día." y NO DEBE permitir confirmar. DEBE enviar `startTime` y `endTime` del turno elegido tal como los informa su horario (el fin real, no el inicio más una hora). El turno manual se valida igual que cualquier reserva (RES-004): el dueño NO puede cargar turnos fuera del horario de la cancha.
+La reserva DEBE mostrarse como una tarjeta compacta de tamaño fijo (ADM-044) con: el nombre del usuario (`firstName` y `lastName`, o la parte local del correo, o "Cliente"), la marca de invitado cuando corresponde (ADM-016), un único chip de estado de cobro (ADM-025), el precio formateado `es-AR` y, a un clic, las acciones de contacto (ADM-016), "Marcar como jugado" o "Desmarcar jugado" (el mismo botón, en el mismo lugar de la tarjeta, según el estado de la reserva) y "Cancelar turno" (RES-022). Tocar la tarjeta abre el detalle de la reserva (ADM-045). La tarjeta NO DEBE mostrar el teléfono, el medio de cobro, la fecha del cobro ni botones de cobro, que están en el detalle, y NO DEBE mostrar una etiqueta de pago derivada de `paymentMethod`. Las celdas "En curso" y "Fuera de horario" NO DEBEN ofrecer ninguna acción ni abrir el detalle. La operación sobre esas reservas, también en canchas inactivas, y la carga de turnos manuales se rigen por `reservas` (RES-016 y RES-022).
 
-La tabla DEBE ser simétrica con cualquier cantidad de canchas: todas las columnas de canchas tienen el mismo ancho, con un ancho mínimo por cancha de 200 px, y la columna del horario tiene un ancho fijo. Todas las filas tienen el mismo alto (ADM-044), también las de las celdas "En curso" y "Fuera de horario" y las de madrugada. Cuando las columnas no caben en pantalla, la tabla DEBE desplazarse en horizontal y la columna del horario DEBE quedar fija a la izquierda, con fondo propio, durante el desplazamiento; el desplazamiento vertical y el encabezado fijo se rigen por ADM-044. Un nombre de cancha o de usuario más largo que su columna NO DEBE ensanchar la columna: se recorta y el nombre completo de la cancha queda disponible como texto del encabezado. La fecha se elige con el campo de fecha de ADM-034.
+La celda "Bloqueado" DEBE mostrar el rótulo "Bloqueado", la nota del bloqueo recortada en una sola línea con puntos suspensivos si no entra (su texto completo disponible como `title` y en el detalle, ADM-051) y, si el bloqueo tiene `serieId`, un ícono de serie con nombre accesible "Parte de una serie". DEBE distinguirse de una tarjeta de reserva y de las demás celdas sin depender solo del color (por el rótulo, el ícono y un patrón o borde propio). NO DEBE mostrar nombre de usuario, teléfono, precio, chip de cobro ni botones de contacto, de "Marcar como jugado", "Desmarcar jugado", "Cancelar turno" ni de cobro: el bloqueo no es una reserva (RES-045). Fuera del modo "Bloquear turnos" (ADM-048), la celda DEBE poder recibir foco y, al tocarla o con `Enter` o `Espacio`, abrir el detalle del bloqueo (ADM-051). Su alto es el de las demás celdas (ADM-044). El bloqueo de una cancha inactiva se muestra en su columna "Inactiva" igual que una reserva.
 
-Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mostraba "Efectivo" para Mercado Pago; con muchas canchas las columnas tomaban el ancho de su contenido y la grilla se deformaba; la celda ocupada, sin alto propio, hacía que las filas y las tarjetas vecinas midieran distinto; y la grilla era fija (08:00 a 22:00, una fila por hora) y buscaba la reserva por coincidencia exacta de la hora de inicio, por lo que no podía mostrar turnos de otra duración, con minutos o de madrugada, y una reserva fuera de esas horas desaparecía.
-(Previously: la tabla tenía una fila por cada hora de 08:00 a 22:00 y las celdas eran "Libre" o "No disponible"; el turno manual enviaba un fin de una hora después del inicio.)
+La carga de un turno manual DEBE ofrecer en su selector de horario únicamente los turnos de la cancha elegida en la fecha elegida (CAN-022), con el rótulo de su hora de inicio ("HH:MM hs"); si la cancha no tiene turnos ese día, el selector DEBE quedar vacío con "La cancha no tiene turnos este día." y NO DEBE permitir confirmar. DEBE enviar `startTime` y `endTime` del turno elegido tal como los informa su horario (el fin real, no el inicio más una hora). El turno manual se valida igual que cualquier reserva (RES-004): el dueño NO puede cargar turnos fuera del horario de la cancha, ni sobre un turno bloqueado (RES-007).
+
+La tabla DEBE ser simétrica con cualquier cantidad de canchas: todas las columnas de canchas tienen el mismo ancho, con un ancho mínimo por cancha de 200 px, y la columna del horario tiene un ancho fijo. Todas las filas tienen el mismo alto (ADM-044), también las de las celdas "En curso", "Fuera de horario" y "Bloqueado" y las de madrugada. Cuando las columnas no caben en pantalla, la tabla DEBE desplazarse en horizontal y la columna del horario DEBE quedar fija a la izquierda, con fondo propio, durante el desplazamiento; el desplazamiento vertical y el encabezado fijo se rigen por ADM-044. Un nombre de cancha o de usuario más largo que su columna NO DEBE ensanchar la columna: se recorta y el nombre completo de la cancha queda disponible como texto del encabezado. La fecha se elige con el campo de fecha de ADM-034. El modo de selección de turnos para bloquear (ADM-048 a ADM-050) se superpone a esta grilla sin cambiarla fuera de él.
+
+Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mostraba "Efectivo" para Mercado Pago; con muchas canchas las columnas tomaban el ancho de su contenido y la grilla se deformaba; la celda ocupada, sin alto propio, hacía que las filas y las tarjetas vecinas midieran distinto; la grilla era fija (08:00 a 22:00, una fila por hora) y buscaba la reserva por coincidencia exacta de la hora de inicio, por lo que no podía mostrar turnos de otra duración, con minutos o de madrugada, y una reserva fuera de esas horas desaparecía; y el bloqueo de turnos no tenía celda propia: se habría mostrado como una reserva de precio 0.
+(Previously: la tabla tenía una fila por cada hora de 08:00 a 22:00 y las celdas eran "Libre" o "No disponible"; el turno manual enviaba un fin de una hora después del inicio; la precedencia de la celda tenía cinco pasos y no había celda "Bloqueado": un bloqueo habría pasado por una reserva.)
 
 #### Escenario: Turno ocupado
 
@@ -622,7 +649,7 @@ Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mo
 
 #### Escenario: Cancha inactiva sin reservas ese día
 
-- Dada una cancha inactiva sin reservas en la fecha elegida, o solo con reservas `CANCELLED` o vencidas
+- Dada una cancha inactiva sin reservas ni bloqueos en la fecha elegida, o solo con reservas `CANCELLED` o vencidas
 - Cuando se muestra la grilla
 - Entonces la cancha no tiene columna
 
@@ -752,9 +779,87 @@ Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mo
 - Cuando el dueño confirma
 - Entonces el modal muestra ese mensaje y no se crea la reserva
 
+#### Escenario: Celda bloqueada
+
+- Dado un bloqueo de una cancha a las 20:00 UTC con la nota "Torneo"
+- Cuando se muestra la grilla de ese día
+- Entonces la celda de esa cancha en la fila "20:00 hs" muestra "Bloqueado" y la nota "Torneo", sin nombre de usuario, precio, chip de cobro, teléfono ni botones de reserva
+
+#### Escenario: Bloqueo de una serie
+
+- Dado un bloqueo con `serieId`
+- Cuando se muestra la grilla
+- Entonces la celda "Bloqueado" muestra el ícono de serie con el nombre accesible "Parte de una serie"; sin `serieId` no lo muestra
+
+#### Escenario: Bloqueo sin nota
+
+- Dado un bloqueo con `nota` nula
+- Cuando se muestra la grilla
+- Entonces la celda dice "Bloqueado" y no muestra texto de nota
+
+#### Escenario: Nota larga
+
+- Dado un bloqueo con una nota de 200 caracteres
+- Cuando se muestra la grilla
+- Entonces la celda recorta la nota en una línea con puntos suspensivos, su texto completo está en el `title` y el alto de la fila no cambia
+
+#### Escenario: Bloqueo distinguible sin color
+
+- Dada la grilla en escala de grises con un bloqueo, una reserva y una celda "Libre"
+- Cuando se muestra
+- Entonces el bloqueo se distingue de ambas por su rótulo "Bloqueado" y su borde o patrón propio
+
+#### Escenario: Bloqueo sin acciones de reserva
+
+- Dado un bloqueo en la grilla
+- Cuando el dueño inspecciona la celda
+- Entonces no ofrece "Marcar como jugado", "Desmarcar jugado", "Cancelar turno", contacto ni cobro; solo abre el detalle (ADM-051)
+
+#### Escenario: Abrir el detalle del bloqueo
+
+- Dado un bloqueo en la grilla fuera del modo "Bloquear turnos"
+- Cuando el dueño toca la celda, o la enfoca y presiona `Enter` o `Espacio`
+- Entonces se abre la ventana de detalle del bloqueo (ADM-051)
+
+#### Escenario: Bloqueo que cubre varias filas
+
+- Dado un bloqueo de las 10:00 a las 11:30 en una cancha con turnos de 60 minutos
+- Cuando se muestra la grilla
+- Entonces la celda "Bloqueado" está en la fila "10:00 hs" y la celda de las 11:00 de esa cancha dice "En curso", sin acciones, con las filas del mismo alto
+
+#### Escenario: Bloqueo fuera del horario actual
+
+- Dado un bloqueo de las 07:00 a las 08:00 en una cancha cuyo horario actual abre a las 10:00
+- Cuando se muestra la grilla de ese día
+- Entonces existe la fila "07:00 hs" con la celda "Bloqueado" en esa cancha, y se puede liberar
+
+#### Escenario: Bloqueo en una cancha inactiva
+
+- Dada una cancha inactiva con un bloqueo en la fecha elegida
+- Cuando se muestra la grilla
+- Entonces aparece su columna "Inactiva" con la celda "Bloqueado"; en la fecha sin reservas ni bloqueos no tiene columna
+
+#### Escenario: Bloqueo liberado
+
+- Dado un bloqueo que el dueño libera (RES-044)
+- Cuando se recarga la grilla
+- Entonces la celda muestra "Libre" (si hay un turno que empieza a esa hora)
+
+#### Escenario: Mismo alto con bloqueos
+
+- Dada la grilla con celdas "Bloqueado", tarjetas de reserva, "Libre" y "En curso"
+- Cuando se muestra
+- Entonces todas las filas miden lo mismo, con una diferencia máxima de 1 px (ADM-044)
+
+#### Escenario: Turno manual sobre un turno bloqueado
+
+- Dado un turno bloqueado
+- Cuando el dueño intenta cargarlo como turno manual y el servidor responde 409
+- Entonces el modal muestra el mensaje del servidor y no se crea la reserva
+
 ### ADM-013: Historial de reservas del panel
 
-La pestaña "Todas las Reservas" DEBE pedir `GET /bookings/admin/all` al activarse y listar cada reserva con el nombre de la cancha, el estado, la fecha y la hora de inicio en UTC, el deporte, el usuario (nombre completo o correo) y el precio formateado `es-AR`. El estado DEBE mostrarse con su etiqueta en español: `PENDING` "Pendiente", `CONFIRMED` "Confirmada", `CANCELLED` "Cancelada", `COMPLETED` "Completada" y `EXPIRED` "Vencida", con un color propio por estado (ámbar para `PENDING`, verde para `CONFIRMED`, rojo para `CANCELLED` y gris para `COMPLETED` y `EXPIRED`). Los rótulos de reembolso de la reserva se rigen por ADM-017. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED`.
+La pestaña "Todas las Reservas" DEBE pedir `GET /bookings/admin/all` al activarse y listar cada reserva con el nombre de la cancha, el estado, la fecha y la hora de inicio en UTC, el deporte, el usuario (nombre completo o correo) y el precio formateado `es-AR`. El estado DEBE mostrarse con su etiqueta en español: `PENDING` "Pendiente", `CONFIRMED` "Confirmada", `CANCELLED` "Cancelada", `COMPLETED` "Completada" y `EXPIRED` "Vencida", con un color propio por estado (ámbar para `PENDING`, verde para `CONFIRMED`, rojo para `CANCELLED` y gris para `COMPLETED` y `EXPIRED`). El historial no lista bloqueos de turnos (ADM-008); los estados mostrados siguen siendo los cinco anteriores. Los rótulos de reembolso de la reserva se rigen por ADM-017. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED`.
 
 La pestaña DEBE ofrecer un filtro con tres modos: "Todas" (modo inicial, sin parámetros, con el listado completo), "Día" (con el campo de fecha de ADM-034, inicialmente el día actual del negocio) y "Mes" (con el selector de mes de ADM-031, inicialmente el mes actual del negocio, sin mes máximo). En los modos "Día" y "Mes" DEBE pedir el listado con `?date=` o `?month=` (ADM-008) y volver a pedirlo al cambiar la fecha o el mes; el filtro es por la fecha del turno y no por la de creación.
 
@@ -1925,13 +2030,14 @@ Motivo: `GET /admin/metrics` agrupa por fecha de creación (ADM-004) y no distin
 
 ### ADM-037: Turnos que cuentan en la ocupación
 
-La ocupación (ADM-036) DEBE considerar los turnos del período por la fecha del turno: reservas del negocio cuyo `startTime` cae entre las `00:00:00.000Z` de `startDate` y las `23:59:59.999Z` de `endDate`, comparando `startTime` directamente (hora de reloj del negocio con rótulo UTC), sin convertir zonas horarias ni depender de la zona horaria del servidor, igual que la agenda diaria (RES-013). NO DEBE considerar las reservas vencidas, es decir las `EXPIRED` y las `PENDING` con `expiresAt` menor o igual al instante actual, de modo que el resultado es el mismo antes y después de que el barrido las pase a `EXPIRED`.
+La ocupación (ADM-036) DEBE considerar los turnos del período por la fecha del turno: reservas del negocio cuyo `startTime` cae entre las `00:00:00.000Z` de `startDate` y las `23:59:59.999Z` de `endDate`, comparando `startTime` directamente (hora de reloj del negocio con rótulo UTC), sin convertir zonas horarias ni depender de la zona horaria del servidor, igual que la agenda diaria (RES-013). NO DEBE considerar las reservas vencidas, es decir las `EXPIRED` y las `PENDING` con `expiresAt` menor o igual al instante actual, de modo que el resultado es el mismo antes y después de que el barrido las pase a `EXPIRED`. NO DEBE considerar los bloqueos de turnos (estado `BLOCKED`, RES-045): un bloqueo no suma en `turnos`, `minutosReservados`, `minutosEnHorario`, `estados`, `porCancha`, `porHora` ni `porDiaSemana`, tampoco su madrugada ni su parte que cruza la medianoche (ADM-038), y su presencia NO DEBE reducir `minutosOfrecidos`: un turno bloqueado sigue contando como capacidad ofrecida (decisión 2: el bloqueo no cuenta como turno reservado ni resta capacidad).
 
 Un turno cuenta como ocupado (en `turnos`, `minutosReservados`, `porCancha`, `porHora` y `porDiaSemana`) si está `CONFIRMED`, `COMPLETED` o `PENDING` vigente. Una reserva `CANCELLED` NO DEBE contar como ocupada: solo suma en `estados.cancelados`. `estados` DEBE contar `CONFIRMED` en `confirmados`, `COMPLETED` en `jugados`, `PENDING` vigente en `pendientes` y `CANCELLED` en `cancelados`; `turnos` es `confirmados + jugados + pendientes`.
 
-Cada turno DEBE agruparse por el día de la fecha de `startTime`, por su hora de inicio en UTC (`getUTCHours()`; un turno que cruza de hora cuenta en la hora en que empieza), por el día de la semana de esa fecha (`getUTCDay()`, 0 es domingo) y por su cancha. Los minutos reservados de un turno son la diferencia entre `endTime` y `startTime` en minutos. Las canchas inactivas con turnos en el período DEBEN figurar en `porCancha`; las inactivas sin turnos no.
+Cada turno DEBE agruparse por el día de la fecha de `startTime`, por su hora de inicio en UTC (`getUTCHours()`; un turno que cruza de hora cuenta en la hora en que empieza), por el día de la semana de esa fecha (`getUTCDay()`, 0 es domingo) y por su cancha. Los minutos reservados de un turno son la diferencia entre `endTime` y `startTime` en minutos. Las canchas inactivas con turnos en el período DEBEN figurar en `porCancha`; las inactivas sin turnos no. Una cancha inactiva con solo bloqueos en el período NO figura (los bloqueos no son turnos).
 
-Motivo: el tablero cuenta turnos por la fecha del turno y no por la de creación (decisión P1, 2026-12-12); un turno de enero reservado en diciembre es de enero.
+Motivo: el tablero cuenta turnos por la fecha del turno y no por la de creación (decisión P1, 2026-12-12); un turno de enero reservado en diciembre es de enero; y el bloqueo de turnos no es una reserva ni reduce la capacidad (decisión 2, 2026-12-17).
+(Previously: el texto no mencionaba los bloqueos; no existía el estado `BLOCKED`.)
 
 #### Escenario: Estados a sus contadores
 - Dado un día con 2 reservas `CONFIRMED`, 1 `COMPLETED`, 1 `PENDING` vigente y 1 `CANCELLED`
@@ -1982,6 +2088,31 @@ Motivo: el tablero cuenta turnos por la fecha del turno y no por la de creación
 - Dada una cancha activa sin turnos en el período
 - Cuando se consulta el período
 - Entonces figura en `porCancha` con `turnos` 0
+
+#### Escenario: El bloqueo no cuenta como turno
+- Dado un día con 2 reservas `CONFIRMED` y 3 bloqueos de 60 minutos en la misma cancha
+- Cuando se consulta ese día
+- Entonces `estados` es `{ confirmados: 2, jugados: 0, pendientes: 0, cancelados: 0 }`, `turnos` es 2, `minutosReservados` es 120 y los bloqueos no suman en `porHora`, `porDiaSemana` ni `porCancha`
+
+#### Escenario: El bloqueo no resta capacidad
+- Dada una cancha activa sin horario propio (900 minutos por día) con 4 bloqueos de 60 minutos el mismo día
+- Cuando se consulta ese día
+- Entonces `minutosOfrecidos` de la cancha es 900, `minutosEnHorario` es 0 y la ocupación es 0 %
+
+#### Escenario: Cancha totalmente bloqueada
+- Dada una cancha activa cuyos turnos del día están todos bloqueados
+- Cuando se consulta ese día
+- Entonces `turnos` es 0, `minutosEnHorario` es 0 y `minutosOfrecidos` es la capacidad completa del día
+
+#### Escenario: Bloqueo de madrugada del día anterior
+- Dada una cancha con el viernes de 18:00 a 01:00 y un bloqueo del viernes de 23:30 a 00:30 que cruza la medianoche
+- Cuando se consulta el viernes y el sábado
+- Entonces no suma en `minutosEnHorario` de ninguno de los dos días
+
+#### Escenario: Cancha inactiva con solo bloqueos
+- Dada una cancha inactiva con solo un bloqueo en el período
+- Cuando se consulta el período
+- Entonces la cancha no figura en `porCancha`
 
 ### ADM-038: Capacidad ofrecida por cancha
 
@@ -2587,9 +2718,10 @@ La pestaña "Canchas" DEBE ofrecer "Horarios" en cada cancha de la lista, activa
 
 Con un cierre menor que la apertura el editor DEBE aceptarlo y mostrar la nota "cierra al día siguiente a las HH:MM" (con la hora de cierre elegida, también si es 00:00), para que no parezca un error. El editor DEBE impedir el guardado y mostrar un aviso junto al día, sin enviar el pedido, en los dos casos de la semana que el servidor rechaza (CAN-020), que el servidor valida igual: cuando el cierre de un día que cruza la medianoche pasa de la apertura del día siguiente, con "El cierre no puede pasar de la apertura del día siguiente.", y cuando la ventana de un día abierto es más corta que su duración de turno, con "La ventana de apertura es más corta que la duración del turno.".
 
-Al guardar DEBE enviar `PUT /admin/courts/:id/horarios` con los 7 días (CAN-020), también si no se modificó ningún día. Tras una respuesta correcta DEBE reflejar los horarios devueltos por el servidor en la lista, en la grilla del día y en el turno manual, sin recargar la página, conservando el resto de los datos de la cancha (incluido `reservasFuturas`), y DEBE mostrar el aviso de CAN-021 con la cantidad devuelta: "Horario guardado." si `reservasFueraDelHorario` es 0, "Horario guardado. 1 reserva futura queda fuera del nuevo horario: se conserva sin cambios." si es 1, y "Horario guardado. N reservas futuras quedan fuera del nuevo horario: se conservan sin cambios." si es mayor que 1. Ante un error DEBE mostrar el `detail` o `message` del servidor seguido de los mensajes de `errors` cuando la respuesta los trae (un 400 de validación trae los mensajes de CAN-020 en `errors`), o un mensaje genérico si no hay ninguno, y conservar los horarios mostrados antes. Cerrar el editor sin guardar NO DEBE enviar ningún pedido ni cambiar ningún dato.
+Al guardar DEBE enviar `PUT /admin/courts/:id/horarios` con los 7 días (CAN-020), también si no se modificó ningún día. Tras una respuesta correcta DEBE reflejar los horarios devueltos por el servidor en la lista, en la grilla del día y en el turno manual, sin recargar la página, conservando el resto de los datos de la cancha (incluido `reservasFuturas`), y DEBE mostrar el aviso de CAN-021 con las cantidades devueltas. El aviso empieza siempre con "Horario guardado." y, a continuación, una frase por cada cantidad mayor que 0, en este orden: para las reservas (`reservasFueraDelHorario`), "1 reserva futura queda fuera del nuevo horario: se conserva sin cambios." si es 1, y "N reservas futuras quedan fuera del nuevo horario: se conservan sin cambios." si es mayor que 1; y para los bloqueos (`bloqueosFueraDelHorario`, que se informan aparte), "1 bloqueo futuro queda fuera del nuevo horario: se conserva sin cambios." si es 1, y "N bloqueos futuros quedan fuera del nuevo horario: se conservan sin cambios." si es mayor que 1. Con las dos cantidades en 0 el aviso es solo "Horario guardado.". Ante un error DEBE mostrar el `detail` o `message` del servidor seguido de los mensajes de `errors` cuando la respuesta los trae (un 400 de validación trae los mensajes de CAN-020 en `errors`), o un mensaje genérico si no hay ninguno, y conservar los horarios mostrados antes. Cerrar el editor sin guardar NO DEBE enviar ningún pedido ni cambiar ningún dato.
 
-Motivo: el modelo de horarios existía, pero el dueño solo podía dejar a todas sus canchas con el mismo horario fijo.
+Motivo: el modelo de horarios existía, pero el dueño solo podía dejar a todas sus canchas con el mismo horario fijo; y los bloqueos que quedan fuera del nuevo horario deben informarse aparte de las reservas (P3).
+(Previously: el aviso mencionaba solo las reservas futuras fuera del nuevo horario.)
 
 #### Escenario: Abrir el editor
 - Dada una cancha con horario de lunes a viernes de 18:00 a 23:00 con turnos de 60 minutos y sábado y domingo cerrados
@@ -2603,7 +2735,7 @@ Motivo: el modelo de horarios existía, pero el dueño solo podía dejar a todas
 
 #### Escenario: Guardar un horario
 - Dado el editor con el sábado cambiado a 10:00 a 22:00 con turnos de 90 minutos y el domingo cerrado
-- Cuando el dueño guarda y el servidor responde 200 con `reservasFueraDelHorario` 0
+- Cuando el dueño guarda y el servidor responde 200 con `reservasFueraDelHorario` 0 y `bloqueosFueraDelHorario` 0
 - Entonces se envía `PUT /admin/courts/:id/horarios` con los 7 días, el editor muestra "Horario guardado." y la grilla del día del sábado y el turno manual usan los turnos nuevos sin recargar
 
 #### Escenario: Cierre pasada la medianoche
@@ -2633,13 +2765,28 @@ Motivo: el modelo de horarios existía, pero el dueño solo podía dejar a todas
 
 #### Escenario: Aviso de reservas fuera del nuevo horario
 - Dada una cancha con 3 reservas futuras que el nuevo horario deja fuera
-- Cuando el dueño guarda y el servidor responde `reservasFueraDelHorario` 3
+- Cuando el dueño guarda y el servidor responde `reservasFueraDelHorario` 3 y `bloqueosFueraDelHorario` 0
 - Entonces el editor muestra "Horario guardado. 3 reservas futuras quedan fuera del nuevo horario: se conservan sin cambios."
 
 #### Escenario: Una sola reserva fuera
-- Dado que el servidor responde `reservasFueraDelHorario` 1
+- Dado que el servidor responde `reservasFueraDelHorario` 1 y `bloqueosFueraDelHorario` 0
 - Cuando el dueño guarda
 - Entonces el aviso dice "Horario guardado. 1 reserva futura queda fuera del nuevo horario: se conserva sin cambios."
+
+#### Escenario: Bloqueos fuera del nuevo horario
+- Dado que el servidor responde `reservasFueraDelHorario` 0 y `bloqueosFueraDelHorario` 2
+- Cuando el dueño guarda
+- Entonces el aviso dice "Horario guardado. 2 bloqueos futuros quedan fuera del nuevo horario: se conservan sin cambios."
+
+#### Escenario: Un solo bloqueo fuera
+- Dado que el servidor responde `reservasFueraDelHorario` 0 y `bloqueosFueraDelHorario` 1
+- Cuando el dueño guarda
+- Entonces el aviso dice "Horario guardado. 1 bloqueo futuro queda fuera del nuevo horario: se conserva sin cambios."
+
+#### Escenario: Reservas y bloqueos fuera, informados aparte
+- Dado que el servidor responde `reservasFueraDelHorario` 1 y `bloqueosFueraDelHorario` 3
+- Cuando el dueño guarda
+- Entonces el aviso dice "Horario guardado. 1 reserva futura queda fuera del nuevo horario: se conserva sin cambios. 3 bloqueos futuros quedan fuera del nuevo horario: se conservan sin cambios."
 
 #### Escenario: Error del servidor
 - Dado que el servidor responde 400 o 500 con un `detail`
@@ -2661,12 +2808,323 @@ Motivo: el modelo de horarios existía, pero el dueño solo podía dejar a todas
 - Cuando el dueño intenta elegirla
 - Entonces el editor no la ofrece (solo múltiplos de 15 de 15 a 240 minutos)
 
+### ADM-048: Modo "Bloquear turnos" de la grilla del día
+
+La pestaña "Grilla del Día" DEBE ofrecer un botón "Bloquear turnos" junto a "Cargar Turno Manual" que activa y desactiva el modo "Bloquear turnos". El botón DEBE indicar su estado de forma accesible (`aria-pressed` verdadero con el modo activo) y, con el modo activo, DEBE verse distinto del inactivo sin depender solo del color. Con el modo activo DEBE mostrarse una indicación de uso: "Elige turnos libres: arrastra sobre la grilla o haz clic en el inicio y luego en el final.". El modo es un estado del panel y NO persiste: se desactiva al cambiar de pestaña, al cambiar la fecha de la grilla y al recargar la página. También se desactiva al pulsar de nuevo el botón y con la tecla `Esc` cuando no hay una selección en curso (con una selección en curso, `Esc` solo la cancela, ADM-049).
+
+**Fuera del modo, la grilla DEBE comportarse exactamente como antes del cambio** (ADM-012, ADM-044, ADM-045): tarjetas, acciones, ventana de detalle de la reserva, desplazamiento en dos ejes y encabezados fijos NO DEBEN cambiar, no DEBE haber manejadores de selección activos y el desplazamiento táctil nativo de la grilla DEBE conservarse. La única diferencia fuera del modo es la celda "Bloqueado" (ADM-012) y su detalle (ADM-051).
+
+**Dentro del modo**, la grilla sigue siendo la misma tabla con las mismas filas y celdas, y DEBE conservar sus encabezados fijos y su desplazamiento en dos ejes por rueda, barras y teclado. Las tarjetas de reserva y las celdas que no son "Libre" ("En curso", "Fuera de horario", "No disponible" y "Bloqueado") NO DEBEN abrir detalles ni ejecutar acciones mientras el modo está activo (la grilla es solo de selección); sus acciones vuelven al salir del modo. El arrastre que empieza sobre una celda "Libre" DEBE seleccionar y NO DEBE desplazar la grilla, también en una pantalla táctil; el que empieza en la columna del horario o en el encabezado desplaza (ADM-049). El botón "Cargar Turno Manual" conserva su comportamiento.
+
+Tras confirmar con éxito un bloqueo (ADM-050) la grilla DEBE recargarse con los datos del día y la selección DEBE limpiarse; el modo permanece activo para poder seguir bloqueando.
+
+Motivo: el dueño decidió crear los bloqueos desde la grilla del día, sobre lo que ve (decisión 3, 2026-12-17), sin sección aparte; el modo aísla la selección para que el uso diario de la grilla no cambie.
+
+#### Escenario: Activar el modo
+- Dado el dueño en la pestaña "Grilla del Día"
+- Cuando pulsa "Bloquear turnos"
+- Entonces el botón queda con `aria-pressed` verdadero, se muestra la indicación de uso y las celdas "Libre" pasan a ser seleccionables
+
+#### Escenario: Desactivar con el botón
+- Dado el modo activo sin selección
+- Cuando el dueño vuelve a pulsar el botón
+- Entonces el modo se desactiva y la grilla vuelve a su comportamiento normal
+
+#### Escenario: Escape con selección y sin selección
+- Dado el modo activo con una selección en curso
+- Cuando el dueño presiona `Esc` una vez y luego otra
+- Entonces la primera vez cancela la selección y deja el modo activo, y la segunda desactiva el modo
+
+#### Escenario: Cambio de fecha o de pestaña
+- Dado el modo activo con una selección
+- Cuando el dueño cambia la fecha de la grilla o cambia de pestaña
+- Entonces el modo y la selección se descartan y no se envía ningún pedido
+
+#### Escenario: Fuera del modo nada cambia
+- Dado el modo inactivo
+- Cuando el dueño toca una celda "Libre", arrastra sobre la grilla o desplaza con el dedo en una pantalla táctil
+- Entonces no se inicia ninguna selección, la grilla se desplaza como antes del cambio y las tarjetas y la ventana de detalle de ADM-045 funcionan igual
+
+#### Escenario: Tarjetas inactivas dentro del modo
+- Dado el modo activo y una reserva `CONFIRMED` en la grilla
+- Cuando el dueño toca la tarjeta o sus botones
+- Entonces no se abre el detalle ni se ejecuta ninguna acción, y al salir del modo vuelven a funcionar
+
+#### Escenario: Encabezados fijos dentro del modo
+- Dado el modo activo en una grilla con más filas y columnas de las que caben
+- Cuando el dueño se desplaza con la rueda, las barras o el teclado
+- Entonces el encabezado de canchas y la columna del horario siguen fijos y opacos (ADM-044)
+
+#### Escenario: Selección confirmada
+- Dado el modo activo y un bloqueo confirmado con éxito
+- Cuando el servidor responde
+- Entonces la grilla se recarga mostrando las celdas "Bloqueado", la selección se limpia y el modo sigue activo
+
+### ADM-049: Selección de turnos libres en la grilla
+
+Dentro del modo (ADM-048), el dueño DEBE poder seleccionar un rectángulo de celdas de un solo día: sus filas son las horas de inicio (contiguas, en el orden de la grilla) y sus columnas son canchas contiguas, entre una celda de inicio y una celda de final, inclusive. Solo cuentan las celdas "Libre", cada una con su turno real (CAN-022): las demás celdas incluidas en el rectángulo (con reserva, "En curso", "Fuera de horario", "No disponible", "Bloqueado") NO DEBEN seleccionarse y se omiten sin error. Una celda "Libre" cuyo turno ya empezó según el ahora del negocio NO DEBE ser seleccionable. Un turno pertenece a la selección si su hora de inicio cae en una de las filas del rectángulo. La selección DEBE ser de un solo día, el de la grilla; para otros días se usa la repetición (ADM-050).
+
+La selección DEBE poder hacerse de dos formas, ambas obligatorias:
+
+- **Arrastre.** Presionar sobre una celda "Libre" seleccionable, mover y soltar sobre otra define el rectángulo. El arrastre DEBE usar eventos de puntero con captura del puntero, de modo que siga mientras el puntero esté dentro o fuera de la grilla. Con el ratón, el arrastre sobre la grilla selecciona. En una pantalla táctil, el navegador decide al empezar el toque si desplaza: dentro del modo, un arrastre que empieza sobre una celda "Libre" seleccionable DEBE seleccionar y NO DEBE desplazar la grilla, y un arrastre que empieza en la columna del horario, en el encabezado de canchas o en una celda que no es "Libre" seleccionable DEBE desplazar la grilla como siempre (para desplazar sin salir del modo se arrastra desde esas zonas). Mientras el puntero se mantiene cerca de un borde de la grilla durante el arrastre, la grilla DEBE desplazarse sola en ese sentido, en los dos ejes, a una velocidad que aumenta con la cercanía al borde, y DEBE detenerse al soltar, al salir del borde o al cancelar; el desplazamiento automático NO DEBE activarse fuera de un arrastre. Al soltar, la selección queda completa y se abre la barra flotante (ADM-050).
+- **Clic de inicio y clic de final (o Shift+clic), operable con teclado.** Un clic o toque sin arrastre sobre una celda "Libre" fija el inicio; el siguiente clic sobre otra celda "Libre" (o un Shift+clic) fija el final y completa la selección. Entre ambos, el rectángulo DEBE actualizarse al mover el puntero o el foco. Las celdas "Libre" seleccionables DEBEN poder recibir foco, con un nombre accesible que incluya la cancha y la hora (por ejemplo, "Libre, Cancha 1, 20:00 hs"), moverse entre ellas con el teclado y activarse con `Enter` o `Espacio`, con las mismas dos activaciones (inicio y final). Un clic o `Enter` sobre la misma celda de inicio como final selecciona esa sola celda.
+
+Mientras hay una selección o un inicio fijado, las celdas "Libre" incluidas DEBEN resaltarse sin depender solo del color (por ejemplo, con borde y marca) y las celdas del rectángulo omitidas DEBEN verse atenuadas. DEBE anunciarse la cantidad de turnos seleccionados en una región con `aria-live` ("1 turno seleccionado", "N turnos seleccionados"). `Esc` DEBE cancelar la selección o el inicio fijado y el botón "Cancelar" de la barra también (ADM-050). Una nueva selección reemplaza a la anterior. Si el rectángulo no incluye ninguna celda "Libre" seleccionable, NO DEBE abrirse la barra flotante y DEBE mostrarse el aviso "No hay turnos libres en la selección.".
+
+Motivo: el arrastre es el atajo natural con el mouse y el dedo, pero no es accesible; la alternativa por clics y teclado es obligatoria. Un rectángulo mezcla celdas libres y ocupadas, y no se pretende que el dueño las evite una por una.
+
+#### Escenario: Arrastre sobre un rectángulo
+- Dado el modo activo y una grilla con dos canchas y cuatro filas de 19:00 a 22:00, con una celda ocupada por una reserva
+- Cuando el dueño arrastra desde la celda "Libre" de la cancha 1 a las 19:00 hasta la de la cancha 2 a las 21:00 y suelta
+- Entonces quedan seleccionadas las celdas "Libre" del rectángulo (5 de 6), la celda con la reserva queda sin seleccionar y se abre la barra con "Bloquear 5 turnos"
+
+#### Escenario: El arrastre no desplaza la grilla
+- Dado el modo activo en una pantalla táctil
+- Cuando el dueño empieza el arrastre del dedo sobre una celda "Libre" seleccionable
+- Entonces la grilla no se desplaza con el dedo y el rectángulo se actualiza con el arrastre
+
+#### Escenario: Desplazar con el dedo desde la columna de horas
+- Dado el modo activo en una pantalla táctil y una grilla con más filas de las que caben
+- Cuando el dueño empieza el arrastre del dedo en la columna del horario o en el encabezado de canchas
+- Entonces la grilla se desplaza como siempre y no se inicia ninguna selección
+
+#### Escenario: Desplazar con el dedo desde una celda no seleccionable
+- Dado el modo activo en una pantalla táctil
+- Cuando el dueño empieza el arrastre del dedo sobre una reserva, una celda "En curso" o una "Fuera de horario"
+- Entonces la grilla se desplaza como siempre y no se inicia ninguna selección
+
+#### Escenario: Arrastre con el ratón
+- Dado el modo activo con el ratón
+- Cuando el dueño presiona sobre una celda "Libre", mueve y suelta sobre otra
+- Entonces se selecciona el rectángulo y la grilla no se desplaza por el arrastre
+
+#### Escenario: Desplazamiento automático cerca del borde
+- Dada una grilla con más filas de las que caben y un arrastre en curso
+- Cuando el puntero se mantiene a unos pocos píxeles del borde inferior
+- Entonces la grilla se desplaza hacia abajo sola y el rectángulo se extiende; al soltar, o al alejar el puntero del borde, el desplazamiento se detiene
+
+#### Escenario: Desplazamiento automático en horizontal
+- Dada una grilla con 12 canchas y un arrastre en curso
+- Cuando el puntero se mantiene cerca del borde derecho
+- Entonces la grilla se desplaza hacia la derecha mientras dura el arrastre
+
+#### Escenario: Sin desplazamiento fuera de un arrastre
+- Dado el modo activo sin arrastre
+- Cuando el puntero está cerca de un borde de la grilla
+- Entonces la grilla no se desplaza sola
+
+#### Escenario: Clic de inicio y clic de final
+- Dado el modo activo
+- Cuando el dueño hace clic en una celda "Libre" y luego en otra
+- Entonces el rectángulo entre ambas queda seleccionado y se abre la barra flotante
+
+#### Escenario: Shift+clic
+- Dado un inicio fijado con un clic
+- Cuando el dueño hace Shift+clic en otra celda "Libre"
+- Entonces completa la selección
+
+#### Escenario: Solo con el teclado
+- Dado el modo activo y el foco en una celda "Libre"
+- Cuando el dueño mueve el foco con el teclado, presiona `Enter` en el inicio, mueve el foco al final y presiona `Enter`
+- Entonces la selección queda completa, se anuncia la cantidad de turnos y se abre la barra flotante, sin haber usado el mouse
+
+#### Escenario: Cancelar con Esc
+- Dado un inicio fijado o una selección completa
+- Cuando el dueño presiona `Esc`
+- Entonces se descarta la selección y no se envía ningún pedido
+
+#### Escenario: Una sola celda
+- Dado el modo activo
+- Cuando el dueño hace clic dos veces en la misma celda "Libre"
+- Entonces queda seleccionado un solo turno y la barra dice "Bloquear 1 turno"
+
+#### Escenario: Sin turnos libres en el rectángulo
+- Dado un rectángulo cuyas celdas son todas reservas, "En curso" o "Fuera de horario"
+- Cuando el dueño completa la selección
+- Entonces no se abre la barra y se muestra "No hay turnos libres en la selección."
+
+#### Escenario: Celdas que no se seleccionan
+- Dado un rectángulo con una celda "Libre", una "Fuera de horario", una "No disponible" (cancha inactiva), una "En curso" y una "Bloqueado"
+- Cuando el dueño completa la selección
+- Entonces solo la celda "Libre" cuenta y las demás se omiten sin avisar de error
+
+#### Escenario: Turno ya iniciado
+- Dado el día de hoy y una celda "Libre" cuyo turno ya empezó según el ahora del negocio
+- Cuando el dueño intenta seleccionarla
+- Entonces no es seleccionable y no cuenta en la selección
+
+#### Escenario: Selección por filas
+- Dada una grilla con una cancha de turnos de 60 minutos y otra de 90 minutos con filas 10:00, 11:00, 11:30, 12:00 y 13:00
+- Cuando el dueño selecciona de la fila 11:00 a la 12:00 en ambas canchas
+- Entonces cuentan los turnos que empiezan en esas filas (los "Libre" de cada cancha) y se omiten las celdas "Fuera de horario"
+
+#### Escenario: Nueva selección
+- Dada una selección completa con la barra abierta
+- Cuando el dueño arrastra sobre otro rectángulo
+- Entonces la nueva selección reemplaza a la anterior y la barra se actualiza
+
+### ADM-050: Barra flotante de bloqueo
+
+Al completar una selección (ADM-049) con al menos un turno, el panel DEBE mostrar una barra flotante, visible sin desplazar la página y sin ocultar la selección más de lo necesario, también en una pantalla de 375 px de ancho (todas sus partes accesibles). La barra DEBE mostrar: el botón de confirmación con el texto "Bloquear N turnos" ("Bloquear 1 turno" si es uno), un campo "Nota (opcional)" de hasta 200 caracteres con un contador, un selector "Repetición" con las opciones "No repetir" (por defecto), "Cada semana" y "Todos los días", y un botón "Cancelar" que descarta la selección y cierra la barra sin enviar nada. Con "Cada semana" o "Todos los días" DEBE pedir el fin de la repetición, obligatorio: "Hasta una fecha" (con el campo de fecha de ADM-034) o "Cantidad de veces" (entero mayor o igual que 1, que cuenta también la fecha de la grilla). Con "No repetir" NO DEBE mostrar el fin. La barra DEBE tener nombre accesible y el foco DEBE poder llegar a todos sus controles con el teclado.
+
+Con "No repetir", al confirmar DEBE enviar `POST /bookings/admin/bloqueos` (RES-043) con la fecha de la grilla, los turnos seleccionados (cancha y hora de inicio), la nota y sin repetición. Con repetición, antes de poder confirmar DEBE pedir `POST /bookings/admin/bloqueos/vista-previa` (RES-042) con los mismos datos, al completar el fin y al cambiar la selección, la repetición o el fin, y mostrar: "Se bloquearán X turnos." y, si hay omitidos, "No se bloquearán Y turnos porque ya están ocupados o fuera de horario:" seguido de la lista de omitidos con su fecha (dd/mm/aaaa), su hora (HH:MM hs), la cancha y el motivo ("Reserva existente", "Bloqueo existente", "Fuera de horario" o "Ya empezó"). Mientras la vista previa carga, el botón de confirmación DEBE estar deshabilitado; si falla, DEBE mostrar "No se pudo calcular la vista previa." con un botón "Reintentar" y no permitir confirmar. El botón de confirmación DEBE mostrar el X de la vista previa ("Bloquear X turnos") y estar deshabilitado si X es 0. La vista previa se envía sin `nota` (no la necesita) y el cambio de la nota no vuelve a pedirla.
+
+Al confirmar DEBE deshabilitar el botón mientras se envía (sin doble envío) y, con la respuesta correcta, mostrar un resumen visible ("Se bloquearon X turnos." y, si hubo omitidos, "Se omitieron Y turnos ocupados o fuera de horario:" con la misma lista), recargar la grilla del día y limpiar la selección. Si el servidor responde 400 (por ejemplo, el tope de 200 turnos o de 12 meses, RES-041), DEBE mostrar sus mensajes (`detail` o `errors`) en la barra y conservar lo escrito. Ante otro error DEBE mostrar el `detail` o `message` y conservar lo escrito. Cerrar o cancelar la barra sin confirmar NO DEBE enviar el pedido de creación ni modificar ningún dato (la vista previa no escribe).
+
+Motivo: el dueño decidió que la nota, la repetición y la confirmación se hagan en una barra flotante al soltar la selección, con una vista previa de lo ocupado cuando hay repetición, porque las fechas futuras no se ven en la grilla (decisión 3, 2026-12-17).
+
+#### Escenario: Bloquear sin repetición
+- Dada una selección de 4 turnos libres
+- Cuando el dueño escribe la nota "Torneo", deja "No repetir" y pulsa "Bloquear 4 turnos"
+- Entonces se envía `POST /bookings/admin/bloqueos` con la fecha de la grilla, los 4 turnos, la nota y sin repetición, se muestra "Se bloquearon 4 turnos.", la grilla se recarga con 4 celdas "Bloqueado" y la selección se limpia
+
+#### Escenario: Un turno
+- Dada una selección de un turno
+- Cuando se abre la barra
+- Entonces el botón dice "Bloquear 1 turno"
+
+#### Escenario: Repetición semanal con vista previa
+- Dada una selección de 2 turnos y el selector en "Cada semana" con "Cantidad de veces" 4
+- Cuando el dueño completa el fin
+- Entonces se pide la vista previa y la barra muestra "Se bloquearán 7 turnos." y la lista de 1 omitido con su fecha, hora, cancha y motivo "Reserva existente"; el botón dice "Bloquear 7 turnos"
+
+#### Escenario: Repetición sin fin
+- Dado el selector en "Cada semana" sin fin elegido
+- Cuando se muestra la barra
+- Entonces el botón de confirmación está deshabilitado y no se pide la vista previa
+
+#### Escenario: Todos los días hasta una fecha
+- Dado el selector en "Todos los días" con "Hasta una fecha" elegida
+- Cuando el dueño confirma
+- Entonces se envía la creación con `repeticion` de tipo diaria y esa fecha final
+
+#### Escenario: Cambiar la repetición vuelve a pedir la vista previa
+- Dada una barra con la vista previa mostrada
+- Cuando el dueño cambia "Cantidad de veces" de 4 a 8
+- Entonces se vuelve a pedir la vista previa y el botón se deshabilita hasta que responda
+
+#### Escenario: Todo ocupado
+- Dada una vista previa con `aBloquear` 0
+- Cuando se muestra la barra
+- Entonces el botón de confirmación está deshabilitado y se listan los omitidos
+
+#### Escenario: Falla la vista previa
+- Dado que `POST /bookings/admin/bloqueos/vista-previa` falla
+- Cuando se muestra la barra
+- Entonces dice "No se pudo calcular la vista previa." con "Reintentar" y no se puede confirmar
+
+#### Escenario: Turno ocupado entre la vista previa y la confirmación
+- Dada una vista previa con 4 turnos a bloquear y un turno ocupado antes de confirmar
+- Cuando el dueño confirma y el servidor responde con 3 creados y 1 omitido
+- Entonces el resumen dice "Se bloquearon 3 turnos." y lista el omitido
+
+#### Escenario: Tope de turnos
+- Dado un pedido que supera 200 turnos
+- Cuando el dueño confirma y el servidor responde 400 con "El pedido no puede superar los 200 turnos."
+- Entonces la barra muestra ese mensaje, no crea nada y conserva la selección, la nota y la repetición
+
+#### Escenario: Tope de 12 meses
+- Dada una repetición que pasa de 12 meses
+- Cuando el servidor responde 400 con "El bloqueo no puede extenderse más de 12 meses."
+- Entonces la barra muestra ese mensaje y conserva lo escrito
+
+#### Escenario: Nota de 200 caracteres
+- Dada la barra abierta
+- Cuando el dueño escribe más de 200 caracteres
+- Entonces el campo no admite más de 200 y el contador lo indica
+
+#### Escenario: Cancelar la barra
+- Dada una barra con nota y repetición escritas
+- Cuando el dueño pulsa "Cancelar"
+- Entonces se cierra, se descarta la selección y no se envía el pedido de creación
+
+#### Escenario: Sin doble envío
+- Dado el pedido de creación en curso
+- Cuando el dueño pulsa de nuevo el botón
+- Entonces no se envía un segundo pedido
+
+#### Escenario: Pantalla angosta
+- Dado un ancho de pantalla de 375 píxeles y una selección completa
+- Cuando se muestra la barra
+- Entonces el botón de confirmación, la nota, la repetición y "Cancelar" son alcanzables
+
+### ADM-051: Detalle del bloqueo y liberación
+
+Fuera del modo (ADM-048), tocar una celda "Bloqueado" de la grilla (con el mouse, o con `Enter` o `Espacio` estando la celda enfocada, para lo cual la celda DEBE poder recibir foco) DEBE abrir la ventana de detalle del bloqueo. La ventana DEBE ser la misma ventana accesible de la reserva de ADM-045 (diálogo modal con `role="dialog"` y `aria-modal="true"`, foco atrapado, cierre con `Esc` y con un botón "Cerrar", foco devuelto a la celda que la abrió, y cerrar sin acción sin enviar ningún pedido), con el nombre accesible "Detalle del bloqueo de <cancha>". DEBE mostrar: la cancha, la fecha y la hora de inicio y de fin del turno en UTC, la nota completa sin recortar ("Sin nota" si no tiene), y, si el bloqueo es de una serie, la indicación "Parte de una serie". NO DEBE mostrar teléfono, precio, estado de cobro ni acciones de reserva ("Marcar como jugado", "Desmarcar jugado", "Cancelar turno", cobro).
+
+Para un turno futuro DEBE ofrecer "Liberar turno" y, solo si el bloqueo tiene `serieId`, "Liberar esta y las siguientes de la serie", cada una con una confirmación explícita antes de enviar (la de la serie aclara que se liberan esta y las siguientes de la misma cancha y hora; no las anteriores). "Liberar turno" DEBE invocar `DELETE /bookings/admin/bloqueos/:id` y la de la serie `DELETE /bookings/admin/bloqueos/:id/serie` (RES-044). Para un turno que ya empezó, la ventana NO DEBE ofrecer ninguna de las dos acciones y DEBE decir "Este turno ya empezó y no se puede liberar.". Con la respuesta correcta DEBE cerrar la ventana, recargar la grilla y mostrar un aviso visible con la cantidad liberada ("Se liberó 1 turno." o "Se liberaron N turnos."); los turnos liberados vuelven a verse "Libre". Ante un error DEBE mostrar el `detail` o `message` del servidor, conservar la ventana abierta y no cambiar la grilla; si responde 404 (otra sesión ya lo liberó), DEBE cerrar la ventana, mostrar el mensaje del servidor en el aviso de la grilla (el mismo aviso de la liberación correcta) y recargar la grilla. Un bloqueo en una cancha inactiva se puede abrir y liberar igual.
+
+Motivo: sin listado de bloqueos, la liberación se hace donde se ve el bloqueo; "esta y las siguientes" evita liberar una serie turno por turno, y los turnos pasados quedan como registro (P2).
+
+#### Escenario: Abrir el detalle
+- Dado un bloqueo futuro con la nota "Torneo" en la grilla
+- Cuando el dueño toca la celda "Bloqueado"
+- Entonces se abre la ventana con `role="dialog"`, `aria-modal="true"`, la cancha, la fecha, la hora y la nota "Torneo"
+
+#### Escenario: Abrir con el teclado
+- Dada una celda "Bloqueado" enfocada con el teclado
+- Cuando el dueño presiona `Enter` (o `Espacio`)
+- Entonces se abre la ventana de detalle
+
+#### Escenario: Sin nota
+- Dado un bloqueo sin nota
+- Cuando se abre el detalle
+- Entonces muestra "Sin nota"
+
+#### Escenario: Liberar un turno
+- Dado un bloqueo futuro y el detalle abierto
+- Cuando el dueño pulsa "Liberar turno" y acepta la confirmación
+- Entonces se envía `DELETE /bookings/admin/bloqueos/:id`, la ventana se cierra, la grilla se recarga con esa celda "Libre" y se muestra "Se liberó 1 turno."
+
+#### Escenario: Liberar esta y las siguientes
+- Dado un bloqueo de una serie semanal con 3 bloqueos futuros de la misma cancha y hora (incluido este)
+- Cuando el dueño pulsa "Liberar esta y las siguientes de la serie" y acepta la confirmación
+- Entonces se envía `DELETE /bookings/admin/bloqueos/:id/serie`, se muestra "Se liberaron 3 turnos." y los bloqueos anteriores de la serie se conservan
+
+#### Escenario: Sin serie
+- Dado un bloqueo creado sin repetición
+- Cuando se abre el detalle
+- Entonces ofrece "Liberar turno" y no "Liberar esta y las siguientes de la serie", y no muestra "Parte de una serie"
+
+#### Escenario: Cancelar la confirmación
+- Dada la confirmación de liberar abierta
+- Cuando el dueño la rechaza
+- Entonces no se envía ningún pedido y la ventana sigue abierta
+
+#### Escenario: Turno ya iniciado
+- Dado un bloqueo cuyo turno ya empezó
+- Cuando se abre el detalle
+- Entonces dice "Este turno ya empezó y no se puede liberar." y no ofrece ninguna acción de liberar
+
+#### Escenario: Error del servidor
+- Dado que el servidor responde un error con un `detail` al liberar
+- Cuando el dueño confirma
+- Entonces la ventana muestra ese `detail`, sigue abierta y la grilla no cambia
+
+#### Escenario: Ya liberado desde otra sesión
+- Dado un bloqueo que otra sesión ya liberó
+- Cuando el dueño intenta liberarlo y el servidor responde 404 con "Bloqueo no encontrado."
+- Entonces la ventana se cierra, el aviso de la grilla muestra "Bloqueo no encontrado." y la grilla se recarga sin ese bloqueo
+
+#### Escenario: Cerrar sin acción
+- Dada la ventana abierta
+- Cuando el dueño presiona `Esc` o "Cerrar"
+- Entonces no se envía ningún pedido, el foco vuelve a la celda y el bloqueo no cambia
+
+#### Escenario: Bloqueo en cancha inactiva
+- Dado un bloqueo futuro en una cancha inactiva con columna "Inactiva"
+- Cuando el dueño lo abre y lo libera
+- Entonces se libera igual
+
 ## Fuera de alcance
 
 - Alta y modificación de canchas (`POST` y `PATCH /admin/courts`) y su pestaña en el panel: dominio `canchas` (CAN-009 a CAN-011 y CAN-014).
 - Agenda diaria, cambio de estado, transiciones, creación de reservas por el administrador y su operación en el panel: dominio `reservas` (RES-013 a RES-017 y RES-022).
 - Autenticación, emisión y verificación de tokens y control de acceso por rol: dominio `autenticacion` (AUT-008, AUT-009, AUT-014).
 - Gestión de usuarios, de complejos, empleados y de negocios: no existen endpoints ni pantallas.
+- Sección aparte o listado de bloqueos (se ven y se liberan solo desde la grilla del día, ADM-012 y ADM-051).
+- Mover o redimensionar un bloqueo ya creado y editar su nota o su serie.
+- Selección de turnos que abarque más de un día en la grilla.
 
 ## Observaciones
 
@@ -2699,6 +3157,11 @@ Motivo: el modelo de horarios existía, pero el dueño solo podía dejar a todas
 27. Con canchas de distinta duración la grilla tiene más filas que antes (inicios de 15 en 15 minutos como máximo) y el desplazamiento vertical es más largo (ADM-044).
 28. `minutosEnHorario` se reparte por día calendario para los turnos que cruzan la medianoche, mientras `turnos` y `minutosReservados` siguen asignándose al día en que empieza el turno: la suma de `minutosEnHorario` de un período puede diferir en esos casos de la de `minutosReservados` sin que haya turnos fuera del horario.
 29. El editor de horarios no reordena ni mueve las reservas conservadas fuera del nuevo horario (CAN-021); el dueño las ve en la grilla ("Fuera de horario" en las demás canchas, tarjeta en la propia) y en "Todas las Reservas" hasta que se cancelen o se jueguen.
+30. Sin listado de bloqueos (decisión del usuario del 2026-12-17), el dueño los ve y los libera solo en la "Grilla del Día", un día por vez: la vista general de una serie se reduce al ícono de serie de la celda y a la cantidad liberada que se informa al liberar. "Todas las Reservas" y su historial no los muestran (ADM-008, ADM-013).
+31. Un bloqueo que empieza un día y termina el siguiente (por ejemplo, 23:30 a 00:30) no se ve "En curso" en la grilla del día siguiente: igual limitación que la observación 26, porque la agenda trae solo las filas que empiezan en el día elegido.
+32. El bloqueo no cuenta como turno ni resta capacidad (ADM-037): una cancha totalmente bloqueada figura con ocupación 0 % y capacidad completa. Es la decisión 2 del cambio, no una omisión.
+33. Dentro del modo "Bloquear turnos" la grilla es solo de selección (ADM-048): las tarjetas y las demás celdas no abren detalles ni ejecutan acciones hasta salir del modo.
+34. El aviso del editor de horarios (ADM-047) agrega, después de las frases literales de reservas y bloqueos, la frase "Un bloqueo que no coincide con los turnos del nuevo horario también cuenta como fuera de él." cuando hay bloqueos fuera: un bloqueo de 90 minutos sobre una grilla de 60 cuenta como fuera aunque la ventana lo cubra (motivo `DESALINEADO` de `horarios.ts`). Se agregó en los arreglos finales de `bloqueo-de-turnos`; ADM-047 no la nombra y sus textos literales no cambian.
 
 ## Evidencia
 
@@ -2731,3 +3194,9 @@ Motivo: el modelo de horarios existía, pero el dueño solo podía dejar a todas
 - ADM-047: `frontend/src/components/EditorHorarios.tsx` sobre `VentanaDialogo`; `validarSemana` en `frontend/src/utils/horarios.ts`; `reemplazarHorarios` en `frontend/src/utils/canchasPanel.ts`; botón "Horarios" en `AdminDashboard.tsx`; sin pruebas automáticas: guion G3 del 2026-12-17 en Chromium (Firefox sin verificar).
 - ADM-008 (`courtId`): `backend/src/modules/bookings/booking.dto.ts` y `booking.service.ts` (`getAllBookingsForAdmin` con `buscarCanchaPropia`); `backend/tests/listadoAdmin.test.ts` (28 casos) y `backend/tests/listadoAdminFiltros.test.ts` (31 casos, con base).
 - ADM-013 y ADM-035 (selector de cancha, título "(todas las canchas)" y avisos): `frontend/src/components/SelectorCancha.tsx`, `frontend/src/utils/filtroReservas.ts` y `canchasPanel.ts` (`opcionesDeCancha`); guion G1 del 2026-12-14 con los 10 puntos correctos.
+- ADM-004, ADM-005 y ADM-037 (los bloqueos no cuentan): `backend/src/modules/admin/admin.service.ts` (`getMetrics`, `obtenerOcupacion`), `backend/src/modules/bookings/filtrosReserva.ts` (`filtroReservaReal`) y `backend/src/modules/admin/ocupacion.ts`; `backend/tests/bloqueoConsumidores.test.ts`.
+- ADM-008 y ADM-013 (los bloqueos no figuran en el listado): `backend/src/modules/bookings/booking.service.ts` (`getAllBookingsForAdmin`); `backend/tests/bloqueoConsumidores.test.ts`.
+- ADM-012 (celda "Bloqueado"): `frontend/src/utils/grillaDelDia.ts`, `frontend/src/components/CeldaBloqueoGrilla.tsx` y `frontend/src/pages/AdminDashboard.tsx`; sin pruebas automáticas (`calidad-ci`, N.º 18): guiones G1 a G4 en Chromium y G5 en un teléfono real (2026-12-18).
+- ADM-047 (aviso con bloqueos): `frontend/src/components/EditorHorarios.tsx` (`textoDelAviso`); `bloqueosFueraDelHorario` en `backend/src/modules/admin/admin.service.ts`.
+- ADM-048 a ADM-051: `frontend/src/utils/seleccionGrilla.ts` (reglas puras de selección y textos), `frontend/src/hooks/useArrastreSeleccion.ts` (arrastre y desplazamiento automático), `frontend/src/components/CeldaLibreSeleccionable.tsx`, `BarraBloqueo.tsx`, `CeldaBloqueoGrilla.tsx` y `DetalleBloqueo.tsx`, y `frontend/src/pages/AdminDashboard.tsx`; sin pruebas automáticas: lint, build y guiones G1 a G5 (Chromium escritorio y táctil emulado; G5 en un teléfono real). Firefox y lector de pantalla real sin verificar.
+- Observaciones 30 a 34: los mismos archivos del frontend.

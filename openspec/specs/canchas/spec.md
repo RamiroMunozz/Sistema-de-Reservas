@@ -171,10 +171,10 @@ Motivo: la disponibilidad ignoraba los minutos del horario, duplicaba el horario
 
 ### CAN-006: Ocupación de los turnos de la disponibilidad
 
-El sistema DEBE marcar `isAvailable = false` en un slot cuando se solapa con alguna reserva de la cancha con estado distinto de `CANCELLED` y `EXPIRED` cuyo `startTime` cae dentro del día UTC consultado, y `isAvailable = true` en caso contrario. NO DEBE considerar las reservas `PENDING` vencidas (`expiresAt` menor o igual al instante actual), aunque el barrido aún no las haya pasado a `EXPIRED`. Un slot contiguo a una reserva (sin solapamiento) DEBE quedar disponible.
+El sistema DEBE marcar `isAvailable = false` en un slot cuando se solapa con alguna reserva de la cancha con estado distinto de `CANCELLED` y `EXPIRED` cuyo `startTime` cae dentro del día UTC consultado, y `isAvailable = true` en caso contrario. Esto incluye los bloqueos de turnos del dueño (estado `BLOCKED`, RES-041 a RES-045): un turno bloqueado DEBE salir `isAvailable = false`, y la respuesta NO DEBE distinguirlo de un turno reservado ni incluir la nota, el estado ni ningún campo nuevo: la forma de la respuesta no cambia. Un turno vuelve a salir disponible apenas se libera el bloqueo (RES-044). NO DEBE considerar las reservas `PENDING` vencidas (`expiresAt` menor o igual al instante actual), aunque el barrido aún no las haya pasado a `EXPIRED`. Un slot contiguo a una reserva o a un bloqueo (sin solapamiento) DEBE quedar disponible.
 
-Motivo: el turno de una reserva de invitado sin pagar se libera a los 15 minutos y la reserva pasa a `EXPIRED` (RES-035).
-(Previously: toda reserva distinta de `CANCELLED` ocupaba el slot.)
+Motivo: el turno de una reserva de invitado sin pagar se libera a los 15 minutos y la reserva pasa a `EXPIRED` (RES-035); y el bloqueo de turnos ocupa el turno sin revelar su causa al público.
+(Previously: toda reserva distinta de `CANCELLED` ocupaba el slot; el texto no mencionaba los bloqueos.)
 
 #### Escenario: Slot ocupado
 - Dada una reserva `CONFIRMED` de 10:00 a 11:00 UTC en esa cancha y fecha
@@ -200,6 +200,31 @@ Motivo: el turno de una reserva de invitado sin pagar se libera a los 15 minutos
 - Dada una reserva `EXPIRED` de 10:00 a 11:00 UTC
 - Cuando se consulta la disponibilidad
 - Entonces el slot 10:00 a 11:00 tiene `isAvailable = true`
+
+#### Escenario: Turno bloqueado
+- Dado un bloqueo del dueño de 10:00 a 11:00 UTC en esa cancha y fecha
+- Cuando se consulta la disponibilidad (sin autenticación)
+- Entonces el slot 10:00 a 11:00 tiene `isAvailable = false` y los slots contiguos tienen `isAvailable = true`
+
+#### Escenario: Sin nota ni estado
+- Dado un bloqueo con la nota "Torneo" y el mismo día un turno reservado
+- Cuando se consulta la disponibilidad
+- Entonces cada slot tiene solo `startTime`, `endTime` e `isAvailable`, y el slot bloqueado no se distingue del reservado; la respuesta no contiene "Torneo", `BLOCKED`, `nota` ni `serieId`
+
+#### Escenario: Bloqueo liberado
+- Dado un turno bloqueado que el dueño libera
+- Cuando se consulta la disponibilidad
+- Entonces ese slot tiene `isAvailable = true`
+
+#### Escenario: Bloqueo de otra cancha
+- Dado un bloqueo en la cancha 2 de 10:00 a 11:00
+- Cuando se consulta la disponibilidad de la cancha 1
+- Entonces el slot 10:00 a 11:00 de la cancha 1 tiene `isAvailable = true`
+
+#### Escenario: Turno de madrugada bloqueado
+- Dada una cancha con el viernes de 18:00 a 01:00 y un bloqueo del sábado de 00:00 a 01:00
+- Cuando se consulta la disponibilidad del sábado
+- Entonces el slot 00:00 a 01:00 tiene `isAvailable = false`, y en la del viernes no figura ese slot
 
 ### CAN-007: Validación de la disponibilidad
 
@@ -634,7 +659,7 @@ Motivo: una cancha desactivada desaparecía del panel y no podía reactivarse de
 
 ### CAN-020: Edición del horario de una cancha
 
-El sistema DEBE permitir a un `DUENO` reemplazar el horario completo de una cancha de su negocio con `PUT /api/v1/admin/courts/:id/horarios`. El cuerpo DEBE contener `schedules`: exactamente 7 elementos, uno por cada `dayOfWeek` de 0 a 6 sin repetir, cada uno con `dayOfWeek`, `openTime` y `closeTime` (texto `HH:MM` de 24 horas, de `00:00` a `23:45`) y `slotDurationMinutes` (entero). El reemplazo de los 7 días DEBE ser atómico (una única transacción): si falla, el horario anterior DEBE conservarse intacto. Un día cerrado se guarda como una fila con `openTime` igual a `closeTime`; NO DEBE guardarse como ausencia de fila, porque la ausencia significa el horario por defecto (CAN-022). Responde 200 con `schedules` (los 7 días guardados, ordenados por `dayOfWeek`, con las horas en `HH:MM`) y `reservasFueraDelHorario` (CAN-021).
+El sistema DEBE permitir a un `DUENO` reemplazar el horario completo de una cancha de su negocio con `PUT /api/v1/admin/courts/:id/horarios`. El cuerpo DEBE contener `schedules`: exactamente 7 elementos, uno por cada `dayOfWeek` de 0 a 6 sin repetir, cada uno con `dayOfWeek`, `openTime` y `closeTime` (texto `HH:MM` de 24 horas, de `00:00` a `23:45`) y `slotDurationMinutes` (entero). El reemplazo de los 7 días DEBE ser atómico (una única transacción): si falla, el horario anterior DEBE conservarse intacto. Un día cerrado se guarda como una fila con `openTime` igual a `closeTime`; NO DEBE guardarse como ausencia de fila, porque la ausencia significa el horario por defecto (CAN-022). Responde 200 con `schedules` (los 7 días guardados, ordenados por `dayOfWeek`, con las horas en `HH:MM`) `reservasFueraDelHorario` y `bloqueosFueraDelHorario` (CAN-021).
 
 El cuerpo DEBE validarse y responder 400, sin modificar nada, con la lista `errors` con el campo que falla (formato de CAN-003), en estos casos:
 
@@ -778,11 +803,14 @@ Motivo: el modelo `CourtSchedule` existía, pero solo la semilla lo creaba y el 
 
 ### CAN-021: Aviso de reservas futuras fuera del nuevo horario
 
-La respuesta del `PUT` de horarios (CAN-020) DEBE informar `reservasFueraDelHorario`: un entero mayor o igual que 0 con la cantidad de reservas de esa cancha que, con el horario recién guardado, ya no cumplen la regla de horario (CAN-022: no hay turno del horario con exactamente su inicio y su fin). Solo DEBEN contarse las reservas futuras, con la misma definición de CAN-016: turno que todavía no empezó (`startTime` posterior al ahora del negocio, hora de reloj de `America/Argentina/Buenos_Aires` con rótulo UTC) y estado `CONFIRMED`, o `PENDING` no vencida (`expiresAt` nulo o posterior al instante actual). NO DEBE contar las reservas `COMPLETED`, `CANCELLED` ni `EXPIRED`, ni las que ya empezaron, ni las que siguen dentro del nuevo horario, ni las de otras canchas.
+La respuesta del `PUT` de horarios (CAN-020) DEBE informar `reservasFueraDelHorario`: un entero mayor o igual que 0 con la cantidad de reservas de esa cancha que, con el horario recién guardado, ya no cumplen la regla de horario (CAN-022: no hay turno del horario con exactamente su inicio y su fin). Solo DEBEN contarse las reservas futuras, con la misma definición de CAN-016: turno que todavía no empezó (`startTime` posterior al ahora del negocio, hora de reloj de `America/Argentina/Buenos_Aires` con rótulo UTC) y estado `CONFIRMED`, o `PENDING` no vencida (`expiresAt` nulo o posterior al instante actual). NO DEBE contar las reservas `COMPLETED`, `CANCELLED` ni `EXPIRED`, ni las que ya empezaron, ni las que siguen dentro del nuevo horario, ni las de otras canchas, ni los bloqueos.
 
-El aviso es informativo: NO DEBE bloquear ni demorar el guardado. Las reservas fuera del horario DEBEN conservarse tal como estaban (estado, `startTime`, `endTime`, `totalPrice`, `depositAmount` y pagos, CAN-017): NO DEBEN cancelarse, moverse ni avisarse a sus titulares, y DEBEN seguir apareciendo en las vistas del dueño (ADM-012, ADM-013).
+La respuesta DEBE informar además, aparte, `bloqueosFueraDelHorario`: un entero mayor o igual que 0 con la cantidad de bloqueos futuros de esa cancha (estado `BLOCKED`, RES-041 a RES-045, con `startTime` posterior al ahora del negocio) que, con el horario recién guardado, ya no cumplen la regla de horario (CAN-022). NO DEBE contar los bloqueos que ya empezaron o pasaron, los que siguen dentro del nuevo horario ni los de otras canchas, y los bloqueos NO DEBEN sumarse a `reservasFueraDelHorario`.
 
-Motivo: el dueño debe saber que cambiar el horario deja reservas futuras que ya no cumplen el horario, sin perder lo ya reservado ni lo ya cobrado.
+El aviso es informativo: NO DEBE bloquear ni demorar el guardado. Las reservas y los bloqueos fuera del horario DEBEN conservarse tal como estaban (estado, `startTime`, `endTime`, `totalPrice`, `depositAmount`, `nota`, `serieId` y pagos, CAN-017): NO DEBEN cancelarse, moverse, borrarse ni avisarse a sus titulares, y DEBEN seguir apareciendo en las vistas del dueño (ADM-012, ADM-013 en el caso de las reservas). El dueño puede liberar un bloqueo fuera del horario como cualquier otro (RES-044).
+
+Motivo: el dueño debe saber que cambiar el horario deja reservas futuras que ya no cumplen el horario, sin perder lo ya reservado ni lo ya cobrado; y que también deja bloqueos que ya no coinciden con un turno, que informa aparte porque no son reservas ni tienen cobro.
+(Previously: la respuesta tenía solo `reservasFueraDelHorario` y los bloqueos no existían.)
 
 #### Escenario: Reserva futura fuera del nuevo horario
 - Dada una cancha con una reserva `CONFIRMED` futura de 08:00 a 09:00
@@ -822,12 +850,47 @@ Motivo: el dueño debe saber que cambiar el horario deja reservas futuras que ya
 #### Escenario: Sin reservas fuera del horario
 - Dada una cancha sin reservas futuras
 - Cuando el dueño guarda un horario
-- Entonces responde 200 con `reservasFueraDelHorario` 0
+- Entonces responde 200 con `reservasFueraDelHorario` 0 y `bloqueosFueraDelHorario` 0
 
 #### Escenario: Aislamiento por cancha
 - Dado un negocio con las canchas 1 y 2 y reservas futuras fuera del nuevo horario en ambas
 - Cuando el dueño guarda el horario de la cancha 1
 - Entonces `reservasFueraDelHorario` cuenta solo las de la cancha 1 y el horario de la cancha 2 no cambia
+
+#### Escenario: Bloqueo futuro fuera del nuevo horario
+- Dada una cancha con un bloqueo futuro de 08:00 a 09:00 y ninguna reserva
+- Cuando el dueño guarda un horario que abre a las 10:00 todos los días
+- Entonces la respuesta tiene `bloqueosFueraDelHorario` 1 y `reservasFueraDelHorario` 0, y el bloqueo se conserva con el mismo turno, la misma nota y la misma serie
+
+#### Escenario: Bloqueos y reservas por separado
+- Dada una cancha con 2 reservas `CONFIRMED` futuras y 3 bloqueos futuros que el nuevo horario deja fuera
+- Cuando el dueño guarda el horario
+- Entonces `reservasFueraDelHorario` es 2 y `bloqueosFueraDelHorario` es 3
+
+#### Escenario: Bloqueo dentro del nuevo horario
+- Dado un bloqueo futuro de 10:00 a 11:00
+- Cuando el dueño guarda un horario de 10:00 a 22:00 con turnos de 60 minutos
+- Entonces `bloqueosFueraDelHorario` es 0
+
+#### Escenario: Bloqueo pasado o ya iniciado
+- Dados un bloqueo que ya empezó y otro de una fecha pasada, ambos fuera del nuevo horario
+- Cuando el dueño guarda el horario
+- Entonces `bloqueosFueraDelHorario` es 0
+
+#### Escenario: Bloqueo de otra cancha
+- Dado un negocio con las canchas 1 y 2 y un bloqueo futuro fuera del nuevo horario en la cancha 2
+- Cuando el dueño guarda el horario de la cancha 1
+- Entonces `bloqueosFueraDelHorario` es 0
+
+#### Escenario: Bloqueo de madrugada
+- Dado un bloqueo futuro del sábado de 00:00 a 01:00
+- Cuando el dueño guarda el viernes de 18:00 a 23:00 (sin cruce)
+- Entonces `bloqueosFueraDelHorario` es 1 y el bloqueo se conserva
+
+#### Escenario: Liberar un bloqueo fuera del horario
+- Dado un bloqueo futuro que quedó fuera del horario
+- Cuando el dueño lo libera (RES-044)
+- Entonces se borra y deja de ser un turno bloqueado
 
 ### CAN-022: Horario aplicable a un turno
 
@@ -910,7 +973,7 @@ Motivo: el horario fijo de 08:00 a 23:00 estaba repetido en la disponibilidad y 
 - Métricas de administración (`GET /admin/metrics`) y control de acceso general (`administracion`, `autenticacion`).
 - Gestión de complejos (`Complex`): no hay alta, edición ni baja de complejos (la lectura del panel es CAN-016 y la seña es ADM-015).
 - Alta o baja individual de filas de `CourtSchedule` y creación de filas al dar de alta una cancha (el horario se reemplaza completo con CAN-020); precios por franja horaria, feriados y excepciones por fecha.
-- Bloqueo de turnos (cambio siguiente).
+- Edición de un bloqueo ya creado (se libera y se vuelve a crear). El bloqueo de turnos es de `reservas` (RES-041 a RES-045) y la grilla del dueño es de `administracion`.
 - Eliminación de canchas: no existe endpoint.
 
 ## Observaciones
@@ -930,7 +993,8 @@ Motivo: el horario fijo de 08:00 a 23:00 estaba repetido en la disponibilidad y 
 13. Los errores de `authenticate` (401) responden `{ message }`, sin el formato del manejador global (`detail`, `type`), a diferencia del 403 de `requireRole`.
 14. El `PUT` de horarios rechaza un día abierto cuya ventana es más corta que la duración del turno (CAN-020, decisión del usuario del 2026-12-15), así que todo día abierto guardado desde el panel ofrece al menos un turno. Una fila así solo puede existir si se carga por fuera del `PUT` (semilla o SQL): el día queda abierto sin turnos y su capacidad ofrecida (ADM-038) cuenta los minutos de la ventana aunque no entre ningún turno. Una ventana cuyo último tramo no alcanza para otro turno (por ejemplo, 10:00 a 12:00 con turnos de 90 minutos) sigue siendo válida.
 15. Al editar el horario, las reservas que quedan fuera de él se conservan y solo se informa cuántas son (CAN-021): no se mueven, no se cancelan ni se avisa a sus titulares.
-16. El horario no contempla precios por franja, feriados ni excepciones por fecha; el bloqueo de turnos es un cambio posterior.
+16. El horario no contempla precios por franja, feriados ni excepciones por fecha; el bloqueo de turnos (`bloqueo-de-turnos`) ocupa turnos concretos pero no cambia el horario.
+17. Al editar el horario, los bloqueos futuros que quedan fuera de él se conservan y solo se informa cuántos son, aparte de las reservas (CAN-021): no se borran ni se mueven; el dueño los libera a mano si ya no los quiere.
 
 ## Evidencia
 
@@ -940,9 +1004,9 @@ Motivo: el horario fijo de 08:00 a 23:00 estaba repetido en la disponibilidad y 
 - CAN-004: `court.service.ts:39-57`; `court.controller.ts:25-37`; `court.routes.ts:8`; `backend/src/core/errors/AppError.ts:31-35`.
 - CAN-005: `court.service.ts:30` (`marcarDisponibilidad`), `:88-125` (`getCourtAvailability`); `backend/src/modules/courts/horarios.ts:158` (`turnosDelDia`); `court.dto.ts:23-27`; `court.controller.ts:39-55`; `court.routes.ts:9`; `backend/tests/horarios.test.ts`; `backend/tests/disponibilidad.test.ts`; `backend/prisma/seed.ts:86-104`.
 - CAN-020: `backend/src/modules/admin/admin.dto.ts:163-190` (`horariosSchema`); `admin.service.ts:134-160` (`reemplazarHorarios`); `admin.controller.ts:56-64`; `admin.routes.ts:13`; `backend/src/modules/courts/horarios.ts:229` (`validarSemana`); `backend/tests/horariosDto.test.ts`; `backend/tests/horariosCanchaRutas.test.ts`; `frontend/src/components/EditorHorarios.tsx`.
-- CAN-021: `admin.service.ts:134-160` (conteo de `reservasFueraDelHorario` con `validarTurno` y `filtroReservaFutura`); `backend/tests/horariosCanchaRutas.test.ts`.
+- CAN-021: `admin.service.ts` (conteo de `reservasFueraDelHorario` con `validarTurno` y `filtroReservaFutura`, y de `bloqueosFueraDelHorario`); `backend/tests/horariosCanchaRutas.test.ts`; aviso en `frontend/src/components/EditorHorarios.tsx` (`textoDelAviso`, ADM-047).
 - CAN-022: `backend/src/modules/courts/horarios.ts:89` (`horarioDelDia`), `:115` (`filaAplicable`), `:131` (`validarTurno`), `:158` (`turnosDelDia`), `:191` (`ventanasDelDia`); copia mínima en `frontend/src/utils/horarios.ts`; `backend/tests/horarios.test.ts`.
-- CAN-006: `court.service.ts:88-102`, `:123-137`.
+- CAN-006: `court.service.ts` (`getCourtAvailability` con `filtroOcupaTurno`, que incluye `BLOCKED`) y `filtrosReserva.ts`; `backend/tests/bloqueoConsumidores.test.ts`.
 - CAN-007: `court.dto.ts:23-27`; `court.service.ts:60-63`, `:77-79`; `AppError.ts:37-43`.
 - CAN-008: `court.routes.ts:7-9`; `backend/src/app.ts:31` (sin middlewares de autenticación).
 - CAN-009: `backend/src/modules/admin/admin.dto.ts:3-11`; `admin.service.ts:27-47`; `admin.controller.ts:12-24`; `admin.routes.ts:13`.

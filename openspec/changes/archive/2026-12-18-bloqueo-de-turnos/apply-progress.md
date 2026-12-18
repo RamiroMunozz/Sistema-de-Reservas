@@ -533,6 +533,22 @@ Cubiertos los criterios 1 a 12 y 14 por pruebas con base, HTTP real (6.11 y 7.7)
 - 8.9: reservas en estados distintos de `CONFIRMED` y una serie de exactamente cuatro fechas.
 - La CI en verde (12.8) y Context7 para Prisma 5.22 (sin documentación; la 0.9 se aplicó sin esa consulta). Actualización: la CI quedó en verde en `3328156` y `8565079` (12.8 hecha).
 
+### Arreglos finales antes de archivar (2026-12-18, pedido del usuario: "soluciona y arregla todo")
+
+Aplicados con `sdd-apply` (sonnet; preflight: Automatic, Both, Ask me) y TDD estricto en el backend:
+
+1. **Foco al salir del modo con `Esc`:** vuelve al botón "Bloquear turnos" (referencia y `focus()` dentro del manejador). `Esc` con selección solo la cancela: es comportamiento especificado (ADM-049) y no se cambió.
+2. **"Cargar Turno Manual" dentro del modo:** abrirlo sale primero del modo (`salirDelModoBloqueo()`). El modal del turno manual pasó a `VentanaDialogo`: cierra con `Esc`, con el fondo y con la X, y el foco vuelve al botón.
+3. **Log de creación:** `[BLOQUEO] El dueño <id> creó <n> bloqueos (serie <id> | sin serie).` en `bloqueo.service.ts`; prueba nueva en `tests/bloqueoRutas.test.ts` (RED: la línea no existía; GREEN: 39 de 39 en ese archivo).
+4. **Aviso del editor de horarios:** agrega la frase "Un bloqueo que no coincide con los turnos del nuevo horario también cuenta como fuera de él." sin tocar los textos literales de ADM-047. La spec no menciona esa frase extra: se refleja en el archivo como observación.
+5. **Áreas táctiles:** `CampoFecha` (campo de ~42 px y botón del calendario de 44x42), campos de la barra (`py-2.5`), radios `size-5` con etiqueta de 40 px y botón de cerrar de `VentanaDialogo` de 44x44.
+
+Verificación del orquestador: `tsc` del backend sin errores, `test:unit` 1492 de 1492, `npm test` con base 2081 de 2081 (92 archivos, reportado por el escritor), lint y `tsc -b` del frontend sin errores, build correcto, sin `any` nuevo.
+
+Verificación en el navegador (agente, Chromium, `reservas_prueba`; 320, 360, 412 y 1400 px): A1 a A7 correctos (foco, turno manual dentro del modo con carga real de un turno, áreas táctiles, regresión de layout de `VentanaDialogo` y `CampoFecha`, sin desborde horizontal con el modo activo, líneas `[BLOQUEO]` de creación y liberación en el log y aviso del editor). Cierra 8.9 (reservas en los cinco estados y series de exactamente cuatro fechas, con y sin nota) y 10.7 (texto "No hay turnos libres en la selección." provocado con eventos sintéticos y reloj adelantado; sin regresión del arrastre ni del autoscroll).
+
+Pendientes que pasan al informe de archivo (menores, sin implementar): selects de hora y duración del editor de horarios (66x35 px) y checkbox "Cerrado" (16x16 px) por debajo de 40 px; el modal "Editar Cancha" sigue sin `VentanaDialogo` (su X mide 20x20 y "Guardar Cambios" es angosto a 320 px); la barra con repetición ocupa 480 de 640 px de alto a 320 px (usable, con scroll interno); el editor de horarios queda abierto tras guardar (comportamiento previo, sin comparar con el diseño); `Reintentar` de la vista previa sin provocar; el título "Panel Administrativo" desborda la página con el texto al 150 %; sin verificar: Firefox, lector de pantalla real, `showModal()` en móviles, autoscroll en dos ejes con 12 canchas y `showPicker()` abriendo el selector visual.
+
 ### Responsividad de los botones (2026-12-18, tras el G5; pedido del usuario)
 
 Medición con chrome-devtools (emulate mobile y táctil) a 320, 360 y 412 px, y a 320 px con `html{font-size:24px}`:
