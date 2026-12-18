@@ -310,3 +310,33 @@ Menciones de `BookingStatus` (8.1, con 0.11 c): cambian a `EstadoAgenda` `AdminD
 Desvíos: (1) `CobroReserva.tsx` también pasa a `EstadoAgenda` (lo exigía `tsc`, porque recibe `AdminBooking.status`); (2) `DetalleBloqueo` recibe `onLiberar` que devuelve el mensaje de error o `null`, y el contenedor resuelve el 404 (aviso, cierre y recarga) como pide D16; (3) los textos de confirmación del turno suelto ("Se libera este turno.") no estaban en la spec; la de la serie es la literal. Decisión: la región `role="status"` del aviso queda siempre montada, para que el lector de pantalla anuncie el texto al aparecer.
 
 Pendiente del orquestador: 8.9 (datos) y 8.10 (G1). Sin verificar en navegador: foco y `Esc` del detalle, contraste del texto violeta, escala de grises y las medidas de fila de 113 px.
+
+### 8.9 y 8.10 Verificación en el navegador (2026-12-18, orquestador)
+
+Entorno: backend `tsx src/server.ts` en 3101 (`FRONTEND_URL=http://localhost:5190`) y `vite dev --port 5190 --bypass-lock` con `VITE_API_URL` a 3101, contra `reservas_prueba` (migrate deploy sin pendientes y semilla); chrome-devtools a 1400 px y a 375 px (`emulate` táctil). Datos sobre la semilla (negocio `principal`, sin el prefijo `b10c4000-`): bloqueos y series creados por la API (`POST /bookings/admin/bloqueos`: serie semanal de 4 con nota en la cancha 1 a las 18:00, serie semanal de 4 sin nota en la cancha 2 a las 20:00, sueltos con nota de 200 caracteres, sin nota, y dos con nota corta), y por SQL: reserva `CONFIRMED` en las canchas 1 y 3, bloqueo de 90 minutos (12:00 a 13:30) sobre turnos de 60, bloqueo ya iniciado (18/12 02:00 a 03:00; hora del negocio 02:30), cancha 3 inactiva con un bloqueo y una reserva, y apertura de la cancha 1 los viernes a las 00:00 para que existiera la fila. 8.9 queda SIN marcar: no se armó el juego completo (sin canchas de 90 minutos, sin viernes 18:00 a 01:00 y sin las 12 canchas de G3 y G5; esos datos faltan para G3, G5 y parte de G2).
+
+Resultado G1, por punto (todo correcto salvo lo anotado como observación):
+
+- Celda "Bloqueado": candado, "Bloqueado" y nota en una línea con puntos suspensivos (`truncate`) y `title` con el texto completo en el `<span>` de la nota (no en el botón); borde `4px double` violeta; ícono de repetir con `aria-label="Parte de una serie"` solo en las series; sin nombre, teléfono, precio, enlace de WhatsApp ni botones de reserva (los 8 botones "Bloqueado" no los traen; los de reserva siguen intactos).
+- Filas: `tr` de 113 px (mínimo y máximo 113 en 15 filas y en 23 filas); celdas de 96 px; celda "En curso" de 96 px bajo el bloqueo de 90 minutos. A 375 px: filas 113/113, celda 184x96, sin desborde horizontal del documento (scroll propio de la grilla).
+- Columna "Inactiva": muestra su bloqueo (12:00 "Mantenimiento") y su reserva con las acciones de siempre.
+- Escala de grises (`filter: grayscale(1)`): bloqueo (relleno oscuro, borde doble blanco, candado), reserva (borde simple redondeado, texto y acciones), "Libre" (borde punteado) y "Fuera de horario" (rayas diagonales) se distinguen sin color.
+- Contraste (calculado en la página): título 14,51:1, nota 12,41:1, borde del bloqueo contra el fondo 3,13:1.
+- Detalle: foco inicial en "Cerrar"; `Esc` cierra y el foco vuelve a la celda del bloqueo (probado con el iniciado y con el de serie). Sin serie solo aparece "Liberar turno"; con serie, también "Liberar esta y las siguientes de la serie". "Volver" restituye el botón. A 375 px la ventana cabe y la de 90 minutos dice "12:00 a 13:30 hs".
+- Liberar turno: confirmación "Se libera este turno."; `DELETE /bookings/admin/bloqueos/:id` 200; aviso "Se liberó 1 turno."; ventana cerrada y recarga (`GET /bookings/admin/daily`): la celda pasó a "Libre".
+- Liberar serie: confirmación literal "Se liberan este turno y los siguientes de la serie en la misma cancha y a la misma hora. Los anteriores se conservan."; `DELETE .../:id/serie` 200; aviso "Se liberaron 4 turnos."; en la base quedaron 0 filas de esa serie y las 4 de la otra serie intactas.
+- Bloqueo ya iniciado: ventana sin botones de liberar y con "Este turno ya empezó y no se puede liberar." (ADM-051).
+- 404 forzado: con la ventana abierta se borró el bloqueo por SQL (no desde otra pestaña); "Liberar turno" y "Confirmar" respondieron 404: ventana cerrada, aviso "Bloqueo no encontrado." (`role="status"`) y recarga con la celda ya "Libre".
+- Consola: sin errores propios; solo el "Failed to load resource 404" esperado del paso anterior y un aviso de Chrome "A form field element should have an id or name attribute" (count 1).
+
+Observaciones (no bloquean G1; no se arreglaron):
+1. Tras "Volver" en la confirmación el foco queda en `body` (el botón "Liberar turno" se vuelve a montar y no recibe el foco): menor, accesibilidad.
+2. El `aria-label` del botón de la celda no menciona la serie (el ícono tiene su propio `aria-label`, pero el nombre del botón lo reemplaza): un lector de pantalla no anuncia "Parte de una serie" en la celda; sí en el detalle.
+3. Preexistente: en la columna del horario "08:00 hs" y "09:00 hs" se parten en dos líneas en 1400 px y "10:00 hs" no.
+4. Hallazgo de datos, no de código: al abrir la cancha 1 el viernes a las 00:00 por SQL, la vista del jugador ofrece los turnos de madrugada (esperado).
+
+Limpieza: semilla recargada (0 reservas, cancha 3 activa, cancha 1 abre a las 08:00 los viernes); procesos detenidos por PID (backend 2244, vite 28300 y sus envoltorios 20424 y 12960); puertos 3101 y 5190 libres; el Vite del usuario en 5173 y las dos bases de Docker no se tocaron (la de desarrollo, 5433, nunca). Capturas en `%TEMP%` (`g1_1400.png`, `g1_a.png`, `g1_gray.png`, `g1_gray2.png`, `g1_dlg.png`, `g1_375*.png`).
+
+- Corrección de accesibilidad de T4 (guion G1), sin commitear: `DetalleBloqueo.tsx` devuelve el foco al botón que abrió la confirmación al pulsar "Volver" (refs y un efecto sin setState).
+- `CeldaBloqueoGrilla.tsx`: el `aria-label` del botón incluye "Parte de una serie" cuando hay `serieId` y el ícono queda `aria-hidden`.
+- Verificado con `npm.cmd run lint` y `npm.cmd run build` en `frontend/` (sin errores).
