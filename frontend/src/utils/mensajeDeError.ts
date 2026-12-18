@@ -22,7 +22,10 @@ export const mensajeDeError = (error: unknown, porDefecto: string): string => {
     return porDefecto;
   }
 
-  const campos = datos?.errors?.map((e) => e.message) ?? [];
+  // Cada mensaje del servidor suele traer su propio punto final; se quita para
+  // no terminar el aviso con ".." al unirlos.
+  const campos =
+    datos?.errors?.map((e) => e.message.replace(/\.+$/, "")) ?? [];
 
   return campos.length > 0 ? `${principal} ${campos.join(". ")}.` : principal;
 };
