@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Repeat, Trash2, Wallet, X } from "lucide-react";
 import type {
-  BookingStatus,
+  EstadoAgenda,
   CobroReservaAdmin,
   MedioCobro,
 } from "../types/index.js";
@@ -18,7 +18,7 @@ import {
 } from "../utils/cobroPanel";
 
 interface CobroReservaProps {
-  estado: BookingStatus;
+  estado: EstadoAgenda;
   cobro: CobroReservaAdmin;
   /** Hay una acción de cobro en curso en el panel: se bloquean los botones. */
   ocupado: boolean;

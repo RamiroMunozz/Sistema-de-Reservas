@@ -27,6 +27,8 @@ import { SeccionPoliticaCobro } from "../components/SeccionPoliticaCobro";
 import { CobroReserva } from "../components/CobroReserva";
 import { DetalleReserva } from "../components/DetalleReserva";
 import { TarjetaReservaGrilla } from "../components/TarjetaReservaGrilla";
+import { CeldaBloqueoGrilla } from "../components/CeldaBloqueoGrilla";
+import { DetalleBloqueo, type AlcanceLiberacion } from "../components/DetalleBloqueo";
 import { EditorHorarios } from "../components/EditorHorarios";
 import { TableroEstadisticas } from "../components/TableroEstadisticas";
 import { EstadisticasDelPeriodo } from "../components/EstadisticasDelPeriodo";
@@ -40,17 +42,18 @@ import type {
   DatosCancha,
   CanchaAdmin,
   ComplejoAdmin,
-  BookingStatus,
+  EstadoAgenda,
   EstadoSena,
   RefundReason,
   BookingPayment,
   CobroReservaAdmin,
   MedioCobro,
   RegistrarCobroPayload,
+  ResultadoLiberacion,
 } from "../types/index.js";
 import { armarEnlaceWhatsApp, formatearTurnoUTC } from "../utils/whatsapp";
 import { mensajeDeError } from "../utils/mensajeDeError";
-import { fechaDelNegocio } from "../utils/horaNegocio";
+import { fechaDelNegocio, horaDelNegocio } from "../utils/horaNegocio";
 import { turnosDelDia, textoDeMinutos, type TurnoDelDia } from "../utils/horarios";
 import { celdaDeLaGrilla, filasDeLaGrilla } from "../utils/grillaDelDia";
 import { etiquetaDelDia } from "../utils/meses";
@@ -95,8 +98,11 @@ interface AdminBooking extends CobroReservaAdmin {
   courtId: string;
   startTime: string;
   endTime: string;
-  status: BookingStatus;
+  status: EstadoAgenda;
   totalPrice: string | number;
+  // Solo un bloqueo (`BLOCKED`) trae nota y serie (RES-041, D13).
+  nota?: string | null;
+  serieId?: string | null;
   court: {
     id?: string;
     name: string;
@@ -122,7 +128,8 @@ interface AdminBooking extends CobroReservaAdmin {
   refundDue?: "REQUIRED" | "AT_DISCRETION" | null;
 }
 
-const ETIQUETAS_ESTADO: Record<BookingStatus, string> = {
+const ETIQUETAS_ESTADO: Record<EstadoAgenda, string> = {
+  BLOCKED: "Bloqueado",
   PENDING: "Pendiente",
   CONFIRMED: "Confirmada",
   CANCELLED: "Cancelada",
@@ -130,7 +137,8 @@ const ETIQUETAS_ESTADO: Record<BookingStatus, string> = {
   EXPIRED: "Vencida",
 };
 
-const CLASES_ESTADO: Record<BookingStatus, string> = {
+const CLASES_ESTADO: Record<EstadoAgenda, string> = {
+  BLOCKED: "bg-violet-500/20 text-violet-300 border border-violet-500/30",
   PENDING: "bg-amber-500/20 text-amber-400 border border-amber-500/30",
   CONFIRMED: "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30",
   CANCELLED: "bg-red-500/20 text-red-400 border border-red-500/30",
@@ -138,8 +146,9 @@ const CLASES_ESTADO: Record<BookingStatus, string> = {
   EXPIRED: "bg-slate-500/20 text-slate-300 border border-slate-500/30",
 };
 
-// Mismas transiciones que admite el backend: una reserva terminal no se cancela (ADM-013, RES-022).
-const sePuedeCancelar = (estado: BookingStatus): boolean =>
+// Mismas transiciones que admite el backend: una reserva terminal no se cancela (ADM-013, RES-022);
+// un bloqueo tampoco: se libera (ADM-051).
+const sePuedeCancelar = (estado: EstadoAgenda): boolean =>
   estado === "PENDING" || estado === "CONFIRMED";
 
 // Decisión de la 7.3: con un cobro en el lugar, la seña pendiente figura como cobrada.
@@ -401,6 +410,17 @@ export const AdminDashboard: React.FC = () => {
 
   // Detalle de una reserva de la grilla (ADM-045): solo el id; la reserva se deriva de la agenda.
   const [idReservaDetalle, setIdReservaDetalle] = useState<string | null>(null);
+  // Detalle de un bloqueo (ADM-051), aparte del de reservas; la ventana también se deriva de la agenda.
+  const [idBloqueoDetalle, setIdBloqueoDetalle] = useState<string | null>(null);
+  // Aviso del panel bajo la barra de la grilla ("Se liberó 1 turno.").
+  const [avisoGrilla, setAvisoGrilla] = useState<string | null>(null);
+  // Ahora del negocio (hora de reloj con rótulo UTC) para saber si un turno ya empezó (D18); se
+  // actualiza cada 30 s dentro del callback del intervalo, no en el cuerpo del efecto.
+  const [ahoraNegocio, setAhoraNegocio] = useState<Date>(() => horaDelNegocio(new Date()));
+  useEffect(() => {
+    const intervalo = setInterval(() => setAhoraNegocio(horaDelNegocio(new Date())), 30_000);
+    return () => clearInterval(intervalo);
+  }, []);
 
   // Modal Cargar Turno Manual
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
@@ -758,6 +778,37 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  // Liberar un bloqueo o sus siguientes de la serie (ADM-051). Devuelve el mensaje de error si la ventana
+  // debe seguir abierta, o `null` si salió bien o si el bloqueo ya no existía (404: aviso y recarga).
+  const liberarBloqueo = async (
+    idBloqueo: string,
+    alcance: AlcanceLiberacion,
+  ): Promise<string | null> => {
+    const ruta =
+      alcance === "serie"
+        ? `/bookings/admin/bloqueos/${idBloqueo}/serie`
+        : `/bookings/admin/bloqueos/${idBloqueo}`;
+    try {
+      const res = await api.delete<ResultadoLiberacion>(ruta);
+      const { liberados } = res.data;
+      setAvisoGrilla(liberados === 1 ? "Se liberó 1 turno." : `Se liberaron ${liberados} turnos.`);
+      setIdBloqueoDetalle(null);
+      setLoadingDaily(true);
+      setRefreshGridKey((prev) => prev + 1);
+      return null;
+    } catch (err: unknown) {
+      if (isAxiosError(err) && err.response?.status === 404) {
+        setAvisoGrilla(mensajeDeError(err, "El bloqueo ya no existe."));
+        setIdBloqueoDetalle(null);
+        setLoadingDaily(true);
+        setRefreshGridKey((prev) => prev + 1);
+        return null;
+      }
+      console.error("Error al liberar el bloqueo:", err);
+      return mensajeDeError(err, "No se pudo liberar el turno.");
+    }
+  };
+
   // Crear turno manual
   const handleCreateManualBooking = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -951,8 +1002,17 @@ export const AdminDashboard: React.FC = () => {
     ? contactoDeReserva(reservaDetalle, usuarioActual?.id)
     : null;
 
+  // Igual para el bloqueo: si desaparece de la agenda (liberado desde otra pestaña) la ventana no se dibuja.
+  const bloqueoDetalle = idBloqueoDetalle
+    ? (agenda.find(
+        (reserva) => reserva.id === idBloqueoDetalle && reserva.status === "BLOCKED",
+      ) ?? null)
+    : null;
+
   const irAPestana = (pestana: typeof activeTab) => {
     setIdReservaDetalle(null);
+    setIdBloqueoDetalle(null);
+    setAvisoGrilla(null);
     setActiveTab(pestana);
   };
 
@@ -1069,6 +1129,8 @@ export const AdminDashboard: React.FC = () => {
                 etiqueta="Fecha de la grilla"
                 onCambio={(fecha) => {
                   setIdReservaDetalle(null);
+                  setIdBloqueoDetalle(null);
+                  setAvisoGrilla(null);
                   setLoadingDaily(true);
                   setSelectedDate(fecha);
                 }}
@@ -1095,6 +1157,15 @@ export const AdminDashboard: React.FC = () => {
                 <RefreshCw className="w-4 h-4" />
               </button>
             </div>
+          </div>
+
+          {/* Aviso del panel de la grilla (ADM-051): la región está siempre montada para que se anuncie */}
+          <div role="status" aria-live="polite">
+            {avisoGrilla && (
+              <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400">
+                {avisoGrilla}
+              </p>
+            )}
           </div>
 
           {/* Estadísticas del día elegido en la grilla (ADM-035) */}
@@ -1182,7 +1253,15 @@ export const AdminDashboard: React.FC = () => {
                             style={{ padding: RELLENO_CELDA_GRILLA }}
                             className="min-w-0 border-b border-slate-800/60"
                           >
-                            {booking ? (
+                            {celda.tipo === "bloqueo" ? (
+                              <CeldaBloqueoGrilla
+                                cancha={court.name}
+                                hora={hora}
+                                nota={celda.bloqueo.nota ?? null}
+                                enSerie={Boolean(celda.bloqueo.serieId)}
+                                onAbrir={() => setIdBloqueoDetalle(celda.bloqueo.id)}
+                              />
+                            ) : booking ? (
                               <TarjetaReservaGrilla
                                 nombre={nombreDeLaReserva(booking)}
                                 esInvitado={esInvitado(booking)}
@@ -1632,6 +1711,21 @@ export const AdminDashboard: React.FC = () => {
           precio={formatearMonto(Number(reservaDetalle.totalPrice))}
           cobro={muestraCobro(reservaDetalle.status) ? renderCobro(reservaDetalle) : null}
           onCerrar={() => setIdReservaDetalle(null)}
+        />
+      )}
+
+      {/* Detalle del bloqueo (ADM-051): fuera del bloque de carga de la grilla */}
+      {bloqueoDetalle && (
+        <DetalleBloqueo
+          key={bloqueoDetalle.id}
+          cancha={bloqueoDetalle.court?.name || "Cancha"}
+          inicio={bloqueoDetalle.startTime}
+          fin={bloqueoDetalle.endTime}
+          nota={bloqueoDetalle.nota ?? null}
+          enSerie={Boolean(bloqueoDetalle.serieId)}
+          yaEmpezo={new Date(bloqueoDetalle.startTime).getTime() <= ahoraNegocio.getTime()}
+          onLiberar={(alcance) => liberarBloqueo(bloqueoDetalle.id, alcance)}
+          onCerrar={() => setIdBloqueoDetalle(null)}
         />
       )}
 

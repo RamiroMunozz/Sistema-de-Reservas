@@ -1,6 +1,6 @@
 import type {
-  BookingStatus,
   CobroReservaAdmin,
+  EstadoAgenda,
   EstadoSena,
   MedioCobro,
 } from "../types/index.js";
@@ -27,13 +27,13 @@ export const MEDIOS_COBRO: MedioCobro[] = ["EFECTIVO", "MERCADOPAGO"];
 export const etiquetaMedioFinal = (medio: MedioCobro | null): string =>
   medio ? ETIQUETAS_MEDIO_COBRO[medio] : "Sin registrar";
 
-/** Solo las reservas confirmadas o jugadas muestran y admiten el cobro (ADM-025, PAG-030). */
-export const muestraCobro = (estado: BookingStatus): boolean =>
+/** Solo las reservas confirmadas o jugadas muestran y admiten el cobro (ADM-025, PAG-030); un bloqueo nunca. */
+export const muestraCobro = (estado: EstadoAgenda): boolean =>
   estado === "CONFIRMED" || estado === "COMPLETED";
 
 /** "Registrar cobro": estado cobrable, sin cobro en el lugar y con saldo pendiente (PAG-030). */
 export const puedeRegistrarCobro = (
-  estado: BookingStatus,
+  estado: EstadoAgenda,
   cobro: CobroReservaAdmin,
 ): boolean =>
   muestraCobro(estado) &&
@@ -42,7 +42,7 @@ export const puedeRegistrarCobro = (
 
 /** Cambiar el medio y borrar: estado cobrable con un cobro en el lugar (PAG-031). */
 export const puedeCorregirCobro = (
-  estado: BookingStatus,
+  estado: EstadoAgenda,
   cobro: CobroReservaAdmin,
 ): boolean => muestraCobro(estado) && cobro.medioCobroLugar !== null;
 
@@ -103,7 +103,7 @@ export interface ResumenDeCobro {
  * (`CANCELLED` y `EXPIRED`).
  */
 export const resumenDeCobro = (
-  estado: BookingStatus,
+  estado: EstadoAgenda,
   cobro: Pick<CobroReservaAdmin, "cobradoOnline" | "saldoPendiente">,
 ): ResumenDeCobro | null => {
   if (estado === "PENDING") {

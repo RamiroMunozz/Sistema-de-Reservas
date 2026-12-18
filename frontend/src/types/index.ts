@@ -6,6 +6,11 @@ export type BookingStatus =
   | "CANCELLED"
   | "COMPLETED"
   | "EXPIRED";
+/**
+ * Estado de una fila de la agenda del dueño: suma `BLOCKED` (turno bloqueado, RES-041). Las vistas del
+ * jugador y del invitado siguen con `BookingStatus`: nunca reciben un bloqueo (RES-045).
+ */
+export type EstadoAgenda = BookingStatus | "BLOCKED";
 export type EstadoSena = "PENDING" | "PAID" | "REFUNDED";
 export type RefundReason =
   | "AMOUNT_MISMATCH"
@@ -99,6 +104,57 @@ export interface DisponibilidadCancha {
 export interface RespuestaHorarios {
   schedules: VistaHorario[];
   reservasFueraDelHorario: number;
+  /** Bloqueos futuros que quedan fuera del nuevo horario (CAN-021); se informan aparte. */
+  bloqueosFueraDelHorario: number;
+}
+
+/** Repetición de un pedido de bloqueo (RES-041): termina en una fecha o en una cantidad, no en ambas. */
+export interface RepeticionBloqueo {
+  tipo: "NINGUNA" | "SEMANAL" | "DIARIA";
+  /** `YYYY-MM-DD`. */
+  hasta?: string;
+  cantidad?: number;
+}
+
+/** Cuerpo de la vista previa y de la creación de bloqueos (`POST /bookings/admin/bloqueos`). */
+export interface PedidoBloqueo {
+  /** `YYYY-MM-DD`. */
+  fecha: string;
+  turnos: { idCancha: string; horaInicio: string }[];
+  nota?: string;
+  repeticion?: RepeticionBloqueo;
+}
+
+export type MotivoOmision =
+  | "FUERA_DE_HORARIO"
+  | "YA_INICIADO"
+  | "OCUPADO_POR_RESERVA"
+  | "OCUPADO_POR_BLOQUEO";
+
+/** Turno que el pedido no bloquea, con su motivo (RES-042). */
+export interface TurnoOmitido {
+  idCancha: string;
+  fecha: string;
+  horaInicio: string;
+  motivo: MotivoOmision;
+}
+
+/** Respuesta de la vista previa (RES-042). */
+export interface VistaPreviaBloqueo {
+  aBloquear: number;
+  omitidos: TurnoOmitido[];
+}
+
+/** Respuesta de la creación en lote (RES-043). */
+export interface ResultadoBloqueo {
+  serieId: string | null;
+  creados: { id: string; idCancha: string; startTime: string; endTime: string }[];
+  omitidos: TurnoOmitido[];
+}
+
+/** Respuesta de la liberación de bloqueos (RES-044). */
+export interface ResultadoLiberacion {
+  liberados: number;
 }
 
 /** Cancha del panel del dueño, activa o inactiva (CAN-016). */

@@ -1,0 +1,173 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Repeat } from "lucide-react";
+import { VentanaDialogo } from "./VentanaDialogo";
+
+export type AlcanceLiberacion = "turno" | "serie";
+
+interface DetalleBloqueoProps {
+  cancha: string;
+  /** Inicio y fin del turno: hora de reloj del negocio con rótulo UTC. */
+  inicio: string;
+  fin: string;
+  nota: string | null;
+  enSerie: boolean;
+  /** El turno ya empezó: no se puede liberar (RES-044). */
+  yaEmpezo: boolean;
+  /**
+   * Libera el turno o la serie. Devuelve el mensaje de error si falla y la ventana debe seguir abierta, o `null`
+   * si salió bien (el contenedor la cierra).
+   */
+  onLiberar: (alcance: AlcanceLiberacion) => Promise<string | null>;
+  onCerrar: () => void;
+}
+
+const dosDigitos = (valor: number): string => String(valor).padStart(2, "0");
+
+const horaUTC = (iso: string): string => {
+  const fecha = new Date(iso);
+  return `${dosDigitos(fecha.getUTCHours())}:${dosDigitos(fecha.getUTCMinutes())}`;
+};
+
+const fechaUTC = (iso: string): string => {
+  const fecha = new Date(iso);
+  return `${dosDigitos(fecha.getUTCDate())}/${dosDigitos(fecha.getUTCMonth() + 1)}/${fecha.getUTCFullYear()}`;
+};
+
+const Fila: React.FC<{ rotulo: string; children: React.ReactNode }> = ({ rotulo, children }) => (
+  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+    <dt className="text-xs font-semibold uppercase text-slate-400">{rotulo}</dt>
+    <dd className="min-w-0 break-words text-sm text-slate-200">{children}</dd>
+  </div>
+);
+
+const CLASES_BOTON =
+  "rounded-lg px-3 py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:cursor-not-allowed disabled:opacity-50";
+
+const TEXTO_CONFIRMACION: Record<AlcanceLiberacion, string> = {
+  turno: "Se libera este turno.",
+  serie:
+    "Se liberan este turno y los siguientes de la serie en la misma cancha y a la misma hora. Los anteriores se conservan.",
+};
+
+/** Detalle de un bloqueo de la grilla y su liberación con confirmación en la misma ventana (ADM-051). */
+export const DetalleBloqueo: React.FC<DetalleBloqueoProps> = ({
+  cancha,
+  inicio,
+  fin,
+  nota,
+  enSerie,
+  yaEmpezo,
+  onLiberar,
+  onCerrar,
+}) => {
+  const [confirmando, setConfirmando] = useState<AlcanceLiberacion | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const botonTurnoRef = useRef<HTMLButtonElement>(null);
+  const botonSerieRef = useRef<HTMLButtonElement>(null);
+  // Alcance del botón que abrió la confirmación: al volver, el foco regresa a ese botón.
+  const origenRef = useRef<AlcanceLiberacion | null>(null);
+
+  useEffect(() => {
+    if (confirmando !== null || origenRef.current === null) return;
+    const boton = origenRef.current === "serie" ? botonSerieRef.current : botonTurnoRef.current;
+    origenRef.current = null;
+    boton?.focus();
+  }, [confirmando]);
+
+  const confirmar = async (alcance: AlcanceLiberacion) => {
+    setEnviando(true);
+    setError(null);
+    const mensaje = await onLiberar(alcance);
+    // Con `null` el contenedor cierra la ventana: no se toca más el estado.
+    if (mensaje !== null) {
+      setError(mensaje);
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <VentanaDialogo titulo={`Detalle del bloqueo de ${cancha}`} onCerrar={onCerrar}>
+      <div className="space-y-4">
+        <dl className="space-y-2.5">
+          <Fila rotulo="Cancha">{cancha}</Fila>
+          <Fila rotulo="Fecha">{fechaUTC(inicio)}</Fila>
+          <Fila rotulo="Turno">
+            {horaUTC(inicio)} a {horaUTC(fin)} hs
+          </Fila>
+          <Fila rotulo="Nota">{nota ?? "Sin nota"}</Fila>
+          {enSerie && (
+            <Fila rotulo="Serie">
+              <span className="inline-flex items-center gap-1.5">
+                <Repeat className="size-3.5" aria-hidden="true" />
+                Parte de una serie
+              </span>
+            </Fila>
+          )}
+        </dl>
+
+        {yaEmpezo ? (
+          <p className="border-t border-slate-800 pt-3 text-sm text-slate-400">
+            Este turno ya empezó y no se puede liberar.
+          </p>
+        ) : (
+          <div className="space-y-3 border-t border-slate-800 pt-3">
+            {confirmando ? (
+              <>
+                <p className="text-sm text-slate-200">{TEXTO_CONFIRMACION[confirmando]}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={enviando}
+                    onClick={() => confirmar(confirmando)}
+                    className={`${CLASES_BOTON} bg-rose-500 text-white hover:bg-rose-400`}
+                  >
+                    Confirmar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={enviando}
+                    onClick={() => {
+                      origenRef.current = confirmando;
+                      setConfirmando(null);
+                      setError(null);
+                    }}
+                    className={`${CLASES_BOTON} border border-slate-700 text-slate-300 hover:text-white`}
+                  >
+                    Volver
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  ref={botonTurnoRef}
+                  onClick={() => setConfirmando("turno")}
+                  className={`${CLASES_BOTON} bg-rose-500/20 text-rose-300 hover:bg-rose-500/30`}
+                >
+                  Liberar turno
+                </button>
+                {enSerie && (
+                  <button
+                    type="button"
+                    ref={botonSerieRef}
+                    onClick={() => setConfirmando("serie")}
+                    className={`${CLASES_BOTON} bg-rose-500/20 text-rose-300 hover:bg-rose-500/30`}
+                  >
+                    Liberar esta y las siguientes de la serie
+                  </button>
+                )}
+              </div>
+            )}
+            {error && (
+              <p role="alert" className="text-sm text-rose-400">
+                {error}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </VentanaDialogo>
+  );
+};

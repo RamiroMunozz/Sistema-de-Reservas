@@ -14,6 +14,7 @@ export interface ReservaDeLaGrilla {
 
 export type CeldaDeLaGrilla<R> =
   | { tipo: "reserva"; reserva: R }
+  | { tipo: "bloqueo"; bloqueo: R }
   | { tipo: "enCurso"; reserva: R }
   | { tipo: "libre"; turno: TurnoDelDia }
   | { tipo: "fueraDeHorario" }
@@ -59,8 +60,9 @@ export const filasDeLaGrilla = (
 };
 
 /**
- * Celda de una cancha en una fila, con la precedencia de ADM-012: reserva que empieza en la fila; reserva que
- * la cubre ("En curso"); cancha inactiva; turno que empieza en la fila; si no, fuera de horario.
+ * Celda de una cancha en una fila, con la precedencia de ADM-012: reserva (que no es bloqueo) que empieza en
+ * la fila; bloqueo que empieza en la fila; reserva o bloqueo que la cubre ("En curso"); cancha inactiva;
+ * turno que empieza en la fila; si no, fuera de horario.
  */
 export const celdaDeLaGrilla = <R extends ReservaDeLaGrilla>(
   fila: number,
@@ -71,8 +73,11 @@ export const celdaDeLaGrilla = <R extends ReservaDeLaGrilla>(
   const deLaCancha = reservas.filter(
     (reserva) => estaVigente(reserva) && idDeCancha(reserva) === cancha.id,
   );
-  const empieza = deLaCancha.find((reserva) => minutoDeInicio(reserva) === fila);
-  if (empieza) return { tipo: "reserva", reserva: empieza };
+  const empiezanEnLaFila = deLaCancha.filter((reserva) => minutoDeInicio(reserva) === fila);
+  const reservaQueEmpieza = empiezanEnLaFila.find((reserva) => reserva.status !== "BLOCKED");
+  if (reservaQueEmpieza) return { tipo: "reserva", reserva: reservaQueEmpieza };
+  const bloqueoQueEmpieza = empiezanEnLaFila.find((reserva) => reserva.status === "BLOCKED");
+  if (bloqueoQueEmpieza) return { tipo: "bloqueo", bloqueo: bloqueoQueEmpieza };
   const cubre = deLaCancha.find((reserva) => {
     const inicio = minutoDeInicio(reserva);
     return inicio !== null && inicio < fila && fila < inicio + duracionEnMinutos(reserva);
