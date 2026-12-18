@@ -1,12 +1,17 @@
 import { Router } from "express";
+import { BloqueoController } from "./bloqueo.controller.js";
 import { BookingController } from "./booking.controller.js";
 import { authenticate } from "../../core/middlewares/auth.js"; // Revisá la ruta de tu middleware
 import { soloDueno } from "../../core/middlewares/negocio.js";
 
 const router = Router();
 const bookingController = new BookingController();
+const bloqueoController = new BloqueoController();
 
 // 1. Rutas de administración (van antes de cualquier /:id)
+// Bloqueo de turnos: antes de las /admin/:id/..., que de otro modo capturarían estas rutas.
+router.post("/admin/bloqueos/vista-previa", soloDueno, bloqueoController.vistaPrevia);
+router.post("/admin/bloqueos", soloDueno, bloqueoController.crear);
 router.get("/admin/daily", soloDueno, bookingController.getDailyAdmin);
 router.get("/admin/all", soloDueno, bookingController.getAllAdmin);
 router.patch("/admin/:id/status", soloDueno, bookingController.updateStatus);
