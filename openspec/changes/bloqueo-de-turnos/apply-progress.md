@@ -429,3 +429,66 @@ No verificado / observaciones (no se arregló nada):
 4. Menor, de las pruebas con herramienta: tras `Escape` con el foco en una celda el foco cae en `body` (ya anotado en G2).
 
 Limpieza: datos `b10c4000-` borrados y semilla recargada (3 canchas, 0 reservas, sin horarios distintos de los de la semilla); detenidos por PID el backend (12104) y vite (6576, con su árbol); puertos 3101 y 5190 libres; no se tocaron el Vite del usuario en 5173 ni la base de desarrollo (5433).
+
+## T5b (fase 11): barra flotante, vista previa, confirmación y aviso del editor (2026-12-18)
+
+Modo: Standard (frontend sin pruebas automáticas). Hechas 11.1 a 11.8; 11.9 (guion G4, orquestador) y 11.10 (commit, usuario) pendientes. 0.10 sin marcar (se cubre con G4 a 375 px y G5). Sin commitear.
+
+| Archivo | Acción | Qué se hizo |
+|---|---|---|
+| `frontend/src/components/BarraBloqueo.tsx` | Nuevo (310 líneas) | Barra `position: fixed` (`z-40`, máx. 48 rem, ancho completo y `safe-area-inset-bottom` en pantallas angostas), `role="region"`; nota con contador, repetición, fin ("Hasta una fecha" con `CampoFecha` o "Cantidad de veces"), vista previa, confirmación y "Cancelar" |
+| `frontend/src/utils/seleccionGrilla.ts` | Modificado (+49) | `textoDeOmitido`, `textoDeBotonBloquear`, `textoDeVistaPrevia`, `tituloDeOmitidosDeVistaPrevia` y `resumenDelBloqueo`; puras |
+| `frontend/src/pages/AdminDashboard.tsx` | Modificado (+42/-4) | Montaje de la barra con la selección completa, espaciador del alto de la barra, foco a la nota solo con teclado, resumen al aviso del panel, recarga y selección limpia con el modo activo; el aviso admite varias líneas y scroll |
+| `frontend/src/components/CeldaLibreSeleccionable.tsx` | Modificado (+3/-2) | `onElegir(porTeclado)` con `evento.detail === 0` |
+| `frontend/src/components/EditorHorarios.tsx` | Modificado (+16/-6) | `textoDelAviso(reservas, bloqueos)`: una frase por cantidad mayor que 0, reservas primero y bloqueos aparte (ADM-047) |
+
+Evidencia de trabajo:
+- Comando: `npm.cmd run lint` y `npm.cmd run build` en `frontend/` (sin `VITE_API_URL`): lint sin errores ni avisos; `tsc -b && vite build` correcto (1919 módulos). Cero `any`.
+- Escenario de ejecución: N/A en este tramo (lo corre el orquestador en G4, 11.9). Sin backend levantado ni bases tocadas.
+- Reversión: borrar `BarraBloqueo.tsx` y revertir los otros cuatro archivos.
+- Líneas del tramo: ~432 (420 agregadas y 12 quitadas): pasa de 400. Corte previsto si se prefiere partir: barra sin repetición (11.1 a 11.4) y repetición con vista previa y aviso del editor (11.5 a 11.7); como `BarraBloqueo.tsx` es un solo archivo, partirlo exige un commit intermedio con la repetición recortada. Recomendación: `size:exception` (una unidad cohesiva, casi todo la barra).
+
+Decisiones y desvíos:
+- La vista previa guarda `{ clave, resultado | error }`; la clave serializa `{ intento, pedido }` (fecha, turnos y repetición, sin nota) y el efecto depende solo de ella y rearma el pedido con `JSON.parse(clave)`, para no depender de identidades de arreglos (lint de hooks). `setTimeout` de 300 ms y `AbortController`; `setState` solo en `.then`/`.catch`. "Cargando" se deriva. "Reintentar" suma al contador.
+- Con "No repetir" el cuerpo se envía sin `repeticion` (el servidor la normaliza a `NINGUNA`).
+- Con la vista previa fallida se muestra "No se pudo calcular la vista previa." y, aparte, el mensaje del servidor si lo hay (así el 400 de 12 meses se ve ya en la vista previa).
+- Singulares: "Se bloqueó 1 turno.", "Se omitió 1 turno ocupado o fuera de horario:", "Se bloqueará 1 turno." y "No se bloqueará 1 turno porque ya está ocupado o fuera de horario:" (la spec solo da los plurales y "Bloquear 1 turno").
+- Línea de un omitido: "dd/mm/aaaa, HH:MM hs, <cancha>: <motivo>".
+- El foco pasa a la nota solo si la selección se completó con `Enter` o `Espacio` (`click` con `detail` 0); con puntero no se mueve.
+- El alto de la barra se mide con un `ResizeObserver` (el `setState` va en su callback) y alimenta el espaciador.
+- Nueva selección (inicio fijado) desmonta la barra: lo escrito en la nota y la repetición se pierde al empezar otra selección.
+- `Esc` con la barra abierta cancela la selección (T5a1) y la barra se cierra.
+
+Pendiente para el orquestador (G4, 11.9; datos de 8.9) y 0.10 / G5: ver 11.9 en `tasks.md`; en especial `CampoFecha` (`showPicker()`) dentro de la barra fija a 375 px, doble clic sin doble envío, lista de omitidos con scroll propio y el aviso del editor con bloqueos fuera (0, 1 y N).
+
+### T5b: verificación G4 en el navegador (2026-12-18, orquestador)
+
+Entorno: backend `tsx src/server.ts` en 3101 (`FRONTEND_URL=http://localhost:5190`) y `vite --port 5190 --bypass-lock` con `VITE_API_URL=http://localhost:3101/api/v1`, contra `reservas_prueba` (migrate deploy sin pendientes y semilla), política `EN_EL_LUGAR`; chrome-devtools (Chromium 159) a 1400 px y a 375 px (`emulate` mobile+touch). Datos por SQL con prefijo `b10c4000-`: negocio `g4-prueba` con dueño `g4dueno@example.com` (misma clave que el dueño de la semilla) y jugador, 16 canchas ("B Cancha 1" a "B Cancha 16"; la 3 inactiva con un bloqueo y una reserva el 24/12; la 2 con turnos de 90; la 1 con el viernes de 18:00 a 01:00; la 4 abierta de 00:00 a 23:00), bloqueo de 90 minutos sobre turnos de 60 (cancha 4, 22/12 12:00 a 13:30), bloqueo ya iniciado (cancha 4, 18/12 02:00), reservas `CONFIRMED` sueltas (cancha 4: 22/12 10:00 y de 23 a 30/12 a las 14:00; canchas 5, 8 y 9 para las pruebas del editor). 8.9 sigue SIN marcar (ver `tasks.md`). Nota del método: los clics de selección se dieron con `click` real en la primera pasada y con eventos `click` sintéticos (`detail` 1) después; el arrastre del rectángulo con la herramienta `drag` (ratón real); los campos con el setter nativo y eventos `input`/`change`. Las herramientas no generan gestos táctiles reales ni dibujan el desplegable nativo de fecha.
+
+Resultado por punto (correcto salvo lo anotado):
+
+- 0.10, `CampoFecha`/`showPicker()` en la barra fija a 375 px: "Abrir calendario" con `click` real; `showPicker` envuelto devolvió `ok` (sin `NotAllowedError` ni caída al `focus()`), la barra (`position: fixed`, `overflow: auto`, scroll propio) no lo impide y el valor elegido por el setter llega a la vista previa. No se pudo ver el desplegable (lo nativo no sale en las capturas): queda para G5 en un teléfono real. Se marcó 0.10 con esa salvedad.
+- Turno suelto sin repetición: cuerpo del `POST` sin `repeticion` (`{"fecha","turnos":[{"idCancha","horaInicio"}],"nota"}`), respuesta 201 con `serieId: null`, aviso "Se bloqueó 1 turno.", celda "Bloqueado" tras el refresco de la agenda y fila en la base sin serie. Nota de 200 caracteres: contador "200/200" y `maxLength` 200; la fila quedó con 200 caracteres.
+- Rectángulo (arrastre real de la cancha 5 a las 10:00 a la 7 a las 11:00): "Bloquear 6 turnos" y 6 celdas marcadas; foco sin moverse a la nota (puntero).
+- Repetición: "Cada semana" por cantidad 3 sobre ese rectángulo: vista previa "Se bloquearán 18 turnos." y en la base 18 filas en 3 fechas (23/12, 30/12 y 06/01) con una sola `serie_id` y la nota; "Todos los días" hasta una fecha (a 375 px, nota "Serie diaria G4"): 2 creados y 8 omitidos por SQL, `serieId` en las dos filas.
+- Vista previa con omitidos: botón "Bloquear turnos" deshabilitado mientras carga y luego "Bloquear N turno(s)". Singular: "Se bloqueará 1 turno." y "No se bloqueará 1 turno porque ya está ocupado o fuera de horario:"; plural: "Se bloquearán 2 turnos." y "No se bloquearán 8 turnos porque ya están ocupados o fuera de horario:". La lista de omitidos mide 128 px con `overflow-y: auto` (scroll propio: 142 px de alto interno con 8 líneas). Resumen tras confirmar: "Se bloqueó 1 turno.", "Se bloquearon 2 turnos." y "Se omitió 1 turno ocupado o fuera de horario:" / "Se omitieron 8 turnos ocupados o fuera de horario:" con la lista de líneas "dd/mm/aaaa, HH:MM hs, <cancha>: Reserva existente".
+- Doble clic en "Bloquear 2 turnos" (herramienta `click` con `dblClick`): una sola solicitud `POST /bookings/admin/bloqueos` (201) en la red; la barra se cierra, el modo sigue activo y la selección queda vacía.
+- Fallo de la vista previa: con el `XMLHttpRequest.open` desviando `vista-previa` a una ruta inexistente (404): "No se pudo calcular la vista previa." en un `role="alert"` con "Reintentar"; al quitar el desvío y pulsar "Reintentar" la vista previa se recupera ("Se bloquearán 2 turnos.") con la nota conservada.
+- 400 de 12 meses ("Cada semana" hasta 31/01/2028): se vio en la vista previa ("No se pudo calcular la vista previa." más "Los datos enviados no cumplen con el formato requerido. El bloqueo no puede extenderse más de 12 meses.."), con nota, repetición y fecha conservadas, `role="alert"` y "Bloquear turnos" deshabilitado. No se pudo llegar al 400 de 12 meses desde la confirmación (el botón está deshabilitado con la vista previa fallida).
+- 400 de 200 turnos: rectángulo de la cancha 1 a las 08:00 a la 9 a las 22:00 (220 turnos) sin repetición (no hay vista previa); al confirmar: 400 con "...El pedido no puede seleccionar más de 200 turnos a la vez.." en un `role="alert"`, nota, selección (220 celdas) y botón conservados y el botón se vuelve a habilitar. Igual a 375 px (capturado).
+- Foco a la nota solo con teclado: celda enfocada, `Enter` y `Enter` (reales) completan la selección y el foco queda en el `textarea` de la nota; con el puntero el foco queda en la celda.
+- `Esc` con la barra abierta (con el foco en la nota, en "Reintentar" y en una celda): cancela la selección, cierra la barra y el modo sigue activo; sin solicitudes. "Cancelar" (botón): sin ninguna solicitud XHR, la barra se cierra y el modo sigue activo.
+- Espaciador: con la barra abierta, a 1400 px y a 375 px, la última fila de la grilla queda por encima del borde superior de la barra tras desplazar el contenedor y la página al final (352,8 frente a 434,5 a 375 px; 618,8 frente a 715,5 a 1400 px). A 375 px la barra llega a medir 600 px de 800 y se desplaza sola (`scrollHeight` 617 frente a `clientHeight` 598); todos los controles se alcanzan. Sin desborde horizontal del documento.
+- Modo inactivo: `outerHTML` de la tabla idéntico antes de entrar y después de entrar y salir (146.391 caracteres a 1400 px; también a 375 px), con 0 `[inert]`.
+- Aviso del editor de horarios (pestaña "Canchas", botón "Horarios", `role="status"`): 0 → "Horario guardado."; 1 bloqueo → "...1 bloqueo futuro queda fuera del nuevo horario: se conserva sin cambios."; 6 bloqueos → "6 bloqueos futuros quedan fuera... se conservan sin cambios."; 1 reserva sola → "1 reserva futura queda fuera...; 2 reservas y 1 bloqueo; 1 reserva y 1 bloqueo; 4 reservas y 3 bloqueos (reservas primero y bloqueos aparte). A 375 px el aviso se ve completo dentro del diálogo.
+- Consola: sin errores propios; solo los provocados a propósito (400 de 12 meses, 404 del desvío, 400 de 220 turnos con su `console.error` "Error al bloquear los turnos") y los avisos de Chrome de campos sin `id`.
+
+Observaciones y defectos (no se arregló nada):
+
+1. El mensaje del servidor sale con ".." al final ("...12 meses.." y "...a la vez..") por el punto que el servidor ya trae más el que agrega `mensajeDeError.ts:27` (el defecto ya conocido; afecta también estas dos pantallas).
+2. Un bloqueo de 90 minutos sobre una grilla de 60 (desalineado) cuenta como "fuera del nuevo horario" en el aviso del editor aunque la ventana lo cubra (por ejemplo, 1 bloqueo al recortar el miércoles de una cancha cuyo único bloqueo desalineado era de otro día): coherente con el motivo `DESALINEADO` de `horarios.ts`, pero el texto "queda fuera del nuevo horario" no lo explica. Menor.
+3. Con el modo activo, una selección de rectángulo hecha en el primer intento a 375 px después de recargar (primera y última celda del DOM de las columnas 1 y 9) dio 29 turnos en lugar de 220 y se confirmó por error (se bloquearon 29 turnos el 21/12; datos descartables); no se reprodujo al repetirla en otro día (220), así que parece un artefacto de mi script (las columnas se ordenan distinto antes de que termine de pintarse la grilla tras recargar). Sin confirmar.
+4. No verificado: el gesto táctil real (arrastre con dedo y la barra con el teclado virtual), el desplegable nativo de `showPicker()` en un teléfono (G5), el 400 de 12 meses al confirmar, el estado `Reintentar` de la confirmación (no existe: solo hay reintento en la vista previa) y "reservas en varios estados" y "serie de cuatro fechas con y sin nota por SQL" de 8.9.
+5. Un doble 400 en la red para el mismo pedido de 12 meses en la primera corrida se debió a mi doble evento (`input` y `change`) sobre el campo; con un solo evento hubo una solicitud.
+
+Limpieza: semilla recargada (3 canchas, 0 reservas, un solo negocio, ninguna cuenta `g4*`); detenidos por PID el backend (20036) y vite (15580) con sus árboles; puertos 3101 y 5190 libres; no se tocaron el Vite del usuario en 5173 ni la base de desarrollo (5433). El navegador quedó en una pestaña con la sesión del dueño de prueba ya inexistente y 1400x900.
