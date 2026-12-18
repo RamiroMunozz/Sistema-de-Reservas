@@ -109,6 +109,9 @@ export class BloqueoService {
       omitidos.push(...resultado.omitidos);
     }
 
+    const detalleSerie = creados.length > 0 && serieId ? `serie ${serieId}` : "sin serie";
+    console.info(`[BLOQUEO] El dueño ${idDueno} creó ${creados.length} bloqueos (${detalleSerie}).`);
+
     creados.sort((a, b) => a.startTime.localeCompare(b.startTime) || a.idCancha.localeCompare(b.idCancha));
     return {
       serieId: creados.length > 0 ? serieId : null,

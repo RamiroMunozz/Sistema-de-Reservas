@@ -582,6 +582,29 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Vista previa y creación del bloqueo de tu
       expect((await disponibilidad(idCancha, "2030-02-13")).every((s) => s.isAvailable)).toBe(true);
     });
 
+    it("registra en el log la creación: dueño, cantidad y serie (o sin serie)", async () => {
+      const idCancha = await crearCancha();
+      const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+
+      await crear({ fecha: DIA, turnos: [turnoDe(idCancha, 20)] });
+      const conSerie = await crear({
+        fecha: DIA,
+        turnos: [turnoDe(idCancha, 21)],
+        repeticion: { tipo: "SEMANAL", cantidad: 2 },
+      });
+
+      const lineas = info.mock.calls.map((llamada) => String(llamada[0]));
+      const sinSerie = lineas.find((linea) => linea.includes("creó 1 bloqueos"));
+      expect(sinSerie).toContain("[BLOQUEO]");
+      expect(sinSerie).toContain(idDueno);
+      expect(sinSerie).toContain("sin serie");
+      const serieId = resultadoDe(conSerie).serieId as string;
+      const deSerie = lineas.find((linea) => linea.includes(serieId));
+      expect(deSerie).toContain("[BLOQUEO]");
+      expect(deSerie).toContain(idDueno);
+      expect(deSerie).toContain("creó 2 bloqueos");
+    });
+
     it("diaria hasta una fecha: un bloqueo por día con el mismo serieId", async () => {
       const idCancha = await crearCancha();
 
