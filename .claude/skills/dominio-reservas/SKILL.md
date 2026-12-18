@@ -9,7 +9,7 @@ description: Glosario, reglas inmutables y mapa de módulos del sistema de reser
 
 - **Negocio** (`Negocio`): unidad de aislamiento, con `nombre`, `slug` único (URL pública `/<slug>`) y `activo`. Los complejos, las reservas y el dueño le pertenecen por `negocioId`.
 - **Complejo** (`Complex`) agrupa **canchas** (`Court`); cada cancha tiene **horarios** (`CourtSchedule`) por día de la semana (a lo sumo una fila por día: apertura, cierre y duración del turno, múltiplos de 15 minutos). Sin fila rige 08:00 a 23:00 con turnos de 60; apertura igual a cierre es día cerrado y un cierre menor que la apertura cruza la medianoche (el turno pertenece al día calendario en que empieza). Toda reserva (jugador, invitado y dueño) se valida contra el horario (RES-004: 400 "El turno está fuera del horario de la cancha."). Módulo único de reglas: `backend/src/modules/courts/horarios.ts`.
-- **Reserva** (`Booking`): ocupa una cancha entre `startTime` y `endTime`; estados `PENDING`, `CONFIRMED`, `CANCELLED`, `COMPLETED` y `EXPIRED`. Toda reserva distinta de `CANCELLED` y `EXPIRED` bloquea el turno.
+- **Reserva** (`Booking`): ocupa una cancha entre `startTime` y `endTime`; estados `PENDING`, `CONFIRMED`, `CANCELLED`, `COMPLETED`, `EXPIRED` y `BLOCKED`. Toda reserva distinta de `CANCELLED` y `EXPIRED` bloquea el turno. Un **bloqueo de turnos** es una reserva `BLOCKED` (ver "Bloqueo de turnos").
 - **Pago de reserva** (`BookingPayment`): una fila por cada pago aprobado de Mercado Pago (`mpPaymentId` único, `amount`, `isValid`, `refundReason`, `refundedAt`). Se clasifica al recibir el webhook, bajo el bloqueo de cancha. A lo sumo un pago válido sin reembolsar por reserva.
 - **Motivos de reembolso** (`RefundReason`): `AMOUNT_MISMATCH`, `SLOT_TAKEN`, `PAID_AFTER_CANCEL`, `DUPLICATE_PAYMENT` (obligatorios) y `OWNER_DISCRETION` (pago válido de una reserva cancelada, a criterio del canchero). Se guardan, no se derivan.
 - **Usuario** (`User`): `firstName`, `lastName`, rol `JUGADOR` (cuenta global, sin negocio), `DUENO` (una cuenta por negocio, con `negocioId`) o `SUPER_ADMIN` (plataforma, sin negocio). El JWT lleva `userId`, `role` y, para el dueño, `negocioId`.
@@ -28,11 +28,23 @@ Estado en `desarrollo` (cambio `politica-cobro` archivado: cada negocio tiene un
 | `CONFIRMED` | Sí | Pago aprobado, confirmación manual, reserva pública con política de pago en el lugar, carga del dueño o turno desmarcado como jugado. |
 | `COMPLETED` | Sí | Turno jugado. Solo el dueño puede volverla a `CONFIRMED` (desmarcar "jugado", RES-014); la vuelta no toca el cobro registrado, los pagos, el monto ni el horario. El jugador no puede cancelarla. |
 | `CANCELLED` | No | Terminal. Nunca se reactiva, ni siquiera con un pago aprobado posterior. |
+| `BLOCKED` | Sí | Bloqueo de turnos del dueño (ver la sección siguiente). No es una reserva de cliente. |
 | `EXPIRED` | No | Terminal. Solo lo produce el vencimiento de una `PENDING` impaga (barrido o `liberarReservasVencidas` bajo el bloqueo). No se puede fijar a mano (la API responde 400) y no es una cancelación. |
 
 - Las lecturas usan los filtros compartidos `filtroOcupaTurno` y `filtroNoVencida`, que ignoran también la `PENDING` vencida que el barrido aún no pasó a `EXPIRED`.
 - Un pago aprobado nunca cambia una reserva `CANCELLED`: queda como `BookingPayment` con `PAID_AFTER_CANCEL`. Si la reserva está `EXPIRED` y el turno sigue libre, se confirma; si no, queda con `SLOT_TAKEN`.
 - Un pago rechazado nunca cancela una reserva.
+
+## Bloqueo de turnos
+
+Cambio `bloqueo-de-turnos`: el dueño saca turnos de la venta con una fila `Booking` en estado `BLOCKED`, una por turno real.
+
+- **Qué es.** Ocupa el turno bajo la misma restricción `bookings_sin_solapamiento` y a nombre del dueño (`userId`), con `totalPrice` 0 y sin invitado, cobro, `expiresAt` ni preferencia de pago; lo exige la restricción `bookings_bloqueo_coherente`. Columnas propias: `nota` (hasta 200 caracteres, solo del bloqueo, visible solo al dueño) y `serieId` (UUID compartido por los bloqueos de un pedido con repetición; nulo sin serie).
+- **Qué no es.** No es una reserva de cliente: no se cancela, no se cobra, no se marca jugado ni admite pagos; no suma en métricas, recaudación, ocupación, topes por titular ni "Mis reservas". El jugador y el invitado nunca ven `BLOCKED`, `nota` ni `serieId`; el turno solo aparece ocupado.
+- **`filtroReservaReal()`** (`bookings/filtrosReserva.ts`) devuelve `{ NOT: { status: BLOCKED } }` y se expande en el `where` (usa `NOT` para no pisar el `status` ni el `OR` de `filtroOcupaTurno` y `filtroNoVencida`). Todo consumidor que cuenta o lista reservas reales lo aplica: `my-bookings`, cancelar, `GET /admin/all`, métricas, recaudación y ocupación (`admin.service.ts`), link de pago y webhook (`payment.service.ts`). Al agregar un consumidor nuevo de reservas, aplicarlo (la prueba `bloqueoConsumidores.test.ts` lo vigila). `GET /bookings/admin/daily` sí incluye los bloqueos, porque la grilla los muestra.
+- **Respuestas ante un bloqueo.** Cancelar (`PATCH /bookings/:id/cancel`) y el link de pago responden 404 como para una reserva inexistente; el cambio de estado y el cobro del dueño responden 409; el webhook no registra el pago y deja un aviso de revisión manual (responde 200). Reservar un turno bloqueado responde 409 (solapamiento).
+- **Rutas del dueño** (`booking.routes.ts`, `bloqueo.controller.ts`, `bloqueo.service.ts`): `POST /bookings/admin/bloqueos/vista-previa` (no escribe), `POST /bookings/admin/bloqueos` (crea en lote, hasta 200 turnos y 12 meses; los turnos ocupados, ya iniciados o fuera de horario se omiten y se informan, nunca se cancela una reserva), `DELETE /bookings/admin/bloqueos/:id` y `DELETE /bookings/admin/bloqueos/:id/serie` (este bloqueo y los siguientes de la serie: misma cancha y hora de inicio). Reglas puras en `bloqueos.ts`; un bloqueo ajeno, inexistente o el id de una reserva responden 404 "Bloqueo no encontrado." (`buscarBloqueoPropio`, en `pertenencia.ts`).
+- **Liberar es borrar** (`deleteMany`, sin cambio de estado) y solo vale para turnos futuros: uno ya iniciado responde 409. Se hace bajo `conBloqueoDeCancha`.
 
 ## Estado actual y pertenencia
 
@@ -82,7 +94,7 @@ Un usuario tiene a lo sumo 10 sesiones activas (AUT-030; regla pura en `auth/lim
 | `backend/src/app.ts` | Middlewares globales y rutas `/api/v1`. |
 | `backend/src/modules/auth/` | Registro, inicio de sesión y sesión persistente: `sesion.service.ts` (alta bajo bloqueo del usuario, renovación bajo bloqueo de la sesión y cierre), `reglaRotacion.ts` (rotación, reúso, cupo y purga del token de refresco) y `limiteSesiones.ts` (máximo de sesiones activas). |
 | `backend/src/modules/courts/` | Canchas y disponibilidad. |
-| `backend/src/modules/bookings/` | Reservas; `bloqueoCancha.ts` serializa por cancha y `anticipacion.ts` aplica la anticipación de la reserva (`validarAnticipacion`). |
+| `backend/src/modules/bookings/` | Reservas; `bloqueoCancha.ts` serializa por cancha, `anticipacion.ts` aplica la anticipación de la reserva (`validarAnticipacion`), `filtrosReserva.ts` reúne los filtros compartidos (`filtroReservaReal`) y `bloqueo*.ts` y `bloqueos.ts` implementan el bloqueo de turnos. |
 | `backend/src/modules/payments/` | Preferencia de Mercado Pago y webhook (por negocio: `?negocio=` y verificación del `collector_id`). |
 | `backend/src/modules/mercadopago/` | Conexión del negocio: `conexionMercadoPago.service.ts` (tokens cifrados, renovación bajo bloqueo, revocación) y `oauthMercadoPago.service.ts` (flujo OAuth del dueño); rutas del dueño y callback. |
 | `backend/src/core/integraciones/mercadoPago.ts` | Único contacto con el SDK; recibe el cliente del negocio, sin cuenta global. |

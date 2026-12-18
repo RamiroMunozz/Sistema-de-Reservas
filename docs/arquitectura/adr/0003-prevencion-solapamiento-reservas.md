@@ -11,7 +11,7 @@ La auditoría pidió verificar que no existieran reservas duplicadas (double-boo
 
 La garantía vive en PostgreSQL, con dos mecanismos:
 
-1. Restricción `EXCLUDE` `bookings_sin_solapamiento` sobre `bookings`: no admite dos reservas con el mismo `court_id` y rangos `tstzrange(start_time, end_time)` solapados, salvo las `CANCELLED`. Se complementa con `bookings_horario_valido` (`end_time > start_time`). Ambas están en `backend/prisma/migrations/20261104120000_reservas_sin_solapamiento/migration.sql` y no se reflejan en `schema.prisma`.
+1. Restricción `EXCLUDE` `bookings_sin_solapamiento` sobre `bookings`: no admite dos reservas con el mismo `court_id` y rangos `tstzrange(start_time, end_time)` solapados, salvo las `CANCELLED` y `EXPIRED`. Los bloqueos de turnos del dueño (`BLOCKED`, cambio `bloqueo-de-turnos`) son filas de `bookings` y ocupan el turno bajo la misma restricción y el mismo bloqueo por cancha. Se complementa con `bookings_horario_valido` (`end_time > start_time`). Ambas están en `backend/prisma/migrations/20261104120000_reservas_sin_solapamiento/migration.sql` y no se reflejan en `schema.prisma`.
 2. Bloqueo asesor por cancha: `conBloqueoDeCancha` (`backend/src/modules/bookings/bloqueoCancha.ts`) abre una transacción, fija `lock_timeout` en 5 s y toma `pg_advisory_xact_lock(hashtext(idCancha))`. Lo usan `createBooking`, `updateBookingStatus` y `createAdminBooking` (`booking.service.ts`) y el webhook de pago (`payment.service.ts`).
 
 La violación de la restricción se convierte en un `ConflictError` (HTTP 409, "El turno seleccionado ya fue reservado.") en `backend/src/core/errors/reservaSolapada.ts`.

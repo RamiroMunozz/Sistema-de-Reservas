@@ -492,3 +492,43 @@ Observaciones y defectos (no se arregló nada):
 5. Un doble 400 en la red para el mismo pedido de 12 meses en la primera corrida se debió a mi doble evento (`input` y `change`) sobre el campo; con un solo evento hubo una solicitud.
 
 Limpieza: semilla recargada (3 canchas, 0 reservas, un solo negocio, ninguna cuenta `g4*`); detenidos por PID el backend (20036) y vite (15580) con sus árboles; puertos 3101 y 5190 libres; no se tocaron el Vite del usuario en 5173 ni la base de desarrollo (5433). El navegador quedó en una pestaña con la sesión del dueño de prueba ya inexistente y 1400x900.
+
+## Fase 12: verificación final (2026-12-18, 12.7)
+
+### Verificación automática (12.1)
+
+Con `npm ci` y Zod 4.6.7 (la versión del lockfile y de la CI): `tsc --noEmit` sin errores; `test:unit` 1492 de 1492 (61 archivos); `migrate deploy` sin migraciones pendientes (12) y semilla sobre `reservas_prueba`; `npm test` con `DATABASE_URL_PRUEBA` 2080 de 2080 (92 archivos); lint y build del frontend correctos; `git status` limpio. Nota: `npm ci` no ejecuta los scripts de instalación, así que hizo falta `npx prisma generate`; y falla con `EPERM` si un proceso (VS Code) tiene abierta la DLL del motor de Prisma, dejando `node_modules` a medias.
+
+### Alcance (12.5)
+
+De `958bd94` a `HEAD`: 44 archivos de `backend/` y `frontend/` (+5.400 y -59 líneas, más de la mitad pruebas). Diff vacío en `bloqueoCancha.ts`, `court.service.ts`, `vistaJugador.ts`, `VentanaDialogo.tsx`, `TarjetaReservaGrilla.tsx`, `DetalleReserva.tsx` y `horarios.ts`; sin página ni listado de bloqueos; sin `any` nuevo en las líneas agregadas. `getOccupiedSlots` y su ruta no se revisaron a fondo (`booking.service.ts` cambió 16 líneas).
+
+### Guiones
+
+| Guion | Resultado | Fecha y entorno |
+|---|---|---|
+| G1 (celda "Bloqueado", detalle y liberación; T4, 8.9 y 8.10) | Correcto con salvedades | 2026-12-18, Chromium, `reservas_prueba` |
+| G2 (modo, clic y teclado; T5a1) | Correcto con salvedades | 2026-12-18, Chromium, `reservas_prueba` |
+| G3 (arrastre y autoscroll; T5a2) | Correcto con salvedades | 2026-12-18, Chromium, `reservas_prueba` |
+| G4 (barra, vista previa y confirmación; T5b) | Correcto con salvedades | 2026-12-18, Chromium, `reservas_prueba` |
+| Regresión de G1 a G4 de `tarjetas-grilla-filtro-cancha` (12.3) | Correcto, sin defectos, en escritorio 1400x900 y táctil emulado 375 px | 2026-12-18, Chromium (chrome-devtools), backend 3101 y vite 5190, `reservas_prueba` |
+| G5 (teléfono real) | PENDIENTE (12.2, con el usuario) | |
+
+La regresión de 12.3 usó 13 canchas y 15 filas de 113 px (celdas de 96 y 200 px), encabezado y horas fijos con scroll en los dos ejes, `touch-action` en `auto` fuera del modo y consola sin errores ni advertencias. No cargó todas las variantes C1 a C9 ni las series.
+
+### Limpieza (12.4)
+
+Semilla recargada (0 reservas, 3 canchas, 1 negocio); backend y vite detenidos por PID; puertos 3101 y 5190 verificados libres con `netstat`; `git status` sin `dist/` ni archivos nuevos; 5173, 3100 y la base de desarrollo (5433) intactos.
+
+### Criterios de éxito (12.6)
+
+Cubiertos los criterios 1 a 12 y 14 por pruebas con base, HTTP real (6.11 y 7.7) y los guiones G1 a G4. Parciales hasta el G5: (2) el arrastre táctil que no desplaza y (7) lo que ve el jugador en un teléfono. Pendiente: (13) la CI en verde con las dos migraciones (12.8, del usuario).
+
+### Sin verificar
+
+- G5 en un teléfono real: arrastre con dedo que selecciona sin desplazar, la barra con el teclado virtual y `showPicker()` (12.2, cierra 0.10 y 10.7).
+- Firefox, lector de pantalla real y `showModal()` en móviles.
+- Contraste medido de los chips y de `COMPLETED`, `prefers-reduced-motion` y cancelar turno con confirmación.
+- Pruebas unitarias contra Zod 4.4.3: ya no aplica (se corrió con 4.6.7).
+- 8.9: reservas en estados distintos de `CONFIRMED` y una serie de exactamente cuatro fechas.
+- La CI en verde (12.8) y Context7 para Prisma 5.22 (sin documentación; la 0.9 se aplicó sin esa consulta).

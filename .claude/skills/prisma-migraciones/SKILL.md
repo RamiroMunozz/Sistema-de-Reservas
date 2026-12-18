@@ -15,7 +15,7 @@ Prisma 5 (`@prisma/client` y `prisma` ^5.22.0), PostgreSQL. Todos los comandos s
 4. Revisar siempre el `migration.sql` generado antes de confirmar.
 5. Los cambios de esquema que alteren el comportamiento van acompañados de una prueba y de la actualización de la spec correspondiente.
 
-Migraciones existentes en `backend/prisma/migrations/`: `20260826202621_init_schema`, `20261031231330_nueva_migracion`, `20261104120000_reservas_sin_solapamiento`, `20261119120000_reserva_invitado`, `20261119120100_sin_solapamiento_excluye_vencidas`, `20261125120000_negocios`, `20261125120100_roles_negocio`, `20261130120000_conexion_mercadopago`, `20261203120000_sesiones_usuario` y `20261208163641_politica_cobro`.
+Migraciones existentes en `backend/prisma/migrations/`: `20260826202621_init_schema`, `20261031231330_nueva_migracion`, `20261104120000_reservas_sin_solapamiento`, `20261119120000_reserva_invitado`, `20261119120100_sin_solapamiento_excluye_vencidas`, `20261125120000_negocios`, `20261125120100_roles_negocio`, `20261130120000_conexion_mercadopago`, `20261203120000_sesiones_usuario`, `20261208163641_politica_cobro`, `20261217120000_estado_bloqueado` y `20261217120100_bloqueo_de_turnos`.
 
 ## Restricciones SQL manuales
 
@@ -23,7 +23,7 @@ La migración `20261104120000_reservas_sin_solapamiento` crea, con SQL escrito a
 
 - La extensión `btree_gist`.
 - `bookings_horario_valido`: `CHECK (end_time > start_time)`.
-- `bookings_sin_solapamiento`: `EXCLUDE USING gist (court_id WITH =, tstzrange(start_time, end_time) WITH &&) WHERE (status <> 'CANCELLED')`.
+- `bookings_sin_solapamiento`: `EXCLUDE USING gist (court_id WITH =, tstzrange(start_time, end_time) WITH &&) WHERE (status NOT IN ('CANCELLED', 'EXPIRED'))` (vigente desde la migración `sin_solapamiento_excluye_vencidas`; un `BLOCKED` ocupa el turno).
 
 Prisma **no las representa** en `schema.prisma` (hay un comentario sobre el modelo `Booking` que lo recuerda). Precauciones:
 
@@ -57,6 +57,14 @@ La migración `20261208163641_politica_cobro` crea los tipos `PoliticaCobro` y `
 - `bookings_cobro_en_lugar_coherente`: `CHECK ((medio_cobro_lugar IS NULL) = (cobrado_en_lugar_en IS NULL))`. El medio y el instante del cobro en el lugar van juntos o ninguno.
 
 Mismas precauciones: no borrarla al editar el modelo `Booking` y rechazar cualquier SQL de Prisma que la elimine.
+
+## Restricción del bloqueo de turnos
+
+Las migraciones `20261217120000_estado_bloqueado` (solo agrega el valor `BLOCKED` a `BookingStatus`, con `ADD VALUE IF NOT EXISTS`) y `20261217120100_bloqueo_de_turnos` (columnas `bookings.nota` y `bookings.serie_id` y el índice `bookings_serie_id_court_id_start_time_idx`) agregan, con SQL manual que Prisma no modela:
+
+- `bookings_bloqueo_coherente`: `CHECK` que, fuera de `BLOCKED`, exige `nota` y `serie_id` nulos y, en un `BLOCKED`, exige `user_id` no nulo, `total_price` 0 y sin invitado, seña, vencimiento, token de acceso, preferencia de pago, política ni cobro en el lugar.
+
+Mismas precauciones: no borrarla al editar el modelo `Booking` y rechazar cualquier SQL de Prisma que la elimine. El valor de enum va en una migración aparte porque PostgreSQL no deja usar un valor agregado con `ADD VALUE` en la misma transacción que el `CHECK` que lo menciona, y un valor de enum no se puede quitar: la reversa borra las filas y la restricción, no el valor. La exclusión `bookings_sin_solapamiento` no cambia: un `BLOCKED` ocupa el turno porque solo exceptúa `CANCELLED`.
 
 ## Detectar una violación de la exclusión
 
