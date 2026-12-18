@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { useArrastreSeleccion } from "../hooks/useArrastreSeleccion";
 import api from "../api/axios";
 import { isAxiosError } from "axios";
 import {
@@ -66,6 +67,7 @@ import {
   marcaDeCelda,
   moverSobre,
   rectanguloDeLaSeleccion,
+  rectanguloEntre,
   textoDeCantidad,
   turnosDelRectangulo,
   type EstadoSeleccion,
@@ -1054,6 +1056,25 @@ export const AdminDashboard: React.FC = () => {
     setSeleccion(resultado.estado);
     setAvisoGrilla(resultado.sinTurnos ? "No hay turnos libres en la selección." : null);
   };
+  // Arrastre (ADM-049, D19): el hook traduce el gesto a celdas; aquí solo se actualiza la selección.
+  const contenedorGrillaRef = useRef<HTMLDivElement | null>(null);
+  const manejadoresDeArrastre = useArrastreSeleccion({
+    contenedorRef: contenedorGrillaRef,
+    activo: modoBloqueo,
+    alCambiarCelda: (inicio, actual) => {
+      setAvisoGrilla(null);
+      setSeleccion({ fase: "arrastrando", inicio, actual });
+    },
+    alCompletar: (inicio, fin) => {
+      const rectangulo = rectanguloEntre(inicio, fin);
+      const hayTurnos =
+        turnosDelRectangulo(rectangulo, filasDeHorario, columnas, esPuntoSeleccionable).length > 0;
+      setSeleccion(hayTurnos ? { fase: "completa", rectangulo } : SELECCION_VACIA);
+      setAvisoGrilla(hayTurnos ? null : "No hay turnos libres en la selección.");
+    },
+    alClic: elegirPunto,
+    alCancelar: () => setSeleccion(SELECCION_VACIA),
+  });
   const alternarModoBloqueo = () => {
     setIdReservaDetalle(null);
     setIdBloqueoDetalle(null);
@@ -1294,7 +1315,11 @@ export const AdminDashboard: React.FC = () => {
               No hay turnos para este día.
             </div>
           ) : (
-            <div className="max-h-[max(20rem,calc(100dvh-10rem))] overflow-auto bg-slate-900 border border-slate-800 rounded-2xl shadow-lg">
+            <div
+              ref={contenedorGrillaRef}
+              {...(modoBloqueo ? manejadoresDeArrastre : {})}
+              className="max-h-[max(20rem,calc(100dvh-10rem))] overflow-auto bg-slate-900 border border-slate-800 rounded-2xl shadow-lg"
+            >
               <table
                 className="w-full table-fixed border-separate border-spacing-0 text-left"
                 style={{ minWidth: anchoMinimoDeLaGrilla(columnas.length) }}

@@ -39,7 +39,7 @@ export const CeldaLibreSeleccionable: React.FC<CeldaLibreSeleccionableProps> = (
     onPointerEnter={onMover}
     onFocus={onMover}
     style={{ height: ALTO_TARJETA_GRILLA }}
-    className={`flex w-full min-w-0 items-center justify-center gap-1 overflow-hidden rounded-lg border border-dashed border-slate-700 text-[10px] font-medium text-slate-300 transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+    className={`touch-none select-none flex w-full min-w-0 items-center justify-center gap-1 overflow-hidden rounded-lg border border-dashed border-slate-700 text-[10px] font-medium text-slate-300 transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
       marca === "incluida" ? "bg-emerald-500/10 ring-2 ring-emerald-400" : ""
     }`}
   >
