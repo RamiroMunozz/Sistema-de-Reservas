@@ -340,3 +340,55 @@ Limpieza: semilla recargada (0 reservas, cancha 3 activa, cancha 1 abre a las 08
 - Corrección de accesibilidad de T4 (guion G1), sin commitear: `DetalleBloqueo.tsx` devuelve el foco al botón que abrió la confirmación al pulsar "Volver" (refs y un efecto sin setState).
 - `CeldaBloqueoGrilla.tsx`: el `aria-label` del botón incluye "Parte de una serie" cuando hay `serieId` y el ícono queda `aria-hidden`.
 - Verificado con `npm.cmd run lint` y `npm.cmd run build` en `frontend/` (sin errores).
+
+## T5a1 (fase 9): modo "Bloquear turnos", clic y teclado
+
+Modo: Standard (frontend sin pruebas automáticas, por configuración del proyecto). Tareas 9.1 a 9.6 hechas; 9.7 (guion G2, orquestador) y 9.8 (commit, usuario) pendientes.
+
+| Archivo | Acción | Qué se hizo |
+|---|---|---|
+| `frontend/src/utils/seleccionGrilla.ts` | Nuevo (131 líneas) | Tipos, `rectanguloEntre`, `esSeleccionable`, `rectanguloDeLaSeleccion`, `marcaDeCelda`, `turnosDelRectangulo`, `textoDeCantidad`, `elegirCelda` y `moverSobre`; puro, sin DOM |
+| `frontend/src/components/CeldaLibreSeleccionable.tsx` | Nuevo (49 líneas) | Botón de la celda "Libre" en el modo: `aria-pressed`, nombre "Libre, cancha, HH:MM hs", `data-fila`, `data-columna`, anillo y check si está incluida |
+| `frontend/src/pages/AdminDashboard.tsx` | Modificado (+128 / -4) | Estado `modoBloqueo` y `seleccion`, botón "Bloquear turnos" (`aria-pressed`, `Lock`, insignia "Activo"), indicación de uso y región `aria-live`, `inert` en el `td` de lo que no es "Libre", atenuado de las omitidas, `Esc` en un efecto, descarte al cambiar fecha o pestaña |
+
+Evidencia de trabajo:
+- Comando: `npm.cmd run lint` y `npm.cmd run build` en `frontend/` (sin `VITE_API_URL`): lint sin errores; `tsc -b && vite build` correcto (1917 módulos).
+- Escenario de ejecución: N/A en este tramo (lo corre el orquestador en el guion G2, 9.7).
+- Reversión: borrar los dos archivos nuevos y revertir `AdminDashboard.tsx`.
+- Líneas del tramo: unas 312 agregadas y 4 quitadas (dentro del presupuesto de 400).
+
+Decisiones y desvíos:
+- `inert` va en el `td` de la celda (no en un contenedor interno): no cambia el árbol del modo inactivo (`inert={false}` no se dibuja).
+- `Esc`: se siguió la spec (ADM-048: con selección solo la cancela y deja el modo activo; la segunda vez lo desactiva). El texto de 9.5 ("la cancela y deja el modo") es ambiguo.
+- Entrar al modo cierra los detalles abiertos y limpia el aviso; cada elección de celda reemplaza el aviso del panel.
+- Sin la barra flotante (T5b): el modo selecciona, resalta y anuncia la cantidad, pero no confirma (estado intermedio aceptado).
+- Guion G2 para el orquestador: ver 9.7 en `tasks.md`.
+
+### T5a1: verificación G2 en el navegador (2026-12-18, orquestador)
+
+Entorno: igual que G1 (backend `tsx src/server.ts` en 3101 contra `reservas_prueba` tras `migrate deploy` y semilla; `vite --port 5190 --bypass-lock`; chrome-devtools, Chromium 159, a 1400 px y a 375 px táctil). Datos (viernes 18/12, hora del negocio ~02:40 al empezar; por la API): cancha 1 abre el viernes de 18:00 a 01:00 (60 min), cancha 2 de 00:00 a 23:30 con turnos de 90 minutos, cancha 3 de 00:00 a 23:00 (60 min; así hay turnos "Libre" ya iniciados), una reserva `CONFIRMED` a las 10:00 y un bloqueo "Mantenimiento" a las 12:00 en la cancha 3. Con esto se cubren también los datos que 8.9 pedía y G1 no cargó (viernes con cierre pasada la medianoche y turnos de 90 minutos); 8.9 sigue sin marcar porque faltan las 12 canchas de G3 y G5 y el prefijo `b10c4000-`.
+
+Resultado por punto (correcto salvo lo anotado):
+
+- Botón: "Bloquear turnos" con `aria-pressed="false"` y, al activarlo, `aria-pressed="true"` e insignia de texto "Activo" (el nombre accesible lo da el texto; sin `aria-label`). Indicación de uso presente: "Elige turnos libres: arrastra sobre la grilla o haz clic en el inicio y luego en el final."
+- Solo teclado: `Tab` desde el botón salta lo inerte y llega al primer "Libre" seleccionable ("Libre, Cancha 2 - Fútbol 7 Descubierta, 03:00 hs"); `Enter` fija el inicio (región `aria-live="polite"`: "1 turno seleccionado"); al mover el foco con `Tab` el rectángulo se actualiza ("3 turnos seleccionados", con `aria-pressed="true"` en las incluidas); `Enter` en el final completa y deja el anuncio; mover el foco después no cambia la selección completa.
+- Shift+clic: con el inicio fijado completa (c3 15:00 a 18:00 = "4 turnos seleccionados"); con la selección vacía, Shift+clic equivale a un clic de inicio ("1 turno seleccionado"). La misma celda dos veces (inicio y final) da "1 turno seleccionado".
+- Rectángulo con omitidas: de c3 09:00 a 13:00 quedan 3 incluidas y la reserva (10:00) y el bloqueo (12:00) atenuados (`opacity-40`) e inertes; en el de c2 03:00 a c3 04:00, la celda "Fuera de horario" intermedia atenuada. Las incluidas llevan anillo e ícono `Check`.
+- `Esc`: con selección la cancela y el modo sigue activo (`aria-pressed="true"`, 0 incluidas, 37 seleccionables); la segunda lo desactiva (grilla de vuelta sin botones ni `inert`, indicación oculta). Con "Cargar Turno Manual" abierto (div superpuesto, no `<dialog>`), `Esc` no toca la selección ni el modo; al cerrarlo con "Cancelar", el siguiente `Esc` sí cancela la selección.
+- Cambio de fecha (ArrowUp en el campo de fecha) y de pestaña (Canchas y vuelta a Grilla): el modo, la selección y la indicación se descartan.
+- Inerte dentro del modo: 51 `td` con `inert` (reserva, bloqueo, "En curso", "Fuera de horario"); no aparecen en el árbol de accesibilidad ni reciben `Tab` ni clics (`elementFromPoint` sobre el bloqueo devuelve la tabla). Al salir, `inert` = 0 y el clic sobre el bloqueo abre "Detalle del bloqueo de Cancha 3 - Pádel Panorámica".
+- Turnos ya iniciados (hora del negocio 02:40): los "Libre" de c3 a las 00:00, 01:00 y 02:00 y de c2 a las 00:00 y 01:30 (5) se ven como "Libre" pero no son botones; el primer seleccionable es el de las 03:00.
+- Modo inactivo sin cambios: el `outerHTML` de la tabla antes de entrar, después de entrar y salir con `Esc` y después de entrar y salir con el botón es idéntico (49.110 caracteres, 31 filas de 113 px, 0 `[inert]`); también a 375 px (ida y vuelta idéntica; filas de 113 px, celdas de 96 px). No se comparó byte a byte con el DOM del guion G1 (no se guardó).
+- `inert`: `'inert' in HTMLElement.prototype` es verdadero y se comporta como se espera en el Chromium del navegador (Chrome 159).
+- 375 px táctil: sin desborde horizontal del documento con el modo activo; el botón envuelve su texto en dos líneas ("Bloquear turnos" + insignia) y mide 58 px de alto; la selección por clic funciona ("4 turnos seleccionados", visible en pantalla bajo la indicación).
+- Consola: sin errores; solo avisos de Chrome sobre campos de formulario sin `id`/`name` o sin etiqueta (preexistentes).
+
+No verificado / observaciones (no se arregló nada):
+
+1. "No hay turnos libres en la selección." NO se pudo provocar desde la interfaz: el inicio y el final se eligen siempre sobre botones seleccionables, y ambos pertenecen al rectángulo, que nunca queda vacío (la rama `cantidadDeTurnos(...) === 0` de `elegirCelda` solo se alcanzaría si el reloj hace no seleccionable una celda entre los dos clics y esa celda ya no es un botón). Es una rama prácticamente inalcanzable; no se probó el texto en pantalla.
+2. Al salir del modo con `Esc` estando el foco en una celda de la grilla, el foco cae en `body` (la celda se desmonta); con el foco en el botón se conserva. Menor, accesibilidad.
+3. "Cargar Turno Manual" sigue abierto dentro del modo y su modal no cierra con `Esc` (preexistente); no es un `<dialog>`, por lo que la guarda de `Esc` lo reconoce por otro medio (el comportamiento observado es el correcto).
+4. El anuncio de la región `aria-live` tras el primer clic del inicio es "1 turno seleccionado" (cuenta el inicio como una celda); coherente con el modo de teclado.
+5. Los puntos de arrastre, la barra flotante y la confirmación pertenecen a T5a2 y T5b y no se probaron.
+
+Limpieza: semilla recargada (0 reservas, 0 horarios distintos de los por defecto); procesos detenidos por PID (backend 18580 y vite 3252 con sus árboles); puertos 3101 y 5190 sin oyentes; el Vite del usuario en 5173 y las bases de Docker no se tocaron (la de desarrollo, 5433, nunca).
