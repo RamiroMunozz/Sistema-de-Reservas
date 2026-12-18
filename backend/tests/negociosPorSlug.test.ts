@@ -326,6 +326,108 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Rutas por slug: resolutor, catálogo y dis
     });
   });
 
+  describe("direcciones anteriores (NEG-005, NEG-006, NEG-028)", () => {
+    const sufijo = randomUUID().slice(0, 8);
+    const aliasDeA = `alias-a-${sufijo}`;
+    const aliasDelInactivo = `alias-i-${sufijo}`;
+    const telefonos: string[] = [];
+
+    beforeAll(async () => {
+      await prisma.direccionAnteriorNegocio.createMany({
+        data: [
+          { negocioId: negocioA.id, slug: aliasDeA },
+          { negocioId: negocioInactivo.id, slug: aliasDelInactivo },
+        ],
+      });
+    });
+
+    afterAll(async () => {
+      await prisma.booking.deleteMany({ where: { guestPhone: { in: telefonos } } });
+      await prisma.direccionAnteriorNegocio.deleteMany({
+        where: { slug: { in: [aliasDeA, aliasDelInactivo] } },
+      });
+    });
+
+    it("la consulta por una dirección anterior responde con el nombre y el slug vigentes, sin direcciones", async () => {
+      const respuesta = await request(app).get(`/api/v1/negocios/${aliasDeA}`);
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body).toEqual({
+        nombre: `Negocio ${negocioA.slug}`,
+        slug: negocioA.slug,
+        politicaCobro: "SENA",
+      });
+      expect(JSON.stringify(respuesta.body)).not.toContain(aliasDeA);
+    });
+
+    it("el catálogo, la cancha y la disponibilidad resuelven por la dirección anterior", async () => {
+      const catalogo = await request(app).get(`/api/v1/negocios/${aliasDeA}/courts`);
+      const cancha = await request(app).get(`/api/v1/negocios/${aliasDeA}/courts/${idCanchaA}`);
+      const disponibilidad = await request(app)
+        .get(`/api/v1/negocios/${aliasDeA}/courts/${idCanchaA}/availability`)
+        .query({ date: FECHA });
+      const ocupados = await request(app)
+        .get(`/api/v1/negocios/${aliasDeA}/bookings/availability`)
+        .query({ courtId: idCanchaA, date: FECHA });
+
+      expect(catalogo.status).toBe(200);
+      expect((catalogo.body as { id: string }[]).map((c) => c.id)).toEqual([idCanchaA]);
+      expect(cancha.status).toBe(200);
+      expect(disponibilidad.status).toBe(200);
+      expect(ocupados.status).toBe(200);
+      expect(ocupados.body).toEqual(["10:00"]);
+    });
+
+    it("la reserva de invitado por la dirección anterior se crea dentro del negocio", async () => {
+      const telefono = `549${Math.floor(1e9 + Math.random() * 8e9)}`;
+      telefonos.push(telefono);
+
+      const respuesta = await request(app)
+        .post(`/api/v1/negocios/${aliasDeA}/bookings`)
+        .send({
+          courtId: idCanchaA,
+          startTime: "2033-06-10T10:00:00.000Z",
+          endTime: "2033-06-10T11:00:00.000Z",
+          guestFirstName: "Ana",
+          guestLastName: "Pérez",
+          guestPhone: telefono,
+        });
+
+      expect(respuesta.status).toBe(201);
+      const reserva = await prisma.booking.findFirst({ where: { guestPhone: telefono } });
+      expect(reserva?.negocioId).toBe(negocioA.id);
+    });
+
+    it("la dirección anterior de un negocio inactivo responde el mismo 404 que un slug inexistente", async () => {
+      const rutas = [
+        (slug: string) => request(app).get(`/api/v1/negocios/${slug}`),
+        (slug: string) => request(app).get(`/api/v1/negocios/${slug}/courts`),
+        (slug: string) => request(app).get(`/api/v1/negocios/${slug}/courts/${idCanchaA}`),
+        (slug: string) =>
+          request(app).get(`/api/v1/negocios/${slug}/courts/${idCanchaA}/availability`).query({ date: FECHA }),
+        (slug: string) =>
+          request(app).get(`/api/v1/negocios/${slug}/bookings/availability`).query({ courtId: idCanchaA, date: FECHA }),
+        (slug: string) => request(app).post(`/api/v1/negocios/${slug}/bookings`).send({}),
+      ];
+
+      for (const pedir of rutas) {
+        const delAlias = await pedir(aliasDelInactivo);
+        const inexistente = await pedir("no-existe-nunca");
+
+        expect(delAlias.status).toBe(404);
+        expect(delAlias.body.detail).toBe(MENSAJE_NO_ENCONTRADO);
+        expect(sinInstancia(delAlias.body)).toEqual(sinInstancia(inexistente.body));
+      }
+    });
+
+    it("el slug vigente sigue resolviendo como antes", async () => {
+      const respuesta = await request(app).get(`/api/v1/negocios/${negocioA.slug}`);
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.slug).toBe(negocioA.slug);
+    });
+  });
+
   describe("rutas viejas sin slug (retiradas)", () => {
     const rutasRetiradas: { metodo: "get" | "post"; ruta: string }[] = [
       { metodo: "get", ruta: "/api/v1/courts" },

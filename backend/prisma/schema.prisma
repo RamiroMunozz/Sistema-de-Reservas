@@ -150,8 +150,24 @@ model Negocio {
 
   conexionMercadoPago     ConexionMercadoPago?
   estadosOAuthMercadoPago EstadoOAuthMercadoPago[]
+  direccionesAnteriores   DireccionAnteriorNegocio[]
 
   @@map("negocios")
+}
+
+// Direcciones anteriores (alias) del slug de un negocio (NEG-025). La unicidad frente a negocios.slug no la
+// expresa la base: la garantiza el bloqueo de modules/negocios/direcciones.ts (NEG-027).
+model DireccionAnteriorNegocio {
+  id        String   @id @default(uuid()) @db.Uuid
+  negocioId String   @map("negocio_id") @db.Uuid
+  slug      String   @unique @db.VarChar(40)
+  // Instante real en que el slug dejó de ser el vigente. Lo fija la aplicación después de tomar el bloqueo.
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  negocio Negocio @relation(fields: [negocioId], references: [id], onDelete: Cascade)
+
+  @@index([negocioId, createdAt])
+  @@map("negocio_direcciones_anteriores")
 }
 
 // La migración <timestamp>_conexion_mercadopago agrega una restricción que Prisma no representa:

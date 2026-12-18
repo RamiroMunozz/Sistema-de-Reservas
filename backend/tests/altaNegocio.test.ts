@@ -125,6 +125,42 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Alta de negocio y dueño por SUPER_ADMIN",
     expect(await prisma.user.count({ where: { email: correoNuevo("repe2") } })).toBe(0);
   });
 
+  it.each([
+    { etiqueta: "activo", activo: true },
+    { etiqueta: "inactivo", activo: false },
+  ])(
+    "un slug que es dirección anterior de un negocio $etiqueta: 409 sin crear negocio ni dueño (NEG-004, NEG-028)",
+    async ({ etiqueta, activo }) => {
+      const propietario = await prisma.negocio.create({
+        data: { nombre: `Dueño del alias ${etiqueta}`, slug: slugNuevo(`prop-${etiqueta}`), activo },
+        select: { id: true },
+      });
+      idsNegocios.push(propietario.id);
+      const alias = slugNuevo(`alias-${etiqueta}`);
+      await prisma.direccionAnteriorNegocio.create({ data: { negocioId: propietario.id, slug: alias } });
+      const email = correoNuevo(`alias-${etiqueta}`);
+
+      const respuesta = await request(app).post(RUTA).set(tokenSuperAdmin).send(cuerpo(alias, email));
+
+      expect(respuesta.status).toBe(409);
+      expect(respuesta.body.detail).toBe("El slug ya está en uso.");
+      expect(await prisma.negocio.count({ where: { slug: alias } })).toBe(0);
+      expect(await prisma.user.count({ where: { email } })).toBe(0);
+    },
+  );
+
+  it("un slug libre sigue dando 201 con direcciones anteriores de otros negocios en la base", async () => {
+    const slug = slugNuevo("libre");
+
+    const respuesta = await request(app)
+      .post(RUTA)
+      .set(tokenSuperAdmin)
+      .send(cuerpo(slug, correoNuevo("libre")));
+
+    expect(respuesta.status).toBe(201);
+    expect(respuesta.body.negocio.slug).toBe(slug);
+  });
+
   it("email en uso: 409 y no deja un negocio huérfano", async () => {
     const email = correoNuevo("mail");
     const primero = await request(app)

@@ -43,7 +43,10 @@ describe("resolutor de negocio por slug (NEG-005, NEG-006)", () => {
     const llamadas = await ejecutar(resolverNegocio, req);
 
     expect(llamadas).toEqual([undefined]);
-    expect(buscarNegocio.mock.calls[0]?.[0].where).toEqual({ slug: "padel-norte", activo: true });
+    expect(buscarNegocio.mock.calls[0]?.[0].where).toEqual({
+      activo: true,
+      OR: [{ slug: "padel-norte" }, { direccionesAnteriores: { some: { slug: "padel-norte" } } }],
+    });
     expect(buscarNegocio.mock.calls[0]?.[0].select).toEqual({
       id: true,
       nombre: true,
@@ -52,6 +55,24 @@ describe("resolutor de negocio por slug (NEG-005, NEG-006)", () => {
     });
     expect(req.idNegocio).toBe(ID_NEGOCIO);
     expect(req.negocio).toEqual(negocio);
+  });
+
+  it("un negocio resuelto por una dirección anterior trae su slug vigente (NEG-006)", async () => {
+    const negocio = {
+      id: ID_NEGOCIO,
+      nombre: "Pádel Norte",
+      slug: "padel-norte-2",
+      politicaCobro: "SENA",
+    };
+    buscarNegocio.mockResolvedValue(negocio);
+    const req = solicitud("padel-norte");
+
+    const llamadas = await ejecutar(resolverNegocio, req);
+
+    expect(llamadas).toEqual([undefined]);
+    expect(buscarNegocio).toHaveBeenCalledTimes(1);
+    expect(req.negocio?.slug).toBe("padel-norte-2");
+    expect(req.idNegocio).toBe(ID_NEGOCIO);
   });
 
   it.each(["Mal_Formado", "ab", "-norte", "cancha--norte", "admin", "x".repeat(41)])(

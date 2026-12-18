@@ -3,6 +3,7 @@ import { prisma } from "../../core/config/prisma.js";
 import { hashPassword } from "../../core/config/security.js";
 import { ConflictError } from "../../core/errors/AppError.js";
 import { violaUnicidadDe } from "../../core/errors/unicidad.js";
+import { conBloqueoDeSlugs, slugOcupadoPorOtro } from "./direcciones.js";
 import type { AltaNegocioDTO } from "./negocio.dto.js";
 
 const MENSAJE_SLUG_EN_USO = "El slug ya está en uso.";
@@ -17,10 +18,11 @@ export interface NegocioPublico {
 }
 
 export class NegocioService {
-  // Solo un negocio activo es visible por slug (NEG-006).
+  // Solo un negocio activo es visible por slug, vigente o anterior (NEG-005, NEG-006). Una sola consulta:
+  // durante un cambio de slug una de las dos filas siempre es visible. Devuelve el slug vigente.
   async resolverPorSlug(slug: string): Promise<NegocioPublico | null> {
     return prisma.negocio.findFirst({
-      where: { slug, activo: true },
+      where: { activo: true, OR: [{ slug }, { direccionesAnteriores: { some: { slug } } }] },
       select: { id: true, nombre: true, slug: true, politicaCobro: true },
     });
   }
@@ -30,7 +32,12 @@ export class NegocioService {
     const passwordHash = await hashPassword(dto.dueno.password);
 
     try {
-      return await prisma.$transaction(async (tx) => {
+      return await conBloqueoDeSlugs(async (tx) => {
+        // El UNIQUE de negocios.slug no ve las direcciones anteriores: se verifica bajo el bloqueo (NEG-004, NEG-028).
+        if (await slugOcupadoPorOtro(tx, dto.negocio.slug, null)) {
+          throw new ConflictError(MENSAJE_SLUG_EN_USO);
+        }
+
         const negocio = await tx.negocio.create({
           data: { nombre: dto.negocio.nombre, slug: dto.negocio.slug },
           select: { id: true, nombre: true, slug: true, activo: true },
