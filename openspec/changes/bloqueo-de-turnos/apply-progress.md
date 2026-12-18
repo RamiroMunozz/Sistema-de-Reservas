@@ -209,3 +209,49 @@ Unas 430 líneas (prueba 314, código 114 y 2 de `admin.dto.ts`; ~73 % pruebas) 
 ### Siguiente
 
 Consulta de tamaño de T3a1; commit del usuario 5.6 (`feat(reservas): validar el pedido de bloqueo de turnos`); después T3a2 (fase 6, pide antes 0.7 del orquestador). Commits pendientes del usuario además: 1.13, 2.9, 3.11 y 4.7 si siguen sin hacer.
+
+## Tramo T3a2 (fase 6: 6.1 a 6.9 hechas; 6.10 sin cerrar por tamaño; 6.11 es del orquestador y 6.12 del usuario). También 0.7
+
+Vista previa y creación en lote del bloqueo de turnos (D9, D10; RES-041 a RES-043 y RES-007). Rutas `POST /bookings/admin/bloqueos/vista-previa` y `POST /bookings/admin/bloqueos`, registradas antes de las `/admin/:id/...`.
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | Red de seguridad | RED | GREEN | TRIANGULAR | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 6.1 a 6.3 | `tests/bloqueoRutas.test.ts` (vista previa) | Integración (base) | N/A (nuevo) | 12 de 14 fallos (el esqueleto devuelve 0); 2 pasan por accidente (401 y 403, 400 del DTO sin consultar canchas) | 14 de 14 | Todo libre sin escribir, semanal con reserva, bloqueo, día cerrado, ya iniciado, PENDING vencida sin pasar a EXPIRED, reserva de 90 minutos, precedencias, sin libres, orden, tope (200, 201 y 180 con 28 inexistentes), 404, 400 inactiva | Sin cambios necesarios |
+| 6.4, 6.5 y 6.9 | `tests/bloqueoRutas.test.ts` (creación) | Integración (base) | 14/14 previas | 21 de 38 fallos (el esqueleto no crea nada); pasan por accidente 401 y 403, la nota oculta al jugador y el simultáneo con reserva de jugador | 38 de 38 | Suelto con nota, rectángulo 2x3, semanal, diaria, reserva omitida e intacta, seña pagada sin tocar Mercado Pago, invitado entre vista previa y creación, todo ocupado, ya iniciado, día cerrado, madrugada, PENDING vencida (EXPIRED), 404 y 400, nota vacía | `clasificarCancha` común a vista previa y creación |
+| 6.6 | `tests/bloqueoRutas.test.ts` (concurrencia) | Integración (base) | N/A | 2 de 3 fallos (mismo turno y mismas canchas); el de jugador pasa por accidente | 3 de 3, 3 corridas seguidas | 5 fechas distintas y 5 jugadores distintos | Sin cambios necesarios |
+| 6.7 | `tests/bloqueoRutas.test.ts` (atomicidad y EXCLUDE) | Integración (base, con doble) | N/A | 4 de 4 fallos | 4 de 4 | Error inesperado, `ConflictError` una vez por reserva y por bloqueo, y dos veces | Sin cambios necesarios |
+| 6.8 | `tests/bloqueoRutas.test.ts` (vías de reserva) | Integración (base) | N/A | 1 de 1 fallo (el turno seguía libre porque `crear` no creaba) | 1 de 1 | Jugador, invitado y dueño sobre el turno bloqueado; contiguos y otra cancha | Sin cambios necesarios |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npx.cmd vitest run --project db tests/bloqueoRutas.test.ts` 38 de 38 (3 corridas seguidas sin intermitencias) |
+| Verificación en ejecución | Pendiente: 6.11 es del orquestador (curl contra el backend en 3101) |
+| Cierre | `tsc --noEmit` sin errores; `test:unit` con `DATABASE_URL` inalcanzable 1492 de 1492 (61 archivos); semilla recargada y `npm test` con base 2068 de 2068 (91 archivos, ninguna omitida) |
+| Límite de reversa | `git revert` del tramo (rutas, servicio, controlador y su prueba); antes, `DELETE FROM bookings WHERE status = 'BLOCKED'` |
+
+### Archivos
+
+Nuevos: `backend/src/modules/bookings/bloqueo.service.ts` (270), `backend/src/modules/bookings/bloqueo.controller.ts` (37), `backend/tests/bloqueoRutas.test.ts` (891).
+Modificados: `backend/src/modules/bookings/booking.routes.ts` (+5), `backend/tests/clasificacion/archivosConBase.ts` (+1). Todo en LF.
+
+### Tamaño
+
+Unas 1.204 líneas (pruebas 891 + 1, código 270 + 37 + 5; ~74 % pruebas) contra las ~380-450 previstas: pasa de 400. Se detuvo el cierre (6.10 sin marcar) y se consulta. El corte previsto de 6.3 (vista previa frente a creación) no alcanza: vista previa ~560 (prueba ~390, servicio ~150, controlador y ruta ~20) y creación ~640 (prueba ~500 y servicio ~120). Opciones: `size:exception` (una unidad cohesiva, casi todo pruebas) o el corte de 6.3, que dejaría igualmente dos commits sobre 400. No se recortó nada.
+
+### Desvíos y hallazgos
+
+- 6.2: reserva y bloqueo sobre el mismo turno no se puede armar contra la base (`bookings_sin_solapamiento` lo impide); esa precedencia queda cubierta por la prueba pura 2.4. El caso de 26 inexistentes se probó con `DIARIA` de 52 días y 7 sábados cerrados (180 y 28).
+- `createMany` con `id` explícito y `totalPrice: 0` en `Decimal` funciona contra Prisma 5.22 (respaldo de 0.7, observado en 6.5 y 6.9). `createManyAndReturn` no se usa.
+- El doble de `conBloqueoDeCancha` es `vi.spyOn` sobre el módulo, con la función real capturada antes: el servicio la importa por nombre y el espía alcanza.
+- Tras el reintento fallido, los turnos libres de la cancha se informan `OCUPADO_POR_RESERVA` (motivo por defecto de D10); lo que ocupe el turno y aparezca al releer sale con su motivo normal.
+- `verificarTope` expande el pedido una vez para contar y `clasificarCancha` lo vuelve a expandir por cancha (el horario se relee bajo el bloqueo en la creación); costo irrelevante con el tope de 200.
+- Un `Python` con `open(...)` en Windows dejó CRLF en tres archivos; se normalizaron a LF (los nuevos y `booking.routes.ts`, que era LF).
+- Duda 8 sigue como estaba (D8 manda).
+
+### Siguiente
+
+Consulta de tamaño de T3a2; 6.11 (orquestador, curl en 3101) y 6.12 (commit del usuario: `feat(reservas): crear bloqueos de turnos en lote con vista previa`). Después T3b (fase 7).
