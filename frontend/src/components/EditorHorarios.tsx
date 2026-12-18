@@ -90,6 +90,9 @@ const textoDelAviso = (reservasFuera: number, bloqueosFuera: number): string => 
   } else if (bloqueosFuera > 1) {
     frases.push(`${bloqueosFuera} bloqueos futuros quedan fuera del nuevo horario: se conservan sin cambios.`);
   }
+  if (bloqueosFuera > 0) {
+    frases.push("Un bloqueo que no coincide con los turnos del nuevo horario también cuenta como fuera de él.");
+  }
   return frases.join(" ");
 };
 

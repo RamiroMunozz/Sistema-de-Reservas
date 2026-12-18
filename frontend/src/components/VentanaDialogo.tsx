@@ -76,7 +76,7 @@ export const VentanaDialogo: React.FC<VentanaDialogoProps> = ({
             onClick={onCerrar}
             aria-label="Cerrar"
             title="Cerrar"
-            className="shrink-0 rounded p-1 text-slate-400 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            className="-mr-2 -mt-2 flex size-11 shrink-0 items-center justify-center rounded text-slate-400 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
           >
             <X className="h-5 w-5" />
           </button>

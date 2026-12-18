@@ -151,7 +151,7 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
 
   const omitidosDeVistaPrevia = resultadoPrevio?.omitidos ?? [];
   const claseCampo =
-    "w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-sm text-white focus:border-emerald-500 focus:outline-none disabled:opacity-50";
+    "w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none disabled:opacity-50";
 
   return (
     <div
@@ -202,9 +202,10 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
           <fieldset className="flex flex-col gap-2 rounded-xl border border-slate-800 p-3">
             <legend className="px-1 text-xs font-semibold text-slate-300">Fin de la repetición</legend>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm text-slate-200">
+              <label className="flex min-h-10 items-center gap-2 py-2 text-sm text-slate-200">
                 <input
                   type="radio"
+                  className="size-5"
                   name={`${idBase}-fin`}
                   checked={fin === "fecha"}
                   disabled={enviando}
@@ -217,9 +218,10 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
               )}
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm text-slate-200">
+              <label className="flex min-h-10 items-center gap-2 py-2 text-sm text-slate-200">
                 <input
                   type="radio"
+                  className="size-5"
                   name={`${idBase}-fin`}
                   checked={fin === "cantidad"}
                   disabled={enviando}

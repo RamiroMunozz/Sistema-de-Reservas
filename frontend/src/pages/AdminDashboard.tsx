@@ -28,6 +28,7 @@ import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
 import { SeccionPoliticaCobro } from "../components/SeccionPoliticaCobro";
 import { CobroReserva } from "../components/CobroReserva";
 import { DetalleReserva } from "../components/DetalleReserva";
+import { VentanaDialogo } from "../components/VentanaDialogo";
 import { TarjetaReservaGrilla } from "../components/TarjetaReservaGrilla";
 import { CeldaBloqueoGrilla } from "../components/CeldaBloqueoGrilla";
 import { CeldaLibreSeleccionable } from "../components/CeldaLibreSeleccionable";
@@ -454,6 +455,7 @@ export const AdminDashboard: React.FC = () => {
 
   // `Esc` del modo (D17): con una selección en curso solo la cancela; sin ella sale del modo. Con un diálogo
   // abierto no actúa (el diálogo se cierra solo). El estado cambia en el manejador, no en el cuerpo del efecto.
+  const botonModoBloqueoRef = useRef<HTMLButtonElement | null>(null);
   const haySeleccion = seleccion.fase !== "vacia";
   useEffect(() => {
     if (!modoBloqueo) return;
@@ -461,7 +463,11 @@ export const AdminDashboard: React.FC = () => {
       if (evento.key !== "Escape" || isManualModalOpen) return;
       if (document.querySelector("dialog[open]")) return;
       if (haySeleccion) setSeleccion(SELECCION_VACIA);
-      else setModoBloqueo(false);
+      else {
+        setModoBloqueo(false);
+        // Con el foco en una celda que deja de ser interactiva el foco caería en `body`: vuelve al botón del modo.
+        botonModoBloqueoRef.current?.focus();
+      }
     };
     document.addEventListener("keydown", alPulsarTecla);
     return () => document.removeEventListener("keydown", alPulsarTecla);
@@ -1098,6 +1104,12 @@ export const AdminDashboard: React.FC = () => {
     setLoadingDaily(true);
     setRefreshGridKey((prev) => prev + 1);
   };
+  // Sale del modo y limpia la selección (sin tocar el foco: lo usan el botón del turno manual y las pestañas).
+  const salirDelModoBloqueo = () => {
+    setSeleccion(SELECCION_VACIA);
+    setModoBloqueo(false);
+  };
+
   const alternarModoBloqueo = () => {
     setIdReservaDetalle(null);
     setIdBloqueoDetalle(null);
@@ -1256,7 +1268,10 @@ export const AdminDashboard: React.FC = () => {
 
             <div className="flex flex-wrap items-center gap-3 w-full md:w-auto md:flex-nowrap">
               <button
-                onClick={() => setIsManualModalOpen(true)}
+                onClick={() => {
+                  salirDelModoBloqueo();
+                  setIsManualModalOpen(true);
+                }}
                 className="w-full md:w-auto min-h-11 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-500/20"
               >
                 <Plus className="w-4 h-4" />
@@ -1264,6 +1279,7 @@ export const AdminDashboard: React.FC = () => {
               </button>
               <button
                 type="button"
+                ref={botonModoBloqueoRef}
                 aria-pressed={modoBloqueo}
                 onClick={alternarModoBloqueo}
                 className={`w-full md:w-auto min-h-11 px-4 py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-2 border transition ${
@@ -1972,18 +1988,8 @@ export const AdminDashboard: React.FC = () => {
 
       {/* Modal Cargar Turno Manual */}
       {isManualModalOpen && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
-            <button
-              onClick={() => setIsManualModalOpen(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-white"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="text-xl font-bold text-white mb-1">
-              Registrar Turno Manual
-            </h3>
+        <VentanaDialogo titulo="Registrar Turno Manual" onCerrar={() => setIsManualModalOpen(false)}>
+          <div>
             <p className="text-xs text-slate-400 mb-4">
               Cargá una reserva telefónica o presencial en el club
             </p>
@@ -2063,7 +2069,7 @@ export const AdminDashboard: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </VentanaDialogo>
       )}
     </div>
   );

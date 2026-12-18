@@ -50,13 +50,13 @@ export default function CampoFecha({
             onCambio(e.target.value);
           }
         }}
-        className={`bg-slate-950 border border-slate-800 rounded-lg pl-3 pr-9 py-1.5 text-sm text-white [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden focus:outline-none focus:border-emerald-500 ${className}`}
+        className={`bg-slate-950 border border-slate-800 rounded-lg pl-3 pr-11 py-2.5 text-sm text-white [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden focus:outline-none focus:border-emerald-500 ${className}`}
       />
       <button
         type="button"
         aria-label="Abrir calendario"
         onClick={abrirCalendario}
-        className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-emerald-400 hover:text-emerald-300 focus:outline-none focus:text-white"
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-emerald-400 hover:text-emerald-300 focus:outline-none focus:text-white"
       >
         <Calendar className="w-4 h-4" />
       </button>
