@@ -53,6 +53,15 @@ export interface NegocioPublico {
   politicaCobro: PoliticaCobro;
 }
 
+/** Lo que la barra y el título necesitan de un negocio (NEG-029, NEG-033). */
+export type NegocioVisible = Pick<NegocioPublico, "nombre" | "slug">;
+
+/** Respuesta de `GET` y `PATCH /admin/negocio` (ADM-052). */
+export interface NegocioDelDueno extends NegocioVisible {
+  /** Direcciones anteriores, de la más antigua a la más reciente. */
+  direccionesAnteriores: string[];
+}
+
 export interface Complex {
   id: string;
   name: string;

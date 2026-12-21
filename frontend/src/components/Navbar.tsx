@@ -1,13 +1,18 @@
 import React, { startTransition } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import { useNegocio } from "../context/useNegocio";
 import { estadoHaciaIngreso } from "../utils/ingreso";
+import { MARCA } from "../utils/negocioActual";
 import { Calendar, Shield, LogOut, LogIn } from "lucide-react";
 
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const { negocioMostrado, destinoTurnos } = useNegocio();
+  // Sin destino decidido todavía, la raíz espera y redirige (NEG-032).
+  const rutaDeTurnos = destinoTurnos ?? "/";
 
   // El router navega en una transición: si el cierre quedara fuera, la ruta protegida
   // redirigiría antes y dejaría esta página como destino del próximo ingreso (AUT-026).
@@ -27,17 +32,17 @@ export const Navbar: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 min-h-16 py-2">
           {/* Logo */}
           <Link
-            to="/"
+            to={rutaDeTurnos}
             className="flex items-center gap-2 text-emerald-400 font-bold text-xl"
           >
             <Calendar className="w-6 h-6" />
-            <span>ReservaCanchas</span>
+            <span>{negocioMostrado?.nombre ?? MARCA}</span>
           </Link>
 
           {/* Enlaces de Navegación */}
           <div className="flex flex-wrap items-center gap-2 sm:gap-4">
             <Link
-              to="/"
+              to={rutaDeTurnos}
               className="text-slate-300 hover:text-white px-3 py-2 rounded-lg text-sm font-medium transition"
             >
               Turnos Disponibles

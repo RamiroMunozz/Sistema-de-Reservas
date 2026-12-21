@@ -104,3 +104,64 @@ Sin migración en este tramo. Pasa de 400 en los dos puntos; no se decidió cort
 
 - 2.13 (orquestador): HTTP real con dos dueños, 400, 409, 403 y dos `PATCH` en paralelo.
 - 0.5 con Context7 (Zod): solo observado en ejecución con 4.6.7; Zod 4.4.3 no se probó.
+
+## Tramo T2a (fase 3, tareas 3.1 a 3.12 y 3.14, más 0.6), 2026-12-21
+
+Modo: estándar (frontend sin runner de pruebas; TDD estricto solo en el backend). Sin commits.
+
+### Tareas
+
+Hechas: 0.6, 3.1 a 3.12 y 3.14. No hechas por diseño: 3.13 (guion G1, orquestador) y 3.15 (usuario).
+
+0.6 (verificado por el orquestador con Context7): react.dev (documentación actual, no indexa la 19 aparte) indica que solo debe haber un `<title>` a la vez y que con varios el comportamiento es indefinido, así que D14 con `document.title` se mantiene. La documentación de React Router 7.18 NO afirma que `useLocation().key` cambie al navegar a la misma ruta: sin verificar, respaldo G1 y G2.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Resultado |
+|---|---|
+| Comprobación específica | `npm.cmd run lint`: sin errores. `npm.cmd run build` sin `VITE_API_URL`: correcto (`tsc -b` y Vite, 1926 módulos) |
+| Verificación en ejecución | N/A en esta tanda: el guion G1 (3.13) lo ejecuta el orquestador; ninguna conducta se observó en el navegador |
+| Límite de reversa | Los 6 archivos modificados y los 7 nuevos de `frontend/`; vuelven la barra fija, `/` a `/principal` y el título técnico. Sin datos ni backend |
+
+### Archivos
+
+- Nuevos: `frontend/src/api/negocios.ts`, `context/negocioContextDef.ts`, `context/useNegocio.ts`, `context/NegocioContext.tsx`, `utils/ultimoNegocio.ts`, `utils/negocioActual.ts`, `components/RaizDelSitio.tsx`.
+- Modificados: `frontend/index.html`, `src/App.tsx`, `src/types/index.ts`, `src/components/Navbar.tsx`, `src/pages/BookingsPage.tsx`, `src/pages/ReservaInvitadoPage.tsx`.
+
+### Líneas del tramo (altas + bajas): 573
+
+- Archivos existentes: 165 (125 altas, 40 bajas; `App.tsx` 68, casi todo reindentado por el proveedor). Archivos nuevos: 408 (`NegocioContext.tsx` 204, `negocioActual.ts` 102).
+- Corte natural: 3.1 a 3.7 = 487 y 3.8 a 3.12 = 86. La primera parte compila sola; la segunda depende de la primera. La primera sigue sobre 400.
+- Corte alternativo con las dos partes bajo 400: 3.1 a 3.5 = 195 y 3.6 a 3.12 = 378 (misma dependencia).
+- La compilación separada se deduce de las importaciones; no se compiló cada parte por separado.
+- No se decidió corte ni `size:exception` (lo decide el usuario).
+
+### Desvíos y detalles respecto del diseño
+
+- `consultarNegocioPublico` y `consultarNegocioDelDueno` devuelven el cuerpo ya extraído (T4 debe usar ese valor, no `res.data`).
+- `EstadoRecordado` es una unión discriminada por `estado`.
+- `BookingsPage` no quita el indicador de carga mientras redirige (evita un instante de grilla vacía), muestra el nombre solo si el negocio cargado es el de la URL y suma `pathname`, `navigate` e `informarNegocioDeLaPantalla` a las dependencias del efecto.
+- La redirección desde una dirección anterior no conserva parámetros de consulta ni fragmento (D13 navega a `/<slug>`).
+
+### Riesgos para los tramos siguientes
+
+- T4: `actualizarNegocioDelDueno` actualiza solo el negocio del dueño; el nombre ya verificado del último visitado queda en memoria hasta recargar o volver a abrir su página (se vería al cerrar sesión justo después de renombrar).
+- T2b: la barra todavía no recorta un nombre largo (`truncate` es de la fila única de T2b).
+
+### Sin verificar
+
+- 3.13 (guion G1): todos los escenarios de NEG-029 a NEG-033 en el navegador.
+- `useLocation().key` (0.6), que usa el menú de T2b.
+
+## Guion G1 (tarea 3.13), 2026-12-21
+
+Resultado: pasa, sin defectos. Chromium (chrome-devtools), `vite preview` en 4174 con el código de T2a sin commitear, backend en 3101 contra `reservas_prueba`; datos propios con prefijo `b16c4000-`, borrados al terminar. Actualiza el "Sin verificar" de T2a respecto de 3.13.
+
+- Nombre, título, logo y "Turnos Disponibles" correctos para visitante, jugador, dueño y `SUPER_ADMIN` en `/:slug`, `/reserva/:codigo`, `/login`, `/registro` y `/mis-reservas`; `/admin` del dueño con su negocio; jugador y `SUPER_ADMIN` redirigidos desde `/admin`, visitante a `/login`.
+- Dueño en la página de otro negocio: manda el de la página y "Turnos Disponibles" sigue en el suyo. Negocio inexistente, inactivo y alias de un inactivo: marca y "Negocio no encontrado", sin pisar el recordado.
+- Recordado: se actualiza al visitar, sobrevive al cierre de sesión, se olvida si el negocio se borra por SQL o su slug queda descartado, y un alias recordado pasa al vigente.
+- Alias: redirige a la vigente con `replace` (carga completa y navegación interna). Dirección descartada por el tope (seis `PATCH`): 404 con la URL intacta.
+- `/`: recordado, dueño y sin recordado (`/principal`).
+- Consola: solo los 404 de red de los negocios inexistentes.
+
+Sin verificar: recordado con error de red (backend caído), parpadeo de nombre durante la carga, Firefox, y el cambio de título al guardar desde el panel (T4). Las navegaciones internas se probaron con `pushState` y `popstate` además de clics en la barra.

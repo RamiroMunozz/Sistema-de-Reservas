@@ -12,6 +12,8 @@ import {
   XCircle,
 } from "lucide-react";
 import api from "../api/axios";
+import { consultarNegocioPublico } from "../api/negocios";
+import { useNegocio } from "../context/useNegocio";
 import { mensajeDeError } from "../utils/mensajeDeError";
 import type {
   BookingStatus,
@@ -191,6 +193,32 @@ export const ReservaInvitadoPage: React.FC = () => {
       montado = false;
     };
   }, [codigo, recarga, guardarVista]);
+
+  // La vista trae solo el slug: el nombre para la barra se consulta aparte (NEG-029).
+  const { informarNegocioDeLaPantalla } = useNegocio();
+  const slugDelNegocio = vista?.negocio.slug;
+
+  useEffect(() => {
+    if (slugDelNegocio === undefined) return;
+    let vivo = true;
+
+    consultarNegocioPublico(slugDelNegocio)
+      .then(({ nombre, slug }) => {
+        if (vivo) {
+          informarNegocioDeLaPantalla(location.pathname, { nombre, slug });
+        }
+      })
+      .catch((err: unknown) => {
+        // Ante otro error la barra queda con la marca; la reserva se muestra igual.
+        if (vivo && isAxiosError(err) && err.response?.status === 404) {
+          informarNegocioDeLaPantalla(location.pathname, null);
+        }
+      });
+
+    return () => {
+      vivo = false;
+    };
+  }, [slugDelNegocio, location.pathname, informarNegocioDeLaPantalla]);
 
   // Las dos puntas de la cuenta salen del mismo reloj local, así un reloj adelantado o
   // atrasado no la altera: `expiresAt` no se compara con la hora del navegador (RES-034).

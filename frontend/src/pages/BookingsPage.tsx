@@ -8,8 +8,9 @@ import {
   Banknote,
   X,
 } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import { useNegocio } from "../context/useNegocio";
 import CampoFecha from "../components/CampoFecha";
 import { mensajeDeError } from "../utils/mensajeDeError";
 import {
@@ -137,11 +138,14 @@ export const BookingsPage: React.FC = () => {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const { slug = "" } = useParams<{ slug: string }>();
+  const { pathname } = useLocation();
+  const { informarNegocioDeLaPantalla } = useNegocio();
   const [formulario, setFormulario] =
     useState<FormularioInvitado>(FORMULARIO_VACIO);
   const [courts, setCourts] = useState<Court[]>([]);
+  const [negocio, setNegocio] = useState<NegocioPublico | null>(null);
   // Política de cobro del negocio (NEG-006); decide la única acción de reserva.
-  const [politica, setPolitica] = useState<PoliticaCobro | null>(null);
+  const politica: PoliticaCobro | null = negocio?.politicaCobro ?? null;
   const [selectedSport, setSelectedSport] = useState<Sport | "ALL">("ALL");
   const [selectedDate, setSelectedDate] = useState<string>(() =>
     fechaDelNegocio(new Date()),
@@ -167,6 +171,8 @@ export const BookingsPage: React.FC = () => {
   // Carga de canchas y disponibilidad sincronizada en un solo efecto
   useEffect(() => {
     let isMounted = true;
+    // Mientras se redirige a la dirección vigente, la página sigue cargando.
+    let redirigiendo = false;
 
     const loadData = async () => {
       try {
@@ -182,7 +188,18 @@ export const BookingsPage: React.FC = () => {
         const loadedCourts = courtsRes.data;
 
         if (!isMounted) return;
-        setPolitica(negocioRes.data.politicaCobro);
+
+        // Se abrió con una dirección anterior: se pasa a la vigente sin dejarla en el
+        // historial (NEG-031).
+        const { nombre, slug: slugVigente } = negocioRes.data;
+        if (slugVigente !== slug) {
+          redirigiendo = true;
+          navigate(`/${encodeURIComponent(slugVigente)}`, { replace: true });
+          return;
+        }
+        informarNegocioDeLaPantalla(`/${slug}`, { nombre, slug });
+
+        setNegocio(negocioRes.data);
         setCourts(loadedCourts);
 
         // 2. Obtener disponibilidad para la fecha seleccionada
@@ -210,12 +227,15 @@ export const BookingsPage: React.FC = () => {
       } catch (err) {
         if (isAxiosError(err) && err.response?.status === 404) {
           // Negocio inexistente o inactivo (NEG-005): se avisa en lugar de mostrar una grilla vacía.
-          if (isMounted) setNegocioNoEncontrado(true);
+          if (isMounted) {
+            setNegocioNoEncontrado(true);
+            informarNegocioDeLaPantalla(pathname, null);
+          }
         } else {
           console.error("Error al cargar datos y disponibilidad:", err);
         }
       } finally {
-        if (isMounted) {
+        if (isMounted && !redirigiendo) {
           setLoading(false);
         }
       }
@@ -226,7 +246,17 @@ export const BookingsPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [slug, selectedDate, refreshKey]);
+  }, [
+    slug,
+    selectedDate,
+    refreshKey,
+    pathname,
+    navigate,
+    informarNegocioDeLaPantalla,
+  ]);
+
+  // Al pasar de un negocio a otro no se muestra el nombre del anterior.
+  const nombreDelNegocio = negocio?.slug === slug ? negocio.nombre : null;
 
   const filteredCourts =
     selectedSport === "ALL"
@@ -396,6 +426,11 @@ export const BookingsPage: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="mb-8">
+        {nombreDelNegocio && (
+          <p className="text-sm font-semibold text-emerald-400 mb-1 break-words">
+            {nombreDelNegocio}
+          </p>
+        )}
         <h1 className="text-3xl font-bold text-white mb-2">
           Turnos Disponibles
         </h1>
