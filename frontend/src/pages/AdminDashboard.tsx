@@ -25,6 +25,7 @@ import {
   Lock,
 } from "lucide-react";
 import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
+import { SeccionDatosNegocio } from "../components/SeccionDatosNegocio";
 import { SeccionPoliticaCobro } from "../components/SeccionPoliticaCobro";
 import { CobroReserva } from "../components/CobroReserva";
 import { DetalleReserva } from "../components/DetalleReserva";
@@ -1228,9 +1229,12 @@ export const AdminDashboard: React.FC = () => {
         />
       )}
 
-      {/* Política de cobro y su aviso de Mercado Pago, solo en la pestaña "Canchas" (ADM-024) */}
+      {/* Datos del negocio (ADM-055) y política de cobro con su aviso de Mercado Pago (ADM-024), solo en la pestaña "Canchas" */}
       {activeTab === "courts" && (
         <div className="mb-10">
+          <div className="mb-10">
+            <SeccionDatosNegocio />
+          </div>
           <SeccionPoliticaCobro versionConexion={versionConexion} />
         </div>
       )}

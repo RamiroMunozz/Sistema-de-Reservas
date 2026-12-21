@@ -118,8 +118,21 @@ export const NegocioProvider: React.FC<{ children: React.ReactNode }> = ({
     (datos: NegocioDelDueno) => {
       if (idUsuario === undefined) return;
       setConsultaDelDueno({ idUsuario, version, resultado: datos });
+
+      // Si el recordado es este negocio, también se actualiza: al cerrar sesión la barra
+      // no puede mostrar el nombre ni la dirección anteriores (NEG-029, NEG-030).
+      const esElRecordado =
+        slugRecordado !== null &&
+        (slugRecordado === datos.slug ||
+          datos.direccionesAnteriores.includes(slugRecordado));
+      if (!esElRecordado) return;
+
+      const { nombre, slug } = datos;
+      guardarUltimoNegocio(slug);
+      setVerificacion({ slug, resultado: { nombre, slug } });
+      setSlugRecordado(slug);
     },
-    [idUsuario, version],
+    [idUsuario, version, slugRecordado],
   );
 
   // Estable: las páginas lo usan como dependencia de sus efectos de carga.

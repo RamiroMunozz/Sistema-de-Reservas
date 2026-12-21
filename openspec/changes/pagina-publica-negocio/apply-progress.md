@@ -223,3 +223,58 @@ Sin verificar: Safari de iOS, Chrome de Android y `pointerdown` táctil real (G5
 ### Corrección de la observación a 768 px, 2026-12-21
 
 `Navbar.tsx`: el nombre del usuario en la barra en línea pasa de `max-w-40` a `max-w-20 lg:max-w-40` (corrección del orquestador). `npm.cmd run lint` sin errores y build correcto. Medido con rol dueño, nombre de usuario largo y negocio de 150 caracteres (ancho visible del nombre del negocio): 768 px, 106 px (antes 26; se lee "Complej..."); 820 px, 158 px (antes 78); 900 px, 238 px (antes 158); 1024 px, 266 px (sin cambio). En los cuatro anchos hay una sola línea (barra de 65 px de alto) y `scrollWidth` igual a `innerWidth`. Por debajo de `lg` el nombre del usuario queda recortado a 80 px ("Maximil..."). Datos `b16c4000-` borrados al terminar.
+
+## Tramo T4 (fase 5, tareas 5.1 a 5.7 y 5.9, más 4.11), 2026-12-21
+
+Modo: estándar (frontend sin runner de pruebas). Sin commits del agente. T2b quedó commiteado por el usuario en `57f20f2` (4.11).
+
+### Tareas
+
+Hechas: 4.11, 5.1 a 5.7 y 5.9. No hechas por diseño: 5.8 (guion G3, orquestador) y 5.10 (usuario).
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Resultado |
+|---|---|
+| Comprobación específica | `npm.cmd run lint`: sin errores. `npm.cmd run build` sin `VITE_API_URL`: correcto (`tsc -b` y Vite, 1929 módulos) |
+| Comprobación de las utilidades | Guion temporal fuera del repositorio con `tsx` sobre `datosNegocio.ts`: avisos (sin cambio, vacía, alias, tope, reactivación) y reparto de errores (400, 409, 500, sin respuesta) como se esperaba |
+| Verificación en ejecución | N/A en esta tanda: el guion G3 (5.8) lo ejecuta el orquestador; ninguna conducta se observó en el navegador |
+| Límite de reversa | `SeccionDatosNegocio.tsx`, `datosNegocio.ts`, `editarNegocioDelDueno`, `CambiosDeNegocio`, el montaje en `AdminDashboard.tsx` y el bloque nuevo de `actualizarNegocioDelDueno`. Sin datos ni backend |
+
+### Archivos y líneas (altas + bajas): 328
+
+- Nuevos: `frontend/src/components/SeccionDatosNegocio.tsx` (221), `frontend/src/utils/datosNegocio.ts` (66).
+- Modificados: `api/negocios.ts` (14), `context/NegocioContext.tsx` (15), `pages/AdminDashboard.tsx` (6), `types/index.ts` (6).
+- Bajo las 400 líneas; no se necesita corte.
+
+### Observaciones de T2a resueltas
+
+- El cuerpo y no la respuesta: `editarNegocioDelDueno` devuelve el cuerpo, como las otras dos consultas.
+- Último visitado: `actualizarNegocioDelDueno` actualiza slug y verificación (memoria y `localStorage`) cuando el recordado es el slug nuevo o una de las direcciones anteriores propias; un recordado de otro negocio no se toca.
+- Reintento: el botón "Reintentar" de la sección llama a `recargarNegocioDelDueno`.
+
+### Desvíos y detalles respecto del diseño
+
+- El reparto de los errores (`erroresDeGuardado`) vive en `datosNegocio.ts` junto a los avisos.
+- Un 400 sin `errors` de `nombre` o `slug` se muestra como mensaje general con `mensajeDeError`.
+- Editar cualquier campo limpia los errores y la confirmación anteriores.
+
+### Sin verificar
+
+- 5.8 (guion G3): todos los escenarios de ADM-010, ADM-055, NEG-031 y NEG-033 en el navegador, incluida la actualización de la barra, el título y el último visitado al guardar.
+
+## Guion G3 (tarea 5.8), 2026-12-21
+
+Resultado: pasa, sin defectos. Actualiza el "Sin verificar" de T4 respecto de 5.8. Chromium (chrome-devtools, contexto aislado), `vite preview` en 4174 (build fuera de `dist`) con el código de T4 sin commitear, backend en 3101 contra `reservas_prueba`; datos propios `b16c4000-` (negocios `g16-norte` y `g16-sur`), borrados al terminar.
+
+- "Datos del negocio" solo en "Canchas", encima de "Política de cobro"; sin cambios, "Guardar" deshabilitado y sin avisos; solo cambio de nombre, sin aviso de dirección.
+- Cambio de nombre (recortado): barra y título actualizados sin recargar. Cambio de dirección: `ultimoNegocio` pasa a la nueva sin recargar.
+- Avisos de alias, reactivación y tope (con 5 direcciones: "/g16-d1 dejará de funcionar"; al reactivar, sin aviso de tope).
+- 400 (nombre de 1 carácter, "Cancha Norte", dirección vacía) y 409 (slug vivo y dirección anterior ajena): error junto al campo con `role="alert"`, lo escrito conservado, barra y base sin cambios.
+- Backend detenido: "No se pudieron guardar los datos del negocio." con lo escrito conservado. Al recargar así, la sección muestra "No se pudieron cargar los datos del negocio." y "Reintentar" (la barra muestra la marca); con el backend de nuevo, "Reintentar" carga los datos.
+- `/g16-norte` redirige a la vigente con `replace` ("Atrás" vuelve a `/admin`); volver a la dirección anterior funciona; tras el sexto cambio `/g16-d1` da "Negocio no encontrado" y `/g16-d2` redirige.
+- 320 px, dirección de 40 caracteres y nombre de 138: sin desplazamiento horizontal ni desbordes en la sección, controles de 44 px, barra en una línea, antes y después de guardar.
+- Cerrar sesión desde el menú: barra, título, enlace y `ultimoNegocio` con los valores nuevos, también tras recargar.
+- Consola: solo los 400, 404 y 409 provocados, los errores de red del backend detenido y avisos informativos de formulario.
+
+Sin verificar: un 500 real con `detail` del servidor (solo se probó la caída de red), Firefox, lector de pantalla real y teléfono real.

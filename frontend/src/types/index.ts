@@ -62,6 +62,12 @@ export interface NegocioDelDueno extends NegocioVisible {
   direccionesAnteriores: string[];
 }
 
+/** Cuerpo de `PATCH /admin/negocio`: solo los campos modificados (ADM-053). */
+export interface CambiosDeNegocio {
+  nombre?: string;
+  slug?: string;
+}
+
 export interface Complex {
   id: string;
   name: string;
