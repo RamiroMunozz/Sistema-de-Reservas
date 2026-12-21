@@ -5,10 +5,10 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Estado actual
 
-- **Rama activa:** `desarrollo`. Al cerrar el 2026-12-21: `desarrollo` y `origin/desarrollo` en `1441041` (archivo del N.º 16) más el commit de esta bitácora; CI en verde en `1441041`. `main` y `origin/main` en `9b30b72` hasta la integración por fast-forward de `/cerrar-sesion`.
+- **Rama activa:** `desarrollo`. Al cerrar el 2026-12-21 (segundo cierre): `desarrollo` y `origin/desarrollo` en `a2c5408` (planificación del N.º 17) más el commit de esta bitácora; `main` y `origin/main` en `ac3a19b` hasta la integración por fast-forward.
 - **Specs vigentes:** los 6 dominios en `openspec/specs/` (reservas 48, autenticacion 31, administracion 58, canchas 22, pagos 32, negocios 33), con `pagina-publica-negocio` (NEG-025 a NEG-033, ADM-052 a ADM-058 y RES-046 a RES-048 agregados; NEG-004 a NEG-008, ADM-009, ADM-010 y RES-021 modificados), y con `bloqueo-de-turnos` (RES-041 a RES-045 y ADM-048 a ADM-051 agregados; RES-007, RES-010, RES-011, RES-013, RES-014, RES-016, RES-022, ADM-004, ADM-005, ADM-012, ADM-037, ADM-047, CAN-006 y CAN-021 modificados; ADM-008 y ADM-013 con una frase; observaciones 18 a 22 de `reservas`, 30 a 34 de `administracion` y 16 y 17 de `canchas`; fusión con el puente de formato), `horarios-por-cancha` (CAN-020 a CAN-022, ADM-046 y ADM-047 agregados; CAN-005, RES-004, RES-020, ADM-012 y ADM-038 modificados; observaciones nuevas en los tres dominios), `registro-jugadores`, `edicion-canchas`, `politica-cobro`, `panel-dueno-recaudacion` y `tarjetas-grilla-filtro-cancha` fusionados. `tarjetas-grilla-filtro-cancha` agregó ADM-044 y ADM-045, modificó ADM-008, ADM-012, ADM-013, ADM-016, ADM-025 y ADM-035, aclaró la observación 4 y agregó las observaciones 23 a 25 de `administracion` (fusión con el puente de formato). `panel-dueno-recaudacion` agregó ADM-026 a ADM-043, modificó ADM-004, ADM-005, ADM-006, ADM-008, ADM-011 (nuevo título: "Resumen del mes en la pestaña "Estadísticas""), ADM-012, ADM-013, ADM-014 y ADM-024, y PAG-031, y agregó las observaciones 17 a 22 de `administracion` (fusión con el mismo puente de formato). Antes: `politica-cobro` agregó RES-037 a RES-040, PAG-030 a PAG-032, ADM-023 a ADM-025 y NEG-024, y modificó otros 25 requisitos (más CAN-001 y CAN-004). El archivo de `politica-cobro` usó el puente de formato de `edicion-canchas` (la composición nativa no acepta `### ID:` ni `## AGREGADO`).
 - **Cambios SDD:**
-  - En curso: ninguno.
+  - En curso: `sistema-de-temas` (N.º 17; `openspec/changes/sistema-de-temas/`): planificación completa (exploración, propuesta, delta specs ADM-059 y ADM-060 nuevos y ADM-013, ADM-034, ADM-042, ADM-056, ADM-057 y RES-021 modificados, diseño D1 a D15 y 69 tareas); 0 tareas aplicadas, sin código.
   - Archivados en `openspec/changes/archive/`: `pagina-publica-negocio` (2026-12-21; N.º 16; 101 de 104 tareas; sin marcar 0.5, 1.15 y 8.5, aunque 8.5 tiene su commit `c63ab24` y 1.15 se comprobó al cerrar; commits de código `058abc9`, `04b8466`, `9c81585`, `57f20f2`, `f82b8ae` y `4737431`; archivo `1441041`; pendientes: ver su `archive-report.md`), `bloqueo-de-turnos` (2026-12-18; N.º 15; 133 de 133 tareas marcadas; commits de código en los registros de sesión del 2026-12-17 y del 2026-12-18, más los arreglos `c73e3dc` y `2750556`, `8565079`, `00dbe06` y `3328156` y el archivo `be83e39`; pendientes: ver su `archive-report.md` y "Próximo paso"), `horarios-por-cancha` (2026-12-17; 97 de 97 tareas marcadas, las casillas de los commits del usuario y la fase 11 al archivar con su evidencia; commits de código T1a `3da2ea3`, T1b1 `343b7da`, T1b2 `57bce5c`, T2a1 `be9b96d`, T2a2 `6b8c456`, T2b1 `4d4d0d2`, T2b2 `f24cf0f`, T3 `07e46d4`, T4 `d5e691f` y T5 `211452b`, y documentación `a400374`; CI en verde en `a400374`; pendientes que dejó: ver su `archive-report.md` y "Próximo paso"), `tarjetas-grilla-filtro-cancha` (2026-12-15; 53 de 53 tareas marcadas; commits T1 `46ddab6`, T2 `37b04fe`, T3a `f2a8007`, arreglo del foco `3a62362`, T3b `5ce4e7f`, verificación final `a1ba4fc`, idioma y G5 `c8c2282` y archivo `7a0611a`; pendientes que dejó: ver su `archive-report.md` y "Próximo paso"), `panel-dueno-recaudacion` (2026-12-14; 128 de 129 tareas marcadas en su `tasks.md` (sin marcar solo la 8.5, el reembolso directo con una cuenta real) y el estado de la fase 8 en su `archive-report.md`; commits de código T1 `01d7633`, T2a1 `73e33c4`, T2a2 `c10421f`, T2b `009c031`, T3 `e764b87`, 5b `b5a4937`, 5c `7173894`, `acf5001`, T5d1 `f1cfb93`, T5d2 `a49043c`, T5d3 `7b11740` y `e6ce2cc`, T5d4 `3bf277f`, `659e5ff` y `bf40997`; pendientes que dejó: ver "Próximo paso"), `politica-cobro` (2026-12-11), `deuda-auditoria` (2026-11-18), `reserva-invitado` (2026-11-19), `calidad-ci-backend` (2026-11-24), `multi-tenant-negocios` (2026-11-25), `mercadopago-por-negocio` (2026-12-02), `specs-base`, `anticipacion-reserva` y `sesion-persistente` (2026-12-03), `correccion-sesion` y `correccion-pertenencia-invitado` (2026-12-04), `correccion-pruebas-sesion`, `correccion-mercadopago`, `registro-jugadores` y `edicion-canchas` (2026-12-07).
 - **Bases de datos:**
   - Desarrollo, contenedor `sports_booking_postgres` (puerto 5433): `principal` conectado al vendedor de prueba `3674981056`, con política `SENA`; migración `20261208163641_politica_cobro` aplicada el 2026-12-08. Tiene la migración `20261218120000_direcciones_anteriores` (comprobado el 2026-12-21: `GET /negocios/principal` del backend de desarrollo responde 200). Quedan allí las reservas de los pagos reales del 2026-12-11 y las dos de G6 del 2026-12-14 (turnos del 15/12 a las 20:00, confirmada, pagada y cobrada, y a las 21:00, cancelada y devuelta).
@@ -35,7 +35,7 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 
 ## Próximo paso
 
-1. Arrancar el N.º 17 `sistema-de-temas` con SDD (exploración primero). Decisión abierta: preferencia de tema solo en el navegador (recomendado) o también en la cuenta. Incluir los componentes nuevos del N.º 16 con `slate-*` fijos.
+1. N.º 17 `sistema-de-temas`: aplicar la fase 0 (capturas y medidas base, antes de tocar código) y T1. Tramos T1, T2, T3a, T3b, T4, T5a, T5b y T6 (~1.900 a 2.400 líneas), un commit por tramo; medir y consultar si pasa de 400. Confirmar en los builds lo que el diseño dejó sin verificar de Tailwind 4.3.3.
 2. Pendientes de `pagina-publica-negocio` (en su `archive-report.md`): "Restablecer" del calendario de iOS no limpia el filtro de fecha aunque RES-047 lo pide (causa sin verificar; "Quitar fecha" sí); años intermedios al tipear la fecha; botones "Cancelar" de "Mis reservas" de 34 px; sin foco tras "Quitar fecha"; desplazar la página cierra el menú; desfases en `docs/producto/vision.md`, `vision-general.md` y el "Estado actual" del ADR 0002; verificar en Firefox y con lector de pantalla; pruebas del frontend para `calidad-ci`.
 3. Responder la decisión del filtro de "Ingresos por día" (N.º 18, punto e) y las demás decisiones abiertas de la sección "Mejoras de interfaz, cuenta y canchas" de `docs/producto/hoja-de-ruta.md` (recomendaciones ya escritas ahí).
 4. Pendientes de `bloqueo-de-turnos` (19, en su `archive-report.md`): selects de hora y duración del editor de horarios (66x35 px) y checkbox "Cerrado" (16x16 px) por debajo de 40 px; pasar el modal "Editar Cancha" a `VentanaDialogo` (ver el ítem 5); la barra con repetición a 320 px (ocupa 480 de 640 px de alto); "Reintentar" de la vista previa sin provocar; verificar en Firefox, con un lector de pantalla real y `showModal()` y `showPicker()` en móviles; autoscroll en dos ejes con 12 canchas; el título "Panel Administrativo" que desborda con el texto al 150 %; modelo y navegador del teléfono del G5 sin registrar.
@@ -60,6 +60,20 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Registro de sesiones
 
 La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se resumen en una línea al final.
+
+### 2026-12-21 (segundo cierre): `sistema-de-temas` planificado por completo
+
+- **Objetivo:** abrir el N.º 17 `sistema-de-temas`.
+- **Hecho:** exploración (964 clases de color en 37 archivos), muestras de temas en HTML hasta la elección del usuario, propuesta, delta specs, diseño y 69 tareas. Sin código.
+- **Decisiones (del usuario):**
+  - Cinco temas: Claro, Oscuro (por defecto), Lino, Bosque suave y Cacao. El azul noche y verde neón actual se reemplaza: parece genérico de IA; nada llamativo, limpio y profesional.
+  - Cambia color y estilo (estado como línea fina y palabra, menos redondeo, botones sobrios), sin tocar disposición ni flujos.
+  - Informado y no objetado: preferencia en `localStorage`, también para visitantes, sin `prefers-color-scheme`; bordes de controles más fuertes que en la muestra; a 768 px con rol dueño la barra pasa a dos líneas; "Conectado", "Inactiva" y "Vigente" pasan al estilo nuevo.
+- **Hallazgos:**
+  - `slate-950` cumple tres roles y la migración no puede ser un reemplazo mecánico.
+  - ADM-056, ADM-057 y ADM-034 fijaban la barra y el campo de fecha oscuro: se modifican.
+  - El contraste de las paletas está estimado, sin medir (lo mide el script de T5a).
+- **Commits:** del usuario, `a2c5408`.
 
 ### 2026-12-21: `pagina-publica-negocio` terminado y archivado
 
@@ -292,33 +306,7 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - Sin investigar: la tarjeta "Reservas canceladas" mostraba `...` en el teléfono.
 - **Commits:** del usuario, `3a62362`, `5ce4e7f`, `a1ba4fc`, `c8c2282` y `7a0611a`; todos publicados en `origin/desarrollo` con la CI en verde.
 
-### 2026-12-14 (noche): `tarjetas-grilla-filtro-cancha` planificado, T1 y T2 aplicados y T3a implementado
-
-- **Objetivo:** atender el pedido del usuario sobre el panel del dueño: tarjetas de la grilla de tamaño acorde, simétricas y que no se rompan nunca (más scroll si hace falta), y filtro por cancha en las reservas del canchero.
-- **Hecho:**
-  - Se abrió el cambio N.º 13 `tarjetas-grilla-filtro-cancha` con SDD: exploración (tarjeta de ~70 a ~285 px y fila de hasta ~305 px según cobro, seña y teléfono), propuesta, delta specs (ADM-044 y ADM-045 nuevos; ADM-008, ADM-012, ADM-013, ADM-016, ADM-025 y ADM-035 modificados), diseño (D1 a D12) y 53 tareas en cuatro tramos. Commits `9151735`, `0599821` y `8f03c47`.
-  - Se intercaló en la hoja de ruta como N.º 13 y los siguientes se corrieron un número (`horarios-por-cancha` pasó a N.º 14).
-  - T1 (`46ddab6`): `courtId` en `GET /bookings/admin/all` con TDD estricto; verificado en ejecución con 14 casos.
-  - T2 (`37b04fe`): selector de cancha, mensajes vacíos con la cancha, título "(todas las canchas)" y avisos de error; G1 con los 10 puntos correctos.
-  - T3a (sin commitear): `VentanaDialogo` sobre `<dialog>` nativo, `DetalleReserva`, `resumenDeCobro` y botón provisorio "Ver detalle"; lint y build correctos.
-  - Context7 estuvo disponible y verificó tres puntos del diseño: `query parser` por defecto `'simple'` en Express 5, `onClose` y `onCancel` de `<dialog>` en React, y la variante `backdrop:` de Tailwind 4 (no existe `modal:`).
-- **Decisiones del usuario:**
-  - Tarjeta compacta de tamaño fijo con el detalle y las acciones de cobro en una ventana al tocarla (sin botón "Cobrar" en la tarjeta: cobrar pasa de 2 a 3 clics).
-  - Fila de ~112 px y columna de ~200 px, scroll en los dos ejes con encabezado de canchas y columna de horas fijos.
-  - Filtro por cancha del lado del servidor con `courtId`, selección única; las estadísticas siguen siendo del negocio con el título "(todas las canchas)".
-  - Aviso visible "No se pudieron cargar las reservas." si falla el historial, sin dejar la lista anterior.
-  - El orquestador fijó los textos del chip de cobro ("Pendiente de pago", "Seña $X · Saldo $Y", "Saldo $Y" y "Pagada") y que "Desmarcar jugado" queda en la tarjeta; el usuario no los objetó.
-  - Se asumió que "mis reservas del canchero" es la pestaña "Todas las Reservas" del panel del dueño (no `/mis-reservas` del jugador).
-- **Hallazgos:**
-  - `buscarCanchaPropia` no filtra por `isActive`: una cancha propia inactiva es válida sin tocar `pertenencia.ts`. El cuerpo de error lleva el mensaje en `detail` y repite la URL en `instance`; los errores de validación llegan como `errors[].field`.
-  - Zod 4 exige UUID versión 4 válidos: datos de prueba inventados dan 400.
-  - Un agente de apply desvió el diseño D7 a propósito: la limpieza del efecto de `VentanaDialogo` no llama a `close()`, porque con StrictMode dispararía `onClose` y cerraría la ventana sola; G4 debe confirmarlo en el navegador.
-  - `sdd-explore` no puede escribir archivos: el orquestador escribió `exploration.md` desde su informe.
-  - El gancho de revisión volvió a ofrecer rangos acumulados desde `main`; el de solo documentos de bajo riesgo se aprueba solo.
-  - Al ejecutar G3 y G4 el usuario pidió frenar y cerrar la sesión: se detuvo el agente sin dejar servidores, datos ni `dist` con `VITE_API_URL`.
-  - Al cierre hay T3a implementado y sin guiones, así que no se commitea como terminado.
-- **Commits:** del usuario, `c354a69` y `62fa7f8` (casillas del archivo anterior), `9151735`, `0599821`, `8f03c47`, `46ddab6` y `37b04fe`; todos publicados en `origin/desarrollo`.
-
+- 2026-12-14 (noche): `tarjetas-grilla-filtro-cancha` planificado, T1 y T2 aplicados y T3a implementado (commits `9151735`, `0599821`, `8f03c47`, `46ddab6` y `37b04fe`).
 - 2026-12-14 (tarde): guion G6 con pagos reales (pasa con límites), archivo de `panel-dueno-recaudacion` e integración en `main` (commits `cf8dc2e`, `c213c50`, `60e4508`, `029cf79` y `62fa7f8`).
 - 2026-12-14: pestaña "Estadísticas" de `panel-dueno-recaudacion` aplicada, verificación final y documentación (T5d1 a T5d4: `ocupacion.ts` y `GET /admin/ocupacion`, gráficos propios accesibles, `tablero.ts`; guiones G9 y G10 con dos defectos corregidos; fases 6 y 7; commits `78990e9`, `f1cfb93`, `a49043c`, `7b11740`, `e6ce2cc`, `3bf277f`, `659e5ff`, `bf40997`, `8c6b835` y `6d770af`).
 - 2026-12-12: aplicación de `panel-dueno-recaudacion` y ajustes de interfaz (T1, T2a1, T2a2, T2b y T3 con revisión de Gentle AI aprobada; grilla simétrica, `CampoFecha`, recaudación por fecha de ingreso, `GET /admin/recaudacion`, resumen del mes y filtro Todas, Día o Mes; tarjetas de estadísticas en la grilla y en "Todas las Reservas"; "Política de cobro" solo en "Canchas"; alcance ampliado a la pestaña "Estadísticas" con diseño D16 a D30; commits `01d7633`, `73e33c4`, `c10421f`, `009c031`, `e764b87`, `b5a4937`, `7173894` y `acf5001`).
