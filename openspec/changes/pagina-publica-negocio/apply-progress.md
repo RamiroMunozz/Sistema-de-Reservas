@@ -330,3 +330,103 @@ Resultado: pasa, sin defectos. Actualiza el "Sin verificar" de T3 respecto de 6.
 Observaciones (no son defectos de la spec): al tipear el año se aplican los años intermedios (0002, 0020, 0203) y se ve "No hay reservas para el 16/01/0002." hasta completarlo; al pulsar "Quitar fecha" el foco pasa al `body`; los botones "Cancelar" de las tarjetas (anteriores a T3, sin cambios) miden 34 px de alto.
 
 Sin verificar: `showPicker()` y el selector táctil, el campo vacío y su borrado en Safari de iOS (0.8, G5), una zona horaria del navegador que cambie de día, el botón "Pagar", Firefox, lector de pantalla y teléfono real.
+
+## Fase 7: verificación final (tareas 7.1, 7.5, 7.3 y 7.4), 2026-12-21
+
+Sobre `4737431`, árbol limpio al empezar. Sin cambios de código ni de specs. Sin defectos.
+
+### 7.1 Comprobaciones completas
+
+| Comprobación | Resultado |
+|---|---|
+| `zod` | 4.6.7 (no se corrió `npm ci`) |
+| `tsc --noEmit` | sin errores |
+| Control de clasificación (`unit`, sin base) | 1510 de 1510, 61 archivos |
+| `migrate deploy` y semilla (`reservas_prueba`) | sin migraciones pendientes; semilla correcta |
+| `npm test` con `DATABASE_URL_PRUEBA` | 2154 de 2154, 95 archivos, sin omitidas |
+| Frontend: lint y build sin `VITE_API_URL` | correctos (1930 módulos) |
+
+### 7.5 Fuera de alcance
+
+Correcto. `git diff --stat c27cf2e..HEAD` sin `openspec/` ni `docs/`: 35 archivos, 2588 altas y 128 bajas.
+
+- Backend: la migración `20261218120000_direcciones_anteriores`, `schema.prisma`, `admin.routes.ts`, `negocios/` (`direcciones.ts`, `negocio.controller.ts`, `negocio.dto.ts`, `negocio.service.ts`) y 8 archivos de pruebas.
+- Frontend: `index.html`, `App.tsx`, `api/negocios.ts`, `components/` (`CampoFecha`, `Navbar`, `RaizDelSitio`, `SeccionDatosNegocio`), `context/` (`NegocioContext`, `negocioContextDef`, `useNegocio`), `pages/` (`AdminDashboard`, `BookingsPage`, `MyBookingsPage`, `ReservaInvitadoPage`), `types/index.ts` y `utils/` (`datosNegocio`, `filtroMisReservas`, `negocioActual`, `opcionesNavegacion`, `ultimoNegocio`).
+
+### 7.3 Regresión (chrome-devtools)
+
+Chromium, `vite preview` en 4174 (compilado fuera de `dist`), backend en 3101 contra `reservas_prueba`. Datos propios `b16c4000-` (negocio con nombre de 150 caracteres, dueño, jugador, 13 canchas, una de 90 minutos, reservas en varios estados y bloqueos sueltos, en serie e iniciado).
+
+- Grilla a 1400 px y a 375 px: filas de 113 px, tarjetas de 96 px, columnas de 200 px, encabezado y horario fijos en los dos ejes, sin desplazamiento horizontal de la página, barra de 65 px con el nombre recortado.
+- Detalle de la reserva: diálogo modal, foco en "Cerrar", `Esc` y retorno del foco (1400 px); registrar el cobro en efectivo actualiza el chip a "Pagada".
+- Modo "Bloquear turnos": clic y clic, Shift+clic, teclado (`Enter`, `Tab`, `Enter`, con anuncio de la cantidad), arrastre de 3x3, misma celda dos veces (1), tarjetas y bloqueos inertes dentro del modo, cambio de fecha descarta el modo, turnos pasados no seleccionables, primer `Esc` cancela la selección y el segundo sale del modo con el foco en el botón.
+- Desplazamiento automático en los dos ejes y corte al alejarse del borde y al cancelar.
+- Barra con nota y "Cada semana" por 2 veces: "Se bloquearon 18 turnos."; detalle del bloqueo con foco y `Esc`; "Liberar turno" (1) y "esta y las siguientes" (2); un bloqueo iniciado no ofrece liberar.
+- Táctil emulado a 375 px: `touch-action` `none` en las celdas libres del modo y `auto` en el horario y el contenedor; barra dentro de la pantalla.
+- ADM-058 a 375 px con 3 turnos seleccionados y el menú abierto: el primer `Esc` cierra solo el menú y devuelve el foco al botón; el segundo cancela la selección.
+- Consola sin errores ni avisos.
+
+Límites: el desplazamiento automático se probó con eventos de puntero sintéticos y `setPointerCapture` anulado (con eventos sintéticos la captura se pierde al primer desplazamiento); el arrastre normal sí se hizo con la herramienta del navegador. No se repitieron: la confirmación de "Cancelar turno", "Marcar como jugado", "Reintentar" de la vista previa, los 400 por topes, la escala de grises, el contraste medido ni el aviso "No hay turnos libres en la selección.". Sin verificar: gesto táctil real y teléfono (7.2), Firefox y lector de pantalla real.
+
+### 7.4 Limpieza
+
+Datos `b16c4000-` borrados y semilla recargada (1 negocio, 3 usuarios, 3 canchas, 0 reservas); `frontend/dist` compilado sin `VITE_API_URL`; procesos propios detenidos; puertos 3100 a 3103, 4173 a 4178 y 5174 libres. El backend en 3000 y el `vite` en 5173 del usuario no se tocaron. No hay base temporal de 1.11.
+
+Siguen abiertas: 7.2, 7.6, 7.7 y 7.8.
+
+## Guion G5 (tarea 7.2), 2026-12-21
+
+Resultado: pasa. Actualiza el "Siguen abiertas" de la sección anterior respecto de 7.2, 7.6 y 7.7, y los "Sin verificar" de G5 en las secciones de T2b, T3 y G2 a G4. Ejecutado por el usuario en su iPhone (Chrome en iOS, identificado por captura), Wi-Fi local 192.168.1.37, `vite dev --host` en 5174, backend en 3101 contra `reservas_prueba`. Datos de prueba borrados, semilla recargada y puertos 3101 y 5174 libres.
+
+Verificado por el usuario:
+
+- El alias redirige a la dirección vigente, antes y después de cambiarla.
+- Barra en una línea con un nombre largo, sin desplazamiento horizontal.
+- Menú táctil: abre, cierra al tocar afuera y con el botón, cierra al elegir una opción y al "Cerrar sesión"; opciones del dueño.
+- 409 "Esa dirección ya está en uso." conservando lo escrito; aviso de cambio de dirección; nombre nuevo en la barra sin recargar.
+- Filtros de "Mis reservas" (con pago en línea, día, "Quitar fecha"); el campo de fecha abre el calendario nativo.
+- Arrastre del modo "Bloquear turnos" con desplazamiento automático real (cubre el límite de 7.3, probado allí con eventos sintéticos).
+
+Observaciones (no son defectos):
+
+- Desplazar la página con el menú abierto lo cierra (`pointerdown` afuera, D18).
+- Tocar fuera del menú sobre "Bloquear turnos" solo cierra el menú y no activa el botón: el riesgo de D18 no se observó. No se pudo probar sobre un turno de la grilla porque quedaba más abajo.
+- El botón "Restablecer" del calendario de iOS no limpia el filtro; "Quitar fecha" sí. La causa NO está verificada.
+
+Sin verificar: toque fuera del menú sobre un turno de la grilla, Chrome de Android, Safari de iOS como navegador, `showPicker()` en otros móviles (tampoco se distinguió si en este iPhone lo abre `showPicker()` o el toque nativo), la emisión de `""` al borrar el campo en iOS, Firefox y lector de pantalla real. Sobre el aspecto del campo de fecha vacío en iOS no se reportaron observaciones: no cuenta como verificado.
+
+Tareas 0.7 y 0.8: cerradas según este guion, con esos límites. Tarea 6.9: hecha con `4737431`.
+
+## Estado de los guiones G1 a G5 (tarea 7.7)
+
+| Guion | Resultado | Fecha | Entorno | Sin verificar o límites |
+|---|---|---|---|---|
+| G1 (contexto, nombre, destino, título) | pasa, sin defectos | 2026-12-21 | Chromium, `vite preview` 4174, backend 3101, `reservas_prueba` | recordado con error de red, parpadeo del nombre durante la carga, Firefox |
+| G2 (menú) | pasa; la observación a 768 px se corrigió y se midió de nuevo | 2026-12-21 | Chromium con `emulate`, mismo entorno | Safari de iOS y Android (parcial con G5), Firefox, lector de pantalla |
+| G3 (datos del negocio) | pasa, sin defectos | 2026-12-21 | Chromium en contexto aislado, mismo entorno | 500 real con `detail` del servidor, Firefox, lector de pantalla |
+| G4 (filtros de "Mis reservas") | pasa, sin defectos, con observaciones | 2026-12-21 | Chromium, es-ES, America/Buenos_Aires, mismo entorno | zona horaria que cambie de día, botón "Pagar", Firefox, lector de pantalla |
+| G5 (teléfono real) | pasa, con observaciones | 2026-12-21 | iPhone, Chrome en iOS, `vite dev` 5174, backend 3101 | ver la sección de G5 |
+
+## Criterios de éxito (tarea 7.6)
+
+Las casillas de `proposal.md` no se tocan (se marcan al archivar). Resultado: 12 cumplidos con las salvedades indicadas y 1 parcial (el 12).
+
+| N.º | Criterio | Resultado | Evidencia | Salvedades |
+|---|---|---|---|---|
+| 1 | Nombre en `/:slug` y en el título, cualquier rol | cumplido | G1 (3.13), G3 (5.8) | Firefox |
+| 2 | Último visitado o marca; dueño y `SUPER_ADMIN` | cumplido | G1 | recordado con error de red |
+| 3 | "Turnos Disponibles" y `/` | cumplido | G1 | Firefox |
+| 4 | Menú por debajo de 768 px, teclado, anchos y 44 px | cumplido | G2 (4.9), corrección a 768 px, G5 | anchos y teclado solo en Chromium; lector de pantalla |
+| 5 | `Esc` del menú con el modo "Bloquear turnos" | cumplido | G2, regresión 7.3 | se probó con teclado en Chromium |
+| 6 | `PATCH /admin/negocio` | cumplido | pruebas 2.4, ejecución real 2.13 (25 de 25), suite 7.1 | ninguna |
+| 7 | Alias y redirección con `replace` | cumplido | prueba 1.5, ejecución 1.11, G1, G3, G5 | en G5 no se observó el historial |
+| 8 | Reactivación, tope de 5 y alias de un inactivo | cumplido | pruebas 1.5 y 2.8, ejecución 2.13, G3 | ninguna |
+| 9 | Alta con alias ajeno y concurrencia | cumplido | pruebas 1.7 y 2.10, mutación 2.11 | sin el bloqueo solo falla el escenario de dos cambios del mismo negocio |
+| 10 | Sección "Datos del negocio" | cumplido | G3, G5 | 500 con `detail`, lector de pantalla |
+| 11 | Filtros de "Mis reservas" | cumplido | G4 (6.7), G5 | en iOS "Restablecer" del calendario no limpia el filtro ("Quitar fecha" sí); causa sin verificar |
+| 12 | Migración con `migrate deploy` en `reservas_prueba` y en la CI, reversa documentada | PARCIAL | 1.3, 1.11 y 7.1 en `reservas_prueba`; reversa en la cabecera de `migration.sql` | CI en verde en `4737431` (7.8, comprobada con `gh run list` el 2026-12-21); la reversa aún no está en `docs/operacion/` (8.4) |
+| 13 | `tsc`, pruebas, lint, build y guiones G1 a G5 | cumplido | 7.1 (sobre `4737431`: 1510 de 1510 y 2154 de 2154) y G1 a G5 | es local; la CI se cuenta en el criterio 12 |
+
+Sin verificar en general: Firefox, lector de pantalla real, `showPicker()` en otros móviles, y con Context7 el `some` dentro de `OR` y el `meta.target` de `P2002` en Prisma 5.22 (0.4; los respaldan las pruebas), y que `useLocation().key` cambie al navegar a la misma ruta (0.6; G1 y G2 sin defectos). La tarea 0.5 sigue sin marcar.
+
+Siguen abiertas: 7.8 (usuario), 1.15 (usuario), 0.5 y la fase 8.
