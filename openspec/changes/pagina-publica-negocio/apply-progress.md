@@ -278,3 +278,55 @@ Resultado: pasa, sin defectos. Actualiza el "Sin verificar" de T4 respecto de 5.
 - Consola: solo los 400, 404 y 409 provocados, los errores de red del backend detenido y avisos informativos de formulario.
 
 Sin verificar: un 500 real con `detail` del servidor (solo se probó la caída de red), Firefox, lector de pantalla real y teléfono real.
+
+## Tramo T3 (fase 6, tareas 6.1 a 6.5 y 6.8, más 5.10), 2026-12-21
+
+Modo: estándar (frontend sin runner de pruebas). Sin commits del agente. T4 quedó commiteado por el usuario en `f82b8ae` (5.10).
+
+### Tareas
+
+Hechas: 5.10, 6.1 a 6.5 y 6.8. No hechas por diseño: 6.6 y 6.7 (datos y guion G4, orquestador) y 6.9 (usuario). 0.8 queda SIN VERIFICAR y sin marcar (`showPicker()` en un teléfono y emisión de `""` al borrar el campo en Safari); respaldo G4 y G5.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Resultado |
+|---|---|
+| Comprobación específica | `npm.cmd run lint`: sin errores. `npm.cmd run build` sin `VITE_API_URL`: correcto (`tsc -b` y Vite, 1930 módulos) |
+| Comprobación de la utilidad | Guion temporal fuera del repositorio con `tsx` sobre `filtroMisReservas.ts`: los cinco filtros, solos y combinados con un día, y los tres mensajes dieron lo esperado (incluidos la vencida en "Canceladas", la `CASH` fuera de "Con pago en línea" y el turno de las 23:00 en su día) |
+| Verificación en ejecución | N/A en esta tanda: el guion G4 (6.7) lo ejecuta el orquestador; ninguna conducta se observó en el navegador |
+| Límite de reversa | `utils/filtroMisReservas.ts`, `permitirVacio` de `CampoFecha.tsx` y `pages/MyBookingsPage.tsx`. Sin datos ni backend |
+
+### Archivos y líneas (altas + bajas): 191
+
+- Nuevo: `frontend/src/utils/filtroMisReservas.ts` (99).
+- Modificados: `frontend/src/pages/MyBookingsPage.tsx` (85: 78 altas, 7 bajas), `frontend/src/components/CampoFecha.tsx` (7: 5 altas, 2 bajas).
+- Bajo las 400 líneas; no se necesita corte.
+
+### Desvíos y detalles respecto del diseño
+
+- Sin desvíos del diseño. El mensaje sin resultados va dentro del contenedor de la lista y la marca de "sin reservas" se condiciona a `!cargaFallida`, para no reindentar las tarjetas.
+- El campo de día recibe `min-h-11` (44 px) y `min-w-44` por la propiedad `className` ya existente; no tiene rótulo visible, solo el nombre accesible "Filtrar por día".
+- Al pulsar "Quitar fecha" el botón desaparece y el foco no se mueve a otro control (ni el diseño ni la spec lo piden).
+
+### Sin verificar
+
+- 6.7 (guion G4): todos los escenarios de RES-021 y RES-046 a RES-048 en el navegador.
+- 0.8 y G5: `showPicker()`, aspecto del campo de fecha vacío en Safari de iOS y emisión de `""` al borrarlo.
+
+## Guion G4 (tareas 6.6 y 6.7), 2026-12-21
+
+Resultado: pasa, sin defectos. Actualiza el "Sin verificar" de T3 respecto de 6.7. Chromium (chrome-devtools, es-ES, zona America/Buenos_Aires), `vite preview` en 4174 con el código de T3 sin commitear (compilado fuera de `dist`), backend en 3101 contra `reservas_prueba`. Datos propios `b16c4000-` (negocio, cancha, tres jugadores y nueve reservas), borrados al terminar; sin reset ni semilla. `frontend/dist` quedó compilado sin `VITE_API_URL`.
+
+- Cinco opciones, "Todas" al abrir, y cada filtro con las reservas esperadas ("Jugada" en Confirmadas, vencida fuera de Pendientes y dentro de Canceladas, `CASH` fuera de "Con pago en línea", superposición con Confirmadas).
+- Día solo y combinado con los cinco estados; el turno de las 23:00 del 15 aparece el 15 y no el 16.
+- "Quitar fecha" conserva el estado; fecha vaciada restablece todos los días.
+- Borrado de un solo segmento (día, mes y año) con teclas reales: el campo conserva los otros dos, el filtro de día se quita mientras está incompleto (sin botón "Quitar fecha", lista completa según el estado, también tras cambiar de filtro) y vuelve al completarlo. Sin estado inconsistente.
+- Mensajes de RES-048: los tres, "Con pago en línea" sin resultados, sin reservas (sin filtros) y error de carga con el backend detenido (solo "No se pudieron cargar tus reservas.").
+- Cancelar con "Pendientes" activo (`PATCH` 200): sale de Pendientes con su mensaje y aparece en Canceladas.
+- Recargar vuelve a "Todas" sin fecha; nada del filtro en la URL ni en `localStorage`; ningún pedido al cambiar filtros o día.
+- 320 y 375 px (`emulate`): sin desplazamiento horizontal ni desbordes; filtros, campo, calendario y "Quitar fecha" de 44 px de alto.
+- Teclado: `Tab`, `Enter` y `Espacio` en los filtros con anillo de foco visible; fecha tipeada, "Abrir calendario" y "Quitar fecha" alcanzables.
+
+Observaciones (no son defectos de la spec): al tipear el año se aplican los años intermedios (0002, 0020, 0203) y se ve "No hay reservas para el 16/01/0002." hasta completarlo; al pulsar "Quitar fecha" el foco pasa al `body`; los botones "Cancelar" de las tarjetas (anteriores a T3, sin cambios) miden 34 px de alto.
+
+Sin verificar: `showPicker()` y el selector táctil, el campo vacío y su borrado en Safari de iOS (0.8, G5), una zona horaria del navegador que cambie de día, el botón "Pagar", Firefox, lector de pantalla y teléfono real.

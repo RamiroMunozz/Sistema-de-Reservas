@@ -11,6 +11,13 @@ import {
   CreditCard,
 } from "lucide-react";
 import type { BookingStatus, VistaReservaJugador } from "../types/index.js";
+import CampoFecha from "../components/CampoFecha";
+import {
+  OPCIONES_FILTRO_ESTADO,
+  filtrarMisReservas,
+  mensajeSinResultados,
+  type FiltroEstado,
+} from "../utils/filtroMisReservas";
 import { horaDelNegocio } from "../utils/horaNegocio";
 import { mensajeDeError } from "../utils/mensajeDeError";
 
@@ -45,6 +52,11 @@ export const MyBookingsPage: React.FC = () => {
   // Reserva cuyo pago se está iniciando (PAG-019).
   const [pagoEnCurso, setPagoEnCurso] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Aparte del error de cancelar o pagar: sin lista no hay filtros ni "sin reservas" (RES-048).
+  const [cargaFallida, setCargaFallida] = useState(false);
+  // Los filtros no se guardan: al recargar vuelven a "Todas" y sin fecha (RES-046, RES-047).
+  const [filtro, setFiltro] = useState<FiltroEstado>("TODAS");
+  const [dia, setDia] = useState("");
   // Instante de referencia; se renueva al cargar las reservas.
   const [ahora, setAhora] = useState<number>(() => Date.now());
 
@@ -61,7 +73,7 @@ export const MyBookingsPage: React.FC = () => {
       } catch (err) {
         console.error("Error al cargar reservas:", err);
         if (isMounted) {
-          setErrorMessage("No se pudieron cargar tus reservas.");
+          setCargaFallida(true);
         }
       } finally {
         if (isMounted) {
@@ -139,6 +151,13 @@ export const MyBookingsPage: React.FC = () => {
   // real) se convierte antes de comparar.
   const ahoraNegocio = horaDelNegocio(new Date(ahora)).getTime();
 
+  // Se filtra en el render: cancelar cambia el estado y la lista se reajusta sola (RES-021).
+  const diaElegido = dia || null;
+  const reservasVisibles = filtrarMisReservas(bookings, filtro, diaElegido);
+  const aviso = cargaFallida
+    ? "No se pudieron cargar tus reservas."
+    : errorMessage;
+
   if (loading) {
     return (
       <div className="max-w-5xl mx-auto px-4 py-12 text-center text-slate-400 text-sm">
@@ -156,20 +175,72 @@ export const MyBookingsPage: React.FC = () => {
         </p>
       </div>
 
-      {errorMessage && (
+      {aviso && (
         <div className="mb-6 p-4 rounded-xl flex items-center gap-3 bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
           <AlertCircle className="w-5 h-5 flex-shrink-0" />
-          <span>{errorMessage}</span>
+          <span>{aviso}</span>
+        </div>
+      )}
+
+      {bookings.length > 0 && (
+        <div className="mb-6 space-y-3">
+          <div
+            role="group"
+            aria-label="Filtrar por estado"
+            className="flex flex-wrap gap-2"
+          >
+            {OPCIONES_FILTRO_ESTADO.map(({ valor, rotulo }) => (
+              <button
+                key={valor}
+                type="button"
+                aria-pressed={filtro === valor}
+                onClick={() => setFiltro(valor)}
+                className={`min-h-11 px-4 rounded-lg border text-sm font-medium motion-safe:transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                  filtro === valor
+                    ? "bg-emerald-600 border-emerald-600 text-white"
+                    : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
+                }`}
+              >
+                {rotulo}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <CampoFecha
+              valor={dia}
+              onCambio={setDia}
+              etiqueta="Filtrar por día"
+              className="min-h-11 min-w-44"
+              permitirVacio
+            />
+            {dia && (
+              <button
+                type="button"
+                onClick={() => setDia("")}
+                className="min-h-11 px-4 rounded-lg border border-slate-800 text-sm font-medium text-slate-300 hover:text-white motion-safe:transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              >
+                Quitar fecha
+              </button>
+            )}
+          </div>
         </div>
       )}
 
       {bookings.length === 0 ? (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
-          Aún no tenés turnos reservados.
-        </div>
+        !cargaFallida && (
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
+            Aún no tenés turnos reservados.
+          </div>
+        )
       ) : (
         <div className="space-y-4">
-          {bookings.map((booking) => {
+          {reservasVisibles.length === 0 && (
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
+              {mensajeSinResultados(filtro, diaElegido)}
+            </div>
+          )}
+          {reservasVisibles.map((booking) => {
             const startDate = new Date(booking.startTime);
             const dateStr = startDate.toLocaleDateString("es-AR", {
               day: "2-digit",

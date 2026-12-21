@@ -9,6 +9,8 @@ interface CampoFechaProps {
   etiqueta: string;
   id?: string;
   className?: string;
+  /** Con `true`, un campo vaciado emite `""`; por defecto se conserva la última fecha válida. */
+  permitirVacio?: boolean;
 }
 
 /**
@@ -21,6 +23,7 @@ export default function CampoFecha({
   etiqueta,
   id,
   className = "",
+  permitirVacio = false,
 }: CampoFechaProps) {
   const referencia = useRef<HTMLInputElement>(null);
 
@@ -45,8 +48,8 @@ export default function CampoFecha({
         value={valor}
         aria-label={etiqueta}
         onChange={(e) => {
-          // Un campo borrado o a medio escribir emite "": se ignora y el campo conserva la última fecha válida.
-          if (e.target.value) {
+          // Un campo borrado o a medio escribir emite "": salvo con `permitirVacio`, se ignora y el campo conserva la última fecha válida.
+          if (e.target.value || permitirVacio) {
             onCambio(e.target.value);
           }
         }}
