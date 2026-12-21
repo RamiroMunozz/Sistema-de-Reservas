@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Propuesta de temas</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.45 "Segoe UI",system-ui,sans-serif;background:#8b8d90;display:grid;gap:20px;padding:20px;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));font-variant-numeric:tabular-nums}
+.t{background:var(--fondo);color:var(--texto);border-radius:8px;overflow:hidden}
+.titulo{background:#2a2b2d;color:#fff;padding:8px 16px;font-weight:600}
+nav{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--sup);border-bottom:1px solid var(--borde)}
+nav b{font-size:15px}nav span{color:var(--suave)}
+main{padding:16px}
+h2{font-size:20px;font-weight:600;letter-spacing:-.01em}
+.sub{color:var(--suave);margin-bottom:14px}
+table{width:100%;border-collapse:collapse;background:var(--sup);border:1px solid var(--borde)}
+td{border-bottom:1px solid var(--borde);padding:10px 12px;vertical-align:top}
+td:first-child{width:62px;color:var(--suave);border-right:1px solid var(--borde)}
+tr.res td:last-child{box-shadow:inset 3px 0 0 var(--c)}
+.est{float:right;font-size:12px;font-weight:600;color:var(--c)}
+small{display:block;color:var(--suave)}
+.libre{color:var(--suave)}
+.acc{display:flex;gap:8px;margin-top:14px}
+button{font:inherit;font-weight:600;border-radius:6px;padding:9px 16px;border:1px solid var(--acento);background:var(--acento);color:var(--sobre)}
+button.sec{background:var(--sup);color:var(--texto);border-color:var(--borde)}
+</style></head><body>
+<section class="t" data-n="Claro" style="--fondo:#f6f7f8;--sup:#ffffff;--borde:#dfe2e6;--texto:#1d2024;--suave:#5b626b;--acento:#24594a;--sobre:#ffffff;--ok:#24594a;--av:#7a5a14;--er:#963a36;--bl:#4d5566"></section>
+<section class="t" data-n="Oscuro" style="--fondo:#17181a;--sup:#202225;--borde:#34373b;--texto:#e7e8ea;--suave:#9ea3aa;--acento:#8dbba9;--sobre:#12211c;--ok:#8dbba9;--av:#cdb277;--er:#d9928e;--bl:#a3abbd"></section>
+<section class="t" data-n="Lino" style="--fondo:#ede6d9;--sup:#f7f2e8;--borde:#e0d6c4;--texto:#38322a;--suave:#6b6255;--acento:#5d6b4f;--sobre:#fbf8f1;--ok:#4c6144;--av:#825c1f;--er:#91473b;--bl:#565d70"></section>
+<section class="t" data-n="Bosque suave" style="--fondo:#26302c;--sup:#2e3a35;--borde:#414f49;--texto:#e6ebe6;--suave:#a9b6ae;--acento:#c9d5c4;--sobre:#1f2925;--ok:#a9ccae;--av:#dcc48e;--er:#e0a89f;--bl:#b4bed3"></section>
+<section class="t" data-n="Cacao" style="--fondo:#342e2a;--sup:#3e3732;--borde:#524a43;--texto:#efe8df;--suave:#bdb1a4;--acento:#d9c7ae;--sobre:#2c2622;--ok:#b3c7a5;--av:#dfc28a;--er:#e2a596;--bl:#bcc0d0"></section>
+<script>
+document.querySelectorAll(".t").forEach(s=>{const fila=(h,n,d,e,c)=>`<tr class="res" style="--c:var(--${c})"><td>${h}</td><td><span class="est">${e}</span>${n}<small>${d}</small></td></tr>`;
+s.innerHTML=`<div class="titulo">${s.dataset.n}</div><nav><b>Complejo Central</b><span>Mis reservas · Lucas Gómez</span></nav><main><h2>Grilla del día</h2><p class="sub">Lunes 21 de diciembre, cancha 1</p><table>
+${fila("17:00","Carolina Díaz","$ 28.000","Pagada","ok")}
+${fila("18:00","Diego Molina","Seña $ 8.400, saldo $ 19.600","Saldo pendiente","av")}
+<tr><td>19:00</td><td class="libre">Libre</td></tr>
+${fila("20:00","Torneo interno","Cada semana","Bloqueado","bl")}
+${fila("21:00","Martín Ruiz","$ 28.000","Cancelada","er")}
+</table><div class="acc"><button>Cargar turno</button><button class="sec">Bloquear turnos</button></div></main>`});
+</script></body></html>
