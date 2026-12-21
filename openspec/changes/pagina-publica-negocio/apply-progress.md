@@ -165,3 +165,61 @@ Resultado: pasa, sin defectos. Chromium (chrome-devtools), `vite preview` en 417
 - Consola: solo los 404 de red de los negocios inexistentes.
 
 Sin verificar: recordado con error de red (backend caído), parpadeo de nombre durante la carga, Firefox, y el cambio de título al guardar desde el panel (T4). Las navegaciones internas se probaron con `pushState` y `popstate` además de clics en la barra.
+
+## Tramo T2b (fase 4, tareas 4.1 a 4.7 y 4.10, más 0.7 y 3.15), 2026-12-21
+
+Modo: estándar (frontend sin runner de pruebas). Sin commits del agente. T2a quedó commiteado por el usuario en `9c81585` (3.15).
+
+### Tareas
+
+Hechas: 0.7, 3.15, 4.1 a 4.7 y 4.10. No hechas por diseño: 4.8 y 4.9 (datos y guion G2, orquestador) y 4.11 (usuario).
+
+0.7 (verificado por el orquestador con Context7): el disclosure de navegación de WAI-ARIA APG no usa `role="menu"`, con `aria-expanded` y `aria-controls` opcional; el `Esc` de sus ejemplos es discutido (issue 2830), así que rige la spec. Tailwind (documentación actual): preflight fuerza `display:none` en `[hidden]` y `md` = `48rem`. Sin verificar: `pointerdown` en Safari de iOS y Chrome de Android (G2 y G5). El ícono `Menu` se comprobó en los tipos instalados de `lucide-react`.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Resultado |
+|---|---|
+| Comprobación específica | `npm.cmd run lint`: sin errores. `npm.cmd run build` sin `VITE_API_URL`: correcto (`tsc -b` y Vite, 1927 módulos) |
+| Verificación en ejecución | N/A en esta tanda: el guion G2 (4.9) lo ejecuta el orquestador; ninguna conducta se observó en el navegador |
+| Límite de reversa | `frontend/src/components/Navbar.tsx` y `frontend/src/utils/opcionesNavegacion.ts`; la barra vuelve a la versión de T2a. Sin datos ni backend |
+
+### Archivos y líneas (altas + bajas): 271
+
+- Nuevo: `frontend/src/utils/opcionesNavegacion.ts` (22).
+- Modificado: `frontend/src/components/Navbar.tsx` (181 altas, 68 bajas). `AdminDashboard.tsx` sin cambios.
+- Bajo las 400 líneas; no se necesita corte.
+
+### Desvíos y detalles respecto del diseño
+
+- D18, estado: además de derivar `abierto` de `location.key`, la clave guardada se descarta durante el render al cambiar de ubicación. Sin esto, "Atrás" y luego "Adelante" reabriría el menú (la clave de la entrada vuelve a coincidir).
+- D18, foco: en lugar de `primerElementoRef`, se enfoca el primer enlace o botón dentro de la referencia del panel.
+- D17: el nombre del usuario en la barra en línea se recorta a `max-w-40`, para que un nombre largo no desborde la fila a 768 px; en el panel se ajusta en varias líneas. El enlace del negocio lleva `title` con el nombre completo (se recorta con `truncate`, que resuelve la observación de T2a).
+- En la barra en línea, "Crear cuenta" e "Iniciar Sesión" (y el nombre y "Cerrar sesión") quedan separados por el `gap-4` común, antes `gap-2` y `gap-3`.
+
+### Sin verificar
+
+- 4.9 (guion G2): todos los escenarios de ADM-056 a ADM-058 en el navegador, incluidos el ancho de la fila a 320 px y justo en 768 px.
+- `useLocation().key` al navegar a la misma ruta (0.6); el `onClick` de cada opción cierra el menú sin depender de eso.
+- `pointerdown` táctil real (G5).
+
+## Guion G2 (tareas 4.8 y 4.9), 2026-12-21
+
+Resultado: pasa, con una observación visual a 768 px. Actualiza el "Sin verificar" de T2b respecto de 4.9. Chromium (chrome-devtools, `emulate`), `vite preview` en 4174 con el código de T2b sin commitear, backend en 3101 contra `reservas_prueba`; datos propios `b16c4000-` (negocio de 150 caracteres), borrados al terminar.
+
+- 320, 360, 412 y 400 px (rol dueño): una línea, sin desplazamiento horizontal, nombre recortado, botón y opciones de 44 px o más.
+- Teclado: `Enter` y `Espacio` abren y enfocan la primera opción; `Tab` y `Shift+Tab` en orden y sin atrapar el foco; `Esc` cierra y devuelve el foco, también con el foco fuera del panel. Clic afuera cierra sin mover el foco.
+- Misma ruta y otra ruta cierran. Atrás y Adelante (`history.back` y `history.forward`) con el menú abierto o cerrado: nunca se reabre.
+- Cambio de 767 y 400 px a 900 px con el panel abierto: se cierra y no reaparece al volver.
+- Opciones por rol en el menú y en la barra en línea (visitante, jugador, dueño, `SUPER_ADMIN`): exactas; el `SUPER_ADMIN` ve "ReservaCanchas" en `/mis-reservas` y el nombre del negocio en `/:slug`. "Cerrar sesión" desde el menú lleva a `/login` con el panel cerrado.
+- `prefers-reduced-motion`: el panel y el botón del menú no tienen animación ni transición.
+- ADM-058: con dos turnos seleccionados y el menú abierto, `Esc` cierra solo el menú (también con el foco en la nota); el segundo cancela la selección y el tercero sale del modo. Con el menú abierto en el modo sin selección, `Esc` cierra solo el menú.
+- Consola sin errores ni avisos (solo avisos informativos de formulario).
+
+Observación: a 768 px exactos, el dueño con nombre de usuario largo (recortado a 160 px) deja al nombre del negocio 26 px y se lee "C.."; a 820 px tiene 78 px, a 900 px 158 px y a 1024 px 266 px. La barra en línea mide 650 px. No hay desborde ni segunda línea. No se corrigió.
+
+Sin verificar: Safari de iOS, Chrome de Android y `pointerdown` táctil real (G5), Firefox, lector de pantalla real.
+
+### Corrección de la observación a 768 px, 2026-12-21
+
+`Navbar.tsx`: el nombre del usuario en la barra en línea pasa de `max-w-40` a `max-w-20 lg:max-w-40` (corrección del orquestador). `npm.cmd run lint` sin errores y build correcto. Medido con rol dueño, nombre de usuario largo y negocio de 150 caracteres (ancho visible del nombre del negocio): 768 px, 106 px (antes 26; se lee "Complej..."); 820 px, 158 px (antes 78); 900 px, 238 px (antes 158); 1024 px, 266 px (sin cambio). En los cuatro anchos hay una sola línea (barra de 65 px de alto) y `scrollWidth` igual a `innerWidth`. Por debajo de `lg` el nombre del usuario queda recortado a 80 px ("Maximil..."). Datos `b16c4000-` borrados al terminar.
