@@ -249,7 +249,7 @@ Motivo: el `fetch` del frontend no sigue un 301 como una navegación del navegad
 
 ### NEG-032: Destino de "Turnos Disponibles", del logo y de la raíz
 
-"Turnos Disponibles" y el logo de la barra DEBEN llevar a la página del negocio que corresponde: para un `DUENO`, su negocio; para los demás, el último negocio visitado (NEG-030); y solo si no hay ninguno, a `/principal`. La ruta `/` DEBE llevar al mismo destino con el mismo orden de precedencia y NO DEBE ir a `/principal` mientras haya un negocio recordado o una sesión de `DUENO`. El destino NO DEBE ser fijo.
+"Turnos Disponibles" y el logo de la barra DEBEN llevar a la página del negocio que corresponde: para un `DUENO`, su negocio; para los demás, el último negocio visitado (NEG-030); y solo si no hay ninguno, a `/principal`. La ruta `/` DEBE llevar al mismo destino con el mismo orden de precedencia y NO DEBE ir a `/principal` mientras haya un negocio recordado o una sesión de `DUENO`, con una única excepción: si la consulta del negocio del `DUENO` falla (ADM-052), se DEBE aplicar el orden de los demás y, si no hay negocio recordado, ir a `/principal`. El destino NO DEBE ser fijo.
 
 Motivo: la ruta fija a `/principal` llevaba al jugador a un negocio ajeno o a "Negocio no encontrado" cuando usaba otro negocio.
 
@@ -271,6 +271,16 @@ Motivo: la ruta fija a `/principal` llevaba al jugador a un negocio ajeno o a "N
 #### Escenario: Último recurso
 - Dado un visitante sin negocio recordado y sin sesión de dueño
 - Cuando abre `/` o pulsa "Turnos Disponibles"
+- Entonces llega a `/principal`
+
+#### Escenario: Dueño cuya consulta del negocio falla, con negocio recordado
+- Dado un `DUENO` cuya consulta de su negocio falla, en un navegador que recuerda `norte`
+- Cuando abre `/`
+- Entonces llega a `/norte`
+
+#### Escenario: Dueño cuya consulta del negocio falla, sin negocio recordado
+- Dado un `DUENO` cuya consulta de su negocio falla, en un navegador sin negocio recordado
+- Cuando abre `/`
 - Entonces llega a `/principal`
 
 #### Escenario: Slug del negocio recordado cambiado

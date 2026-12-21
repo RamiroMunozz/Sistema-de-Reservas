@@ -149,7 +149,7 @@ Motivo: aislamiento entre negocios (NEG-010) y alcance de la plataforma (NEG-008
 
 El panel DEBE mostrar, en la pestaña "Canchas" y encima de la sección "Política de cobro" (ADM-024), una sección "Datos del negocio" con los campos "Nombre" y "Dirección", precargados con los valores vigentes (`GET /admin/negocio`, ADM-052), una vista previa de la URL completa de la dirección editada (`<origen del sitio>/<dirección>`) y un botón "Guardar" deshabilitado mientras no haya cambios. NO DEBE mostrarla en las pestañas "Estadísticas", "Grilla del Día", "Todas las Reservas" ni "Mercado Pago".
 
-Mientras la dirección escrita sea distinta de la vigente, la sección DEBE avisar, antes de guardar, que "La dirección anterior /<dirección vigente> seguirá funcionando y llevará a la nueva." (o, si la dirección escrita es una de las direcciones anteriores del negocio, que la dirección actual pasará a ser una dirección anterior y que la que se escribe dejará de ser anterior). Si el negocio ya tiene 5 direcciones anteriores y el cambio agregaría una más (no una reactivación), DEBE avisar además cuál dejará de funcionar ("La dirección /<la más antigua> dejará de funcionar."). Si solo cambia el nombre, NO DEBE mostrar ningún aviso de dirección.
+Mientras la dirección escrita no esté vacía y sea distinta de la vigente, la sección DEBE avisar, antes de guardar, que "La dirección anterior /<dirección vigente> seguirá funcionando y llevará a la nueva." (o, si la dirección escrita es una de las direcciones anteriores del negocio, que la dirección actual pasará a ser una dirección anterior y que la que se escribe dejará de ser anterior). Si el negocio ya tiene 5 direcciones anteriores y el cambio agregaría una más (no una reactivación), DEBE avisar además cuál dejará de funcionar ("La dirección /<la más antigua> dejará de funcionar."). Si solo cambia el nombre, NO DEBE mostrar ningún aviso de dirección. Con el campo "Dirección" vacío tampoco DEBE mostrar ningún aviso de dirección: al guardar, el servidor responde 400 (ADM-053) y el error se muestra junto al campo.
 
 Al guardar, DEBE enviar `PATCH /admin/negocio` solo con los campos modificados. Con 400 DEBE mostrar los mensajes de `errors` junto al campo que corresponde ("Nombre" o "Dirección"); con 409 DEBE mostrar "Esa dirección ya está en uso." junto al campo "Dirección"; ante otro error del servidor DEBE mostrar el `detail` o `message` recibido. En todos los errores DEBE conservar lo escrito y NO DEBE modificar lo mostrado en la barra de navegación. Con éxito DEBE mostrar una confirmación, reflejar los valores guardados (incluido el nombre recortado), actualizar la lista de direcciones anteriores y actualizar el nombre de la barra de navegación y el título del documento (NEG-029 y NEG-033) sin recargar la página.
 
@@ -174,6 +174,11 @@ Motivo: es el lugar donde el dueño ejerce la edición de ADM-053 y necesita sab
 - Dado un dueño con la dirección `norte`
 - Cuando escribe `norte-padel` en "Dirección"
 - Entonces ve la vista previa con `norte-padel` y el aviso "La dirección anterior /norte seguirá funcionando y llevará a la nueva."
+
+#### Escenario: Dirección vacía
+- Dado un dueño con la dirección `norte`
+- Cuando borra el contenido del campo "Dirección"
+- Entonces no ve ningún aviso de dirección y, si guarda, ve el error del servidor (400) junto a "Dirección"
 
 #### Escenario: Aviso del tope
 - Dado un negocio con 5 direcciones anteriores, la más antigua `d1`

@@ -2,7 +2,7 @@
 
 ## Propósito
 
-Describe el comportamiento vigente (multi-tenant) del dominio de reservas: creación por el jugador y por el administrador, consulta, cancelación, cambio de estado, disponibilidad diaria y garantía de no solapamiento de turnos. El dueño también puede bloquear turnos de sus canchas, en lote y con repetición, y liberarlos (RES-041 a RES-045); un bloqueo ocupa el turno pero no es una reserva. Las rutas `/api/v1/bookings/admin/*` se documentan aquí; el dominio `administracion` solo referencia el rol `DUENO`.
+Describe el comportamiento vigente (multi-tenant) del dominio de reservas: creación por el jugador y por el administrador, consulta, cancelación, cambio de estado, disponibilidad diaria y garantía de no solapamiento de turnos. El dueño también puede bloquear turnos de sus canchas, en lote y con repetición, y liberarlos (RES-041 a RES-045); un bloqueo ocupa el turno pero no es una reserva. Las rutas `/api/v1/bookings/admin/*` se documentan aquí; el dominio `administracion` solo referencia el rol `DUENO`. El jugador filtra "Mis reservas" por estado, por pago en línea y por día (RES-046 a RES-048).
 
 ## Requisitos
 
@@ -1042,10 +1042,10 @@ Motivo: la página ofrecía siempre pagar en el club o con Mercado Pago, sin rel
 
 ### RES-021: Mis reservas (frontend)
 
-La página `MyBookingsPage` DEBE listar las reservas de `GET /bookings/my-bookings` de todos los negocios, mostrar para cada una el nombre del negocio, mostrar la hora de inicio con `getUTCHours()`, y permitir cancelar con confirmación mediante `PATCH /bookings/:id/cancel`, actualizando el estado en pantalla. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED` cuyo `startTime` sea posterior al ahora del negocio (RES-004), y DEBE ocultarlo en las demás. La anticipación de 60 minutos NO se aplica a la cancelación. Una reserva `EXPIRED` DEBE mostrarse como "Vencida". Una reserva `PENDING` con monto en línea DEBE mostrar ese monto, la hora límite para pagar (`expiresAt`, un instante real, expresado en la hora del negocio) y un botón de pago (PAG-019). Las demás reservas NO DEBEN ofrecer pago.
+La página `MyBookingsPage` DEBE listar las reservas de `GET /bookings/my-bookings` de todos los negocios, mostrar para cada una el nombre del negocio, mostrar la hora de inicio con `getUTCHours()`, y permitir cancelar con confirmación mediante `PATCH /bookings/:id/cancel`, actualizando el estado en pantalla. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED` cuyo `startTime` sea posterior al ahora del negocio (RES-004), y DEBE ocultarlo en las demás. La anticipación de 60 minutos NO se aplica a la cancelación. Una reserva `EXPIRED` DEBE mostrarse como "Vencida". Una reserva `PENDING` con monto en línea DEBE mostrar ese monto, la hora límite para pagar (`expiresAt`, un instante real, expresado en la hora del negocio) y un botón de pago (PAG-019). Las demás reservas NO DEBEN ofrecer pago. La página DEBE ofrecer además los filtros de estado, de pago en línea y de día de RES-046 a RES-048, calculados en el navegador sobre la misma lista; cancelar una reserva con un filtro activo DEBE actualizar su estado en pantalla y reaplicar los filtros sobre el estado nuevo (la reserva cancelada sale de "Pendientes" y de "Confirmadas" y entra en "Canceladas").
 
-Motivo: la reserva con cuenta ahora puede quedar pendiente de pago y vencer.
-(Previously: no tenía estado "Vencida", monto, vencimiento ni botón de pago.)
+Motivo: la lista de "Mis reservas" crece con los negocios y los meses; el jugador necesita filtrarla.
+(Previously: la página no tenía filtros y mostraba siempre todas las reservas.)
 
 #### Escenario: Pendiente de pago
 
@@ -1094,6 +1094,12 @@ Motivo: la reserva con cuenta ahora puede quedar pendiente de pago y vencer.
 - Dada la misma reserva y el ahora del negocio a las 18:00 del 15
 - Cuando se muestra la página
 - Entonces la reserva no ofrece el botón "Cancelar"
+
+#### Escenario: Cancelar con un filtro activo
+
+- Dada una reserva `PENDING` vigente y el filtro "Pendientes" elegido
+- Cuando el jugador la cancela
+- Entonces la reserva se muestra "Cancelada" y deja de verse en "Pendientes" (con el mensaje de RES-048 si era la única), y aparece al elegir "Canceladas"
 
 ### RES-022: Operación de reservas en el panel de administración (frontend)
 
@@ -2377,6 +2383,150 @@ Motivo: el bloqueo reutiliza la fila de reserva para ocupar el turno con las mis
 - Cuando llega el pago aprobado por el monto esperado
 - Entonces la reserva sigue `EXPIRED`, el pago queda registrado con motivo `SLOT_TAKEN` y el bloqueo no cambia
 
+### RES-046: Filtro de "Mis reservas" por estado y por pago en línea
+
+La página `MyBookingsPage` DEBE ofrecer un selector de una sola opción con cinco filtros, con estos rótulos y esta composición, y "Todas" seleccionado al abrir:
+
+| Rótulo | Reservas que muestra |
+|---|---|
+| "Todas" | Todas |
+| "Confirmadas" | Estado `CONFIRMED` o `COMPLETED` (las jugadas cuentan como confirmadas) |
+| "Pendientes" | Estado `PENDING` (efectivo, sin contar las vencidas) |
+| "Canceladas" | Estado `CANCELLED` o `EXPIRED` (las vencidas cuentan como canceladas) |
+| "Con pago en línea" | Estado `CONFIRMED` o `COMPLETED` con `depositAmount` no nulo y `paymentMethod` `MERCADOPAGO` (el pago en línea se acreditó) |
+
+Cada tarjeta DEBE conservar su propio rótulo de estado ("Jugada", "Vencida", "Cancelada", etc.): agrupar no cambia lo que dice cada tarjeta. "Con pago en línea" se superpone con "Confirmadas" a propósito: una reserva puede aparecer en las dos. La selección DEBE quedar indicada de forma accesible (`aria-pressed`, `aria-checked` o equivalente) y NO DEBE guardarse en la URL ni en el navegador: al recargar o salir y volver, vuelve a "Todas". Cambiar de filtro NO DEBE hacer ningún pedido al servidor ni alterar las acciones de cada reserva (cancelar, pagar).
+
+Motivo: el jugador acumula reservas de todos los negocios y quiere encontrar las pendientes de pago, las confirmadas o las que ya pagó, sin recorrer toda la lista.
+
+#### Escenario: Opciones y selección inicial
+- Dado un jugador con reservas
+- Cuando abre `/mis-reservas`
+- Entonces ve las cinco opciones "Todas", "Confirmadas", "Pendientes", "Canceladas" y "Con pago en línea", con "Todas" seleccionada y todas sus reservas visibles
+
+#### Escenario: Confirmadas incluye las jugadas
+- Dadas reservas `CONFIRMED`, `COMPLETED` (jugada), `PENDING` y `CANCELLED`
+- Cuando elige "Confirmadas"
+- Entonces ve la `CONFIRMED` y la `COMPLETED` (con su rótulo "Jugada") y no ve las otras
+
+#### Escenario: Pendientes no incluye las vencidas
+- Dada una reserva `PENDING` vigente y una que figura como "Vencida" (`expiresAt` pasado, RES-035)
+- Cuando elige "Pendientes"
+- Entonces ve solo la vigente
+
+#### Escenario: Canceladas incluye las vencidas
+- Dadas una reserva `CANCELLED` y una "Vencida"
+- Cuando elige "Canceladas"
+- Entonces ve las dos, cada una con su rótulo ("Cancelada" y "Vencida")
+
+#### Escenario: Con pago en línea
+- Dadas una reserva `CONFIRMED` con `depositAmount` 300 y `paymentMethod` `MERCADOPAGO`, una `COMPLETED` con `depositAmount` 800 y `paymentMethod` `MERCADOPAGO`, una `CONFIRMED` con `depositAmount` nulo (pago en el lugar) y una `PENDING` con `depositAmount` 300
+- Cuando elige "Con pago en línea"
+- Entonces ve la `CONFIRMED` con 300 y la `COMPLETED` con 800, y no ve la de pago en el lugar ni la `PENDING`
+
+#### Escenario: Confirmación sin pago acreditado
+- Dada una reserva `CONFIRMED` con `depositAmount` 300 y `paymentMethod` distinto de `MERCADOPAGO` (por ejemplo `CASH`, confirmada a mano sin pago)
+- Cuando elige "Con pago en línea"
+- Entonces no la ve, y sigue viéndola en "Confirmadas"
+
+#### Escenario: Superposición
+- Dada una reserva `CONFIRMED` con `depositAmount` 300 y `paymentMethod` `MERCADOPAGO`
+- Cuando elige "Confirmadas" y luego "Con pago en línea"
+- Entonces la reserva aparece en las dos
+
+#### Escenario: Sin pedidos nuevos
+- Dado un jugador en `/mis-reservas`
+- Cuando cambia de filtro varias veces
+- Entonces no se envía ningún pedido al servidor
+
+#### Escenario: Las acciones se conservan
+- Dada una reserva `PENDING` vigente y el filtro "Pendientes"
+- Cuando se muestra la tarjeta
+- Entonces conserva su monto, su hora límite, el botón de pago y el botón "Cancelar" de RES-021
+
+#### Escenario: El filtro no se recuerda
+- Dado el filtro "Canceladas" elegido
+- Cuando el jugador recarga la página
+- Entonces el filtro vuelve a "Todas"
+
+### RES-047: Filtro de "Mis reservas" por día y combinación con el estado
+
+La página `MyBookingsPage` DEBE ofrecer un filtro de día opcional con el campo de fecha del proyecto (`CampoFecha`), vacío al abrir (sin filtro de día), y un botón para quitar la fecha elegida ("Quitar fecha") visible solo cuando hay una fecha. Con una fecha elegida, DEBE mostrar solo las reservas cuyo día (definido arriba) es esa fecha. El filtro de día se combina con el de estado (RES-046) con un Y lógico: se muestran las reservas que cumplen los dos. Un campo de fecha vaciado a mano equivale a quitarla. El filtro de día NO DEBE guardarse en la URL ni en el navegador y NO DEBE hacer pedidos al servidor.
+
+Motivo: el jugador quiere ver qué tiene un día concreto, solo o junto con un estado.
+
+#### Escenario: Día elegido
+- Dadas reservas el 2030-01-15 (18:00 y 20:00) y el 2030-01-16 (18:00)
+- Cuando elige el 15/01/2030
+- Entonces ve las dos del 15 y no la del 16
+
+#### Escenario: Hora del negocio sin conversión
+- Dada una reserva con `startTime` `2030-01-15T23:00:00.000Z` (turno de las 23:00 del 15 en el negocio)
+- Cuando elige el 15/01/2030
+- Entonces ve la reserva (y no la ve al elegir el 16, aunque la zona horaria del navegador la ubique en otro día)
+
+#### Escenario: Combinación
+- Dadas el 15/01/2030 una reserva `CONFIRMED` y una `CANCELLED`
+- Cuando elige el 15/01/2030 y el filtro "Confirmadas"
+- Entonces ve solo la `CONFIRMED`
+
+#### Escenario: Quitar la fecha
+- Dada una fecha elegida y el filtro "Pendientes"
+- Cuando pulsa "Quitar fecha"
+- Entonces desaparece el filtro de día, el botón deja de verse y el filtro "Pendientes" se conserva
+
+#### Escenario: Fecha vaciada a mano
+- Dada una fecha elegida
+- Cuando el jugador borra el contenido del campo de fecha
+- Entonces se muestran de nuevo las reservas de todos los días (con el filtro de estado vigente)
+
+#### Escenario: Día sin reservas
+- Dado un día en el que el jugador no tiene reservas
+- Cuando lo elige
+- Entonces ve el mensaje de lista vacía de RES-048
+
+### RES-048: Mensajes de lista vacía de los filtros
+
+La página `MyBookingsPage` DEBE distinguir tres casos de lista vacía:
+
+- Si el jugador no tiene ninguna reserva (la lista del servidor está vacía), DEBE mostrar el mensaje vigente "Aún no tenés turnos reservados." y NO DEBE mostrar los filtros.
+- Si tiene reservas pero ninguna cumple los filtros, DEBE mostrar un mensaje que nombre la combinación elegida: "No hay reservas «<rótulo del filtro>» para el <DD/MM/AAAA>." con estado y día; "No hay reservas «<rótulo del filtro>»." con solo el estado (distinto de "Todas"); y "No hay reservas para el <DD/MM/AAAA>." con solo el día (estado "Todas"). El mensaje DEBE mantener visibles los filtros para poder cambiarlos.
+- Si hubo un error al cargar, se rige por el aviso de error existente ("No se pudieron cargar tus reservas.") y NO DEBE mostrar un mensaje de lista vacía.
+
+El mensaje de combinación sin resultados NO DEBE confundirse con la falta de reservas del jugador.
+
+Motivo: sin un mensaje propio, un filtro sin resultados parece que el jugador no tiene reservas.
+
+#### Escenario: Sin ninguna reserva
+- Dado un jugador sin reservas
+- Cuando abre `/mis-reservas`
+- Entonces ve "Aún no tenés turnos reservados." y no ve los filtros
+
+#### Escenario: Estado sin resultados
+- Dado un jugador con reservas, ninguna `PENDING`
+- Cuando elige "Pendientes"
+- Entonces ve "No hay reservas «Pendientes»." y los filtros siguen visibles
+
+#### Escenario: Día sin resultados
+- Dado un jugador con reservas, ninguna el 20/01/2030
+- Cuando elige el 20/01/2030 con "Todas"
+- Entonces ve "No hay reservas para el 20/01/2030."
+
+#### Escenario: Estado y día sin resultados
+- Dado un jugador con una reserva `CONFIRMED` el 15/01/2030 y ninguna `CANCELLED`
+- Cuando elige el 15/01/2030 y "Canceladas"
+- Entonces ve "No hay reservas «Canceladas» para el 15/01/2030."
+
+#### Escenario: Con pago en línea sin resultados
+- Dado un jugador con reservas todas de pago en el lugar
+- Cuando elige "Con pago en línea"
+- Entonces ve "No hay reservas «Con pago en línea»."
+
+#### Escenario: Error de carga
+- Dado que el servidor responde un error al cargar las reservas
+- Cuando se muestra la página
+- Entonces ve "No se pudieron cargar tus reservas." y ningún mensaje de lista vacía
+
 ## Fuera de alcance
 
 - Creación de preferencia de pago y webhook de Mercado Pago (dominio `pagos`), salvo mención en Observaciones.
@@ -2385,6 +2535,10 @@ Motivo: el bloqueo reutiliza la fila de reserva para ocupar el turno con las mis
 - Mover o redimensionar un bloqueo ya creado y editar su nota o su serie (se libera y se vuelve a crear).
 - Selección de más de un día en una sola operación (la repetición cubre las fechas siguientes).
 - Repetición mensual, por días de la semana elegidos o sin fin.
+- Filtro de "Mis reservas" en el servidor o con paginación.
+- "Totalmente pagada" contando el cobro en el lugar (exigiría un campo derivado en la vista del jugador).
+- Selección múltiple de estados, filtros "Jugadas" o "Vencidas" por separado y rango de fechas.
+- Guardar el filtro en la URL.
 
 ## Observaciones
 
@@ -2410,6 +2564,7 @@ Motivo: el bloqueo reutiliza la fila de reserva para ocupar el turno con las mis
 20. La creación en lote es atómica por cancha y no entre canchas (RES-043): ante un error inesperado en la segunda cancha, la primera ya quedó bloqueada.
 21. "Esta y las siguientes de la serie" libera solo la misma cancha y la misma hora de inicio; los bloqueos de la misma serie en otras canchas u otras horas se conservan (RES-044). El `serieId` es uno por pedido, no uno por celda.
 22. La creación de bloqueos también deja una línea de log (`[BLOQUEO] El dueño <id> creó <n> bloqueos (serie <id> | sin serie).`, en `bloqueo.service.ts`), además de la de la liberación que exige RES-044. Se agregó en los arreglos finales de `bloqueo-de-turnos` y las specs no lo exigen; la prueba está en `backend/tests/bloqueoRutas.test.ts`.
+23. "Con pago en línea" exige `paymentMethod` `MERCADOPAGO` para no contar una reserva que el dueño pasó de `PENDING` a `CONFIRMED` a mano sin pago con `depositAmount` no nulo (RES-014; el panel no ofrece esa transición, solo la API). Limitación conocida: un pago que llega cuando la reserva ya está `COMPLETED` no cambia `paymentMethod` y no cuenta. La excepción de uso de `paymentMethod` (dato heredado: RES-003 y PAG-032 dicen que no debe usarse para saber si una reserva se cobró) queda limitada a este filtro de presentación y no cambia el cobro ni la recaudación.
 
 ## Evidencia
 
@@ -2442,3 +2597,4 @@ Motivo: el bloqueo reutiliza la fila de reserva para ocupar el turno con las mis
 - RES-041 a RES-044: `backend/src/modules/bookings/bloqueos.ts` (reglas puras: fechas, repetición, expansión y clasificación), `bloqueo.dto.ts`, `bloqueo.service.ts`, `bloqueo.controller.ts` y `booking.routes.ts` (rutas bajo `/bookings/admin/bloqueos`); `backend/tests/bloqueos.test.ts`, `bloqueoDto.test.ts`, `bloqueoRutas.test.ts` y `bloqueoLiberacion.test.ts`; migraciones y restricción `bookings_bloqueo_coherente` en `backend/tests/migracionBloqueoTurnos.test.ts`.
 - RES-045: `backend/src/modules/bookings/filtrosReserva.ts`, `backend/src/modules/admin/admin.service.ts`, `backend/src/modules/admin/ocupacion.ts` y `backend/src/modules/payments/payment.service.ts` (link de pago y webhook); `backend/tests/bloqueoConsumidores.test.ts`.
 - Observaciones 18 a 22: `backend/src/modules/bookings/bloqueo.service.ts` y `bloqueoCancha.ts`.
+- RES-021 y RES-046 a RES-048: `frontend/src/pages/MyBookingsPage.tsx`, `frontend/src/utils/filtroMisReservas.ts` y `frontend/src/components/CampoFecha.tsx` (`permitirVacio`); sin pruebas automáticas (`calidad-ci`, N.º 23): guiones G4 y G5.
