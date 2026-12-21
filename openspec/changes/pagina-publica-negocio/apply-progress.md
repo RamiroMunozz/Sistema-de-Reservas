@@ -409,7 +409,7 @@ Tareas 0.7 y 0.8: cerradas según este guion, con esos límites. Tarea 6.9: hech
 
 ## Criterios de éxito (tarea 7.6)
 
-Las casillas de `proposal.md` no se tocan (se marcan al archivar). Resultado: 12 cumplidos con las salvedades indicadas y 1 parcial (el 12).
+Las casillas de `proposal.md` no se tocan (se marcan al archivar). Resultado: 13 cumplidos con las salvedades indicadas (el 12 quedó completo en la fase 8).
 
 | N.º | Criterio | Resultado | Evidencia | Salvedades |
 |---|---|---|---|---|
@@ -424,9 +424,39 @@ Las casillas de `proposal.md` no se tocan (se marcan al archivar). Resultado: 12
 | 9 | Alta con alias ajeno y concurrencia | cumplido | pruebas 1.7 y 2.10, mutación 2.11 | sin el bloqueo solo falla el escenario de dos cambios del mismo negocio |
 | 10 | Sección "Datos del negocio" | cumplido | G3, G5 | 500 con `detail`, lector de pantalla |
 | 11 | Filtros de "Mis reservas" | cumplido | G4 (6.7), G5 | en iOS "Restablecer" del calendario no limpia el filtro ("Quitar fecha" sí); causa sin verificar |
-| 12 | Migración con `migrate deploy` en `reservas_prueba` y en la CI, reversa documentada | PARCIAL | 1.3, 1.11 y 7.1 en `reservas_prueba`; reversa en la cabecera de `migration.sql` | CI en verde en `4737431` (7.8, comprobada con `gh run list` el 2026-12-21); la reversa aún no está en `docs/operacion/` (8.4) |
+| 12 | Migración con `migrate deploy` en `reservas_prueba` y en la CI, reversa documentada | cumplido | 1.3, 1.11 y 7.1 en `reservas_prueba`; CI en verde en `4737431` (7.8); reversa en la cabecera de `migration.sql` y en `docs/operacion/despliegue.md` (8.4) | la reversa no se ejecutó |
 | 13 | `tsc`, pruebas, lint, build y guiones G1 a G5 | cumplido | 7.1 (sobre `4737431`: 1510 de 1510 y 2154 de 2154) y G1 a G5 | es local; la CI se cuenta en el criterio 12 |
 
 Sin verificar en general: Firefox, lector de pantalla real, `showPicker()` en otros móviles, y con Context7 el `some` dentro de `OR` y el `meta.target` de `P2002` en Prisma 5.22 (0.4; los respaldan las pruebas), y que `useLocation().key` cambie al navegar a la misma ruta (0.6; G1 y G2 sin defectos). La tarea 0.5 sigue sin marcar.
 
 Siguen abiertas: 7.8 (usuario), 1.15 (usuario), 0.5 y la fase 8.
+
+## Fase 8: documentación (tareas 8.1 a 8.4), 2026-12-21
+
+Modo: solo documentación, sobre `74dab0c` (TDD no aplica). Sin cambios de código, specs ni migraciones. Sin commits. Cada afirmación se contrastó con el esquema, la migración, el backend y el frontend.
+
+Quedan abiertas: 1.15 (usuario), 0.5, 8.5 (usuario) y la fase 9. La lista "Siguen abiertas" de la fase 7 es anterior a esta sección.
+
+### Archivos
+
+| Archivo | Cambio |
+|---|---|
+| `docs/producto/glosario.md` | 6 filas nuevas; "Negocio" y "Slug" ajustadas |
+| `.claude/skills/dominio-reservas/SKILL.md` | datos y dirección del negocio, filtro de "Mis reservas", clave `(5, 0)` y mapa de módulos |
+| `.claude/skills/prisma-migraciones/SKILL.md` | migración `20261218120000_direcciones_anteriores` y aviso de `--create-only` |
+| `docs/arquitectura/adr/0002-multi-tenant.md` | raíz `/` y direcciones anteriores |
+| `docs/arquitectura/vision-general.md` | rutas del frontend y prefijos `/admin` y `/negocios/:slug` |
+| `docs/operacion/despliegue.md` | reversa manual de la migración |
+
+### Evidencia de la unidad
+
+| Evidencia | Valor |
+|---|---|
+| Prueba enfocada | N/A: no cambia código |
+| Verificación en ejecución | N/A: solo documentación; el SQL de la reversa no se ejecutó |
+| Límite de reversa | los 6 archivos de la tabla, más `tasks.md` y este archivo |
+
+### Fuera del alcance de la fase (no corregido)
+
+- `docs/producto/vision.md` sigue listando la marca del negocio en la página pública como objetivo.
+- `docs/arquitectura/vision-general.md` y el "Estado actual" del ADR 0002 tienen desfases anteriores a este cambio (rutas de reserva, el "Flujo de reserva y pago" y el archivo pendiente de `multi-tenant-negocios`).

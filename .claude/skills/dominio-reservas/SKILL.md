@@ -7,7 +7,7 @@ description: Glosario, reglas inmutables y mapa de módulos del sistema de reser
 
 ## Glosario breve
 
-- **Negocio** (`Negocio`): unidad de aislamiento, con `nombre`, `slug` único (URL pública `/<slug>`) y `activo`. Los complejos, las reservas y el dueño le pertenecen por `negocioId`.
+- **Negocio** (`Negocio`): unidad de aislamiento, con `nombre`, `slug` único (URL pública `/<slug>`, editable por el dueño; ver "Datos y dirección del negocio") y `activo`. Los complejos, las reservas y el dueño le pertenecen por `negocioId`.
 - **Complejo** (`Complex`) agrupa **canchas** (`Court`); cada cancha tiene **horarios** (`CourtSchedule`) por día de la semana (a lo sumo una fila por día: apertura, cierre y duración del turno, múltiplos de 15 minutos). Sin fila rige 08:00 a 23:00 con turnos de 60; apertura igual a cierre es día cerrado y un cierre menor que la apertura cruza la medianoche (el turno pertenece al día calendario en que empieza). Toda reserva (jugador, invitado y dueño) se valida contra el horario (RES-004: 400 "El turno está fuera del horario de la cancha."). Módulo único de reglas: `backend/src/modules/courts/horarios.ts`.
 - **Reserva** (`Booking`): ocupa una cancha entre `startTime` y `endTime`; estados `PENDING`, `CONFIRMED`, `CANCELLED`, `COMPLETED`, `EXPIRED` y `BLOCKED`. Toda reserva distinta de `CANCELLED` y `EXPIRED` bloquea el turno. Un **bloqueo de turnos** es una reserva `BLOCKED` (ver "Bloqueo de turnos").
 - **Pago de reserva** (`BookingPayment`): una fila por cada pago aprobado de Mercado Pago (`mpPaymentId` único, `amount`, `isValid`, `refundReason`, `refundedAt`). Se clasifica al recibir el webhook, bajo el bloqueo de cancha. A lo sumo un pago válido sin reembolsar por reserva.
@@ -53,11 +53,29 @@ El código es multi-tenant (ADR 0002, cambio `multi-tenant-negocios`).
 - **Pertenencia, "ajeno ≡ inexistente".** Toda operación por id usa `backend/src/modules/negocios/pertenencia.ts` (`buscarComplejoPropio`, `buscarCanchaPropia`, `buscarReservaPropia`, `buscarPagoPropio`): busca por id y por negocio en el mismo `where`. Un recurso de otro negocio responde igual que uno inexistente (404); nunca se lee y se compara después.
 - **`validarTurnoReservable(courtId, start, end, idNegocio, regla)`** (`booking.service.ts`): validación compartida por jugador, dueño e invitado. `idNegocio` es obligatorio pero admite `null`: con un negocio, la cancha debe ser de ese negocio; con `null` (reserva del jugador), de cualquier negocio activo. Una cancha ajena o de un negocio inactivo responde igual que una inexistente.
 - **Anticipación por vía** (`validarAnticipacion`, en `bookings/anticipacion.ts`, contra la hora del negocio). Jugador (`POST /bookings`) e invitado: el turno debe empezar en 60 minutos o más. Dueño desde el panel (`POST /bookings/admin/create`): basta con que el turno no haya empezado. La regla depende de la vía, no del rol, y `validarTurnoReservable` la recibe como quinto parámetro obligatorio (`"PUBLICA"` o `"DUENO"`).
-- **Rutas.** Públicas por slug: `/api/v1/negocios/:slug/...` (el resolutor `resolverNegocio` fija el negocio). Del dueño: `/api/v1/admin/*` y `/api/v1/bookings/admin/*`, con el negocio tomado del token. De la plataforma: `/api/v1/plataforma/negocios`, solo `SUPER_ADMIN`.
+- **Rutas.** Públicas por slug: `/api/v1/negocios/:slug/...` (el resolutor `resolverNegocio` fija el negocio, por slug vigente o anterior). Del dueño: `/api/v1/admin/*` y `/api/v1/bookings/admin/*`, con el negocio tomado del token. De la plataforma: `/api/v1/plataforma/negocios`, solo `SUPER_ADMIN`.
+
+## Datos y dirección del negocio
+
+Cambio `pagina-publica-negocio`: el dueño edita el nombre y el slug de su negocio, y la dirección anterior sigue resolviendo.
+
+- **Tabla.** `negocio_direcciones_anteriores` (modelo `DireccionAnteriorNegocio`): `negocio_id`, `slug` único y `created_at` (instante en que dejó de ser el vigente). Borrar un negocio borra sus filas en cascada.
+- **Unicidad cruzada.** Un slug no puede ser a la vez el vigente o una dirección anterior de dos negocios, activos o inactivos. La base solo garantiza la unicidad dentro de cada tabla: la cruzada la aplica `negocios/direcciones.ts`. Toda escritura de slugs (alta y cambio) va dentro de `conBloqueoDeSlugs` (`pg_advisory_xact_lock(5, 0)`, con `lock_timeout` de 5 s) y lee `slugOcupadoPorOtro` después de tomar el bloqueo. Un escritor nuevo de slugs tiene que hacer lo mismo.
+- **Resolutor.** `NegocioService.resolverPorSlug` busca en una sola consulta por slug vigente o anterior, solo entre negocios activos, y devuelve el slug vigente; el frontend reemplaza la URL. El alias de un negocio inactivo responde igual que un slug inexistente.
+- **Rutas del dueño.** `GET` y `PATCH /api/v1/admin/negocio` (`soloDueno`; el negocio sale del token). Responden `{ nombre, slug, direccionesAnteriores }`, con las direcciones como textos, de la más antigua a la más reciente. El `PATCH` acepta `nombre`, `slug` o ambos (al menos uno); una dirección ocupada responde 409 "Esa dirección ya está en uso." sin decir si es vigente o anterior. El alta conserva "El slug ya está en uso.".
+- **Tope y reactivación.** Cada negocio conserva hasta 5 direcciones anteriores (`TOPE_DIRECCIONES_ANTERIORES`; `descartarExcedentes` borra la más antigua, que queda libre). Volver a una dirección anterior propia la reactiva: sale de la tabla, la vigente entra y la cantidad no cambia.
+
+## Filtro de "Mis reservas"
+
+Se calcula en el navegador (`frontend/src/utils/filtroMisReservas.ts`) sobre la lista que ya entrega el servidor, sin pedidos nuevos ni selección guardada. Estado y día se combinan con un Y lógico.
+
+- **Estados:** "Todas", "Confirmadas" (`CONFIRMED` y `COMPLETED`), "Pendientes" (`PENDING`), "Canceladas" (`CANCELLED` y `EXPIRED`) y "Con pago en línea".
+- **"Con pago en línea"** (`tienePagoEnLinea`): `CONFIRMED` o `COMPLETED`, con `depositAmount` no nulo y `paymentMethod` `MERCADOPAGO` (el webhook lo fija al acreditar; una confirmación manual sin pago no cuenta). Es un criterio de presentación: no sirve para saber si una reserva se pagó por completo.
+- **Día:** los primeros 10 caracteres de `startTime` (hora del negocio), sin convertir de zona.
 
 ## Mercado Pago por negocio: orden de bloqueos
 
-- Claves de `pg_advisory_xact_lock`: por cancha `hashtext(idCancha)` (`bloqueoCancha.ts`), por titular de una reserva pública (`bloquearTitular`, mismo archivo) `(2, hashtext(negocio || ':' || telefono))` para el teléfono de invitado y `(4, hashtext(negocio || ':' || idUsuario))` para la cuenta, y por conexión `(3, hashtext(idNegocio))` (serializa la renovación de tokens, el guardado de la conexión, que consume el `state` de OAuth, y la desconexión).
+- Claves de `pg_advisory_xact_lock`: por cancha `hashtext(idCancha)` (`bloqueoCancha.ts`), por titular de una reserva pública (`bloquearTitular`, mismo archivo) `(2, hashtext(negocio || ':' || telefono))` para el teléfono de invitado y `(4, hashtext(negocio || ':' || idUsuario))` para la cuenta, por conexión `(3, hashtext(idNegocio))` (serializa la renovación de tokens, el guardado de la conexión, que consume el `state` de OAuth, y la desconexión) y, para las escrituras de slugs, la clave global `(5, 0)` (`negocios/direcciones.ts`).
 - **Orden en la reserva pública:** cancha → `liberarReservasVencidas` → titular (`2` o `4`) → `INSERT`. Nadie toma un bloqueo de cancha después de una clave de titular. El titular cuenta sus reservas bajo su clave: `PENDIENTES` (las `PENDING` vigentes, tope `TOPE_PENDIENTES_POR_TELEFONO`) o `FUTURAS` (`filtroReservaFutura`, tope `TOPE_FUTURAS_POR_TITULAR`); cuenta y teléfono se cuentan por separado.
 - **Regla de orden:** nunca se obtiene un cliente ni se renueva el token dentro de una transacción de cancha. Los servicios obtienen el cliente antes de `conBloqueoDeCancha` y, si lo necesitan adentro (`releerMonto` del webhook), reciben el cliente ya resuelto. Así el bloqueo `(3, ...)` nunca se pide con el de la cancha tomado.
 - Un error del SDK nunca llega crudo al log ni a la respuesta (puede traer el token en los encabezados): se registra con `describirError` y se traduce a un `AppError` sin detalle.
@@ -99,12 +117,13 @@ Un usuario tiene a lo sumo 10 sesiones activas (AUT-030; regla pura en `auth/lim
 | `backend/src/modules/mercadopago/` | Conexión del negocio: `conexionMercadoPago.service.ts` (tokens cifrados, renovación bajo bloqueo, revocación) y `oauthMercadoPago.service.ts` (flujo OAuth del dueño); rutas del dueño y callback. |
 | `backend/src/core/integraciones/mercadoPago.ts` | Único contacto con el SDK; recibe el cliente del negocio, sin cuenta global. |
 | `backend/src/modules/admin/` | Alta/edición de canchas y métricas. |
-| `backend/src/modules/negocios/` | Alta de negocio (plataforma), consulta por slug y `pertenencia.ts`. |
+| `backend/src/modules/negocios/` | Alta de negocio (plataforma), consulta por slug vigente o anterior, datos del negocio del dueño, `direcciones.ts` (bloqueo de slugs, tope y unicidad cruzada) y `pertenencia.ts`. |
 | `backend/src/core/` | Prisma, secretos, middlewares, errores y la hora del negocio (`tiempo/horaNegocio.ts`). |
 | `backend/prisma/` | Esquema, migraciones y seed. |
 | `backend/tests/` | Pruebas con Vitest. |
 | `frontend/src/pages/` | `BookingsPage`, `LoginPage`, `MyBookingsPage`, `AdminDashboard`. |
 | `frontend/src/api/` | `axios.ts` (cliente HTTP, renueva y reintenta ante un 401) y `sesion.ts` (único dueño de la sesión en `localStorage` y de su renovación). |
-| `frontend/src/context/` | Sesión de usuario. |
+| `frontend/src/context/` | Sesión de usuario y negocio mostrado (`NegocioContext`: nombre en la barra, destino de "Turnos Disponibles" y de `/`, y título de la pestaña). |
+| `frontend/src/utils/` | Reglas puras; entre ellas `negocioActual.ts`, `ultimoNegocio.ts`, `opcionesNavegacion.ts`, `datosNegocio.ts` y `filtroMisReservas.ts`. |
 
 Cada módulo de backend usa `*.routes.ts`, `*.controller.ts`, `*.service.ts` y `*.dto.ts` (validación con Zod).

@@ -11,11 +11,11 @@ Prisma 5 (`@prisma/client` y `prisma` ^5.22.0), PostgreSQL. Todos los comandos s
 
 1. Editar `backend/prisma/schema.prisma`.
 2. Crear y aplicar la migración en desarrollo: `npx prisma migrate dev --name <nombre>`. El README usa `npx prisma migrate dev`.
-3. Para revisar el SQL antes de aplicarlo, la CLI estándar de Prisma ofrece `--create-only`; edite el SQL y luego aplique con `npx prisma migrate dev`.
+3. Para revisar el SQL antes de aplicarlo, la CLI estándar de Prisma ofrece `--create-only`; edite el SQL y luego aplique con `npx prisma migrate dev`. Atención: `migrate dev --create-only` aplica antes las migraciones pendientes y crea la carpeta con la hora actual; si el nombre debe seguir la numeración del proyecto, renombre la carpeta antes de aplicarla con `migrate deploy`.
 4. Revisar siempre el `migration.sql` generado antes de confirmar.
 5. Los cambios de esquema que alteren el comportamiento van acompañados de una prueba y de la actualización de la spec correspondiente.
 
-Migraciones existentes en `backend/prisma/migrations/`: `20260826202621_init_schema`, `20261031231330_nueva_migracion`, `20261104120000_reservas_sin_solapamiento`, `20261119120000_reserva_invitado`, `20261119120100_sin_solapamiento_excluye_vencidas`, `20261125120000_negocios`, `20261125120100_roles_negocio`, `20261130120000_conexion_mercadopago`, `20261203120000_sesiones_usuario`, `20261208163641_politica_cobro`, `20261217120000_estado_bloqueado` y `20261217120100_bloqueo_de_turnos`.
+Migraciones existentes en `backend/prisma/migrations/`: `20260826202621_init_schema`, `20261031231330_nueva_migracion`, `20261104120000_reservas_sin_solapamiento`, `20261119120000_reserva_invitado`, `20261119120100_sin_solapamiento_excluye_vencidas`, `20261125120000_negocios`, `20261125120100_roles_negocio`, `20261130120000_conexion_mercadopago`, `20261203120000_sesiones_usuario`, `20261208163641_politica_cobro`, `20261217120000_estado_bloqueado`, `20261217120100_bloqueo_de_turnos` y `20261218120000_direcciones_anteriores`.
 
 ## Restricciones SQL manuales
 
@@ -65,6 +65,10 @@ Las migraciones `20261217120000_estado_bloqueado` (solo agrega el valor `BLOCKED
 - `bookings_bloqueo_coherente`: `CHECK` que, fuera de `BLOCKED`, exige `nota` y `serie_id` nulos y, en un `BLOCKED`, exige `user_id` no nulo, `total_price` 0 y sin invitado, seña, vencimiento, token de acceso, preferencia de pago, política ni cobro en el lugar.
 
 Mismas precauciones: no borrarla al editar el modelo `Booking` y rechazar cualquier SQL de Prisma que la elimine. El valor de enum va en una migración aparte porque PostgreSQL no deja usar un valor agregado con `ADD VALUE` en la misma transacción que el `CHECK` que lo menciona, y un valor de enum no se puede quitar: la reversa borra las filas y la restricción, no el valor. La exclusión `bookings_sin_solapamiento` no cambia: un `BLOCKED` ocupa el turno porque solo exceptúa `CANCELLED`.
+
+## Direcciones anteriores del negocio
+
+La migración `20261218120000_direcciones_anteriores` es aditiva: crea la tabla `negocio_direcciones_anteriores` (índice único en `slug`, índice en `negocio_id, created_at` y clave foránea a `negocios` con borrado en cascada) sin crear filas ni tocar las tablas existentes. No tiene SQL que Prisma no modele. La unicidad entre esa tabla y `negocios.slug` **no la garantiza la base**: la garantiza la aplicación (`modules/negocios/direcciones.ts`), así que una semilla, un guion o SQL manual que escriba slugs tiene que comprobar las dos tablas. La reversa está en la cabecera del `migration.sql` y en `docs/operacion/despliegue.md`.
 
 ## Detectar una violación de la exclusión
 

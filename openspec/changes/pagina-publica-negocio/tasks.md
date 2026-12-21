@@ -259,10 +259,10 @@ Sin pruebas automáticas: lint, build y el guion G4. Archivos: `frontend/src/uti
 
 ## Fase 8: documentación
 
-- [ ] 8.1 Actualizar `docs/producto/glosario.md` con `rg` primero (read-only) para ver cuáles términos existen: "Dirección anterior" (alias del slug: sigue resolviendo al negocio; hasta 5 por negocio) y su sinónimo "alias", "Último negocio visitado" (slug recordado en el navegador, `ultimoNegocio`), "Menú desplegable" (disclosure de la barra por debajo de `md`), "Con pago en línea" (reserva `CONFIRMED` o `COMPLETED` con `depositAmount` y `paymentMethod` `MERCADOPAGO`; criterio de cobro, no estado), "Marca" ("ReservaCanchas") y "Datos del negocio" si corresponde; ajustar la fila de "Slug" o "Negocio" si dicen que no se puede editar. Si algún término ya existe, anotarlo y no duplicar.
-- [ ] 8.2 Actualizar `.claude/skills/dominio-reservas/SKILL.md`: la tabla `negocio_direcciones_anteriores` y su regla de unicidad cruzada (bloqueo `pg_advisory_xact_lock(5, 0)` y `slugOcupadoPorOtro`), el resolutor con alias, `GET` y `PATCH /admin/negocio`, el tope de 5 y la reactivación, y el filtro de "Mis reservas" con "Con pago en línea" (`tienePagoEnLinea`); dejar el frontmatter intacto.
-- [ ] 8.3 Actualizar `.claude/skills/prisma-migraciones/SKILL.md`: la migración `<AAAAMMDD>120000_direcciones_anteriores` en la lista, con las mismas precauciones que las demás (aditiva; la unicidad cruzada con `negocios.slug` la garantiza la aplicación, no la base), y el aviso de que `migrate dev --create-only` aplica las pendientes y crea la carpeta con la hora actual (renombrar antes de `migrate deploy`).
-- [ ] 8.4 Verificar con `rg` (read-only) que `docs/arquitectura/vision-general.md`, `docs/arquitectura/adr/0002-multi-tenant.md` y `docs/operacion/` (en especial `despliegue.md` y `desarrollo-local.md`) no describan el slug como inmutable ni la lista de tablas sin `negocio_direcciones_anteriores`; corregir lo que corresponda y registrar la reversa manual en `docs/operacion/despliegue.md`: antes de revertir T1a, decidir si se conserva el slug vigente de los negocios que lo cambiaron o se restaura el anterior (`UPDATE "negocios" SET "slug" = '<anterior>' WHERE "id" = '<id>'`, comprobando que esté libre) y luego `DROP TABLE "negocio_direcciones_anteriores";` y `DELETE FROM "_prisma_migrations" WHERE "migration_name" = '<carpeta>';` (o una migración nueva que borre la tabla). Anotar el resultado.
+- [x] 8.1 (2026-12-21: `rg` previo sin ninguno de los términos; agregadas las filas "Dirección anterior (alias)", "Datos del negocio", "Marca", "Último negocio visitado", "Menú desplegable" y "Con pago en línea"; ajustadas "Negocio" y "Slug") Actualizar `docs/producto/glosario.md` con `rg` primero (read-only) para ver cuáles términos existen: "Dirección anterior" (alias del slug: sigue resolviendo al negocio; hasta 5 por negocio) y su sinónimo "alias", "Último negocio visitado" (slug recordado en el navegador, `ultimoNegocio`), "Menú desplegable" (disclosure de la barra por debajo de `md`), "Con pago en línea" (reserva `CONFIRMED` o `COMPLETED` con `depositAmount` y `paymentMethod` `MERCADOPAGO`; criterio de cobro, no estado), "Marca" ("ReservaCanchas") y "Datos del negocio" si corresponde; ajustar la fila de "Slug" o "Negocio" si dicen que no se puede editar. Si algún término ya existe, anotarlo y no duplicar.
+- [x] 8.2 (2026-12-21: secciones de datos y dirección del negocio y del filtro de "Mis reservas", clave `(5, 0)`, resolutor y mapa de módulos; frontmatter intacto) Actualizar `.claude/skills/dominio-reservas/SKILL.md`: la tabla `negocio_direcciones_anteriores` y su regla de unicidad cruzada (bloqueo `pg_advisory_xact_lock(5, 0)` y `slugOcupadoPorOtro`), el resolutor con alias, `GET` y `PATCH /admin/negocio`, el tope de 5 y la reactivación, y el filtro de "Mis reservas" con "Con pago en línea" (`tienePagoEnLinea`); dejar el frontmatter intacto.
+- [x] 8.3 (2026-12-21: `20261218120000_direcciones_anteriores` en la lista, sección propia y aviso de `--create-only`) Actualizar `.claude/skills/prisma-migraciones/SKILL.md`: la migración `<AAAAMMDD>120000_direcciones_anteriores` en la lista, con las mismas precauciones que las demás (aditiva; la unicidad cruzada con `negocios.slug` la garantiza la aplicación, no la base), y el aviso de que `migrate dev --create-only` aplica las pendientes y crea la carpeta con la hora actual (renombrar antes de `migrate deploy`).
+- [x] 8.4 (2026-12-21: corregidos ADR 0002 (raíz `/` y direcciones anteriores) y `vision-general.md` (rutas y prefijos); reversa en `despliegue.md`, sin ejecutar; `desarrollo-local.md` y `variables-entorno.md` sin cambios) Verificar con `rg` (read-only) que `docs/arquitectura/vision-general.md`, `docs/arquitectura/adr/0002-multi-tenant.md` y `docs/operacion/` (en especial `despliegue.md` y `desarrollo-local.md`) no describan el slug como inmutable ni la lista de tablas sin `negocio_direcciones_anteriores`; corregir lo que corresponda y registrar la reversa manual en `docs/operacion/despliegue.md`: antes de revertir T1a, decidir si se conserva el slug vigente de los negocios que lo cambiaron o se restaura el anterior (`UPDATE "negocios" SET "slug" = '<anterior>' WHERE "id" = '<id>'`, comprobando que esté libre) y luego `DROP TABLE "negocio_direcciones_anteriores";` y `DELETE FROM "_prisma_migrations" WHERE "migration_name" = '<carpeta>';` (o una migración nueva que borre la tabla). Anotar el resultado.
 - [ ] 8.5 (usuario) Commit de documentación: `docs: documentar las direcciones anteriores del negocio, el nombre en la barra y el filtro de Mis reservas`.
 
 ## Para el archivo (no son tareas de aplicación; las ejecuta `sdd-archive`)
@@ -279,14 +279,14 @@ Sin pruebas automáticas: lint, build y el guion G4. Archivos: `frontend/src/uti
 
 | Fase | Tareas | Hechas |
 |---|---|---|
-| 0 preparación | 9 | 0 |
-| 1 T1a | 15 | 0 |
-| 2 T1b | 15 | 0 |
-| 3 T2a | 15 | 0 |
-| 4 T2b | 11 | 0 |
-| 5 T4 | 10 | 0 |
-| 6 T3 | 9 | 0 |
-| 7 verificación final | 8 | 0 |
-| 8 documentación | 5 | 0 |
+| 0 preparación | 9 | 8 |
+| 1 T1a | 15 | 14 |
+| 2 T1b | 15 | 15 |
+| 3 T2a | 15 | 15 |
+| 4 T2b | 11 | 11 |
+| 5 T4 | 10 | 10 |
+| 6 T3 | 9 | 9 |
+| 7 verificación final | 8 | 8 |
+| 8 documentación | 5 | 4 |
 | 9 archivo | 7 | 0 |
-| Total | 104 | 0 |
+| Total | 104 | 94 |

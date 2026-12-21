@@ -18,7 +18,8 @@ Describe el **estado actual** (multi-tenant desde el cambio `multi-tenant-negoci
 | `/auth` | `modules/auth` | Registro e inicio de sesión (con limitador de intentos). |
 | `/courts` | `modules/courts` | Listado, detalle y disponibilidad de canchas. |
 | `/bookings` | `modules/bookings` | Reservas del jugador y operaciones de administrador (`/admin/*`). |
-| `/admin` | `modules/admin` | Alta y edición de canchas, métricas. |
+| `/admin` | `modules/admin` | Alta y edición de canchas, métricas y datos del negocio (`/admin/negocio`). |
+| `/negocios/:slug` | `modules/negocios` | Rutas públicas del negocio, por slug vigente o anterior (tabla `negocio_direcciones_anteriores`). |
 | `/payments` | `modules/payments` | Creación de preferencia de pago y webhook. |
 
 Además existe `GET /health`.
@@ -38,7 +39,7 @@ Cada módulo sigue la separación `routes` → `controller` → `service`, más 
 
 ## Frontend
 
-`frontend/src/App.tsx` define las rutas `/` (reserva), `/login`, `/mis-reservas` y `/admin`. Las páginas están en `frontend/src/pages`, el cliente HTTP con Axios en `frontend/src/api/axios.ts` y la sesión en `frontend/src/context`. Los horarios se muestran con métodos UTC.
+`frontend/src/App.tsx` define las rutas `/` (lleva al negocio que corresponde), `/:slug` (reserva), `/login`, `/registro`, `/reserva/:codigo`, `/mis-reservas` y `/admin`. Las páginas están en `frontend/src/pages`, el cliente HTTP con Axios en `frontend/src/api/axios.ts` y la sesión en `frontend/src/context`. Los horarios se muestran con métodos UTC.
 
 ## Flujo de reserva y pago
 
