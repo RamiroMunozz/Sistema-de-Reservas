@@ -15,6 +15,11 @@ import api from "../api/axios";
 import { consultarNegocioPublico } from "../api/negocios";
 import { useNegocio } from "../context/useNegocio";
 import { mensajeDeError } from "../utils/mensajeDeError";
+import {
+  TONO_ESTADO_RESERVA,
+  clasesAviso,
+  clasesInsignia,
+} from "../utils/estilosEstado";
 import type {
   BookingStatus,
   EstadoNavegacionReserva,
@@ -49,14 +54,6 @@ const ETIQUETAS_ESTADO: Record<BookingStatus, string> = {
   CANCELLED: "Cancelada",
   COMPLETED: "Jugada",
   EXPIRED: "Vencida",
-};
-
-const ESTILOS_ESTADO: Record<BookingStatus, string> = {
-  PENDING: "bg-amber-500/20 text-amber-400 border border-amber-500/30",
-  CONFIRMED: "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30",
-  CANCELLED: "bg-red-500/20 text-red-400 border border-red-500/30",
-  COMPLETED: "bg-slate-500/20 text-slate-300 border border-slate-500/30",
-  EXPIRED: "bg-slate-500/20 text-slate-400 border border-slate-500/30",
 };
 
 // Textos del monto en línea según lo que se cobra (RES-040): la seña cuando es menor que el
@@ -355,7 +352,7 @@ export const ReservaInvitadoPage: React.FC = () => {
 
   if (cargando) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-12 text-center text-slate-400 text-sm">
+      <div className="max-w-xl mx-auto px-4 py-12 text-center text-texto-suave text-sm">
         Cargando tu reserva...
       </div>
     );
@@ -364,17 +361,17 @@ export const ReservaInvitadoPage: React.FC = () => {
   if (noEncontrada) {
     return (
       <div className="max-w-xl mx-auto px-4 py-12">
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center">
-          <AlertCircle className="w-8 h-8 text-slate-500 mx-auto mb-3" />
-          <h1 className="text-xl font-bold text-white mb-2">
+        <div className="bg-superficie border border-borde rounded-panel p-8 text-center">
+          <AlertCircle className="w-8 h-8 text-texto-tenue mx-auto mb-3" />
+          <h1 className="text-xl font-bold text-texto-fuerte mb-2">
             Reserva no encontrada
           </h1>
-          <p className="text-sm text-slate-400 mb-6">
+          <p className="text-sm text-texto-suave mb-6">
             El enlace no corresponde a ninguna reserva. Revisá que esté completo.
           </p>
           <Link
             to="/"
-            className="inline-block px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm transition"
+            className="inline-block px-4 py-2 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control text-sm transition"
           >
             Ver turnos disponibles
           </Link>
@@ -386,7 +383,7 @@ export const ReservaInvitadoPage: React.FC = () => {
   if (!vista || !estado) {
     return (
       <div className="max-w-xl mx-auto px-4 py-12">
-        <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-2 text-red-400 text-sm">
+        <div className={`p-4 rounded-panel flex items-center gap-2 ${clasesAviso("error")} text-sm`}>
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
           <span>{errorCarga ?? "No se pudo consultar la reserva."}</span>
         </div>
@@ -395,7 +392,7 @@ export const ReservaInvitadoPage: React.FC = () => {
             if (solicitarConsultaManual()) setCargando(true);
           }}
           disabled={esperaManualMs !== null}
-          className="mt-4 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-sm transition disabled:opacity-50"
+          className="mt-4 px-4 py-2 bg-superficie hover:bg-superficie-alta text-texto border border-borde-fuerte rounded-control text-sm transition disabled:opacity-50"
         >
           {esperaManualMs !== null ? ETIQUETA_ESPERA : "Reintentar"}
         </button>
@@ -413,49 +410,49 @@ export const ReservaInvitadoPage: React.FC = () => {
   return (
     <div className="max-w-xl mx-auto px-4 py-8">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold text-white mb-1">Tu reserva</h1>
-        <p className="text-slate-400 text-sm">
+        <h1 className="text-3xl font-bold text-texto-fuerte mb-1">Tu reserva</h1>
+        <p className="text-texto-suave text-sm">
           {vista.guestFirstName ? `Hola ${vista.guestFirstName}. ` : ""}
           Guardá este enlace: es la única forma de volver a ver tu reserva.
         </p>
       </div>
 
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg space-y-4">
+      <div className="bg-superficie border border-borde rounded-panel p-6 shadow-lg space-y-4">
         <div className="flex justify-between items-start">
           <div>
-            <h2 className="text-lg font-bold text-white">{vista.court.name}</h2>
-            <p className="text-xs text-slate-400">{vista.court.sport}</p>
+            <h2 className="text-lg font-bold text-texto-fuerte">{vista.court.name}</h2>
+            <p className="text-xs text-texto-suave">{vista.court.sport}</p>
           </div>
           <span
-            className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${ESTILOS_ESTADO[estado]}`}
+            className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${clasesInsignia(TONO_ESTADO_RESERVA[estado])}`}
           >
             {ETIQUETAS_ESTADO[estado]}
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-4 text-sm text-slate-200 py-3 border-y border-slate-800">
+        <div className="flex flex-wrap gap-4 text-sm text-texto py-3 border-y border-borde">
           <span className="flex items-center gap-2">
-            <CalendarDays className="w-4 h-4 text-emerald-400" />
+            <CalendarDays className="w-4 h-4 text-acento-texto" />
             {formatearFecha(vista.startTime)}
           </span>
           <span className="flex items-center gap-2">
-            <Clock className="w-4 h-4 text-emerald-400" />
+            <Clock className="w-4 h-4 text-acento-texto" />
             {formatearHora(vista.startTime)} a {formatearHora(vista.endTime)} hs
           </span>
         </div>
 
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between">
-            <dt className="text-slate-400">Precio del turno</dt>
-            <dd className="text-slate-200">{formatearMonto(vista.totalPrice)}</dd>
+            <dt className="text-texto-suave">Precio del turno</dt>
+            <dd className="text-texto">{formatearMonto(vista.totalPrice)}</dd>
           </div>
           {vista.depositAmount !== null && denominacion && (
             <div className="flex justify-between">
-              <dt className="text-slate-400">{denominacion.rotulo}</dt>
-              <dd className="text-slate-200">
+              <dt className="text-texto-suave">{denominacion.rotulo}</dt>
+              <dd className="text-texto">
                 {formatearMonto(vista.depositAmount)}
                 {vista.depositStatus && (
-                  <span className="text-slate-400">
+                  <span className="text-texto-suave">
                     {" "}
                     ({denominacion.estados[vista.depositStatus]})
                   </span>
@@ -466,25 +463,25 @@ export const ReservaInvitadoPage: React.FC = () => {
         </dl>
 
         {estado === "CONFIRMED" && denominacion === null && (
-          <p className="text-sm text-slate-300">
+          <p className="text-sm text-texto">
             El turno se paga en el lugar.
           </p>
         )}
 
         {esPendienteVigente && initPointInicial && (
-          <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 space-y-2">
-            <p className="text-sm font-semibold text-emerald-300">
+          <div className={`rounded-panel p-4 space-y-2 ${clasesAviso("exito")}`}>
+            <p className="text-sm font-semibold text-exito">
               Guardá este enlace antes de pagar
             </p>
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-texto">
               Es la única forma de volver a ver o cancelar tu reserva.
             </p>
-            <p className="text-xs text-slate-200 font-mono break-all bg-slate-950 border border-slate-800 rounded-lg p-2 select-all">
+            <p className="text-xs text-texto font-mono break-all bg-fondo border border-borde rounded-control p-2 select-all">
               {window.location.href}
             </p>
             <button
               onClick={manejarCopiarEnlace}
-              className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-2 border border-slate-700"
+              className="w-full py-2 bg-superficie hover:bg-superficie-alta text-texto border border-borde-fuerte rounded-control text-xs font-semibold flex items-center justify-center gap-2"
             >
               {enlaceCopiado ? (
                 <Check className="w-3 h-3" />
@@ -497,7 +494,7 @@ export const ReservaInvitadoPage: React.FC = () => {
         )}
 
         {esPendienteVigente && expiraEn !== null && (
-          <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-sm text-amber-300 flex justify-between items-center">
+          <div className={`rounded-panel p-3 text-sm flex justify-between items-center ${clasesAviso("aviso")}`}>
             <span>{denominacion.cuentaRegresiva}</span>
             <span className="font-mono font-bold">
               {formatearCuentaRegresiva(expiraEn - ahora)}
@@ -506,7 +503,7 @@ export const ReservaInvitadoPage: React.FC = () => {
         )}
 
         {estado === "EXPIRED" && (
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-texto-suave">
             {denominacion?.vencimiento ??
               "La reserva venció porque no se pagó a tiempo. El turno quedó libre."}
           </p>
@@ -515,11 +512,11 @@ export const ReservaInvitadoPage: React.FC = () => {
         {estado === "CANCELLED" && (
           <div className="space-y-3">
             {vista.refundAtOwnerDiscretion && denominacion && (
-              <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-300">
+              <div className={`p-3 rounded-panel text-xs ${clasesAviso("aviso")}`}>
                 {denominacion.devolucion}
               </div>
             )}
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-texto-suave">
               Una reserva cancelada no se puede pagar: para reservar tenés que
               hacer una reserva nueva.
             </p>
@@ -527,7 +524,7 @@ export const ReservaInvitadoPage: React.FC = () => {
         )}
 
         {errorAccion && (
-          <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-2 text-red-400 text-xs">
+          <div className={`p-3 rounded-panel flex items-center gap-2 ${clasesAviso("error")} text-xs`}>
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>{errorAccion}</span>
           </div>
@@ -538,7 +535,7 @@ export const ReservaInvitadoPage: React.FC = () => {
             <button
               onClick={manejarPago}
               disabled={accionEnCurso}
-              className="w-full py-3 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold rounded-xl transition text-sm flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full py-3 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control transition text-sm flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <CreditCard className="w-4 h-4" />
               {accionEnCurso ? "Generando link..." : denominacion.boton}
@@ -549,7 +546,7 @@ export const ReservaInvitadoPage: React.FC = () => {
             <button
               onClick={manejarCancelacion}
               disabled={accionEnCurso}
-              className="w-full py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl transition text-sm flex items-center justify-center gap-2 border border-slate-700 disabled:opacity-50"
+              className="w-full py-3 bg-superficie hover:bg-superficie-alta text-texto border border-borde-fuerte font-bold rounded-control transition text-sm flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <XCircle className="w-4 h-4" />
               Cancelar reserva
@@ -559,7 +556,7 @@ export const ReservaInvitadoPage: React.FC = () => {
           {estado === "CANCELLED" && (
             <Link
               to={`/${vista.negocio.slug}`}
-              className="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl transition text-sm flex items-center justify-center"
+              className="w-full py-3 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control transition text-sm flex items-center justify-center"
             >
               Reservar de nuevo
             </Link>
@@ -568,7 +565,7 @@ export const ReservaInvitadoPage: React.FC = () => {
           <button
             onClick={solicitarConsultaManual}
             disabled={esperaManualMs !== null}
-            className="w-full py-2 text-xs text-slate-400 hover:text-white flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full py-2 text-xs text-texto-suave hover:text-texto-fuerte flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <RefreshCw className="w-3 h-3" />
             {esperaManualMs !== null ? ETIQUETA_ESPERA : "Actualizar estado"}

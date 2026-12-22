@@ -113,11 +113,11 @@ Implementa D1, D2, D3 (valores provisionales), D9 (inicio), D11, D12 y D13 (scri
 
 Sin cambios por la enmienda (revisada contra D9 y D10). Nota: `BookingsPage.tsx` y `ReservaInvitadoPage.tsx` solo se migran por color aquí; el informe del tema de su negocio se agrega en T5b1 (9.9).
 
-- [ ] 2.1 En `frontend/src/utils/estilosEstado.ts` agregar `TONO_ESTADO_RESERVA` y `clasesInsignia`.
-- [ ] 2.2 Migrar `frontend/src/pages/MyBookingsPage.tsx`: borrar `ESTILOS_ESTADO`, filtros seleccionados a `bg-acento text-sobre-acento`, botones secundarios y destructivos según D10. `ETIQUETAS_*` sin cambios.
-- [ ] 2.3 Migrar `frontend/src/pages/BookingsPage.tsx` (campos a `bg-campo`, velo del modal, "Pagar" a primario).
-- [ ] 2.4 Migrar `frontend/src/pages/ReservaInvitadoPage.tsx`: borrar `ESTILOS_ESTADO`, avisos con `clasesAviso`, "Pagar" a primario.
-- [ ] 2.5 Cierre del tramo y G0 de turnos (con su modal), "Mis reservas" e invitado.
+- [x] 2.1 En `frontend/src/utils/estilosEstado.ts` agregar `TONO_ESTADO_RESERVA` y `clasesInsignia`.
+- [x] 2.2 Migrar `frontend/src/pages/MyBookingsPage.tsx`: borrar `ESTILOS_ESTADO`, filtros seleccionados a `bg-acento text-sobre-acento`, botones secundarios y destructivos según D10. `ETIQUETAS_*` sin cambios.
+- [x] 2.3 Migrar `frontend/src/pages/BookingsPage.tsx` (campos a `bg-campo`, velo del modal, "Pagar" a primario).
+- [x] 2.4 Migrar `frontend/src/pages/ReservaInvitadoPage.tsx`: borrar `ESTILOS_ESTADO`, avisos con `clasesAviso`, "Pagar" a primario.
+- [x] 2.5 Cierre del tramo y G0 de turnos (con su modal), "Mis reservas" e invitado. Hecho el 2026-12-22 (capturas en `D:\USUARIO\Desktop\SistemaReserva\capturas-temas\t2\`, números 03 a 06, 09 y 10, más 05b, 05c y 10b): sin defectos ni derivas sin respaldo a 1280 y 360 px; derivas de D9, D10 y D15 ("Pagar" primario, "Cancelar" destructivo, "Jugada" y "Vencida" en neutro, bordes de campo más fuertes); foco visible; sin desborde; consola sin errores. Pendiente previo, ajeno a T2: el modal propio de `BookingsPage` no atrapa el foco.
 - [ ] 2.6 (usuario) Commit de T2.
 
 ## Fase 3: T3a, panel del dueño (~285 líneas)

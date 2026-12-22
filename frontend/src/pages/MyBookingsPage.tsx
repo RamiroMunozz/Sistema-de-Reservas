@@ -20,6 +20,11 @@ import {
 } from "../utils/filtroMisReservas";
 import { horaDelNegocio } from "../utils/horaNegocio";
 import { mensajeDeError } from "../utils/mensajeDeError";
+import {
+  TONO_ESTADO_RESERVA,
+  clasesAviso,
+  clasesInsignia,
+} from "../utils/estilosEstado";
 
 // El estado es el efectivo (RES-001): una PENDING vencida llega como EXPIRED.
 const ETIQUETAS_ESTADO: Record<BookingStatus, string> = {
@@ -28,14 +33,6 @@ const ETIQUETAS_ESTADO: Record<BookingStatus, string> = {
   CANCELLED: "Cancelada",
   COMPLETED: "Jugada",
   EXPIRED: "Vencida",
-};
-
-const ESTILOS_ESTADO: Record<BookingStatus, string> = {
-  PENDING: "bg-amber-500/20 text-amber-400 border border-amber-500/30",
-  CONFIRMED: "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30",
-  CANCELLED: "bg-red-500/20 text-red-400 border border-red-500/30",
-  COMPLETED: "bg-slate-500/20 text-slate-300 border border-slate-500/30",
-  EXPIRED: "bg-slate-500/20 text-slate-400 border border-slate-500/30",
 };
 
 /** Hora `HH:MM` de una fecha en hora de reloj del negocio con rótulo UTC. */
@@ -160,7 +157,7 @@ export const MyBookingsPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="max-w-5xl mx-auto px-4 py-12 text-center text-slate-400 text-sm">
+      <div className="max-w-5xl mx-auto px-4 py-12 text-center text-texto-suave text-sm">
         Cargando tus reservas...
       </div>
     );
@@ -169,14 +166,14 @@ export const MyBookingsPage: React.FC = () => {
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-white mb-1">Mis Reservas</h1>
-        <p className="text-slate-400 text-sm">
+        <h1 className="text-3xl font-bold text-texto-fuerte mb-1">Mis Reservas</h1>
+        <p className="text-texto-suave text-sm">
           Historial y estado de tus turnos reservados
         </p>
       </div>
 
       {aviso && (
-        <div className="mb-6 p-4 rounded-xl flex items-center gap-3 bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
+        <div className={`mb-6 p-4 rounded-panel flex items-center gap-3 ${clasesAviso("error")} text-sm`}>
           <AlertCircle className="w-5 h-5 flex-shrink-0" />
           <span>{aviso}</span>
         </div>
@@ -195,10 +192,10 @@ export const MyBookingsPage: React.FC = () => {
                 type="button"
                 aria-pressed={filtro === valor}
                 onClick={() => setFiltro(valor)}
-                className={`min-h-11 px-4 rounded-lg border text-sm font-medium motion-safe:transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                className={`min-h-11 px-4 rounded-control border text-sm font-medium motion-safe:transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-acento ${
                   filtro === valor
-                    ? "bg-emerald-600 border-emerald-600 text-white"
-                    : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
+                    ? "bg-acento border-acento text-sobre-acento"
+                    : "bg-fondo border-borde-fuerte text-texto-suave hover:text-texto-fuerte"
                 }`}
               >
                 {rotulo}
@@ -218,7 +215,7 @@ export const MyBookingsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setDia("")}
-                className="min-h-11 px-4 rounded-lg border border-slate-800 text-sm font-medium text-slate-300 hover:text-white motion-safe:transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="min-h-11 px-4 rounded-control border border-borde-fuerte text-sm font-medium text-texto hover:text-texto-fuerte motion-safe:transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-acento"
               >
                 Quitar fecha
               </button>
@@ -229,14 +226,14 @@ export const MyBookingsPage: React.FC = () => {
 
       {bookings.length === 0 ? (
         !cargaFallida && (
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
+          <div className="bg-superficie border border-borde rounded-panel p-8 text-center text-texto-suave text-sm">
             Aún no tenés turnos reservados.
           </div>
         )
       ) : (
         <div className="space-y-4">
           {reservasVisibles.length === 0 && (
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
+            <div className="bg-superficie border border-borde rounded-panel p-8 text-center text-texto-suave text-sm">
               {mensajeSinResultados(filtro, diaElegido)}
             </div>
           )}
@@ -267,15 +264,15 @@ export const MyBookingsPage: React.FC = () => {
             return (
               <div
                 key={booking.id}
-                className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg"
+                className="bg-superficie border border-borde rounded-panel p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg"
               >
                 <div>
                   <div className="flex items-center gap-2 mb-2">
-                    <h3 className="text-lg font-bold text-white">
+                    <h3 className="text-lg font-bold text-texto-fuerte">
                       {booking.court.name}
                     </h3>
                     <span
-                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${ESTILOS_ESTADO[booking.status]}`}
+                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${clasesInsignia(TONO_ESTADO_RESERVA[booking.status])}`}
                     >
                       {ETIQUETAS_ESTADO[booking.status]}
                     </span>
@@ -283,41 +280,41 @@ export const MyBookingsPage: React.FC = () => {
 
                   <Link
                     to={`/${encodeURIComponent(booking.negocio.slug)}`}
-                    className="block text-xs font-semibold text-emerald-400 hover:underline mb-2"
+                    className="block text-xs font-semibold text-acento-texto hover:underline mb-2"
                   >
                     {booking.negocio.nombre}
                   </Link>
 
-                  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-texto-suave">
                     <span className="flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                      <Calendar className="w-3.5 h-3.5 text-texto-tenue" />
                       {dateStr}
                     </span>
                     <span className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-slate-500" />
+                      <Clock className="w-3.5 h-3.5 text-texto-tenue" />
                       {timeStr}
                     </span>
                     <span className="flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-slate-500" />
+                      <MapPin className="w-3.5 h-3.5 text-texto-tenue" />
                       {booking.court.sport}
                     </span>
                   </div>
 
                   {horaLimite && (
-                    <p className="mt-2 text-xs text-amber-400">
+                    <p className="mt-2 text-xs text-aviso">
                       Pago pendiente: vence a las {horaLimite} hs.
                     </p>
                   )}
                 </div>
 
-                <div className="flex items-center justify-between md:justify-end gap-6 pt-3 md:pt-0 border-t md:border-t-0 border-slate-800">
+                <div className="flex items-center justify-between md:justify-end gap-6 pt-3 md:pt-0 border-t md:border-t-0 border-borde">
                   <div className="text-right">
-                    <span className="block text-xs text-slate-500">Total</span>
-                    <span className="text-lg font-bold text-emerald-400">
+                    <span className="block text-xs text-texto-tenue">Total</span>
+                    <span className="text-lg font-bold text-acento-texto">
                       ${Number(booking.totalPrice).toLocaleString("es-AR")}
                     </span>
                     {montoEnLinea !== null && (
-                      <span className="block text-xs text-amber-400">
+                      <span className="block text-xs text-aviso">
                         A pagar en línea: $
                         {montoEnLinea.toLocaleString("es-AR")}
                       </span>
@@ -331,7 +328,7 @@ export const MyBookingsPage: React.FC = () => {
                         pagoEnCurso === booking.id ||
                         actionLoading === booking.id
                       }
-                      className="px-3 py-2 bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-white border border-emerald-500/30 text-xs font-bold rounded-lg transition flex items-center gap-1.5 disabled:opacity-50"
+                      className="px-3 py-2 bg-acento hover:bg-acento-hover text-sobre-acento border border-acento text-xs font-bold rounded-control transition flex items-center gap-1.5 disabled:opacity-50"
                     >
                       <CreditCard className="w-4 h-4" />
                       {pagoEnCurso === booking.id ? "Iniciando pago..." : "Pagar"}
@@ -345,7 +342,7 @@ export const MyBookingsPage: React.FC = () => {
                         actionLoading === booking.id ||
                         pagoEnCurso === booking.id
                       }
-                      className="px-3 py-2 bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border border-red-500/30 text-xs font-bold rounded-lg transition flex items-center gap-1.5 disabled:opacity-50"
+                      className="px-3 py-2 border border-error text-error hover:bg-error/10 text-xs font-bold rounded-control transition flex items-center gap-1.5 disabled:opacity-50"
                     >
                       <XCircle className="w-4 h-4" />
                       {actionLoading === booking.id

@@ -13,6 +13,7 @@ import { useAuth } from "../context/useAuth";
 import { useNegocio } from "../context/useNegocio";
 import CampoFecha from "../components/CampoFecha";
 import { mensajeDeError } from "../utils/mensajeDeError";
+import { clasesAviso } from "../utils/estilosEstado";
 import {
   MENSAJE_TELEFONO_INVALIDO,
   telefonoInternacional,
@@ -129,10 +130,10 @@ const FORMULARIO_VACIO: FormularioInvitado = {
 };
 
 const CLASES_CAMPO =
-  "w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500";
+  "w-full bg-campo border border-borde-fuerte rounded-control px-3 py-2 text-sm text-texto-fuerte focus:outline-none focus:border-acento";
 
 const CLASES_ACCION =
-  "w-full py-3 bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold rounded-xl transition text-sm flex items-center justify-center gap-2 disabled:opacity-50";
+  "w-full py-3 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control transition text-sm flex items-center justify-center gap-2 disabled:opacity-50";
 
 export const BookingsPage: React.FC = () => {
   const { isAuthenticated } = useAuth();
@@ -410,12 +411,12 @@ export const BookingsPage: React.FC = () => {
   if (negocioNoEncontrado) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center">
-          <AlertCircle className="w-8 h-8 text-amber-400 mx-auto mb-3" />
-          <h1 className="text-xl font-bold text-white mb-2">
+        <div className="bg-superficie border border-borde rounded-panel p-8 text-center">
+          <AlertCircle className="w-8 h-8 text-aviso mx-auto mb-3" />
+          <h1 className="text-xl font-bold text-texto-fuerte mb-2">
             Negocio no encontrado
           </h1>
-          <p className="text-slate-400 text-sm">
+          <p className="text-texto-suave text-sm">
             No existe un negocio con la dirección «{slug}». Revisá el enlace.
           </p>
         </div>
@@ -427,20 +428,20 @@ export const BookingsPage: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="mb-8">
         {nombreDelNegocio && (
-          <p className="text-sm font-semibold text-emerald-400 mb-1 break-words">
+          <p className="text-sm font-semibold text-acento-texto mb-1 break-words">
             {nombreDelNegocio}
           </p>
         )}
-        <h1 className="text-3xl font-bold text-white mb-2">
+        <h1 className="text-3xl font-bold text-texto-fuerte mb-2">
           Turnos Disponibles
         </h1>
-        <p className="text-slate-400 text-sm">
+        <p className="text-texto-suave text-sm">
           Seleccioná fecha, deporte y el horario que prefieras para jugar
         </p>
       </div>
 
       {/* Barra de Filtros */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 mb-8 flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="bg-superficie border border-borde rounded-panel p-4 mb-8 flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3 w-full md:w-auto">
           <CampoFecha
             valor={selectedDate}
@@ -455,10 +456,10 @@ export const BookingsPage: React.FC = () => {
               <button
                 key={sport}
                 onClick={() => setSelectedSport(sport)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                className={`px-3 py-1.5 rounded-control text-xs font-semibold transition ${
                   selectedSport === sport
-                    ? "bg-emerald-500 text-slate-950"
-                    : "bg-slate-950 border border-slate-800 text-slate-400 hover:text-white"
+                    ? "bg-acento text-sobre-acento"
+                    : "bg-fondo border border-borde-fuerte text-texto-suave hover:text-texto-fuerte"
                 }`}
               >
                 {sport === "ALL"
@@ -472,11 +473,11 @@ export const BookingsPage: React.FC = () => {
 
       {/* Grilla de Canchas */}
       {loading ? (
-        <div className="text-center py-12 text-slate-400 text-sm">
+        <div className="text-center py-12 text-texto-suave text-sm">
           Cargando canchas y disponibilidad...
         </div>
       ) : filteredCourts.length === 0 ? (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
+        <div className="bg-superficie border border-borde rounded-panel p-8 text-center text-texto-suave text-sm">
           No se encontraron canchas disponibles para este filtro.
         </div>
       ) : (
@@ -484,37 +485,37 @@ export const BookingsPage: React.FC = () => {
           {filteredCourts.map((court) => (
             <div
               key={court.id}
-              className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg flex flex-col justify-between"
+              className="bg-superficie border border-borde rounded-panel p-5 shadow-lg flex flex-col justify-between"
             >
               <div>
                 <div className="flex justify-between items-start mb-2">
-                  <h3 className="text-lg font-bold text-white">{court.name}</h3>
-                  <span className="text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+                  <h3 className="text-lg font-bold text-texto-fuerte">{court.name}</h3>
+                  <span className="text-[10px] font-bold bg-acento/20 text-acento-texto border border-acento/30 px-2 py-0.5 rounded-full">
                     {court.sport}
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-400 mb-4">
+                <p className="text-xs text-texto-suave mb-4">
                   Superficie:{" "}
-                  <span className="text-slate-200">{court.surface}</span>
+                  <span className="text-texto">{court.surface}</span>
                   {court.isIndoor && " • Techada"}
                 </p>
 
-                <div className="flex items-center justify-between py-2 border-y border-slate-800 mb-4">
-                  <span className="text-xs text-slate-400">
+                <div className="flex items-center justify-between py-2 border-y border-borde mb-4">
+                  <span className="text-xs text-texto-suave">
                     Precio por Turno:
                   </span>
-                  <span className="text-sm font-bold text-emerald-400">
+                  <span className="text-sm font-bold text-acento-texto">
                     ${Number(court.pricePerSlot).toLocaleString("es-AR")}
                   </span>
                 </div>
 
-                <span className="text-xs font-semibold text-slate-400 block mb-2">
+                <span className="text-xs font-semibold text-texto-suave block mb-2">
                   Horarios:
                 </span>
 
                 {(turnosPorCancha[court.id] ?? []).length === 0 ? (
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-texto-tenue">
                     Esta cancha no ofrece turnos este día.
                   </p>
                 ) : (
@@ -530,10 +531,10 @@ export const BookingsPage: React.FC = () => {
                         key={turno.startTime}
                         disabled={deshabilitado}
                         onClick={() => handleOpenBookingModal(court, turno)}
-                        className={`py-2 rounded-lg text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border ${
+                        className={`py-2 rounded-control text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border ${
                           deshabilitado
-                            ? "bg-slate-950/60 border-slate-800 text-slate-600 cursor-not-allowed opacity-50 line-through"
-                            : "bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 border-emerald-500/30"
+                            ? "bg-fondo/60 border-borde text-texto-tenue cursor-not-allowed opacity-50 line-through"
+                            : "bg-acento/10 hover:bg-acento text-acento-texto hover:text-sobre-acento border-acento/30"
                         }`}
                       >
                         <div className="flex items-center gap-1">
@@ -541,12 +542,12 @@ export const BookingsPage: React.FC = () => {
                           <span>{time}</span>
                         </div>
                         {occupied && (
-                          <span className="text-[9px] text-rose-500 font-semibold no-underline">
+                          <span className="text-[9px] text-error font-semibold no-underline">
                             Ocupado
                           </span>
                         )}
                         {!occupied && estado !== "ABIERTO" && (
-                          <span className="text-[9px] text-slate-500 font-semibold no-underline">
+                          <span className="text-[9px] text-texto-tenue font-semibold no-underline">
                             {estado === "PASADO" ? "Pasado" : "Cerrado"}
                           </span>
                         )}
@@ -563,39 +564,39 @@ export const BookingsPage: React.FC = () => {
 
       {/* Modal de confirmación con la acción según la política */}
       {selectedSlot && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+        <div className="fixed inset-0 bg-velo backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-superficie border border-borde rounded-panel max-w-md w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setSelectedSlot(null)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-white"
+              className="absolute top-4 right-4 text-texto-suave hover:text-texto-fuerte"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-xl font-bold text-white mb-1">
+            <h3 className="text-xl font-bold text-texto-fuerte mb-1">
               Confirmar Reserva
             </h3>
-            <p className="text-xs text-slate-400 mb-4">
+            <p className="text-xs text-texto-suave mb-4">
               {selectedSlot.courtName} • {selectedDate} de{" "}
               {textoDeHora(selectedSlot.startTime)} a{" "}
               {textoDeHora(selectedSlot.endTime)} hs
             </p>
 
-            <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 mb-4 flex justify-between items-center">
-              <span className="text-xs text-slate-400">Precio del turno:</span>
-              <span className="text-lg font-bold text-emerald-400">
+            <div className="bg-fondo border border-borde rounded-panel p-4 mb-4 flex justify-between items-center">
+              <span className="text-xs text-texto-suave">Precio del turno:</span>
+              <span className="text-lg font-bold text-acento-texto">
                 ${Number(selectedSlot.price).toLocaleString("es-AR")}
               </span>
             </div>
 
             {politica && (
-              <p className="text-xs text-slate-400 mb-6">
+              <p className="text-xs text-texto-suave mb-6">
                 {descripcionDelCobro(politica, selectedSlot.depositPercent)}
               </p>
             )}
 
             {bookingError && (
-              <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-2 text-red-400 text-xs">
+              <div className={`mb-4 p-3 rounded-panel flex items-center gap-2 ${clasesAviso("error")} text-xs`}>
                 <AlertCircle className="w-4 h-4 flex-shrink-0" />
                 <span>{bookingError}</span>
               </div>
@@ -603,7 +604,7 @@ export const BookingsPage: React.FC = () => {
 
             {!isAuthenticated ? (
               <form onSubmit={handleReservaInvitado} className="space-y-3">
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-texto-suave">
                   Reserva sin cuenta: nombre, apellido y teléfono son
                   obligatorios.
                 </p>
@@ -634,7 +635,7 @@ export const BookingsPage: React.FC = () => {
                   />
                 </div>
                 <div className="flex items-stretch gap-2">
-                  <span className="flex items-center px-3 rounded-lg border border-slate-800 bg-slate-900 text-slate-300 text-sm font-semibold select-none">
+                  <span className="flex items-center px-3 rounded-control border border-borde-fuerte bg-superficie text-texto text-sm font-semibold select-none">
                     +54 9
                   </span>
                   <input

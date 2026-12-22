@@ -2,6 +2,8 @@
  * Estilos de estado del sistema de temas (ADM-013 y ADM-060). Módulo puro: sin React.
  * Las clases van completas y literales: Tailwind solo detecta lo que ve escrito.
  */
+import type { EstadoAgenda } from "../types/index.js";
+
 export type TonoEstado =
   | "exito"
   | "aviso"
@@ -11,7 +13,27 @@ export type TonoEstado =
   | "devuelto"
   | "neutro";
 
+/** ADM-013: tono de cada estado de reserva; el bloqueo solo aparece en la grilla del dueño. */
+export const TONO_ESTADO_RESERVA: Record<EstadoAgenda, TonoEstado> = {
+  PENDING: "aviso",
+  CONFIRMED: "exito",
+  CANCELLED: "error",
+  COMPLETED: "neutro",
+  EXPIRED: "neutro",
+  BLOCKED: "bloqueo",
+};
+
 // Hasta T6 (paleta actual): borde, fondo translúcido y texto del tono.
+const INSIGNIA: Record<TonoEstado, string> = {
+  exito: "border border-exito/30 bg-exito/20 text-exito",
+  aviso: "border border-aviso/30 bg-aviso/20 text-aviso",
+  error: "border border-error/30 bg-error/20 text-error",
+  info: "border border-info/30 bg-info/20 text-info",
+  bloqueo: "border border-bloqueo/30 bg-bloqueo/20 text-bloqueo",
+  devuelto: "border border-devuelto/30 bg-devuelto/20 text-devuelto",
+  neutro: "border border-neutro/30 bg-neutro/20 text-neutro",
+};
+
 const AVISO: Record<TonoEstado, string> = {
   exito: "border border-exito/30 bg-exito/10 text-exito",
   aviso: "border border-aviso/30 bg-aviso/10 text-aviso",
@@ -21,6 +43,9 @@ const AVISO: Record<TonoEstado, string> = {
   devuelto: "border border-devuelto/30 bg-devuelto/10 text-devuelto",
   neutro: "border border-neutro/30 bg-neutro/10 text-neutro",
 };
+
+/** Color de una insignia de estado; la tipografía y el relleno los pone quien la usa. */
+export const clasesInsignia = (tono: TonoEstado): string => INSIGNIA[tono];
 
 /** Caja de aviso (errores y confirmaciones). La tipografía y el relleno los pone quien la usa. */
 export const clasesAviso = (tono: TonoEstado): string => AVISO[tono];
