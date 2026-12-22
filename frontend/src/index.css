@@ -1,1 +1,74 @@
 @import "tailwindcss";
+
+/*
+ * Sistema de temas (ADM-059). Cada tema es un bloque con las variables `--tema-*` y su
+ * `color-scheme`; `@theme inline` las traduce a las utilidades de Tailwind (`bg-fondo`,
+ * `text-texto-suave`, etc.), que resuelven en el elemento según el `data-theme` de `<html>`.
+ * Sin atributo rige "oscuro". Valores provisionales: copian la paleta anterior hasta T5a.
+ */
+:root,
+[data-theme="oscuro"] {
+  color-scheme: dark;
+  --tema-fondo: oklch(12.9% 0.042 264.695);
+  --tema-superficie: oklch(20.8% 0.042 265.755);
+  --tema-superficie-alta: oklch(27.9% 0.041 260.031);
+  --tema-campo: oklch(12.9% 0.042 264.695);
+  --tema-borde: oklch(27.9% 0.041 260.031);
+  --tema-borde-fuerte: oklch(37.2% 0.044 257.287);
+  --tema-texto-fuerte: #fff;
+  --tema-texto: oklch(92.9% 0.013 255.508);
+  --tema-texto-suave: oklch(70.4% 0.04 256.788);
+  --tema-texto-tenue: oklch(55.4% 0.046 257.417);
+  --tema-acento: oklch(69.6% 0.17 162.48);
+  --tema-acento-hover: oklch(76.5% 0.177 163.223);
+  --tema-acento-texto: oklch(76.5% 0.177 163.223);
+  --tema-sobre-acento: oklch(12.9% 0.042 264.695);
+  --tema-exito: oklch(76.5% 0.177 163.223);
+  --tema-aviso: oklch(82.8% 0.189 84.429);
+  --tema-error: oklch(70.4% 0.191 22.216);
+  --tema-info: oklch(74.6% 0.16 232.661);
+  --tema-bloqueo: oklch(70.2% 0.183 293.541);
+  --tema-devuelto: oklch(71.2% 0.194 13.428);
+  --tema-neutro: oklch(70.4% 0.04 256.788);
+  --tema-velo: rgb(0 0 0 / 0.7);
+}
+
+/* Radios iguales en los cinco temas: botones, campos y chips; tarjetas, paneles y ventanas. */
+@theme {
+  --radius-control: 0.5rem;
+  --radius-panel: 0.75rem;
+}
+
+@theme inline {
+  --color-fondo: var(--tema-fondo);
+  --color-superficie: var(--tema-superficie);
+  --color-superficie-alta: var(--tema-superficie-alta);
+  --color-campo: var(--tema-campo);
+  --color-borde: var(--tema-borde);
+  --color-borde-fuerte: var(--tema-borde-fuerte);
+  --color-texto-fuerte: var(--tema-texto-fuerte);
+  --color-texto: var(--tema-texto);
+  --color-texto-suave: var(--tema-texto-suave);
+  --color-texto-tenue: var(--tema-texto-tenue);
+  --color-acento: var(--tema-acento);
+  --color-acento-hover: var(--tema-acento-hover);
+  --color-acento-texto: var(--tema-acento-texto);
+  --color-sobre-acento: var(--tema-sobre-acento);
+  --color-exito: var(--tema-exito);
+  --color-aviso: var(--tema-aviso);
+  --color-error: var(--tema-error);
+  --color-info: var(--tema-info);
+  --color-bloqueo: var(--tema-bloqueo);
+  --color-devuelto: var(--tema-devuelto);
+  --color-neutro: var(--tema-neutro);
+  /* Valor de respaldo: un velo oscuro neutro por si el `::backdrop` no heredara la variable. */
+  --color-velo: var(--tema-velo, rgb(0 0 0 / 0.6));
+}
+
+/* El lienzo tiene el fondo del tema antes de que React monte `#root`. */
+@layer base {
+  html {
+    background-color: var(--tema-fondo);
+    color: var(--tema-texto);
+  }
+}

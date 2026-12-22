@@ -17,7 +17,7 @@ export const App: React.FC = () => {
     <AuthProvider>
       <BrowserRouter>
         <NegocioProvider>
-          <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+          <div className="min-h-screen bg-fondo text-texto flex flex-col">
             <Navbar />
             <main className="flex-1">
               {/* Las rutas fijas se replican en `pantallaDeRuta` (utils/negocioActual.ts). */}

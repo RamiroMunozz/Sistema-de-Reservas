@@ -63,11 +63,11 @@ export const VentanaDialogo: React.FC<VentanaDialogoProps> = ({
           onCerrar();
         }
       }}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-0 text-slate-200 backdrop:bg-black/70"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-panel border border-borde bg-superficie p-0 text-texto backdrop:bg-velo"
     >
       <div className="w-full p-5">
         <div className="mb-4 flex items-start justify-between gap-3">
-          <h2 id={idTitulo} className="min-w-0 break-words text-lg font-bold text-white">
+          <h2 id={idTitulo} className="min-w-0 break-words text-lg font-bold text-texto-fuerte">
             {titulo}
           </h2>
           <button
@@ -76,7 +76,7 @@ export const VentanaDialogo: React.FC<VentanaDialogoProps> = ({
             onClick={onCerrar}
             aria-label="Cerrar"
             title="Cerrar"
-            className="-mr-2 -mt-2 flex size-11 shrink-0 items-center justify-center rounded text-slate-400 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            className="-mr-2 -mt-2 flex size-11 shrink-0 items-center justify-center rounded-control text-texto-suave transition hover:text-texto-fuerte focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento"
           >
             <X className="h-5 w-5" />
           </button>

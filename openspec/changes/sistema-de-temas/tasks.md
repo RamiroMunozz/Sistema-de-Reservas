@@ -72,24 +72,24 @@ Chrome-devtools sobre `vite build` (con `VITE_API_URL=http://localhost:3101/api/
 
 ## Fase 0: preparación
 
-- [ ] 0.1 (usuario) Commitear `openspec/changes/sistema-de-temas/` (hoy sin trackear). Mensaje sugerido: `docs(openspec): planificar sistema-de-temas con propuesta, specs, diseño y tareas`.
-- [ ] 0.2 Confirmar rama `desarrollo`, árbol limpio y `reservas_prueba` encendida (`docker.exe ps`); anotar la línea de base de `npm.cmd run lint` y `npm.cmd run build` en `frontend`.
-- [ ] 0.3 (orquestador) Verificar con Context7 (Tailwind 4.3.3) `@theme inline`, los modificadores de opacidad sobre tokens y `--color-*: initial`; antes de T5b, el estado inicial perezoso en React 19. Respaldo: las comprobaciones de 1.3 y 6.5. Anotar lo que quede sin verificar.
-- [ ] 0.4 (orquestador) G0, línea de base sobre el commit base: capturas a 1280 y 360 px de ingreso, registro, turnos, "Mis reservas", invitado, las cinco pestañas del panel y sus ventanas, con datos en `reservas_prueba` que cubran todos los estados, un bloqueo, señas y cobros. Guardar fuera del repositorio.
-- [ ] 0.5 (orquestador) Medir la base para G5: alto de filas y ancho de columnas de la grilla (ADM-044), áreas táctiles y ausencia de desborde a 320, 360, 412 y 768 px.
+- [x] 0.1 (usuario) Commitear `openspec/changes/sistema-de-temas/` (hoy sin trackear). Mensaje sugerido: `docs(openspec): planificar sistema-de-temas con propuesta, specs, diseño y tareas`. Hecho en `a2c5408`.
+- [x] 0.2 Confirmar rama `desarrollo`, árbol limpio y `reservas_prueba` encendida (`docker.exe ps`); anotar la línea de base de `npm.cmd run lint` y `npm.cmd run build` en `frontend`.
+- [x] 0.3 (orquestador) Verificar con Context7 (Tailwind 4.3.3) `@theme inline`, los modificadores de opacidad sobre tokens y `--color-*: initial`; antes de T5b, el estado inicial perezoso en React 19. Respaldo: las comprobaciones de 1.3 y 6.5. Anotar lo que quede sin verificar. Hecho el 2026-12-22: Context7 no indexa Tailwind 4.3.3 ni React 19 y sirvió la documentación actual. Confirmados `@theme inline` con variables de `[data-theme]`, `--color-*: initial` para quitar la paleta por defecto, los modificadores de opacidad compilados a `color-mix(in oklab, …)` (coincide con el build de 1.3) y que el inicializador perezoso de `useState` corre solo al inicializar (dos veces en desarrollo con StrictMode, por lo que debe ser puro). Sin verificar contra la versión exacta: `--color-*: initial` queda para 6.5.
+- [x] 0.4 (orquestador) G0, línea de base sobre el commit base: capturas a 1280 y 360 px de ingreso, registro, turnos, "Mis reservas", invitado, las cinco pestañas del panel y sus ventanas, con datos en `reservas_prueba` que cubran todos los estados, un bloqueo, señas y cobros. Guardar fuera del repositorio. Hecho el 2026-12-22 sobre `1db0059` (worktree hermano `Sistema-de-Reservas-worktrees/base-temas`): 43 capturas en `D:\USUARIO\Desktop\SistemaReserva\capturas-temas\base\` (1280, 360 y una a 768), con 15 reservas cargadas por SQL en `reservas_prueba` (los seis estados, una serie de 3 bloqueos, señas, una devolución y cobros en el lugar). Límites: sin vista previa de serie en el modo de bloqueo y recaudación en un solo día.
+- [x] 0.5 (orquestador) Medir la base para G5: alto de filas y ancho de columnas de la grilla (ADM-044), áreas táctiles y ausencia de desborde a 320, 360, 412 y 768 px. Hecho el 2026-12-22 (`capturas-temas\base\medidas.md`): filas de 113 px y tarjetas de 96 px en todos los anchos; columnas de 200 px a 320, 360 y 412 (213 a 768 y 373 a 1280, estiradas); sin desborde horizontal en las cinco pestañas; áreas táctiles por debajo de 40 px ya existentes en la base (pestañas 32 px, iconos de tarjeta 24x24, radios 13x13, entre otras).
 
 ## Fase 1: T1, tokens, armazón e ingreso (~280 líneas)
 
 Implementa D1, D2, D3 (valores provisionales), D9 (inicio), D11, D12 y D13 (script de paleta).
 
-- [ ] 1.1 Crear `frontend/scripts/clases-paleta.mjs` con los patrones de D13 (archivo, línea, clase y total; código 1 si hay resultados) y agregar `verificar:paleta` en `frontend/package.json`. Anotar el conteo inicial.
-- [ ] 1.2 En `frontend/src/index.css`: bloque `:root, [data-theme="oscuro"]` con los 23 `--tema-*` provisionales de D3 y `color-scheme: dark`, `@theme inline` (con respaldo en `--color-velo`), `--radius-control` 0.5rem y `--radius-panel` 0.75rem, y fondo y color de `html`.
-- [ ] 1.3 Compilar y comprobar en `dist/assets/*.css` que `.bg-fondo` usa `var(--tema-fondo)` y que `bg-error/10` emite `color-mix(` con `var(--tema-error)` (antes de migrar pantallas).
-- [ ] 1.4 Crear `frontend/src/utils/estilosEstado.ts` con `TonoEstado` y `clasesAviso` (columna "Hasta T6" de D9).
-- [ ] 1.5 Migrar `frontend/src/components/CampoFecha.tsx` (quitar `[color-scheme:dark]`, actualizar el comentario a ADM-034, icono `text-acento-texto`) y `frontend/src/components/VentanaDialogo.tsx` (`backdrop:bg-velo`).
-- [ ] 1.6 Migrar `frontend/src/App.tsx`, `frontend/src/components/Navbar.tsx`, `frontend/src/components/ProtectedRoute.tsx` y `frontend/src/components/RaizDelSitio.tsx`.
-- [ ] 1.7 Migrar `frontend/src/pages/LoginPage.tsx` y `frontend/src/pages/RegistroPage.tsx`.
-- [ ] 1.8 Cierre del tramo y G0 de barra, ingreso y registro contra 0.4 (derivas de D3 y D15 aceptadas; ningún elemento sin color; consola sin errores).
+- [x] 1.1 Crear `frontend/scripts/clases-paleta.mjs` con los patrones de D13 (archivo, línea, clase y total; código 1 si hay resultados) y agregar `verificar:paleta` en `frontend/package.json`. Anotar el conteo inicial.
+- [x] 1.2 En `frontend/src/index.css`: bloque `:root, [data-theme="oscuro"]` con los 23 `--tema-*` provisionales de D3 y `color-scheme: dark`, `@theme inline` (con respaldo en `--color-velo`), `--radius-control` 0.5rem y `--radius-panel` 0.75rem, y fondo y color de `html`.
+- [x] 1.3 Compilar y comprobar en `dist/assets/*.css` que `.bg-fondo` usa `var(--tema-fondo)` y que `bg-error/10` emite `color-mix(` con `var(--tema-error)` (antes de migrar pantallas).
+- [x] 1.4 Crear `frontend/src/utils/estilosEstado.ts` con `TonoEstado` y `clasesAviso` (columna "Hasta T6" de D9).
+- [x] 1.5 Migrar `frontend/src/components/CampoFecha.tsx` (quitar `[color-scheme:dark]`, actualizar el comentario a ADM-034, icono `text-acento-texto`) y `frontend/src/components/VentanaDialogo.tsx` (`backdrop:bg-velo`).
+- [x] 1.6 Migrar `frontend/src/App.tsx`, `frontend/src/components/Navbar.tsx`, `frontend/src/components/ProtectedRoute.tsx` y `frontend/src/components/RaizDelSitio.tsx`.
+- [x] 1.7 Migrar `frontend/src/pages/LoginPage.tsx` y `frontend/src/pages/RegistroPage.tsx`.
+- [x] 1.8 Cierre del tramo y G0 de barra, ingreso y registro contra 0.4 (derivas de D3 y D15 aceptadas; ningún elemento sin color; consola sin errores). Hecho el 2026-12-22 (capturas en `D:\USUARIO\Desktop\SistemaReserva\capturas-temas\t1\`): sin defectos; derivas aceptadas en "Crear cuenta" y "Panel Canchero" (botón secundario); `::backdrop` igual a la base; aviso de error legible; foco visible; `input[type=date]` con `color-scheme: dark`; sin desborde a 360 en las cinco pestañas; consola sin errores salvo el 401 esperado del login fallido. Sin capturar el calendario nativo abierto.
 - [ ] 1.9 (usuario) Commit de T1.
 
 ## Fase 2: T2, jugador e invitado (~280 líneas)

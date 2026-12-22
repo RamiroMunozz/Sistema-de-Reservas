@@ -14,12 +14,13 @@ import {
   telefonoInternacional,
 } from "../utils/telefono";
 import { mensajeDeError } from "../utils/mensajeDeError";
+import { clasesAviso } from "../utils/estilosEstado";
 
 const CLASES_ETIQUETA =
-  "block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2";
+  "block text-xs font-semibold text-texto uppercase tracking-wider mb-2";
 const CLASES_CAMPO =
-  "w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 pr-4 text-white text-sm focus:outline-none focus:border-emerald-500 transition";
-const CLASES_ICONO = "absolute left-3 top-3 w-4 h-4 text-slate-500";
+  "w-full bg-campo border border-borde-fuerte rounded-control py-2.5 pr-4 text-texto-fuerte text-sm focus:outline-none focus:border-acento transition";
+const CLASES_ICONO = "absolute left-3 top-3 w-4 h-4 text-texto-tenue";
 
 const FORMULARIO_VACIO = {
   firstName: "",
@@ -89,18 +90,18 @@ export const RegistroPage: React.FC = () => {
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-8">
-      <div className="bg-slate-900 border border-slate-800 p-8 rounded-2xl w-full max-w-md shadow-xl">
-        <h2 className="text-2xl font-bold text-white mb-2 text-center">
+      <div className="bg-superficie border border-borde p-8 rounded-panel w-full max-w-md shadow-xl">
+        <h2 className="text-2xl font-bold text-texto-fuerte mb-2 text-center">
           Crear cuenta
         </h2>
-        <p className="text-slate-400 text-sm text-center mb-6">
+        <p className="text-texto-suave text-sm text-center mb-6">
           Registrate para reservar y ver tus turnos
         </p>
 
         {error && (
           <div
             role="alert"
-            className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg flex items-center gap-2 text-red-400 text-sm"
+            className={`mb-4 p-3 ${clasesAviso("error")} rounded-control flex items-center gap-2 text-sm`}
           >
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>{error}</span>
@@ -168,7 +169,7 @@ export const RegistroPage: React.FC = () => {
               Teléfono
             </label>
             <div className="flex items-stretch gap-2">
-              <span className="flex items-center px-3 rounded-lg border border-slate-800 bg-slate-900 text-slate-300 text-sm font-semibold select-none">
+              <span className="flex items-center px-3 rounded-control border border-borde-fuerte bg-superficie text-texto text-sm font-semibold select-none">
                 +54 9
               </span>
               <input
@@ -186,7 +187,7 @@ export const RegistroPage: React.FC = () => {
             </div>
             <p
               id="registro-telefono-aviso"
-              className="mt-1.5 text-xs text-slate-400"
+              className="mt-1.5 text-xs text-texto-suave"
             >
               El negocio verá este número
             </p>
@@ -233,18 +234,18 @@ export const RegistroPage: React.FC = () => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-slate-950 font-bold py-2.5 rounded-lg text-sm transition mt-2"
+            className="w-full bg-acento hover:bg-acento-hover disabled:opacity-50 text-sobre-acento font-bold py-2.5 rounded-control text-sm transition mt-2"
           >
             {loading ? "Creando cuenta..." : "Crear cuenta"}
           </button>
         </form>
 
-        <p className="mt-4 text-sm text-slate-400 text-center">
+        <p className="mt-4 text-sm text-texto-suave text-center">
           ¿Ya tenés cuenta?{" "}
           <Link
             to="/login"
             state={estadoHaciaIngreso(location)}
-            className="font-semibold text-emerald-400 hover:text-emerald-300"
+            className="font-semibold text-acento-texto hover:text-acento-hover"
           >
             Iniciar Sesión
           </Link>

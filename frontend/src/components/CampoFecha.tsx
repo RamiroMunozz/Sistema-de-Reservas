@@ -14,8 +14,9 @@ interface CampoFechaProps {
 }
 
 /**
- * Campo de fecha para el tema oscuro (ADM-034): el calendario nativo se pinta
- * oscuro y el icono nativo se oculta para mostrar uno propio, siempre visible.
+ * Campo de fecha según el tema (ADM-034): el calendario nativo toma el `color-scheme`
+ * del tema vigente (heredado de `<html>`) y el icono nativo se oculta para mostrar uno
+ * propio, siempre visible.
  */
 export default function CampoFecha({
   valor,
@@ -53,13 +54,13 @@ export default function CampoFecha({
             onCambio(e.target.value);
           }
         }}
-        className={`bg-slate-950 border border-slate-800 rounded-lg pl-3 pr-11 py-2.5 text-sm text-white [color-scheme:dark] [&::-webkit-calendar-picker-indicator]:hidden focus:outline-none focus:border-emerald-500 ${className}`}
+        className={`bg-campo border border-borde-fuerte rounded-control pl-3 pr-11 py-2.5 text-sm text-texto-fuerte [&::-webkit-calendar-picker-indicator]:hidden focus:outline-none focus:border-acento ${className}`}
       />
       <button
         type="button"
         aria-label="Abrir calendario"
         onClick={abrirCalendario}
-        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-emerald-400 hover:text-emerald-300 focus:outline-none focus:text-white"
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-acento-texto hover:text-acento-hover focus:outline-none focus:text-texto-fuerte"
       >
         <Calendar className="w-4 h-4" />
       </button>

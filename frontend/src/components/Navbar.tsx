@@ -12,10 +12,10 @@ const ID_DEL_MENU = "menu-navegacion";
 const CONSULTA_DESDE_MD = "(min-width: 48rem)";
 
 // Cada opción del menú tiene un área táctil de 44 px de alto como mínimo (ADM-056).
-const CLASE_DEL_MENU = "flex w-full min-h-11 items-center gap-1.5 px-3 rounded-lg motion-safe:transition-colors";
-const CLASE_ENLACE_DEL_MENU = `${CLASE_DEL_MENU} text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800`;
+const CLASE_DEL_MENU = "flex w-full min-h-11 items-center gap-1.5 px-3 rounded-control motion-safe:transition-colors";
+const CLASE_ENLACE_DEL_MENU = `${CLASE_DEL_MENU} text-sm font-medium text-texto hover:text-texto-fuerte hover:bg-superficie-alta`;
 const CLASE_ENLACE_EN_LINEA =
-  "whitespace-nowrap text-slate-300 hover:text-white px-3 py-2 rounded-lg text-sm font-medium transition";
+  "whitespace-nowrap text-texto hover:text-texto-fuerte px-3 py-2 rounded-control text-sm font-medium transition";
 
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
@@ -103,8 +103,8 @@ export const Navbar: React.FC = () => {
             to="/admin"
             onClick={cerrarMenu}
             className={`${
-              enMenu ? `${CLASE_DEL_MENU} hover:bg-emerald-500/20` : "flex items-center gap-1.5 whitespace-nowrap hover:bg-emerald-500/20 px-3 py-2 rounded-lg transition"
-            } bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-sm font-semibold`}
+              enMenu ? CLASE_DEL_MENU : "flex items-center gap-1.5 whitespace-nowrap px-3 py-2 rounded-control transition"
+            } bg-superficie border border-borde-fuerte text-texto hover:bg-superficie-alta text-sm font-semibold`}
           >
             <Shield className="w-4 h-4" />
             <span>Panel Canchero</span>
@@ -115,8 +115,8 @@ export const Navbar: React.FC = () => {
           <span
             className={
               enMenu
-                ? "block px-3 py-2 text-sm font-medium text-slate-400 break-words border-t border-slate-800"
-                : "block max-w-20 lg:max-w-40 truncate pl-4 border-l border-slate-800 text-sm font-medium text-slate-300"
+                ? "block px-3 py-2 text-sm font-medium text-texto-suave break-words border-t border-borde"
+                : "block max-w-20 lg:max-w-40 truncate pl-4 border-l border-borde text-sm font-medium text-texto"
             }
           >
             {user?.firstName} {user?.lastName}
@@ -127,7 +127,7 @@ export const Navbar: React.FC = () => {
           <button
             type="button"
             onClick={handleLogout}
-            className={`${CLASE_DEL_MENU} text-sm font-medium text-slate-300 hover:text-red-400 hover:bg-slate-800`}
+            className={`${CLASE_DEL_MENU} text-sm font-medium text-texto hover:text-error hover:bg-superficie-alta`}
           >
             <LogOut className="w-4 h-4" />
             <span>Cerrar sesión</span>
@@ -137,7 +137,7 @@ export const Navbar: React.FC = () => {
             type="button"
             onClick={handleLogout}
             title="Cerrar sesión"
-            className="text-slate-400 hover:text-red-400 p-1.5 rounded-lg border border-slate-800 hover:border-red-500/30 transition"
+            className="text-texto-suave hover:text-error p-1.5 rounded-control border border-borde-fuerte hover:border-error/30 transition"
           >
             <LogOut className="w-4 h-4" />
           </button>
@@ -149,8 +149,8 @@ export const Navbar: React.FC = () => {
             state={estadoHaciaIngreso(location)}
             onClick={cerrarMenu}
             className={`${
-              enMenu ? CLASE_DEL_MENU : "block whitespace-nowrap px-3 py-2 rounded-lg transition"
-            } text-emerald-400 hover:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/10 text-sm font-semibold`}
+              enMenu ? CLASE_DEL_MENU : "block whitespace-nowrap px-3 py-2 rounded-control transition"
+            } bg-superficie border border-borde-fuerte text-texto hover:bg-superficie-alta text-sm font-semibold`}
           >
             Crear cuenta
           </Link>
@@ -162,8 +162,8 @@ export const Navbar: React.FC = () => {
             state={estadoHaciaIngreso(location)}
             onClick={cerrarMenu}
             className={`${
-              enMenu ? CLASE_DEL_MENU : "flex items-center gap-1.5 whitespace-nowrap px-4 py-2 rounded-lg transition"
-            } bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold`}
+              enMenu ? CLASE_DEL_MENU : "flex items-center gap-1.5 whitespace-nowrap px-4 py-2 rounded-control transition"
+            } bg-acento hover:bg-acento-hover text-sobre-acento text-sm font-bold`}
           >
             <LogIn className="w-4 h-4" />
             <span>Iniciar Sesión</span>
@@ -173,7 +173,7 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <nav className="bg-slate-900 border-b border-slate-800">
+    <nav className="bg-superficie border-b border-borde">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Una sola línea: el nombre se recorta antes de empujar el botón del menú. */}
         <div className="flex items-center justify-between gap-3 min-h-16">
@@ -181,7 +181,7 @@ export const Navbar: React.FC = () => {
           <Link
             to={rutaDeTurnos}
             title={nombreMostrado}
-            className="flex min-w-0 flex-1 items-center gap-2 text-emerald-400 font-bold text-xl"
+            className="flex min-w-0 flex-1 items-center gap-2 text-acento-texto font-bold text-xl"
           >
             <Calendar className="w-6 h-6 shrink-0" />
             <span className="truncate">{nombreMostrado}</span>
@@ -201,7 +201,7 @@ export const Navbar: React.FC = () => {
             aria-label={abierto ? "Cerrar menú" : "Abrir menú"}
             aria-expanded={abierto}
             aria-controls={ID_DEL_MENU}
-            className="md:hidden flex shrink-0 min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-800 text-slate-300 hover:text-white motion-safe:transition-colors"
+            className="md:hidden flex shrink-0 min-h-11 min-w-11 items-center justify-center rounded-control border border-borde-fuerte text-texto hover:text-texto-fuerte motion-safe:transition-colors"
           >
             {abierto ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
@@ -209,7 +209,7 @@ export const Navbar: React.FC = () => {
 
         {/* Sin clase de `display` en la raíz, para no pisar el atributo `hidden`. */}
         <div id={ID_DEL_MENU} ref={panelRef} hidden={!abierto} className="md:hidden">
-          <ul className="flex flex-col gap-1 py-2 border-t border-slate-800">
+          <ul className="flex flex-col gap-1 py-2 border-t border-borde">
             {opciones.map((opcion) => (
               <li key={opcion}>{renderizarOpcion(opcion, true)}</li>
             ))}
