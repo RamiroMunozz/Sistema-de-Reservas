@@ -1,64 +1,113 @@
 # Delta spec: administracion (cambio `sistema-de-temas`)
 
-La aplicación gana cinco temas visuales elegibles por cualquier persona y un estilo sobrio común. El tema es transversal (todas las pantallas), pero se especifica en `administracion`, donde ya viven la barra y el menú (ADM-056 y ADM-057). Al archivar el cambio, esta delta se fusiona en `openspec/specs/administracion/spec.md`. El dominio `reservas` tiene su propia delta (RES-021).
+La aplicación gana cinco temas visuales y un estilo sobrio común. El tema NO lo elige cada visitante: lo elige el dueño (`DUENO`) para su negocio (NEG-034), se guarda en el servidor y lo ven todas las personas en las páginas de ese negocio. Las pantallas que no pertenecen a un negocio usan siempre "Oscuro". El tema es transversal (todas las pantallas), pero se especifica en `administracion`, donde vive el panel del dueño. Al archivar el cambio, esta delta se fusiona en `openspec/specs/administracion/spec.md`. Los dominios `negocios` (NEG-001, NEG-006, NEG-007 y NEG-034) y `reservas` (RES-021) tienen sus propias deltas. La barra y el menú (ADM-056 y ADM-057) NO cambian: no hay selector de tema.
 
 En esta delta:
 
 - "Tema" es un juego de colores de toda la interfaz. Los cinco temas y sus identificadores son "Oscuro" (`oscuro`), "Claro" (`claro`), "Lino" (`lino`), "Bosque suave" (`bosque-suave`) y "Cacao" (`cacao`). Claro y Lino son temas claros; Oscuro, Bosque suave y Cacao son oscuros.
 - "Colores de estado" son los colores que cada tema define para éxito, aviso, error, información, bloqueo, devuelto y neutro.
-- "Por debajo de `md`" es un ancho de ventana menor que 768 px; "por encima" es de 768 px o más.
-- El frontend no tiene pruebas automáticas (`calidad-ci`): los escenarios se verifican en el navegador (guiones), salvo los de contraste, que se verifican además con un script que calcula la relación WCAG de una lista declarada de pares por tema.
+- "Páginas de un negocio" son la página pública de turnos (`/:slug`, también abierta por una dirección anterior, NEG-005), la página de la reserva de invitado de ese negocio (`/reserva/<código>`) y el panel de su dueño (`/admin`). "Pantallas sin negocio" son el ingreso, el registro, "Mis reservas" (mezcla negocios), la raíz mientras redirige y las pantallas de la plataforma del `SUPER_ADMIN`.
+- "Caché del tema" es el último tema conocido de un negocio que el navegador guarda para pintar sin esperar a la API. Es solo un acelerador: nunca es una preferencia de la persona.
+- El frontend no tiene pruebas automáticas (`calidad-ci`): los escenarios de interfaz se verifican en el navegador (guiones), salvo los de contraste, que se verifican además con un script que calcula la relación WCAG de una lista declarada de pares por tema. Los escenarios de la API se verifican con pruebas del backend.
 
 ## AGREGADO
 
-### ADM-059: Tema visual de toda la aplicación
+### ADM-059: Tema visual por negocio
 
-La aplicación DEBE ofrecer exactamente cinco temas, "Oscuro", "Claro", "Lino", "Bosque suave" y "Cacao", y el tema vigente DEBE aplicarse a todas las pantallas y a todos sus elementos (barra, páginas, diálogos, menús, gráficos y controles nativos), sin restos de otro tema. Reglas:
+La aplicación DEBE ofrecer exactamente cinco temas, "Oscuro", "Claro", "Lino", "Bosque suave" y "Cacao", y el tema vigente de cada pantalla DEBE aplicarse a todos sus elementos (barra, página, diálogos, menús, gráficos y controles nativos), sin restos de otro tema. Reglas:
 
-- "Oscuro" DEBE ser el tema por defecto y de respaldo: se aplica sin preferencia guardada, con un valor guardado que no sea uno de los cinco identificadores y cuando el almacenamiento del navegador no se puede leer. Ninguno de esos casos DEBE mostrar un error.
+- En las páginas de un negocio, el tema vigente DEBE ser el tema de ese negocio (NEG-034), para cualquier persona: visitante, jugador, invitado, dueño o `SUPER_ADMIN`. El tema sigue a la página y no a la persona: un dueño que abre la página pública de otro negocio ve el tema de ese negocio. Una dirección anterior (NEG-005) muestra el tema del negocio vigente. En el panel `/admin`, el tema vigente DEBE ser el del negocio del dueño.
+- En las pantallas sin negocio el tema vigente DEBE ser siempre "Oscuro", aunque el último negocio visitado (NEG-030) tenga otro tema. El último negocio visitado solo rige el nombre de la barra.
+- "Oscuro" DEBE ser además el tema de respaldo: se aplica mientras no responde la API y no hay caché del tema, ante un negocio inexistente o inactivo (404), ante un error de red o del servidor, con un valor de tema fuera de los cinco identificadores (en la respuesta o en la caché) y cuando el almacenamiento del navegador no se puede leer. Ninguno de esos casos DEBE mostrar un error.
+- Ninguna persona que no sea el dueño del negocio DEBE poder cambiar el tema ni ver un control para hacerlo (ADM-061). La barra y el menú no ofrecen selector de tema.
+- Cuando el dueño guarda un tema nuevo (ADM-061), las páginas de su negocio DEBEN mostrarlo a todos desde su siguiente carga; las páginas ya abiertas NO necesitan actualizarse en vivo.
 - La aplicación NO DEBE elegir ni cambiar el tema según `prefers-color-scheme`.
-- Cualquier persona DEBE poder elegir el tema con el selector "Tema" (ADM-056 y ADM-057), con o sin sesión. La elección DEBE aplicarse de inmediato, sin recargar la página.
-- La preferencia DEBE guardarse en el navegador, una sola por navegador: se conserva al recargar, al iniciar o cerrar sesión, y no depende del rol, del usuario ni del negocio. Las otras pestañas abiertas NO necesitan actualizarse hasta recargarse. Si no se puede guardar, el tema elegido DEBE aplicarse igual mientras la página esté abierta, sin mostrar un error.
-- El tema elegido DEBE estar aplicado antes del primer pintado: al cargar o recargar NO DEBE verse ni un instante otro tema.
+- El navegador DEBE guardar la caché del tema de los negocios visitados recientemente, con un tope, indexada por la dirección vigente de cada negocio (y la del negocio del panel) únicamente para pintar antes de que responda la API: con caché, el tema conocido DEBE estar aplicado antes del primer pintado, sin mostrar ni un instante otro tema; al responder la API, el tema real DEBE reemplazar al de la caché y actualizarla. Una caché ausente, desconocida o ilegible NO DEBE mostrar un error y equivale a no tener caché.
+- Sin caché, la primera visita a un negocio cuyo tema no es "Oscuro" PUEDE mostrar "Oscuro" hasta que responde la API (destello aceptado). La página de la reserva de invitado PUEDE mostrar "Oscuro" hasta que responde la API aunque el navegador tenga en caché el tema de su negocio, porque su código no se usa como clave de caché. Una dirección anterior de un negocio PUEDE mostrar "Oscuro" hasta que redirige a la vigente. Tras un cambio del dueño, una persona con caché PUEDE ver el tema anterior hasta que responde la API.
 - Cada tema DEBE declarar su esquema de color (claro u oscuro) para que los controles nativos (campo de fecha, `select` y barras de desplazamiento) coincidan.
 - En los cinco temas, el texto normal DEBE tener un contraste de al menos 4,5:1 contra su fondo; el texto grande (24 px o más, o 18,66 px o más en negrita), los bordes que delimitan controles y los elementos gráficos (incluidos los de ADM-042 y las líneas de estado de ADM-060), al menos 3:1. Los controles deshabilitados quedan exceptuados.
 
-Motivo: la paleta única de azul noche y verde neón se veía genérica y con contrastes que hoy fallan; el usuario quiere elegir entre temas sobrios y agradables.
+Motivo: la paleta única de azul noche y verde neón se veía genérica y con contrastes que hoy fallan; el tema es parte de la imagen de cada negocio, así que lo elige su dueño y lo ven todos sus clientes.
 
-#### Escenario: Primera visita
-- Dado un navegador sin preferencia guardada
-- Cuando se abre la aplicación
-- Entonces se muestra el tema "Oscuro" y el selector "Tema" dice "Oscuro"
-
-#### Escenario: Sistema operativo en modo claro
-- Dado un navegador sin preferencia guardada y con `prefers-color-scheme: light`
-- Cuando se abre la aplicación
+#### Escenario: Negocio sin tema elegido
+- Dado un negocio cuyo dueño nunca eligió un tema
+- Cuando un visitante abre su página de turnos
 - Entonces se muestra el tema "Oscuro"
 
-#### Escenario: Elegir un tema
-- Dado el tema "Oscuro" vigente y un formulario con datos ya escritos
-- Cuando la persona elige "Lino"
-- Entonces toda la pantalla cambia a "Lino" sin recargar la página y los datos escritos se conservan
+#### Escenario: Página de turnos con el tema del negocio
+- Dado un negocio con el tema "Lino"
+- Cuando un visitante sin sesión abre `/<slug>`
+- Entonces toda la página se muestra en "Lino"
 
-#### Escenario: La preferencia persiste
-- Dada la preferencia "Cacao" elegida
-- Cuando se recarga la página, se inicia sesión y luego se cierra
-- Entonces el tema sigue siendo "Cacao" en todo momento
+#### Escenario: Reserva de invitado con el tema del negocio
+- Dada una reserva de invitado de un negocio con el tema "Cacao"
+- Cuando se abre `/reserva/<código>`
+- Entonces la página se muestra en "Cacao"
 
-#### Escenario: Valor guardado desconocido
-- Dado un almacenamiento del navegador con un valor de tema que no es ninguno de los cinco identificadores
-- Cuando se abre la aplicación
-- Entonces se muestra "Oscuro" y no aparece ningún error
+#### Escenario: Panel del dueño
+- Dado un dueño cuyo negocio tiene el tema "Bosque suave"
+- Cuando abre `/admin`
+- Entonces el panel se muestra en "Bosque suave"
 
-#### Escenario: Almacenamiento inaccesible
-- Dado un navegador que impide leer y escribir el almacenamiento local
-- Cuando se abre la aplicación y se elige "Claro"
-- Entonces primero se muestra "Oscuro", luego "Claro", la aplicación funciona y no aparece ningún error
+#### Escenario: El cambio del dueño llega a todos
+- Dado un negocio en "Oscuro" y un dueño que guarda "Claro" (ADM-061)
+- Cuando un visitante, un jugador y un invitado recargan la página de turnos y la reserva de invitado de ese negocio, y el dueño recarga su panel
+- Entonces todas esas páginas se muestran en "Claro"
 
-#### Escenario: Sin parpadeo al cargar
-- Dada la preferencia "Claro" guardada
+#### Escenario: Dirección anterior
+- Dado un negocio con el tema "Lino" cuyo slug cambió de `a` a `b`
+- Cuando se abre `/a`
+- Entonces la página se muestra en "Lino"
+
+#### Escenario: El tema sigue a la página y no al usuario
+- Dados un dueño del negocio A con el tema "Cacao" y un negocio B con el tema "Claro"
+- Cuando el dueño de A abre la página de turnos de B
+- Entonces la página se muestra en "Claro"
+
+#### Escenario: Pantallas sin negocio
+- Dado un navegador que visitó antes un negocio con el tema "Cacao"
+- Cuando se abren el ingreso, el registro y "Mis reservas", y la raíz mientras redirige
+- Entonces todas se muestran en "Oscuro" aunque la barra muestre el nombre del último negocio visitado
+
+#### Escenario: Cliente sin selector
+- Dados un visitante, un jugador, un invitado y un `SUPER_ADMIN`
+- Cuando recorren la barra, el menú y las páginas de un negocio
+- Entonces ninguno ve un selector ni una sección de tema
+
+#### Escenario: Negocio inexistente o con error
+- Dado un slug que responde 404 o una API que no responde
+- Cuando se abre la página
+- Entonces se muestra "Oscuro" y no aparece ningún error de tema
+
+#### Escenario: Primera visita a un negocio con otro tema
+- Dado un navegador sin caché de un negocio con el tema "Lino"
+- Cuando se abre su página de turnos
+- Entonces se muestra "Oscuro" hasta que responde la API y luego "Lino", y se guarda la caché
+
+#### Escenario: Sin parpadeo con caché
+- Dada la caché "Claro" del negocio de la página abierta, y la API con el tema "Claro"
 - Cuando se fuerza una recarga
 - Entonces desde el primer pintado la página usa "Claro", sin ningún fotograma con el fondo de otro tema
+
+#### Escenario: Caché desactualizada tras un cambio del dueño
+- Dada la caché "Claro" y un negocio que el dueño cambió a "Lino"
+- Cuando se abre la página
+- Entonces puede verse "Claro" hasta que responde la API; luego pasa a "Lino" y la caché queda en "Lino"
+
+#### Escenario: Caché desconocida
+- Dado un almacenamiento del navegador con un valor de tema que no es ninguno de los cinco identificadores
+- Cuando se abre la página de un negocio
+- Entonces se muestra "Oscuro" hasta que responde la API, luego el tema del negocio, y no aparece ningún error
+
+#### Escenario: Almacenamiento inaccesible
+- Dado un navegador que impide leer y escribir el almacenamiento local, y un negocio con el tema "Claro"
+- Cuando se abre su página de turnos
+- Entonces primero se muestra "Oscuro", luego "Claro", la aplicación funciona y no aparece ningún error
+
+#### Escenario: Sistema operativo en modo claro
+- Dado un negocio con el tema "Oscuro" y un navegador con `prefers-color-scheme: light`
+- Cuando se abre su página de turnos
+- Entonces se muestra el tema "Oscuro"
 
 #### Escenario: Controles nativos
 - Dado cada uno de los cinco temas
@@ -69,6 +118,107 @@ Motivo: la paleta única de azul noche y verde neón se veía genérica y con co
 - Dada la lista declarada de pares de color de cada tema
 - Cuando se calcula la relación de contraste WCAG
 - Entonces todos los pares de texto normal dan al menos 4,5:1 y los de texto grande, bordes de controles y elementos gráficos al menos 3:1, en los cinco temas
+
+### ADM-061: Edición del tema del negocio por el dueño
+
+El sistema DEBE permitir a un `DUENO` cambiar el tema de su negocio (NEG-034) con `PATCH /api/v1/admin/tema`. El cuerpo DEBE incluir `tema` con uno de los cinco identificadores (`oscuro`, `claro`, `lino`, `bosque-suave`, `cacao`); NO DEBE aceptar ningún otro valor, ni mayúsculas, espacios u otro tipo. DEBE responder 200 con el tema guardado, y la lectura del tema propio DEBE estar disponible con `GET /api/v1/admin/negocio` (ADM-052). Cualquier otro campo del cuerpo (por ejemplo `nombre`, `slug`, `activo`, `politicaCobro` o un identificador de negocio) NO DEBE tener ningún efecto.
+
+DEBE responder 400 con la lista `errors` (campo `tema`) y sin modificar nada ante un cuerpo sin `tema`, un valor fuera de la lista, vacío o que no sea texto. DEBE exigir token válido y rol `DUENO`: 401 sin token o con token inválido o vencido, y 403 con "No tienes los permisos necesarios para realizar esta acción" a un `JUGADOR` y a un `SUPER_ADMIN`, sin leer ni modificar nada. DEBE actuar siempre sobre el negocio del token: un dueño NO DEBE poder cambiar el tema de otro negocio, aunque el pedido incluya el identificador o el slug de otro negocio; ese dato simplemente no tiene efecto. Guardar el tema NO DEBE modificar el nombre, la dirección ni ninguna otra propiedad del negocio, y enviar el tema vigente no es un conflicto.
+
+Motivo: el tema es un dato del negocio (NEG-034); solo su dueño decide cómo lo ven sus clientes. Va en una ruta propia, como la política de cobro (ADM-023), para no mezclarlo con la edición del nombre y la dirección (ADM-053), que tiene su propia regla de campos.
+
+#### Escenario: Cambio válido
+- Dado un dueño con el negocio en "Oscuro"
+- Cuando envía `tema` "cacao"
+- Entonces responde 200 con "cacao" y la página pública del negocio informa "cacao" (NEG-006)
+
+#### Escenario: Los cinco identificadores
+- Dado un dueño autenticado
+- Cuando envía, en pedidos distintos, `oscuro`, `claro`, `lino`, `bosque-suave` y `cacao`
+- Entonces cada uno responde 200 y queda guardado
+
+#### Escenario: Mismo tema
+- Dado un negocio en "claro"
+- Cuando su dueño envía `tema` "claro"
+- Entonces responde 200 y no hay conflicto
+
+#### Escenario: Valor fuera de la lista
+- Dado un dueño autenticado
+- Cuando envía `tema` "azul", "Oscuro", "bosque suave", "" o un número
+- Entonces responde 400 con `errors` que incluye el campo `tema` y el tema no cambia
+
+#### Escenario: Cuerpo sin tema
+- Dado un dueño autenticado
+- Cuando envía un cuerpo vacío o solo con `nombre`
+- Entonces responde 400 con `errors` y no modifica nada
+
+#### Escenario: Campos ajenos ignorados
+- Dado un dueño del negocio A
+- Cuando envía `tema` "lino" junto con `nombre`, `slug`, `activo` falso y el identificador del negocio B
+- Entonces solo cambia el tema del negocio A; su nombre, su dirección, `activo` y el negocio B no se modifican
+
+#### Escenario: `PATCH /admin/negocio` ignora el tema
+- Dado un dueño autenticado
+- Cuando envía a `PATCH /api/v1/admin/negocio` `nombre` nuevo y `tema` "claro"
+- Entonces cambia solo el nombre y el tema no se modifica (ADM-053)
+
+#### Escenario: Sin token
+- Dado un pedido sin `Authorization` o con un token inválido
+- Cuando llama a `PATCH /api/v1/admin/tema`
+- Entonces responde 401 y no se modifica nada
+
+#### Escenario: Jugador y SUPER_ADMIN
+- Dado un token de `JUGADOR` o de `SUPER_ADMIN`
+- Cuando llama a `PATCH /api/v1/admin/tema`
+- Entonces responde 403 y no se modifica nada
+
+#### Escenario: Solo el propio negocio
+- Dados los negocios A y B con sus dueños
+- Cuando el dueño de A cambia el tema, incluso enviando el identificador o el slug de B en el cuerpo o en la consulta (la ruta no tiene parámetros)
+- Entonces solo cambia el tema de A y el de B queda igual
+
+#### Escenario: Lectura del tema propio
+- Dado un dueño cuyo negocio tiene el tema "lino"
+- Cuando llama a `GET /api/v1/admin/negocio`
+- Entonces la respuesta incluye `tema` "lino" (ADM-052)
+
+### ADM-062: Sección "Tema" del panel
+
+El panel DEBE mostrar, en la pestaña "Canchas", una sección "Tema" junto a "Datos del negocio" (ADM-055) y "Política de cobro" (ADM-024), con los cinco temas por nombre en este orden: "Oscuro", "Claro", "Lino", "Bosque suave" y "Cacao" (sin descripciones ni traducciones), con el tema vigente del negocio (`GET /admin/negocio`, ADM-052) seleccionado, y un botón "Guardar tema" deshabilitado mientras la selección sea igual al tema guardado. NO DEBE mostrarla en las pestañas "Estadísticas", "Grilla del Día", "Todas las Reservas" ni "Mercado Pago", ni a ningún otro rol, ni en ninguna página pública. Elegir una opción NO DEBE cambiar el tema del panel ni el del negocio: solo "Guardar tema" lo hace.
+
+Al guardar, DEBE enviar `PATCH /admin/tema` (ADM-061) solo con `tema`. Con éxito DEBE mostrar una confirmación, el panel DEBE cambiar de inmediato al tema guardado sin recargar la página y la caché del tema del panel DEBE actualizarse. Ante un error del servidor DEBE mostrar el `detail` o `message` recibido, conservar la selección escrita y mantener el tema anterior del panel. La sección NO DEBE modificar la barra, el menú ni el modo "Bloquear turnos" (ADM-048 a ADM-051, que viven en otra pestaña).
+
+Motivo: es el lugar donde el dueño ejerce ADM-061; sigue el patrón de "Política de cobro": elegir y confirmar con un botón explícito.
+
+#### Escenario: Visible solo en "Canchas"
+- Dado un dueño en el panel
+- Cuando abre la pestaña "Canchas"
+- Entonces ve la sección "Tema" con las cinco opciones y el tema actual de su negocio seleccionado; en las otras pestañas no la ve
+
+#### Escenario: Sin cambios
+- Dada la sección recién cargada
+- Cuando el dueño no cambia la selección
+- Entonces "Guardar tema" está deshabilitado
+
+#### Escenario: Elegir no publica
+- Dado un negocio en "Oscuro"
+- Cuando el dueño elige "Lino" sin guardar
+- Entonces el panel sigue en "Oscuro", la página pública sigue en "Oscuro" y "Guardar tema" está habilitado
+
+#### Escenario: Guardar
+- Dado un dueño con "Lino" elegido
+- Cuando pulsa "Guardar tema"
+- Entonces ve la confirmación, el panel pasa a "Lino" sin recargar, y al recargar la página de turnos del negocio un visitante la ve en "Lino"
+
+#### Escenario: Error del servidor
+- Dado que `PATCH /admin/tema` falla
+- Cuando el dueño pulsa "Guardar tema"
+- Entonces ve el mensaje recibido, la selección se conserva y el panel mantiene su tema anterior
+
+#### Escenario: Otros roles
+- Dado un jugador o un `SUPER_ADMIN`
+- Cuando recorre la aplicación
+- Entonces no ve la sección "Tema" en ningún lugar
 
 ### ADM-060: Estilo visual común
 
@@ -344,138 +494,39 @@ Motivo: el requisito exigía un aspecto oscuro, que contradice los temas claros.
 - Cuando el dueño escribe una fecha con el teclado
 - Entonces la grilla pide la agenda de esa fecha (ADM-012)
 
-### ADM-056: Menú desplegable de la barra de navegación
+### ADM-052: Consulta del negocio del dueño
 
-Por debajo de `md`, la `Navbar` DEBE mostrar en una sola línea solo el nombre (NEG-029) y un botón de menú, y las opciones de ADM-057 DEBEN estar dentro de un panel desplegable; por encima de `md`, DEBE mostrar los enlaces en línea (sin botón de menú) como hasta ahora, junto con el selector "Tema". El botón DEBE tener nombre accesible, `aria-expanded` que refleje si el panel está abierto y `aria-controls` que apunte al panel; el panel NO DEBE usar `role="menu"` (es un patrón de disclosure: una lista de enlaces, botones y el selector "Tema"). El selector "Tema" DEBE ser un selector nativo con el rótulo visible "Tema" y las opciones, en este orden, "Oscuro", "Claro", "Lino", "Bosque suave" y "Cacao", y DEBE mostrar el tema vigente. Comportamiento:
+El sistema DEBE permitir a un `DUENO` consultar los datos editables de su negocio con `GET /api/v1/admin/negocio`. DEBE responder 200 con el `nombre` vigente, el `slug` vigente, `direccionesAnteriores` (la lista de las direcciones anteriores vigentes del negocio (NEG-025), de la más antigua a la más reciente, vacía si no tiene) y el `tema` vigente del negocio (NEG-034). NO DEBE exponer el identificador interno del negocio, `activo`, los datos del dueño, la política de cobro, el estado de Mercado Pago ni datos de otros negocios.
 
-- Al abrir, el foco DEBE pasar al primer elemento del panel.
-- `Esc` con el panel abierto DEBE cerrarlo y devolver el foco al botón. Si está desplegada la lista del selector "Tema", ese `Esc` PUEDE cerrar solo la lista.
-- Un `pointerdown` fuera del panel y del botón DEBE cerrarlo, sin mover el foco al botón.
-- Elegir una opción (enlace o botón del panel) DEBE cerrarlo; un cambio de ruta por cualquier causa también DEBE cerrarlo. Cambiar el valor del selector "Tema" NO DEBE cerrar el panel ni mover el foco.
-- Con el panel cerrado, un `Esc` con el foco en el selector "Tema" NO DEBE cancelar la selección de turnos ni salir del modo "Bloquear turnos" (ADM-058).
-- `Tab` y `Shift+Tab` DEBEN recorrer las opciones en el orden de ADM-057; el panel NO DEBE atrapar el foco.
-- Los elementos del botón y de cada opción, incluido el selector "Tema", DEBEN tener un área táctil de al menos 44 px de alto.
-- Cualquier animación del panel DEBE aplicarse solo con la preferencia de movimiento normal (`motion-safe`); con movimiento reducido DEBE abrirse y cerrarse sin animación.
-- La barra NO DEBE tener desborde horizontal a 320, 360, 412 y 768 px de ancho, ni con nombres de negocio largos (el nombre se recorta o se acorta sin empujar el botón ni el selector fuera de la pantalla). Por encima de `md`, si las opciones no entran en una línea junto al nombre, las últimas (como mínimo el selector "Tema") PUEDEN pasar a una segunda línea de la barra, en el mismo orden; el nombre conserva un ancho mínimo y no se superpone con las opciones.
-- Cambiar el tamaño de la ventana entre por debajo y por encima de `md` NO DEBE dejar el panel abierto ni el estado inconsistente.
-- La apertura y el cierre del panel NO DEBEN hacerse con `setState` síncrono en el cuerpo de un efecto (regla de hooks del proyecto).
+Motivo: el `user` del inicio de sesión no trae el negocio (el frontend no puede conocer su nombre ni su slug), la sección "Datos del negocio" necesita las direcciones anteriores para avisar cuál se descartaría por el tope de NEG-026, y el panel necesita el tema del negocio para mostrarse en él y precargar la sección "Tema" (ADM-062) sin una consulta nueva.
+(Previously: la respuesta traía `nombre`, `slug` y `direccionesAnteriores`, sin el tema.)
 
-Motivo: el selector de tema debe estar al alcance de cualquiera, y la barra y el menú fijaban de forma exclusiva su contenido. Dejar el panel abierto al cambiar de tema permite comparar.
-(Previously: el panel y la barra no tenían selector de tema, la barra en línea ocupaba siempre una sola línea y la falta de desborde se exigía a 320, 360 y 412 px.)
+#### Escenario: Consulta de un negocio sin cambios de slug
+- Dado un dueño cuyo negocio se llama "Cancha Norte" con slug `norte` y nunca cambió de dirección
+- Cuando llama a `GET /api/v1/admin/negocio`
+- Entonces responde 200 con `nombre` "Cancha Norte", `slug` "norte", `direccionesAnteriores` vacía y `tema` "oscuro"
 
-#### Escenario: Barra por debajo de `md`
-- Dado un ancho de 360 px
-- Cuando se muestra cualquier pantalla
-- Entonces la barra tiene una sola línea con el nombre del negocio y el botón de menú, y los enlaces y el selector "Tema" no están visibles
+#### Escenario: Consulta con direcciones anteriores
+- Dado un negocio cuyo slug cambió de `a` a `b` y luego a `c`
+- Cuando su dueño consulta el negocio
+- Entonces responde 200 con `slug` "c" y `direccionesAnteriores` ["a", "b"], en ese orden
 
-#### Escenario: Barra por encima de `md`
-- Dado un ancho de 1024 px
-- Cuando se muestra cualquier pantalla
-- Entonces los enlaces y el selector "Tema" están en línea y no hay botón de menú
+#### Escenario: Tema elegido
+- Dado un negocio cuyo dueño guardó el tema "lino"
+- Cuando su dueño consulta el negocio
+- Entonces la respuesta trae `tema` "lino"
 
-#### Escenario: Abrir con el teclado
-- Dado el botón de menú con el foco
-- Cuando se pulsa `Enter` o `Espacio`
-- Entonces el panel se abre, `aria-expanded` es verdadero y el foco está en la primera opción
-
-#### Escenario: `Esc` devuelve el foco
-- Dado el panel abierto con el foco en una opción
-- Cuando se pulsa `Esc`
-- Entonces el panel se cierra, `aria-expanded` es falso y el foco vuelve al botón
-
-#### Escenario: Tocar afuera
-- Dado el panel abierto
-- Cuando se toca o se hace clic fuera del panel y del botón
-- Entonces el panel se cierra
-
-#### Escenario: Elegir una opción
-- Dado el panel abierto
-- Cuando se elige "Mis Reservas"
-- Entonces se navega a `/mis-reservas`, el panel se cierra y la página nueva no queda con el panel abierto
-
-#### Escenario: Elegir un tema en el panel
-- Dado el panel abierto por debajo de `md`
-- Cuando se cambia el selector "Tema" a "Lino"
-- Entonces el tema cambia de inmediato, el panel sigue abierto y el foco sigue en el selector
-
-#### Escenario: Cambio de ruta por otra causa
-- Dado el panel abierto
-- Cuando la ruta cambia (por ejemplo con el botón "Atrás" del navegador)
-- Entonces el panel se cierra
-
-#### Escenario: Sin desborde
-- Dados los anchos 320, 360 y 412 px y un negocio de nombre largo
-- Cuando se muestra la barra
-- Entonces no hay desplazamiento horizontal de la página y el botón de menú está visible
-
-#### Escenario: Sin desborde en `md` con el dueño
-- Dado un ancho de 768 px, un `DUENO` con nombre y apellido y un negocio de nombre largo
-- Cuando se muestra la barra
-- Entonces no hay desplazamiento horizontal de la página y todas las opciones de ADM-057, incluido el selector "Tema", están visibles en su orden, en una o dos líneas, sin superponerse con el nombre del negocio
-
-#### Escenario: `Esc` en el selector con el modo activo
-- Dado el modo "Bloquear turnos" activo con turnos seleccionados, un ancho de 1280 px y el foco en el selector "Tema"
-- Cuando se pulsa `Esc`
-- Entonces la selección de turnos y el modo siguen intactos
-
-#### Escenario: Áreas táctiles
-- Dado el panel abierto en un teléfono
-- Cuando se miden el botón, cada opción y el selector "Tema"
-- Entonces cada uno mide al menos 44 px de alto
-
-#### Escenario: Movimiento reducido
-- Dada la preferencia de movimiento reducido
-- Cuando se abre y se cierra el panel
-- Entonces no hay animación
-
-#### Escenario: Cambio de tamaño con el panel abierto
-- Dado el panel abierto a 400 px
-- Cuando la ventana pasa a 900 px y vuelve a 400 px
-- Entonces a 900 px se ven los enlaces en línea y al volver a 400 px el panel está cerrado
-
-### ADM-057: Opciones del menú por rol
-
-El panel del menú (ADM-056) DEBE ofrecer, en este orden, las opciones que corresponden al rol del usuario, y solo esas. Por encima de `md`, la barra en línea DEBE ofrecer las mismas opciones.
-
-- Sin sesión: "Turnos Disponibles", "Crear cuenta", "Iniciar Sesión" y el selector "Tema".
-- `JUGADOR`: "Turnos Disponibles", "Mis Reservas", su nombre y apellido (texto, no enlace), "Cerrar sesión" y el selector "Tema".
-- `DUENO`: "Turnos Disponibles", "Mis Reservas", "Panel Canchero" (ADM-009), su nombre y apellido (texto, no enlace), "Cerrar sesión" y el selector "Tema"; "Panel Canchero" va entre "Mis Reservas" y el nombre.
-- `SUPER_ADMIN`: "Turnos Disponibles", "Cerrar sesión" y el selector "Tema", y la barra muestra la marca de la plataforma (NEG-029); NO DEBE ofrecer "Mis Reservas" ni "Panel Canchero".
-
-El selector "Tema" DEBE ser siempre el último elemento. "Turnos Disponibles" lleva al destino de NEG-032. "Cerrar sesión" DEBE cerrar la sesión y cerrar el panel.
-
-Motivo: cada rol ve en el celular solo lo que puede usar; el `SUPER_ADMIN` no pertenece a ningún negocio ni reserva (NEG-009); el tema lo puede elegir cualquiera.
-(Previously: las listas por rol no incluían el selector "Tema".)
-
-#### Escenario: Visitante
-- Dado un visitante sin sesión por debajo de `md`
-- Cuando abre el panel
-- Entonces ve "Turnos Disponibles", "Crear cuenta", "Iniciar Sesión" y el selector "Tema", y ninguna otra opción
-
-#### Escenario: Jugador
-- Dado un jugador por debajo de `md`
-- Cuando abre el panel
-- Entonces ve "Turnos Disponibles", "Mis Reservas", su nombre y apellido, "Cerrar sesión" y el selector "Tema", y no ve "Panel Canchero"
-
-#### Escenario: Dueño
-- Dado un dueño por debajo de `md`
-- Cuando abre el panel
-- Entonces ve, en este orden, "Turnos Disponibles", "Mis Reservas", "Panel Canchero", su nombre y apellido, "Cerrar sesión" y el selector "Tema"
-
-#### Escenario: SUPER_ADMIN
-- Dado un `SUPER_ADMIN` por debajo de `md`
-- Cuando abre el panel
-- Entonces la barra muestra "ReservaCanchas" y el panel ofrece "Turnos Disponibles", "Cerrar sesión" y el selector "Tema", sin "Mis Reservas" ni "Panel Canchero"
-
-#### Escenario: Cerrar sesión desde el menú
-- Dado un jugador con el panel abierto
-- Cuando elige "Cerrar sesión"
-- Entonces se cierra la sesión, el panel se cierra y la barra pasa a las opciones de un visitante
+#### Escenario: Sin datos internos
+- Dado un dueño autenticado
+- Cuando consulta el negocio
+- Entonces la respuesta no incluye el identificador del negocio, `activo`, datos del dueño ni la política de cobro
 
 ## Indicaciones para el archivo
 
-- Requisitos nuevos: ADM-059 y ADM-060.
-- Requisitos modificados (se reemplaza cada bloque completo por el de esta delta): ADM-013, ADM-034, ADM-042, ADM-056 y ADM-057.
+- Requisitos nuevos: ADM-059 (tema visual por negocio), ADM-060 (estilo común), ADM-061 (edición del tema por el dueño) y ADM-062 (sección "Tema" del panel).
+- Requisitos modificados (se reemplaza cada bloque completo por el de esta delta): ADM-013, ADM-034, ADM-042 y ADM-052.
+- ADM-056 y ADM-057 NO se modifican: quedan como están en la spec vigente (sin selector de tema). La enmienda del 2026-12-22 los retiró de esta delta, junto con la exigencia de 768 px y de una segunda línea de la barra, que existían solo por el selector.
+- ADM-053 y ADM-054 no cambian: un `tema` enviado a `PATCH /admin/negocio` ya no tiene efecto por ADM-053.
 - ADM-034 no figura en las capacidades modificadas de la propuesta: se agregó porque exigía un aspecto oscuro, incompatible con los temas claros.
-- Ajustes de la fase de diseño (2026-12-21): ADM-060 suma las demás insignias con fondo (seña, resumen de cobro del detalle e "Invitado"), fija la línea de estado en 2 px y separa los bordes de controles (borde fuerte, 3:1) de los decorativos; ADM-056 admite una segunda línea de la barra por encima de `md` (a 768 px con el dueño las opciones no entran en una) y protege el modo "Bloquear turnos" del `Esc` sobre el selector "Tema".
+- Ajustes de la fase de diseño (2026-12-21): ADM-060 suma las demás insignias con fondo (seña, resumen de cobro del detalle e "Invitado"), fija la línea de estado en 2 px y separa los bordes de controles (borde fuerte, 3:1) de los decorativos.
 - Formato: la composición nativa del archivo no acepta los encabezados `### ADM-NNN:` ni las secciones `## AGREGADO` y `## MODIFICADO`; usar el puente de formato ya empleado en los archivos anteriores.
