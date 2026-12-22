@@ -3,7 +3,7 @@
  * Las clases van completas y literales: Tailwind solo detecta lo que ve escrito.
  */
 import type { EstadoAgenda } from "../types/index.js";
-import type { EstadoSenaPanel } from "./cobroPanel";
+import type { EstadoSenaPanel, TonoResumenCobro } from "./cobroPanel";
 
 export type TonoEstado =
   | "exito"
@@ -30,6 +30,13 @@ export const TONO_SENA: Record<EstadoSenaPanel, TonoEstado> = {
   PAID: "exito",
   COBRADO_EN_LUGAR: "exito",
   REFUNDED: "devuelto",
+};
+
+/** ADM-060: tono del chip de cobro de la tarjeta y del resumen del detalle. */
+export const TONO_RESUMEN_COBRO: Record<TonoResumenCobro, TonoEstado> = {
+  pendiente: "aviso",
+  saldo: "info",
+  pagada: "exito",
 };
 
 /** La insignia "Invitado" es un atributo de la reserva, no un estado: va en neutro. */

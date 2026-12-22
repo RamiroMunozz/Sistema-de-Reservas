@@ -25,7 +25,7 @@ export default function SelectorCancha({
   return (
     <div className="flex flex-col gap-1 mb-4">
       <div className="flex items-center gap-2">
-        <label htmlFor={idSelector} className="text-sm text-slate-400">
+        <label htmlFor={idSelector} className="text-sm text-texto-suave">
           Cancha
         </label>
         <select
@@ -33,7 +33,7 @@ export default function SelectorCancha({
           value={sinLista ? "" : valor}
           disabled={sinLista}
           onChange={(evento) => onCambio(evento.target.value)}
-          className="min-w-0 max-w-full bg-slate-950 border border-slate-800 text-slate-200 text-sm rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-emerald-500 disabled:opacity-60"
+          className="min-w-0 max-w-full bg-campo border border-borde-fuerte text-texto text-sm rounded-control px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-acento disabled:opacity-60"
         >
           <option value="">Todas las canchas</option>
           {!sinLista &&
@@ -45,7 +45,7 @@ export default function SelectorCancha({
         </select>
       </div>
       {sinLista && (
-        <p role="status" className="text-xs text-amber-400">
+        <p role="status" className="text-xs text-aviso">
           No se pudieron cargar las canchas.
         </p>
       )}

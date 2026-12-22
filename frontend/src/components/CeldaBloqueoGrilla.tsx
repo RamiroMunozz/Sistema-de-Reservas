@@ -30,7 +30,7 @@ export const CeldaBloqueoGrilla: React.FC<CeldaBloqueoGrillaProps> = ({
     onClick={onAbrir}
     aria-label={`Bloqueado, ${cancha}, ${hora} hs${enSerie ? ". Parte de una serie" : ""}${nota ? `. ${nota}` : ""}`}
     style={{ height: ALTO_TARJETA_GRILLA }}
-    className="flex w-full min-w-0 flex-col justify-center gap-1 overflow-hidden rounded-xl border-4 border-double border-violet-400/60 bg-violet-950/40 p-2 text-left text-xs text-violet-100 transition hover:bg-violet-900/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+    className="flex w-full min-w-0 flex-col justify-center gap-1 overflow-hidden rounded-control border-4 border-double border-bloqueo bg-bloqueo/10 p-2 text-left text-xs text-texto transition hover:bg-bloqueo/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento"
   >
     <span className="flex min-w-0 items-center gap-1.5 font-semibold leading-4">
       <Lock className="size-3.5 shrink-0" aria-hidden="true" />
@@ -38,7 +38,7 @@ export const CeldaBloqueoGrilla: React.FC<CeldaBloqueoGrillaProps> = ({
       {enSerie && <Repeat className="size-3.5 shrink-0" aria-hidden="true" />}
     </span>
     {nota && (
-      <span className="block min-w-0 truncate text-[11px] leading-4 text-violet-200" title={nota}>
+      <span className="block min-w-0 truncate text-[11px] leading-4 text-texto-suave" title={nota}>
         {nota}
       </span>
     )}

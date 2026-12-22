@@ -129,16 +129,16 @@ Sin cambios por la enmienda. Todo en `frontend/src/pages/AdminDashboard.tsx` sal
 - [x] 3.3 En `frontend/src/pages/AdminDashboard.tsx` migrar pestañas, barra de la grilla (modo activo a `bg-bloqueo border-texto-fuerte` con la marca "Activo"), celdas "En curso", "Fuera de horario" (rayado con `var(--color-borde)`) y "Libre".
 - [x] 3.4 En `frontend/src/pages/AdminDashboard.tsx` migrar la pestaña "Canchas", avisos y modales propios (`bg-velo`).
 - [x] 3.5 Cierre del tramo y G0 de las pestañas del panel. Hecho el 2026-12-22 (capturas en `D:\USUARIO\Desktop\SistemaReserva\capturas-temas\t3a\`): sin defectos ni derivas sin respaldo a 1280, 768 y 360 px; las doce derivas declaradas tienen respaldo en D9, D10 o D15; medidas de ADM-044 iguales a la base (filas 113, tarjetas 96, columnas 200 a 360 y 213 a 768); sin desborde en las cinco pestañas; foco igual a la base; consola sin errores. Sin comprobar a ojo la celda "Fuera de horario" (no hay datos que la generen; el CSS compilado contiene el rayado con `var(--color-borde)`): queda para el G0 de T3b o la regresión de 12.2. Pendiente previo, ajeno a T3a: el modal "Editar Cancha" no cierra con `Esc`.
-- [ ] 3.6 (usuario) Commit de T3a.
+- [x] 3.6 (usuario) Commit de T3a. Hecho en `2de1ef3`.
 
 ## Fase 4: T3b, celdas, detalles y filtros (~135 líneas)
 
 Sin cambios por la enmienda.
 
-- [ ] 4.1 Migrar `frontend/src/components/CeldaBloqueoGrilla.tsx` (`border-4 border-double border-bloqueo`), `frontend/src/components/CeldaLibreSeleccionable.tsx` (selección `bg-acento/10 ring-acento`, check conservado) y `frontend/src/components/BarraBloqueo.tsx` (confirmar a primario, sombra `shadow-sm`).
-- [ ] 4.2 En `frontend/src/utils/estilosEstado.ts` agregar `TONO_RESUMEN_COBRO`; borrar `CLASES_RESUMEN_COBRO` de `frontend/src/utils/cobroPanel.ts` y usar el tono en `frontend/src/components/TarjetaReservaGrilla.tsx` y `frontend/src/components/DetalleReserva.tsx`; migrar ambos (tarjeta ocupada provisional `border-acento/30 bg-acento/10`).
-- [ ] 4.3 Migrar `frontend/src/components/DetalleBloqueo.tsx` (confirmación `bg-error text-sobre-acento`), `frontend/src/components/CobroReserva.tsx`, `frontend/src/components/FiltroReservas.tsx` y `frontend/src/components/SelectorCancha.tsx`.
-- [ ] 4.4 Cierre del tramo y G0 de la grilla, detalle de reserva, detalle de bloqueo y barra flotante.
+- [x] 4.1 Migrar `frontend/src/components/CeldaBloqueoGrilla.tsx` (`border-4 border-double border-bloqueo`), `frontend/src/components/CeldaLibreSeleccionable.tsx` (selección `bg-acento/10 ring-acento`, check conservado) y `frontend/src/components/BarraBloqueo.tsx` (confirmar a primario, sombra `shadow-sm`).
+- [x] 4.2 En `frontend/src/utils/estilosEstado.ts` agregar `TONO_RESUMEN_COBRO`; borrar `CLASES_RESUMEN_COBRO` de `frontend/src/utils/cobroPanel.ts` y usar el tono en `frontend/src/components/TarjetaReservaGrilla.tsx` y `frontend/src/components/DetalleReserva.tsx`; migrar ambos (tarjeta ocupada provisional `border-acento/30 bg-acento/10`).
+- [x] 4.3 Migrar `frontend/src/components/DetalleBloqueo.tsx` (confirmación `bg-error text-sobre-acento`), `frontend/src/components/CobroReserva.tsx`, `frontend/src/components/FiltroReservas.tsx` y `frontend/src/components/SelectorCancha.tsx`.
+- [x] 4.4 Cierre del tramo y G0 de la grilla, detalle de reserva, detalle de bloqueo y barra flotante. Hecho el 2026-12-22 (capturas en `D:\USUARIO\Desktop\SistemaReserva\capturas-temas\t3b\`): sin defectos ni derivas sin respaldo a 1280 y 360 px; celda "Fuera de horario" vista (rayado con `borde`), provocada cambiando el horario de la Cancha 3 en `reservas_prueba` y restaurado después (confirmado con `GET /admin/complexes`); ADM-044 igual a la base, incluida una tarjeta con "Invitado" y chip de cobro (contenido de 94 px en 96); botones de la barra y del detalle de bloqueo a 44 px; sin desborde; consola sin errores. Observación ajena a T3b: los radios "Hasta una fecha" y "Cantidad de veces" de `BarraBloqueo.tsx` usan el azul por defecto del navegador (sin `accent-*`); se atiende en T6 o en el archivo.
 - [ ] 4.5 (usuario) Commit de T3b.
 
 ## Fase 5: T4, secciones, estadísticas y gráficos (~330 líneas)

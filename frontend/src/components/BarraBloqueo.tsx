@@ -10,6 +10,7 @@ import type {
   VistaPreviaBloqueo,
 } from "../types";
 import { mensajeDeError } from "../utils/mensajeDeError";
+import { clasesAviso } from "../utils/estilosEstado";
 import {
   textoDeBotonBloquear,
   textoDeOmitido,
@@ -151,19 +152,19 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
 
   const omitidosDeVistaPrevia = resultadoPrevio?.omitidos ?? [];
   const claseCampo =
-    "w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none disabled:opacity-50";
+    "w-full rounded-control border border-borde-fuerte bg-campo px-3 py-2.5 text-sm text-texto-fuerte focus:border-acento focus:outline-none disabled:opacity-50";
 
   return (
     <div
       ref={barraRef}
       role="region"
       aria-label="Bloquear turnos seleccionados"
-      className="fixed inset-x-0 bottom-0 z-40 mx-auto max-h-[75dvh] w-full max-w-3xl overflow-y-auto rounded-t-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl shadow-black/50 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+      className="fixed inset-x-0 bottom-0 z-40 mx-auto max-h-[75dvh] w-full max-w-3xl overflow-y-auto rounded-t-panel border border-borde-fuerte bg-superficie p-4 shadow-sm pb-[calc(1rem+env(safe-area-inset-bottom))]"
     >
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="flex-1">
-            <label htmlFor={`${idBase}-nota`} className="mb-1 block text-xs font-semibold text-slate-300">
+            <label htmlFor={`${idBase}-nota`} className="mb-1 block text-xs font-semibold text-texto">
               Nota (opcional)
             </label>
             <textarea
@@ -176,12 +177,12 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
               onChange={(e) => setNota(e.target.value)}
               className={`${claseCampo} resize-none`}
             />
-            <p className="mt-1 text-right text-[11px] text-slate-400">
+            <p className="mt-1 text-right text-[11px] text-texto-suave">
               {nota.length}/{MAX_CARACTERES_NOTA}
             </p>
           </div>
           <div className="sm:w-56">
-            <label htmlFor={`${idBase}-repeticion`} className="mb-1 block text-xs font-semibold text-slate-300">
+            <label htmlFor={`${idBase}-repeticion`} className="mb-1 block text-xs font-semibold text-texto">
               Repetición
             </label>
             <select
@@ -199,10 +200,10 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
         </div>
 
         {conRepeticion && (
-          <fieldset className="flex flex-col gap-2 rounded-xl border border-slate-800 p-3">
-            <legend className="px-1 text-xs font-semibold text-slate-300">Fin de la repetición</legend>
+          <fieldset className="flex flex-col gap-2 rounded-panel border border-borde p-3">
+            <legend className="px-1 text-xs font-semibold text-texto">Fin de la repetición</legend>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex min-h-10 items-center gap-2 py-2 text-sm text-slate-200">
+              <label className="flex min-h-10 items-center gap-2 py-2 text-sm text-texto">
                 <input
                   type="radio"
                   className="size-5"
@@ -218,7 +219,7 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
               )}
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex min-h-10 items-center gap-2 py-2 text-sm text-slate-200">
+              <label className="flex min-h-10 items-center gap-2 py-2 text-sm text-texto">
                 <input
                   type="radio"
                   className="size-5"
@@ -247,15 +248,15 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
 
         {repeticionCompleta && (
           <div aria-live="polite" className="space-y-2 text-sm">
-            {cargando && <p className="text-slate-400">Calculando la vista previa...</p>}
+            {cargando && <p className="text-texto-suave">Calculando la vista previa...</p>}
             {actual && "error" in actual && (
-              <div role="alert" className="space-y-1 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
+              <div role="alert" className={`space-y-1 rounded-panel p-3 text-xs ${clasesAviso("error")}`}>
                 <p>No se pudo calcular la vista previa.</p>
                 {actual.error && <p>{actual.error}</p>}
                 <button
                   type="button"
                   onClick={() => setIntento((anterior) => anterior + 1)}
-                  className="min-h-10 rounded-lg border border-red-400/50 px-3 py-1 font-semibold text-red-200 hover:bg-red-500/20"
+                  className="min-h-10 rounded-control border border-error px-3 py-1 font-semibold text-error hover:bg-error/10"
                 >
                   Reintentar
                 </button>
@@ -263,11 +264,11 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
             )}
             {resultadoPrevio && (
               <div className="space-y-1">
-                <p className="font-semibold text-slate-100">{textoDeVistaPrevia(resultadoPrevio.aBloquear)}</p>
+                <p className="font-semibold text-texto">{textoDeVistaPrevia(resultadoPrevio.aBloquear)}</p>
                 {omitidosDeVistaPrevia.length > 0 && (
                   <>
-                    <p className="text-slate-300">{tituloDeOmitidosDeVistaPrevia(omitidosDeVistaPrevia.length)}</p>
-                    <ul className="max-h-32 list-disc space-y-0.5 overflow-y-auto pl-5 text-xs text-slate-300">
+                    <p className="text-texto">{tituloDeOmitidosDeVistaPrevia(omitidosDeVistaPrevia.length)}</p>
+                    <ul className="max-h-32 list-disc space-y-0.5 overflow-y-auto pl-5 text-xs text-texto">
                       {omitidosDeVistaPrevia.map((omitido) => (
                         <li key={`${omitido.idCancha}|${omitido.fecha}|${omitido.horaInicio}`}>
                           {textoDeOmitido(omitido, nombreDeCancha(omitido.idCancha))}
@@ -282,7 +283,7 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
         )}
 
         {error && (
-          <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
+          <p role="alert" className={`rounded-panel p-3 text-xs ${clasesAviso("error")}`}>
             {error}
           </p>
         )}
@@ -292,7 +293,7 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
             type="button"
             onClick={onCancelar}
             disabled={enviando}
-            className="min-h-11 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-300 transition hover:bg-slate-700 disabled:opacity-50"
+            className="min-h-11 rounded-control border border-borde-fuerte bg-superficie px-4 py-2 text-sm font-semibold text-texto transition hover:bg-superficie-alta disabled:opacity-50"
           >
             Cancelar
           </button>
@@ -300,7 +301,7 @@ export const BarraBloqueo: React.FC<BarraBloqueoProps> = ({
             type="button"
             onClick={() => void confirmar()}
             disabled={!puedeConfirmar}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-violet-500 px-4 py-2 text-sm font-bold text-slate-950 transition hover:bg-violet-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-control bg-acento px-4 py-2 text-sm font-bold text-sobre-acento transition hover:bg-acento-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Lock className="h-4 w-4" aria-hidden="true" />
             {conRepeticion && resultadoPrevio === null ? "Bloquear turnos" : textoDeBotonBloquear(cantidadAConfirmar)}

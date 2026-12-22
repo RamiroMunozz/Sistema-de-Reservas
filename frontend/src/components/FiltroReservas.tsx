@@ -37,7 +37,7 @@ export default function FiltroReservas({
       <div
         role="group"
         aria-label={etiqueta}
-        className="inline-flex rounded-lg border border-slate-800 bg-slate-950 p-0.5"
+        className="inline-flex rounded-control border border-borde-fuerte bg-campo p-0.5"
       >
         {MODOS.filter(({ modo }) => modos.includes(modo)).map(
           ({ modo, etiqueta: rotulo }) => (
@@ -48,10 +48,10 @@ export default function FiltroReservas({
               onClick={() => {
                 if (filtro.modo !== modo) onCambio(filtroInicialDelModo(modo));
               }}
-              className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors focus:outline-none focus:ring-1 focus:ring-emerald-500 ${
+              className={`px-3 py-1.5 rounded-control text-sm font-medium transition-colors focus:outline-none focus:ring-1 focus:ring-acento ${
                 filtro.modo === modo
-                  ? "bg-emerald-600 text-white"
-                  : "text-slate-400 hover:text-white"
+                  ? "bg-acento text-sobre-acento"
+                  : "text-texto-suave hover:text-texto-fuerte"
               }`}
             >
               {rotulo}

@@ -119,10 +119,3 @@ export const resumenDeCobro = (
   }
   return { texto: `Saldo ${formatearMonto(cobro.saldoPendiente)}`, tono: "saldo" };
 };
-
-/** Colores del chip de cobro sobre `bg-slate-900`; siempre va con texto, nunca solo color. */
-export const CLASES_RESUMEN_COBRO: Record<TonoResumenCobro, string> = {
-  pendiente: "bg-amber-500/20 text-amber-300",
-  saldo: "bg-sky-500/20 text-sky-300",
-  pagada: "bg-emerald-500/20 text-emerald-300",
-};

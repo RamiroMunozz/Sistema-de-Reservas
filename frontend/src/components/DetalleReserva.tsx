@@ -1,9 +1,11 @@
 import React from "react";
 import { VentanaDialogo } from "./VentanaDialogo";
+import type { ResumenDeCobro } from "../utils/cobroPanel";
 import {
-  CLASES_RESUMEN_COBRO,
-  type ResumenDeCobro,
-} from "../utils/cobroPanel";
+  TONO_INVITADO,
+  TONO_RESUMEN_COBRO,
+  clasesInsignia,
+} from "../utils/estilosEstado";
 
 interface DetalleReservaProps {
   /** "Reserva de Ana Pérez": también es el nombre accesible de la ventana. */
@@ -30,8 +32,8 @@ const Fila: React.FC<{ rotulo: string; children: React.ReactNode }> = ({
   children,
 }) => (
   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-    <dt className="text-xs font-semibold uppercase text-slate-400">{rotulo}</dt>
-    <dd className="min-w-0 text-sm text-slate-200">{children}</dd>
+    <dt className="text-xs font-semibold uppercase text-texto-suave">{rotulo}</dt>
+    <dd className="min-w-0 text-sm text-texto">{children}</dd>
   </div>
 );
 
@@ -53,7 +55,9 @@ export const DetalleReserva: React.FC<DetalleReservaProps> = ({
   <VentanaDialogo titulo={titulo} onCerrar={onCerrar}>
     <div className="space-y-4">
       {esInvitado && (
-        <span className="inline-block rounded bg-violet-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-violet-300">
+        <span
+          className={`inline-block rounded-control px-1.5 py-0.5 text-[9px] font-bold uppercase ${clasesInsignia(TONO_INVITADO)}`}
+        >
           Invitado
         </span>
       )}
@@ -63,12 +67,12 @@ export const DetalleReserva: React.FC<DetalleReservaProps> = ({
         <Fila rotulo="Turno">{turno}</Fila>
         <Fila rotulo="Estado">{estado}</Fila>
         <Fila rotulo="Precio">
-          <span className="font-semibold text-white">{precio}</span>
+          <span className="font-semibold text-texto-fuerte">{precio}</span>
         </Fila>
         {resumen && (
           <Fila rotulo="Cobro">
             <span
-              className={`inline-block rounded px-1.5 py-0.5 text-xs font-semibold ${CLASES_RESUMEN_COBRO[resumen.tono]}`}
+              className={`inline-block rounded-control px-1.5 py-0.5 text-xs font-semibold ${clasesInsignia(TONO_RESUMEN_COBRO[resumen.tono])}`}
             >
               {resumen.texto}
             </span>
@@ -87,7 +91,7 @@ export const DetalleReserva: React.FC<DetalleReservaProps> = ({
         {sena && <Fila rotulo="Seña">{sena}</Fila>}
       </dl>
 
-      {cobro && <div className="border-t border-slate-800 pt-3">{cobro}</div>}
+      {cobro && <div className="border-t border-borde pt-3">{cobro}</div>}
     </div>
   </VentanaDialogo>
 );

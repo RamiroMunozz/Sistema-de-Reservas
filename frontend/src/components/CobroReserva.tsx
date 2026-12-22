@@ -32,7 +32,7 @@ interface CobroReservaProps {
 }
 
 const CLASE_BOTON =
-  "px-1.5 py-0.5 rounded border text-[10px] font-semibold transition inline-flex items-center gap-1 disabled:opacity-50";
+  "px-1.5 py-0.5 rounded-control border text-[10px] font-semibold transition inline-flex items-center gap-1 disabled:opacity-50";
 
 /**
  * Datos de cobro de una reserva y sus acciones (ADM-025): lo cobrado en línea,
@@ -60,19 +60,19 @@ export const CobroReserva: React.FC<CobroReservaProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-1 text-[10px] text-slate-300">
+    <div className="flex flex-col gap-1 text-[10px] text-texto">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         {cobro.cobradoOnline > 0 && (
           <span>En línea {formatearMonto(cobro.cobradoOnline)}</span>
         )}
         <span>Saldo {formatearMonto(cobro.saldoPendiente)}</span>
-        <span className="font-semibold text-white">
+        <span className="font-semibold text-texto-fuerte">
           {etiquetaMedioFinal(cobro.medioFinal)}
         </span>
       </div>
 
       {medioLugar && cobro.cobradoEnLugarEn && (
-        <span className="text-slate-400">
+        <span className="text-texto-suave">
           Cobrado en el lugar ({ETIQUETAS_MEDIO_COBRO[medioLugar]})
           el {formatearInstanteDelNegocio(cobro.cobradoEnLugarEn)}
         </span>
@@ -87,7 +87,7 @@ export const CobroReserva: React.FC<CobroReservaProps> = ({
                 type="button"
                 onClick={() => registrar(medio)}
                 disabled={ocupado}
-                className={`${CLASE_BOTON} border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/30`}
+                className={`${CLASE_BOTON} border-borde-fuerte bg-superficie text-texto hover:bg-superficie-alta`}
               >
                 {ETIQUETAS_MEDIO_COBRO[medio]}
               </button>
@@ -95,7 +95,7 @@ export const CobroReserva: React.FC<CobroReservaProps> = ({
             <button
               type="button"
               onClick={() => setEligiendoMedio(false)}
-              className="p-0.5 text-slate-400 hover:text-white rounded transition"
+              className="p-0.5 text-texto-suave hover:text-texto-fuerte rounded-control transition"
               title="Volver"
               aria-label="Volver"
             >
@@ -107,7 +107,7 @@ export const CobroReserva: React.FC<CobroReservaProps> = ({
             type="button"
             onClick={() => setEligiendoMedio(true)}
             disabled={ocupado}
-            className={`${CLASE_BOTON} self-start border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/30`}
+            className={`${CLASE_BOTON} self-start border-borde-fuerte bg-superficie text-texto hover:bg-superficie-alta`}
           >
             <Wallet className="w-3 h-3" />
             {procesando ? "Registrando..." : "Registrar cobro"}
@@ -120,7 +120,7 @@ export const CobroReserva: React.FC<CobroReservaProps> = ({
             type="button"
             onClick={() => onRegistrar(otroMedio(medioLugar))}
             disabled={ocupado}
-            className={`${CLASE_BOTON} border-sky-500/30 bg-sky-500/10 text-sky-400 hover:bg-sky-500/30`}
+            className={`${CLASE_BOTON} border-borde-fuerte bg-superficie text-texto hover:bg-superficie-alta`}
           >
             <Repeat className="w-3 h-3" />
             Cambiar a {ETIQUETAS_MEDIO_COBRO[otroMedio(medioLugar)]}
@@ -129,16 +129,16 @@ export const CobroReserva: React.FC<CobroReservaProps> = ({
             type="button"
             onClick={onBorrar}
             disabled={ocupado}
-            className={`${CLASE_BOTON} border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/30`}
+            className={`${CLASE_BOTON} border-error text-error hover:bg-error/10`}
           >
             <Trash2 className="w-3 h-3" />
             Borrar cobro
           </button>
-          {procesando && <span className="text-slate-400">Guardando...</span>}
+          {procesando && <span className="text-texto-suave">Guardando...</span>}
         </div>
       )}
 
-      {error && <span className="text-red-400">{error}</span>}
+      {error && <span className="text-error">{error}</span>}
     </div>
   );
 };

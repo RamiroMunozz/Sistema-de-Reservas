@@ -35,13 +35,13 @@ const fechaUTC = (iso: string): string => {
 
 const Fila: React.FC<{ rotulo: string; children: React.ReactNode }> = ({ rotulo, children }) => (
   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-    <dt className="text-xs font-semibold uppercase text-slate-400">{rotulo}</dt>
-    <dd className="min-w-0 break-words text-sm text-slate-200">{children}</dd>
+    <dt className="text-xs font-semibold uppercase text-texto-suave">{rotulo}</dt>
+    <dd className="min-w-0 break-words text-sm text-texto">{children}</dd>
   </div>
 );
 
 const CLASES_BOTON =
-  "min-h-11 rounded-lg px-3 py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 disabled:cursor-not-allowed disabled:opacity-50";
+  "min-h-11 rounded-control px-3 py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento disabled:cursor-not-allowed disabled:opacity-50";
 
 const TEXTO_CONFIRMACION: Record<AlcanceLiberacion, string> = {
   turno: "Se libera este turno.",
@@ -107,20 +107,20 @@ export const DetalleBloqueo: React.FC<DetalleBloqueoProps> = ({
         </dl>
 
         {yaEmpezo ? (
-          <p className="border-t border-slate-800 pt-3 text-sm text-slate-400">
+          <p className="border-t border-borde pt-3 text-sm text-texto-suave">
             Este turno ya empezó y no se puede liberar.
           </p>
         ) : (
-          <div className="space-y-3 border-t border-slate-800 pt-3">
+          <div className="space-y-3 border-t border-borde pt-3">
             {confirmando ? (
               <>
-                <p className="text-sm text-slate-200">{TEXTO_CONFIRMACION[confirmando]}</p>
+                <p className="text-sm text-texto">{TEXTO_CONFIRMACION[confirmando]}</p>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     disabled={enviando}
                     onClick={() => confirmar(confirmando)}
-                    className={`${CLASES_BOTON} bg-rose-500 text-white hover:bg-rose-400`}
+                    className={`${CLASES_BOTON} bg-error text-sobre-acento hover:opacity-90`}
                   >
                     Confirmar
                   </button>
@@ -132,7 +132,7 @@ export const DetalleBloqueo: React.FC<DetalleBloqueoProps> = ({
                       setConfirmando(null);
                       setError(null);
                     }}
-                    className={`${CLASES_BOTON} border border-slate-700 text-slate-300 hover:text-white`}
+                    className={`${CLASES_BOTON} border border-borde-fuerte bg-superficie text-texto hover:bg-superficie-alta`}
                   >
                     Volver
                   </button>
@@ -144,7 +144,7 @@ export const DetalleBloqueo: React.FC<DetalleBloqueoProps> = ({
                   type="button"
                   ref={botonTurnoRef}
                   onClick={() => setConfirmando("turno")}
-                  className={`${CLASES_BOTON} bg-rose-500/20 text-rose-300 hover:bg-rose-500/30`}
+                  className={`${CLASES_BOTON} border border-error text-error hover:bg-error/10`}
                 >
                   Liberar turno
                 </button>
@@ -153,7 +153,7 @@ export const DetalleBloqueo: React.FC<DetalleBloqueoProps> = ({
                     type="button"
                     ref={botonSerieRef}
                     onClick={() => setConfirmando("serie")}
-                    className={`${CLASES_BOTON} bg-rose-500/20 text-rose-300 hover:bg-rose-500/30`}
+                    className={`${CLASES_BOTON} border border-error text-error hover:bg-error/10`}
                   >
                     Liberar esta y las siguientes de la serie
                   </button>
@@ -161,7 +161,7 @@ export const DetalleBloqueo: React.FC<DetalleBloqueoProps> = ({
               </div>
             )}
             {error && (
-              <p role="alert" className="text-sm text-rose-400">
+              <p role="alert" className="text-sm text-error">
                 {error}
               </p>
             )}
