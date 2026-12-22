@@ -3,6 +3,7 @@ import { Ban, CalendarCheck, DollarSign } from "lucide-react";
 import api from "../api/axios";
 import type { MetricsSummary, RecaudacionPorFecha } from "../types/index.js";
 import { formatearMonto, formatearNeto } from "../utils/cobroPanel";
+import { clasesAviso } from "../utils/estilosEstado";
 import { TarjetaEstadistica } from "./TarjetaEstadistica";
 
 interface EstadisticasDelPeriodoProps {
@@ -88,19 +89,19 @@ export const EstadisticasDelPeriodo: React.FC<EstadisticasDelPeriodoProps> = ({
   return (
     <div className="space-y-6">
       {titulo && (
-        <h2 className="text-sm font-bold text-white uppercase">{titulo}</h2>
+        <h2 className="text-sm font-bold text-texto-fuerte uppercase">{titulo}</h2>
       )}
 
       {error && (
         <div
           role="alert"
-          className="p-4 rounded-xl flex flex-wrap items-center justify-between gap-3 border text-sm bg-red-500/10 border-red-500/30 text-red-400"
+          className={`p-4 rounded-panel flex flex-wrap items-center justify-between gap-3 text-sm ${clasesAviso("error")}`}
         >
           <span>No se pudo cargar el resumen.</span>
           <button
             type="button"
             onClick={handleReintentar}
-            className="px-3 py-1.5 rounded-lg border border-red-500/40 text-xs font-semibold hover:bg-red-500/20 transition"
+            className="px-3 py-1.5 rounded-control border border-error text-error text-xs font-semibold hover:bg-error/10 transition"
           >
             Reintentar
           </button>
@@ -110,7 +111,7 @@ export const EstadisticasDelPeriodo: React.FC<EstadisticasDelPeriodoProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-3 items-stretch gap-6">
         <TarjetaEstadistica
           icono={<DollarSign className="w-6 h-6" />}
-          colorIcono="bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+          tono="exito"
           etiqueta="Recaudación"
           valor={cargando ? "..." : formatearNeto(recaudacion?.total.neto ?? 0)}
           desglose={
@@ -126,13 +127,13 @@ export const EstadisticasDelPeriodo: React.FC<EstadisticasDelPeriodoProps> = ({
         />
         <TarjetaEstadistica
           icono={<CalendarCheck className="w-6 h-6" />}
-          colorIcono="bg-blue-500/20 text-blue-400 border-blue-500/30"
+          tono="info"
           etiqueta="Reservas Confirmadas"
           valor={cargando ? "..." : metricas?.confirmedCount || 0}
         />
         <TarjetaEstadistica
           icono={<Ban className="w-6 h-6" />}
-          colorIcono="bg-red-500/20 text-red-400 border-red-500/30"
+          tono="error"
           etiqueta="Reservas Canceladas"
           valor={cargando ? "..." : metricas?.cancelledCount || 0}
         />

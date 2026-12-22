@@ -45,14 +45,14 @@ export const BarraComposicion: React.FC<BarraComposicionProps> = ({
     : resumenDeComposicion(partes, porcentajes, formatear);
 
   return (
-    <figure className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-lg">
+    <figure className="bg-superficie border border-borde p-6 rounded-panel shadow-lg">
       <figcaption className="mb-3">
-        <span className="block text-sm font-bold text-white">{titulo}</span>
-        <span className="block text-xs text-slate-400">{criterio}</span>
+        <span className="block text-sm font-bold text-texto-fuerte">{titulo}</span>
+        <span className="block text-xs text-texto-suave">{criterio}</span>
       </figcaption>
 
       {vacia && mensajeVacio ? (
-        <p className="text-sm text-slate-400 py-4 text-center">{mensajeVacio}</p>
+        <p className="text-sm text-texto-suave py-4 text-center">{mensajeVacio}</p>
       ) : (
         <>
           <p id={idResumen} className="sr-only">
@@ -61,14 +61,14 @@ export const BarraComposicion: React.FC<BarraComposicionProps> = ({
           <div
             role="img"
             aria-labelledby={idResumen}
-            className="flex h-4 w-full overflow-hidden rounded-full bg-slate-800"
+            className="flex h-4 w-full overflow-hidden rounded-full bg-superficie-alta"
           >
             {partes.map((parte, i) =>
               parte.valor > 0 ? (
                 <div
                   key={parte.nombre}
                   title={`${parte.nombre}: ${formatear(parte.valor)} (${formatearPorcentaje(porcentajes[i])})`}
-                  className={`h-full border-r border-slate-900 last:border-r-0 motion-safe:transition-[width] ${COLORES_DE_GRAFICO[parte.color].fondo}`}
+                  className={`h-full border-r border-superficie last:border-r-0 motion-safe:transition-[width] ${COLORES_DE_GRAFICO[parte.color].fondo}`}
                   style={{ width: `${porcentajes[i]}%` }}
                 />
               ) : null,
@@ -77,7 +77,7 @@ export const BarraComposicion: React.FC<BarraComposicionProps> = ({
         </>
       )}
 
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300">
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-texto">
         {partes.map((parte, i) => (
           <li key={parte.nombre} className="flex items-center gap-1.5">
             <span
@@ -89,7 +89,7 @@ export const BarraComposicion: React.FC<BarraComposicionProps> = ({
         ))}
       </ul>
       {textoAdicional && (
-        <p className="mt-2 text-xs text-slate-400">{textoAdicional}</p>
+        <p className="mt-2 text-xs text-texto-suave">{textoAdicional}</p>
       )}
 
       <TablaDelGrafico

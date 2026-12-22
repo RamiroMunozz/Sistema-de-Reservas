@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { AlertCircle, CheckCircle, Link2, Unlink, X } from "lucide-react";
 import api from "../api/axios";
 import type { EstadoConexionMercadoPago } from "../types/index.js";
+import { clasesAviso, clasesInsignia } from "../utils/estilosEstado";
 import { mensajeDeError } from "../utils/mensajeDeError";
 
 const ADVERTENCIA_RECONECTAR =
@@ -135,16 +136,14 @@ export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
   };
 
   const claseAviso = (tipo: Aviso["tipo"]): string =>
-    tipo === "success"
-      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
-      : "bg-red-500/10 border-red-500/30 text-red-400";
+    clasesAviso(tipo === "success" ? "exito" : "error");
 
   const botonConectar = (
     <button
       type="button"
       onClick={() => void iniciarConexion(false)}
       disabled={ocupado}
-      className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm flex items-center gap-2 transition disabled:opacity-50"
+      className="px-4 py-2 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control text-sm flex items-center gap-2 transition disabled:opacity-50"
     >
       <Link2 className="w-4 h-4" />
       Conectar con Mercado Pago
@@ -155,7 +154,7 @@ export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
     <div className="max-w-2xl space-y-4">
       {avisoResultado && (
         <div
-          className={`p-4 rounded-xl flex items-center gap-3 border text-sm ${claseAviso(avisoResultado.tipo)}`}
+          className={`p-4 rounded-panel flex items-center gap-3 text-sm ${claseAviso(avisoResultado.tipo)}`}
         >
           {avisoResultado.tipo === "success" ? (
             <CheckCircle className="w-5 h-5 flex-shrink-0" />
@@ -174,37 +173,37 @@ export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
         </div>
       )}
 
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg space-y-4">
-        <h2 className="text-lg font-bold text-white">Mercado Pago</h2>
+      <div className="bg-superficie border border-borde rounded-panel p-6 shadow-lg space-y-4">
+        <h2 className="text-lg font-bold text-texto-fuerte">Mercado Pago</h2>
 
         {avisoAccion && (
           <div
-            className={`p-3 rounded-xl text-xs border ${claseAviso(avisoAccion.tipo)}`}
+            className={`p-3 rounded-panel text-xs ${claseAviso(avisoAccion.tipo)}`}
           >
             {avisoAccion.mensaje}
           </div>
         )}
 
         {cargando ? (
-          <p className="text-slate-400 text-sm">Cargando estado...</p>
+          <p className="text-texto-suave text-sm">Cargando estado...</p>
         ) : errorConsulta ? (
-          <div className="p-3 rounded-xl text-xs border bg-red-500/10 border-red-500/30 text-red-400">
+          <div className={`p-3 rounded-panel text-xs ${clasesAviso("error")}`}>
             {errorConsulta}
           </div>
         ) : estado?.estado === "CONECTADA" ? (
           <div className="space-y-4">
             <div className="space-y-1 text-sm">
-              <span className="inline-block text-[10px] px-2 py-0.5 rounded font-bold uppercase bg-emerald-500/20 text-emerald-400">
+              <span className={`inline-block text-[10px] px-2 py-0.5 rounded-control font-bold uppercase ${clasesInsignia("exito")}`}>
                 Conectado
               </span>
-              <p className="text-slate-300">
+              <p className="text-texto">
                 Cuenta de Mercado Pago:{" "}
-                <span className="font-semibold text-white">
+                <span className="font-semibold text-texto-fuerte">
                   {estado.mpUserId}
                 </span>
               </p>
               {estado.conectadoEn && (
-                <p className="text-slate-400 text-xs">
+                <p className="text-texto-suave text-xs">
                   Conectado el {formatearFechaConexion(estado.conectadoEn)}
                 </p>
               )}
@@ -214,7 +213,7 @@ export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
                 type="button"
                 onClick={() => void iniciarConexion(true)}
                 disabled={ocupado}
-                className="px-4 py-2 bg-sky-500/10 hover:bg-sky-500 text-sky-400 hover:text-white border border-sky-500/30 font-semibold rounded-xl text-sm flex items-center gap-2 transition disabled:opacity-50"
+                className="px-4 py-2 bg-superficie hover:bg-superficie-alta text-texto border border-borde-fuerte font-semibold rounded-control text-sm flex items-center gap-2 transition disabled:opacity-50"
               >
                 <Link2 className="w-4 h-4" />
                 Reconectar con Mercado Pago
@@ -223,7 +222,7 @@ export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
                 type="button"
                 onClick={() => void desconectar()}
                 disabled={ocupado}
-                className="px-4 py-2 bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border border-red-500/30 font-semibold rounded-xl text-sm flex items-center gap-2 transition disabled:opacity-50"
+                className="px-4 py-2 border border-error text-error hover:bg-error/10 font-semibold rounded-control text-sm flex items-center gap-2 transition disabled:opacity-50"
               >
                 <Unlink className="w-4 h-4" />
                 Desconectar
@@ -232,7 +231,7 @@ export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
           </div>
         ) : estado?.estado === "REVOCADA" ? (
           <div className="space-y-4">
-            <div className="p-3 rounded-xl text-xs border bg-amber-500/10 border-amber-500/30 text-amber-400">
+            <div className={`p-3 rounded-panel text-xs ${clasesAviso("aviso")}`}>
               La conexión con Mercado Pago ya no es válida. Mientras no se
               vuelva a conectar, los pagos online no están disponibles.
             </div>
@@ -240,10 +239,10 @@ export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
           </div>
         ) : (
           <div className="space-y-4">
-            <span className="inline-block text-[10px] px-2 py-0.5 rounded font-bold uppercase bg-slate-500/20 text-slate-300">
+            <span className={`inline-block text-[10px] px-2 py-0.5 rounded-control font-bold uppercase ${clasesInsignia("neutro")}`}>
               No conectado
             </span>
-            <p className="text-slate-400 text-sm">
+            <p className="text-texto-suave text-sm">
               Conectá la cuenta de Mercado Pago del negocio para cobrar las
               señas online.
             </p>

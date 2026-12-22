@@ -1,17 +1,17 @@
 import { etiquetaDelDia } from "./meses";
 
-/** Colores fijos de los gráficos, con contraste de 3:1 o más sobre `slate-900` (D26). Clases completas para que Tailwind las detecte. */
-export type ColorDeGrafico = "esmeralda" | "cielo" | "rosa" | "ambar" | "pizarra";
+/** Colores fijos de los gráficos, con contraste de 3:1 o más sobre `superficie` (ADM-042); cada serie toma el color de estado de su nombre. Clases completas para que Tailwind las detecte. */
+export type ColorDeGrafico = "exito" | "info" | "devuelto" | "aviso" | "neutro";
 
 export const COLORES_DE_GRAFICO: Record<
   ColorDeGrafico,
   { relleno: string; fondo: string }
 > = {
-  esmeralda: { relleno: "fill-emerald-400", fondo: "bg-emerald-400" },
-  cielo: { relleno: "fill-sky-400", fondo: "bg-sky-400" },
-  rosa: { relleno: "fill-rose-400", fondo: "bg-rose-400" },
-  ambar: { relleno: "fill-amber-400", fondo: "bg-amber-400" },
-  pizarra: { relleno: "fill-slate-400", fondo: "bg-slate-400" },
+  exito: { relleno: "fill-exito", fondo: "bg-exito" },
+  info: { relleno: "fill-info", fondo: "bg-info" },
+  devuelto: { relleno: "fill-devuelto", fondo: "bg-devuelto" },
+  aviso: { relleno: "fill-aviso", fondo: "bg-aviso" },
+  neutro: { relleno: "fill-neutro", fondo: "bg-neutro" },
 };
 
 /** Interpolación lineal de `valor` del dominio al rango (por ejemplo, de un monto a una coordenada Y). */

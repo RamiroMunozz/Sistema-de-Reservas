@@ -24,14 +24,14 @@ export const TablaDelGrafico: React.FC<TablaDelGraficoProps> = ({
   filas,
 }) => (
   <details className="mt-4">
-    <summary className="cursor-pointer text-xs font-semibold text-slate-400 hover:text-white rounded focus-visible:outline-2 focus-visible:outline-emerald-400">
+    <summary className="cursor-pointer text-xs font-semibold text-texto-suave hover:text-texto-fuerte rounded focus-visible:outline-2 focus-visible:outline-acento">
       Ver datos en tabla
     </summary>
     <div className="mt-2 overflow-x-auto">
-      <table className="w-full text-xs text-left text-slate-300">
+      <table className="w-full text-xs text-left text-texto">
         <caption className="sr-only">{titulo}</caption>
         <thead>
-          <tr className="border-b border-slate-800 text-slate-400">
+          <tr className="border-b border-borde text-texto-suave">
             <th scope="col" className="py-1.5 pr-4 font-semibold">
               {rotuloDeFilas}
             </th>
@@ -48,8 +48,8 @@ export const TablaDelGrafico: React.FC<TablaDelGraficoProps> = ({
         </thead>
         <tbody>
           {filas.map((fila, indice) => (
-            <tr key={fila.clave ?? `${fila.rotulo}-${indice}`} className="border-b border-slate-800/60">
-              <th scope="row" className="py-1.5 pr-4 font-medium text-slate-200">
+            <tr key={fila.clave ?? `${fila.rotulo}-${indice}`} className="border-b border-borde/60">
+              <th scope="row" className="py-1.5 pr-4 font-medium text-texto">
                 {fila.rotulo}
               </th>
               {fila.celdas.map((celda, i) => (

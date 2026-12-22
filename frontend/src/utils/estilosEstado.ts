@@ -53,6 +53,16 @@ const INSIGNIA: Record<TonoEstado, string> = {
   neutro: "border border-neutro/30 bg-neutro/20 text-neutro",
 };
 
+const ICONO: Record<TonoEstado, string> = {
+  exito: "border border-exito/30 bg-exito/20 text-exito",
+  aviso: "border border-aviso/30 bg-aviso/20 text-aviso",
+  error: "border border-error/30 bg-error/20 text-error",
+  info: "border border-info/30 bg-info/20 text-info",
+  bloqueo: "border border-bloqueo/30 bg-bloqueo/20 text-bloqueo",
+  devuelto: "border border-devuelto/30 bg-devuelto/20 text-devuelto",
+  neutro: "border border-neutro/30 bg-neutro/20 text-neutro",
+};
+
 const AVISO: Record<TonoEstado, string> = {
   exito: "border border-exito/30 bg-exito/10 text-exito",
   aviso: "border border-aviso/30 bg-aviso/10 text-aviso",
@@ -62,6 +72,9 @@ const AVISO: Record<TonoEstado, string> = {
   devuelto: "border border-devuelto/30 bg-devuelto/10 text-devuelto",
   neutro: "border border-neutro/30 bg-neutro/10 text-neutro",
 };
+
+/** Recuadro del icono de una tarjeta de estadística (ADM-060). */
+export const clasesIcono = (tono: TonoEstado): string => ICONO[tono];
 
 /** Color de una insignia de estado; la tipografía y el relleno los pone quien la usa. */
 export const clasesInsignia = (tono: TonoEstado): string => INSIGNIA[tono];

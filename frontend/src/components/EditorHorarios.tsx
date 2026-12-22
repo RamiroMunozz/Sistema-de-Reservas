@@ -3,6 +3,7 @@ import { isAxiosError } from "axios";
 import api from "../api/axios";
 import { VentanaDialogo } from "./VentanaDialogo";
 import type { RespuestaHorarios, VistaHorario } from "../types/index.js";
+import { clasesAviso } from "../utils/estilosEstado";
 import { mensajeDeError } from "../utils/mensajeDeError";
 import {
   DURACIONES_PERMITIDAS,
@@ -110,7 +111,7 @@ interface FilaDelDiaProps {
 }
 
 const CLASE_SELECTOR =
-  "w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5 text-sm text-white focus:border-emerald-500 focus:outline-none disabled:opacity-50";
+  "w-full rounded-control border border-borde-fuerte bg-campo px-2 py-1.5 text-sm text-texto-fuerte focus:border-acento focus:outline-none disabled:opacity-50";
 
 const FilaDelDia: React.FC<FilaDelDiaProps> = ({
   dia,
@@ -124,11 +125,11 @@ const FilaDelDia: React.FC<FilaDelDiaProps> = ({
 
   return (
     <fieldset
-      className={`rounded-xl border p-3 ${
-        errores.length > 0 ? "border-red-500/60" : "border-slate-800"
+      className={`rounded-panel border p-3 ${
+        errores.length > 0 ? "border-error/60" : "border-borde"
       }`}
     >
-      <legend className="px-1 text-sm font-bold text-white">
+      <legend className="px-1 text-sm font-bold text-texto-fuerte">
         {NOMBRES_DE_DIAS[dia.dayOfWeek]}
       </legend>
       <div className="mb-2 flex items-center gap-2">
@@ -138,15 +139,15 @@ const FilaDelDia: React.FC<FilaDelDiaProps> = ({
           checked={dia.cerrado}
           disabled={deshabilitado}
           onChange={(evento) => onCambio({ cerrado: evento.target.checked })}
-          className="h-4 w-4 accent-emerald-500"
+          className="h-4 w-4 accent-acento"
         />
-        <label htmlFor={`${id}-cerrado`} className="text-xs text-slate-300">
+        <label htmlFor={`${id}-cerrado`} className="text-xs text-texto">
           Cerrado
         </label>
       </div>
       <div className="grid grid-cols-3 gap-2">
         <div>
-          <label htmlFor={`${id}-apertura`} className="mb-1 block text-xs text-slate-400">
+          <label htmlFor={`${id}-apertura`} className="mb-1 block text-xs text-texto-suave">
             Apertura
           </label>
           <select
@@ -164,7 +165,7 @@ const FilaDelDia: React.FC<FilaDelDiaProps> = ({
           </select>
         </div>
         <div>
-          <label htmlFor={`${id}-cierre`} className="mb-1 block text-xs text-slate-400">
+          <label htmlFor={`${id}-cierre`} className="mb-1 block text-xs text-texto-suave">
             Cierre
           </label>
           <select
@@ -182,7 +183,7 @@ const FilaDelDia: React.FC<FilaDelDiaProps> = ({
           </select>
         </div>
         <div>
-          <label htmlFor={`${id}-duracion`} className="mb-1 block text-xs text-slate-400">
+          <label htmlFor={`${id}-duracion`} className="mb-1 block text-xs text-texto-suave">
             Turno
           </label>
           <select
@@ -201,12 +202,12 @@ const FilaDelDia: React.FC<FilaDelDiaProps> = ({
         </div>
       </div>
       {cruza && (
-        <p className="mt-2 text-xs text-slate-400">
+        <p className="mt-2 text-xs text-texto-suave">
           cierra al día siguiente a las {dia.cierre}
         </p>
       )}
       {errores.map((mensaje) => (
-        <p key={mensaje} className="mt-2 text-xs text-red-400">
+        <p key={mensaje} className="mt-2 text-xs text-error">
           {mensaje}
         </p>
       ))}
@@ -315,12 +316,12 @@ export const EditorHorarios: React.FC<EditorHorariosProps> = ({
           />
         ))}
         {errorGeneral && (
-          <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-400">
+          <p role="alert" className={`rounded-panel p-3 text-xs ${clasesAviso("error")}`}>
             {errorGeneral}
           </p>
         )}
         {aviso && (
-          <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-400">
+          <p role="status" className={`rounded-panel p-3 text-xs ${clasesAviso("exito")}`}>
             {aviso}
           </p>
         )}
@@ -328,14 +329,14 @@ export const EditorHorarios: React.FC<EditorHorariosProps> = ({
           <button
             type="button"
             onClick={onCerrar}
-            className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-300 transition hover:bg-slate-700"
+            className="rounded-control border border-borde-fuerte bg-superficie px-4 py-2 text-sm font-semibold text-texto transition hover:bg-superficie-alta"
           >
             Cerrar
           </button>
           <button
             type="submit"
             disabled={guardando}
-            className="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-bold text-slate-950 transition hover:bg-emerald-600 disabled:opacity-50"
+            className="rounded-control bg-acento px-4 py-2 text-sm font-bold text-sobre-acento transition hover:bg-acento-hover disabled:opacity-50"
           >
             {guardando ? "Guardando..." : "Guardar horario"}
           </button>

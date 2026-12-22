@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Store } from "lucide-react";
 import { editarNegocioDelDueno } from "../api/negocios";
 import { useNegocio } from "../context/useNegocio";
+import { clasesAviso } from "../utils/estilosEstado";
 import type { CambiosDeNegocio, NegocioDelDueno } from "../types/index";
 import {
   avisosDeDireccion,
@@ -35,7 +36,7 @@ const CampoDeTexto: React.FC<CampoDeTextoProps> = ({
   onCambio,
 }) => (
   <div className="space-y-1">
-    <label htmlFor={id} className="block text-xs font-semibold text-slate-300">
+    <label htmlFor={id} className="block text-xs font-semibold text-texto">
       {rotulo}
     </label>
     <input
@@ -48,12 +49,12 @@ const CampoDeTexto: React.FC<CampoDeTextoProps> = ({
       spellCheck={!esDireccion}
       aria-invalid={error !== undefined}
       aria-describedby={error !== undefined ? `${id}-error` : undefined}
-      className={`w-full min-h-11 px-3 py-2 bg-slate-950 border rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500 disabled:opacity-50 ${
-        error !== undefined ? "border-red-500/60" : "border-slate-800"
+      className={`w-full min-h-11 px-3 py-2 bg-campo border rounded-control text-sm text-texto-fuerte focus:outline-none focus:border-acento disabled:opacity-50 ${
+        error !== undefined ? "border-error/60" : "border-borde-fuerte"
       }`}
     />
     {error !== undefined && (
-      <p id={`${id}-error`} role="alert" className="text-xs text-red-400">
+      <p id={`${id}-error`} role="alert" className="text-xs text-error">
         {error}
       </p>
     )}
@@ -133,14 +134,14 @@ const FormularioDatosNegocio: React.FC<FormularioDatosNegocioProps> = ({
         />
       </div>
 
-      <p className="text-xs text-slate-400 break-all">
+      <p className="text-xs text-texto-suave break-all">
         Enlace público: {window.location.origin}/{slug}
       </p>
 
       {avisos.length > 0 && (
         <div
           role="status"
-          className="p-3 rounded-xl text-xs border bg-amber-500/10 border-amber-500/30 text-amber-400 space-y-1 break-words"
+          className={`p-3 rounded-panel text-xs space-y-1 break-words ${clasesAviso("aviso")}`}
         >
           {avisos.map((aviso) => (
             <p key={aviso}>{aviso}</p>
@@ -151,7 +152,7 @@ const FormularioDatosNegocio: React.FC<FormularioDatosNegocioProps> = ({
       {errores.general !== undefined && (
         <div
           role="alert"
-          className="p-3 rounded-xl text-xs border bg-red-500/10 border-red-500/30 text-red-400"
+          className={`p-3 rounded-panel text-xs ${clasesAviso("error")}`}
         >
           {errores.general}
         </div>
@@ -160,7 +161,7 @@ const FormularioDatosNegocio: React.FC<FormularioDatosNegocioProps> = ({
       {guardado && (
         <div
           role="status"
-          className="p-3 rounded-xl text-xs border bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+          className={`p-3 rounded-panel text-xs ${clasesAviso("exito")}`}
         >
           Datos del negocio actualizados.
         </div>
@@ -169,7 +170,7 @@ const FormularioDatosNegocio: React.FC<FormularioDatosNegocioProps> = ({
       <button
         type="submit"
         disabled={guardando || sinCambios}
-        className="min-h-11 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm transition disabled:opacity-50"
+        className="min-h-11 px-4 py-2 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control text-sm transition disabled:opacity-50"
       >
         {guardando ? "Guardando..." : "Guardar"}
       </button>
@@ -186,10 +187,10 @@ export const SeccionDatosNegocio: React.FC = () => {
   } = useNegocio();
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg space-y-4">
+    <div className="bg-superficie border border-borde rounded-panel p-6 shadow-lg space-y-4">
       <div className="flex items-center gap-2">
-        <Store className="w-5 h-5 text-emerald-400" />
-        <h2 className="text-lg font-bold text-white">Datos del negocio</h2>
+        <Store className="w-5 h-5 text-acento-texto" />
+        <h2 className="text-lg font-bold text-texto-fuerte">Datos del negocio</h2>
       </div>
 
       {negocioDelDueno.estado === "listo" ? (
@@ -201,20 +202,20 @@ export const SeccionDatosNegocio: React.FC = () => {
         <div className="space-y-3">
           <div
             role="alert"
-            className="p-3 rounded-xl text-xs border bg-red-500/10 border-red-500/30 text-red-400"
+            className={`p-3 rounded-panel text-xs ${clasesAviso("error")}`}
           >
             No se pudieron cargar los datos del negocio.
           </div>
           <button
             type="button"
             onClick={recargarNegocioDelDueno}
-            className="min-h-11 px-4 py-2 bg-slate-950 border border-slate-800 text-slate-300 hover:text-white font-bold rounded-xl text-sm transition"
+            className="min-h-11 px-4 py-2 bg-superficie border border-borde-fuerte text-texto hover:text-texto-fuerte font-bold rounded-control text-sm transition"
           >
             Reintentar
           </button>
         </div>
       ) : (
-        <p className="text-slate-400 text-sm">Cargando datos del negocio...</p>
+        <p className="text-texto-suave text-sm">Cargando datos del negocio...</p>
       )}
     </div>
   );

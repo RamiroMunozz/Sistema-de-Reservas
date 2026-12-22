@@ -5,6 +5,7 @@ import type {
   EstadoConexionMercadoPago,
   PoliticaCobro,
 } from "../types/index.js";
+import { clasesAviso, clasesInsignia } from "../utils/estilosEstado";
 import { mensajeDeError } from "../utils/mensajeDeError";
 
 // Respuesta de GET y PATCH /admin/politica-cobro (ADM-023).
@@ -155,18 +156,18 @@ export const SeccionPoliticaCobro: React.FC<SeccionPoliticaCobroProps> = ({
   const conexionDesconocida = politicaEnLinea && errorConexion;
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg space-y-4">
+    <div className="bg-superficie border border-borde rounded-panel p-6 shadow-lg space-y-4">
       <div className="flex items-center gap-2">
-        <Wallet className="w-5 h-5 text-emerald-400" />
-        <h2 className="text-lg font-bold text-white">Política de cobro</h2>
+        <Wallet className="w-5 h-5 text-acento-texto" />
+        <h2 className="text-lg font-bold text-texto-fuerte">Política de cobro</h2>
       </div>
-      <p className="text-slate-400 text-xs">
+      <p className="text-texto-suave text-xs">
         Define cómo se pagan las reservas públicas nuevas. Las reservas ya
         hechas no cambian.
       </p>
 
       {sinMercadoPago && (
-        <div className="p-3 rounded-xl flex items-start gap-2 text-xs border bg-amber-500/10 border-amber-500/30 text-amber-400">
+        <div className={`p-3 rounded-panel flex items-start gap-2 text-xs ${clasesAviso("aviso")}`}>
           <AlertTriangle className="w-4 h-4 flex-shrink-0" />
           <span>
             El negocio no tiene Mercado Pago conectado: las reservas públicas se
@@ -176,17 +177,17 @@ export const SeccionPoliticaCobro: React.FC<SeccionPoliticaCobroProps> = ({
       )}
 
       {conexionDesconocida && (
-        <div className="p-3 rounded-xl text-xs border bg-slate-500/10 border-slate-500/30 text-slate-300">
+        <div className={`p-3 rounded-panel text-xs ${clasesAviso("neutro")}`}>
           No se pudo verificar la conexión de Mercado Pago.
         </div>
       )}
 
       {aviso && (
         <div
-          className={`p-3 rounded-xl text-xs border ${
+          className={`p-3 rounded-panel text-xs ${
             aviso.tipo === "success"
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
-              : "bg-red-500/10 border-red-500/30 text-red-400"
+              ? clasesAviso("exito")
+              : clasesAviso("error")
           }`}
         >
           {aviso.mensaje}
@@ -194,9 +195,9 @@ export const SeccionPoliticaCobro: React.FC<SeccionPoliticaCobroProps> = ({
       )}
 
       {cargando ? (
-        <p className="text-slate-400 text-sm">Cargando política...</p>
+        <p className="text-texto-suave text-sm">Cargando política...</p>
       ) : errorCarga ? (
-        <div className="p-3 rounded-xl text-xs border bg-red-500/10 border-red-500/30 text-red-400">
+        <div className={`p-3 rounded-panel text-xs ${clasesAviso("error")}`}>
           {errorCarga}
         </div>
       ) : (
@@ -205,10 +206,10 @@ export const SeccionPoliticaCobro: React.FC<SeccionPoliticaCobroProps> = ({
             {OPCIONES.map((opcion) => (
               <label
                 key={opcion.valor}
-                className={`p-3 rounded-xl border cursor-pointer transition ${
+                className={`p-3 rounded-panel border cursor-pointer transition ${
                   seleccion === opcion.valor
-                    ? "border-emerald-500 bg-emerald-500/10"
-                    : "border-slate-800 bg-slate-950 hover:border-slate-700"
+                    ? "border-acento bg-acento/10"
+                    : "border-borde-fuerte bg-fondo hover:border-texto-tenue"
                 }`}
               >
                 <div className="flex items-center gap-2">
@@ -219,18 +220,18 @@ export const SeccionPoliticaCobro: React.FC<SeccionPoliticaCobroProps> = ({
                     checked={seleccion === opcion.valor}
                     onChange={() => setSeleccion(opcion.valor)}
                     disabled={guardando}
-                    className="accent-emerald-500"
+                    className="accent-acento"
                   />
-                  <span className="text-sm font-semibold text-white">
+                  <span className="text-sm font-semibold text-texto-fuerte">
                     {opcion.titulo}
                   </span>
                   {politica === opcion.valor && (
-                    <span className="text-[10px] px-2 py-0.5 rounded font-bold uppercase bg-emerald-500/20 text-emerald-400">
+                    <span className={`text-[10px] px-2 py-0.5 rounded-control font-bold uppercase ${clasesInsignia("exito")}`}>
                       Vigente
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-texto-suave mt-1">
                   {opcion.descripcion}
                 </p>
               </label>
@@ -239,7 +240,7 @@ export const SeccionPoliticaCobro: React.FC<SeccionPoliticaCobroProps> = ({
           <button
             type="submit"
             disabled={guardando || seleccion === null || seleccion === politica}
-            className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm transition disabled:opacity-50"
+            className="px-4 py-2 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control text-sm transition disabled:opacity-50"
           >
             {guardando ? "Guardando..." : "Guardar política"}
           </button>

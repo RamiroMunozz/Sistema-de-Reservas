@@ -1,4 +1,5 @@
 import React, { useId, useState } from "react";
+import { clasesAviso } from "../utils/estilosEstado";
 import type {
   ComplejoAdmin,
   DatosCancha,
@@ -38,11 +39,11 @@ const ETIQUETAS_SUPERFICIE: Record<Surface, string> = {
 };
 
 const CLASES_ETIQUETA =
-  "block text-xs font-semibold text-slate-300 uppercase mb-2";
+  "block text-xs font-semibold text-texto uppercase mb-2";
 const CLASES_CAMPO =
-  "w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-3 text-white text-sm focus:outline-none focus:border-emerald-500 transition";
+  "w-full bg-campo border border-borde-fuerte rounded-control py-2.5 px-3 text-texto-fuerte text-sm focus:outline-none focus:border-acento transition";
 const CLASES_SELECTOR =
-  "w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-2 text-white text-xs focus:outline-none focus:border-emerald-500 transition cursor-pointer";
+  "w-full bg-campo border border-borde-fuerte rounded-control py-2.5 px-2 text-texto-fuerte text-xs focus:outline-none focus:border-acento transition cursor-pointer";
 
 interface FormularioCanchaProps {
   modo: "alta" | "edicion";
@@ -102,7 +103,7 @@ export const FormularioCancha: React.FC<FormularioCanchaProps> = ({
       {errorVisible && (
         <div
           role="alert"
-          className="p-3 rounded-xl text-xs border bg-red-500/10 border-red-500/30 text-red-400"
+          className={`p-3 rounded-panel text-xs ${clasesAviso("error")}`}
         >
           {errorVisible}
         </div>
@@ -207,11 +208,11 @@ export const FormularioCancha: React.FC<FormularioCanchaProps> = ({
           id={`${id}-techada`}
           checked={valores.isIndoor}
           onChange={(e) => cambiar({ isIndoor: e.target.checked })}
-          className="w-4 h-4 rounded text-emerald-500 focus:ring-0 bg-slate-950 border-slate-800 cursor-pointer"
+          className="w-4 h-4 rounded text-acento focus:ring-0 bg-campo border-borde-fuerte cursor-pointer"
         />
         <label
           htmlFor={`${id}-techada`}
-          className="text-xs text-slate-300 cursor-pointer"
+          className="text-xs text-texto cursor-pointer"
         >
           Cancha Techada (Indoor)
         </label>
@@ -223,7 +224,7 @@ export const FormularioCancha: React.FC<FormularioCanchaProps> = ({
             type="button"
             onClick={onCancelar}
             disabled={enviando}
-            className="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold py-2.5 rounded-lg text-sm transition disabled:opacity-50"
+            className="w-full bg-superficie border border-borde-fuerte hover:bg-superficie-alta text-texto font-semibold py-2.5 rounded-control text-sm transition disabled:opacity-50"
           >
             Cancelar
           </button>
@@ -231,7 +232,7 @@ export const FormularioCancha: React.FC<FormularioCanchaProps> = ({
         <button
           type="submit"
           disabled={enviando}
-          className="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2.5 rounded-lg text-sm transition disabled:opacity-50"
+          className="w-full bg-acento hover:bg-acento-hover text-sobre-acento font-bold py-2.5 rounded-control text-sm transition disabled:opacity-50"
         >
           {enviando
             ? "Guardando..."

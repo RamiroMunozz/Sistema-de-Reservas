@@ -67,8 +67,8 @@ export const GraficosDelTablero: React.FC<GraficosDelTableroProps> = ({
         titulo="Ingresos por día"
         criterio={POR_INGRESO}
         series={[
-          { nombre: "En línea", color: "esmeralda" },
-          { nombre: "En el lugar", color: "cielo" },
+          { nombre: "En línea", color: "exito" },
+          { nombre: "En el lugar", color: "info" },
         ]}
         columnas={recaudacion.porDia.map((d) => ({
           rotulo: etiquetaDelDia(d.fecha),
@@ -98,8 +98,8 @@ export const GraficosDelTablero: React.FC<GraficosDelTableroProps> = ({
         titulo="Composición de ingresos"
         criterio={POR_INGRESO}
         partes={[
-          { nombre: "En línea", valor: recaudacion.total.enLinea, color: "esmeralda" },
-          { nombre: "En el lugar", valor: recaudacion.total.enLugar, color: "cielo" },
+          { nombre: "En línea", valor: recaudacion.total.enLinea, color: "exito" },
+          { nombre: "En el lugar", valor: recaudacion.total.enLugar, color: "info" },
         ]}
         formatear={formatearMonto}
         textoAdicional={`Devuelto ${formatearMonto(recaudacion.total.devuelto)}`}
@@ -110,10 +110,10 @@ export const GraficosDelTablero: React.FC<GraficosDelTableroProps> = ({
         titulo="Turnos por estado"
         criterio={POR_TURNO}
         partes={[
-          { nombre: "Jugados", valor: estados.jugados, color: "esmeralda" },
-          { nombre: "Confirmados", valor: estados.confirmados, color: "cielo" },
-          { nombre: "Pendientes", valor: estados.pendientes, color: "ambar" },
-          { nombre: "Cancelados", valor: estados.cancelados, color: "pizarra" },
+          { nombre: "Jugados", valor: estados.jugados, color: "exito" },
+          { nombre: "Confirmados", valor: estados.confirmados, color: "info" },
+          { nombre: "Pendientes", valor: estados.pendientes, color: "aviso" },
+          { nombre: "Cancelados", valor: estados.cancelados, color: "neutro" },
         ]}
         formatear={cantidad}
         mensajeVacio={sinTurnos}
@@ -135,7 +135,7 @@ export const GraficosDelTablero: React.FC<GraficosDelTableroProps> = ({
       <GraficoColumnas
         titulo="Horarios con más demanda"
         criterio={POR_TURNO}
-        series={[{ nombre: "Turnos", color: "esmeralda" }]}
+        series={[{ nombre: "Turnos", color: "exito" }]}
         columnas={horas.map((h) => ({
           rotulo: etiquetaDeHora(h.hora),
           rotuloCorto: String(h.hora).padStart(2, "0"),
@@ -160,7 +160,7 @@ export const GraficosDelTablero: React.FC<GraficosDelTableroProps> = ({
       <GraficoColumnas
         titulo="Turnos por día de la semana"
         criterio={POR_TURNO}
-        series={[{ nombre: "Turnos", color: "esmeralda" }]}
+        series={[{ nombre: "Turnos", color: "exito" }]}
         columnas={ordenarSemana(ocupacion.porDiaSemana).map((s) => ({
           rotulo: NOMBRES_DE_LA_SEMANA[s.dia],
           rotuloCorto: NOMBRES_DE_LA_SEMANA[s.dia].slice(0, 3),

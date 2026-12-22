@@ -44,14 +44,14 @@ export const GraficoBarrasHorizontales: React.FC<GraficoBarrasHorizontalesProps>
       : formatearPorcentaje(fila.porcentaje);
 
   return (
-    <figure className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-lg">
+    <figure className="bg-superficie border border-borde p-6 rounded-panel shadow-lg">
       <figcaption className="mb-3">
-        <span className="block text-sm font-bold text-white">{titulo}</span>
-        <span className="block text-xs text-slate-400">{criterio}</span>
+        <span className="block text-sm font-bold text-texto-fuerte">{titulo}</span>
+        <span className="block text-xs text-texto-suave">{criterio}</span>
       </figcaption>
 
       {ordenadas.length === 0 && mensajeVacio ? (
-        <p className="text-sm text-slate-400 py-8 text-center">{mensajeVacio}</p>
+        <p className="text-sm text-texto-suave py-8 text-center">{mensajeVacio}</p>
       ) : (
         <>
           <p id={idResumen} className="sr-only">
@@ -68,16 +68,16 @@ export const GraficoBarrasHorizontales: React.FC<GraficoBarrasHorizontalesProps>
                 title={`${fila.etiqueta}: ${fila.textoDeHoras}, ${textoDelPorcentaje(fila)}`}
                 className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto] items-center gap-3 text-xs sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto]"
               >
-                <span className="truncate text-slate-200">{fila.etiqueta}</span>
-                <span className="h-3 rounded-full bg-slate-800 overflow-hidden">
+                <span className="truncate text-texto">{fila.etiqueta}</span>
+                <span className="h-3 rounded-full bg-superficie-alta overflow-hidden">
                   <span
-                    className="block h-full rounded-full bg-emerald-400 motion-safe:transition-[width]"
+                    className="block h-full rounded-full bg-exito motion-safe:transition-[width]"
                     style={{
                       width: `${Math.min(Math.max(fila.porcentaje ?? 0, 0), 100)}%`,
                     }}
                   />
                 </span>
-                <span className="text-right text-slate-300 tabular-nums whitespace-nowrap">
+                <span className="text-right text-texto tabular-nums whitespace-nowrap">
                   {fila.textoDeHoras} · {textoDelPorcentaje(fila)}
                 </span>
               </div>
@@ -86,7 +86,7 @@ export const GraficoBarrasHorizontales: React.FC<GraficoBarrasHorizontalesProps>
         </>
       )}
 
-      {nota && <p className="mt-3 text-xs text-slate-400">{nota}</p>}
+      {nota && <p className="mt-3 text-xs text-texto-suave">{nota}</p>}
 
       <TablaDelGrafico
         titulo={titulo}

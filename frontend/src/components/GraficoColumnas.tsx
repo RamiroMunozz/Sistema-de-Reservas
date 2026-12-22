@@ -101,14 +101,14 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
   }));
 
   return (
-    <figure className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-lg">
+    <figure className="bg-superficie border border-borde p-6 rounded-panel shadow-lg">
       <figcaption className="mb-3">
-        <span className="block text-sm font-bold text-white">{titulo}</span>
-        <span className="block text-xs text-slate-400">{criterio}</span>
+        <span className="block text-sm font-bold text-texto-fuerte">{titulo}</span>
+        <span className="block text-xs text-texto-suave">{criterio}</span>
       </figcaption>
 
       {sinDatos && mensajeVacio ? (
-        <p className="text-sm text-slate-400 py-8 text-center">{mensajeVacio}</p>
+        <p className="text-sm text-texto-suave py-8 text-center">{mensajeVacio}</p>
       ) : (
         <>
           <p id={idResumen} className="sr-only">
@@ -130,13 +130,13 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
                     x2={GEOMETRIA.ancho}
                     y1={y}
                     y2={y}
-                    className={marca === 0 ? "stroke-slate-500" : "stroke-slate-800"}
+                    className={marca === 0 ? "stroke-borde-fuerte" : "stroke-borde"}
                   />
                   <text
                     x={GEOMETRIA.margenIzquierdo - 6}
                     y={y + 3}
                     textAnchor="end"
-                    className="fill-slate-400 text-[10px]"
+                    className="fill-texto-suave text-[10px]"
                   >
                     {formatearConSigno(marca)}
                   </text>
@@ -169,7 +169,7 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
                       className={
                         COLORES_DE_GRAFICO[
                           tramo.indiceDeParte === -1
-                            ? "rosa"
+                            ? "devuelto"
                             : series[tramo.indiceDeParte].color
                         ].relleno
                       }
@@ -182,7 +182,7 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
                         y={GEOMETRIA.margenSuperior}
                         width={anchoDeBanda}
                         height={GEOMETRIA.alto - GEOMETRIA.margenSuperior - GEOMETRIA.margenInferior}
-                        className="fill-none stroke-white"
+                        className="fill-none stroke-texto-fuerte"
                         strokeWidth={1.5}
                       />
                       {etiquetaResaltada && (
@@ -192,7 +192,7 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
                           textAnchor={
                             dibujada.centro > GEOMETRIA.ancho / 2 ? "end" : "start"
                           }
-                          className="fill-white text-[10px] font-semibold"
+                          className="fill-texto-fuerte text-[10px] font-semibold"
                         >
                           {etiquetaResaltada}
                         </text>
@@ -203,7 +203,7 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
                     x={dibujada.centro}
                     y={GEOMETRIA.alto - 10}
                     textAnchor="middle"
-                    className={`fill-slate-400 text-[10px] ${
+                    className={`fill-texto-suave text-[10px] ${
                       rotularTodos || esRotuloPrincipal(indice)
                         ? ""
                         : "hidden sm:inline"
@@ -219,13 +219,13 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
               x2={GEOMETRIA.ancho}
               y1={yCero}
               y2={yCero}
-              className="stroke-slate-500"
+              className="stroke-borde-fuerte"
             />
           </svg>
         </>
       )}
 
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300">
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-texto">
         {series.map((serie, i) => (
           <li key={serie.nombre} className="flex items-center gap-1.5">
             <span
@@ -239,7 +239,7 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
           <li className="flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className={`inline-block w-3 h-3 rounded-sm ${COLORES_DE_GRAFICO.rosa.fondo}`}
+              className={`inline-block w-3 h-3 rounded-sm ${COLORES_DE_GRAFICO.devuelto.fondo}`}
             />
             {nombreDelNegativo} (bajo el eje):{" "}
             {formatear(sumar(columnas.map((c) => c.negativo)))}

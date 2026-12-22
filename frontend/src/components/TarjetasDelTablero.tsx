@@ -52,7 +52,7 @@ const TEXTO_DEL_SENTIDO: Record<Variacion["sentido"], string> = {
 const Esqueleto: React.FC = () => (
   <span
     aria-hidden="true"
-    className="inline-block h-7 w-20 rounded bg-slate-700 align-middle motion-safe:animate-pulse"
+    className="inline-block h-7 w-20 rounded bg-borde-fuerte align-middle motion-safe:animate-pulse"
   />
 );
 
@@ -97,8 +97,8 @@ const Bloque: React.FC<{
 }> = ({ titulo, children }) => (
   <section className="space-y-3">
     <div>
-      <h2 className="text-sm font-bold text-white uppercase">{titulo}</h2>
-      <p className="text-xs text-slate-400">{CRITERIO}</p>
+      <h2 className="text-sm font-bold text-texto-fuerte uppercase">{titulo}</h2>
+      <p className="text-xs text-texto-suave">{CRITERIO}</p>
     </div>
     <div className={GRILLA}>{children}</div>
   </section>
@@ -140,7 +140,7 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
         <Bloque titulo={`Día: ${etiquetaDelDia(filtro.fecha)}`}>
           <TarjetaEstadistica
             icono={<DollarSign className={ICONO} />}
-            colorIcono="bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+            tono="exito"
             etiqueta="Recaudación del día"
             valor={valor(() => formatearNeto(dineroDelDia?.neto ?? 0))}
             desglose={
@@ -156,21 +156,21 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
           />
           <TarjetaEstadistica
             icono={<CalendarCheck className={ICONO} />}
-            colorIcono="bg-blue-500/20 text-blue-400 border-blue-500/30"
+            tono="info"
             etiqueta="Turnos del día"
             valor={valor(() => turnosDelDia?.turnos ?? 0)}
             desglose={d && `${formatearHoras(turnosDelDia?.minutosReservados ?? 0)} reservadas`}
           />
           <TarjetaEstadistica
             icono={<Percent className={ICONO} />}
-            colorIcono="bg-amber-500/20 text-amber-400 border-amber-500/30"
+            tono="aviso"
             etiqueta="Ocupación del día"
             valor={valor(() => porcentaje(ocupacionDelDia ?? null))}
             desglose={d && NOTA_DEL_HORARIO}
           />
           <TarjetaEstadistica
             icono={<Ban className={ICONO} />}
-            colorIcono="bg-red-500/20 text-red-400 border-red-500/30"
+            tono="error"
             etiqueta="Cancelaciones del día"
             valor={valor(() => turnosDelDia?.estados.cancelados ?? 0)}
           />
@@ -182,7 +182,7 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
       >
         <TarjetaEstadistica
           icono={<DollarSign className={ICONO} />}
-          colorIcono="bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+          tono="exito"
           etiqueta="Recaudación"
           valor={valor(() => formatearNeto(actual?.neto ?? 0))}
           desglose={
@@ -205,7 +205,7 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
         />
         <TarjetaEstadistica
           icono={<CalendarCheck className={ICONO} />}
-          colorIcono="bg-blue-500/20 text-blue-400 border-blue-500/30"
+          tono="info"
           etiqueta="Turnos"
           valor={valor(() => actual?.turnos ?? 0)}
           desglose={actual && `${formatearHoras(actual.minutosReservados)} reservadas`}
@@ -221,7 +221,7 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
         />
         <TarjetaEstadistica
           icono={<Percent className={ICONO} />}
-          colorIcono="bg-amber-500/20 text-amber-400 border-amber-500/30"
+          tono="aviso"
           etiqueta="Ocupación"
           valor={valor(() => porcentaje(ocupacionActual ?? null))}
           desglose={actual && NOTA_DEL_HORARIO}
@@ -242,7 +242,7 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
         />
         <TarjetaEstadistica
           icono={<Ban className={ICONO} />}
-          colorIcono="bg-red-500/20 text-red-400 border-red-500/30"
+          tono="error"
           etiqueta="Cancelaciones"
           valor={valor(() => actual?.cancelados ?? 0)}
           desglose={

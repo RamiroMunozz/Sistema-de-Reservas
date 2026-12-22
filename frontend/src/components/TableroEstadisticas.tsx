@@ -4,6 +4,7 @@ import type { OcupacionPorFecha, RecaudacionPorFecha } from "../types/index.js";
 import { fechaDelNegocio } from "../utils/horaNegocio";
 import type { FiltroDePeriodo } from "../utils/filtroReservas";
 import { etiquetaDelMes, rangoDelMes } from "../utils/meses";
+import { clasesAviso } from "../utils/estilosEstado";
 import { periodoDeComparacion, type DatosDelTablero } from "../utils/tablero";
 import FiltroReservas from "./FiltroReservas";
 import { GraficosDelTablero } from "./GraficosDelTablero";
@@ -133,13 +134,13 @@ export const TableroEstadisticas: React.FC<TableroEstadisticasProps> = ({
       {error && (
         <div
           role="alert"
-          className="p-4 rounded-xl flex flex-wrap items-center justify-between gap-3 border text-sm bg-red-500/10 border-red-500/30 text-red-400"
+          className={`p-4 rounded-panel flex flex-wrap items-center justify-between gap-3 text-sm ${clasesAviso("error")}`}
         >
           <span>No se pudieron cargar las estadísticas.</span>
           <button
             type="button"
             onClick={handleReintentar}
-            className="px-3 py-1.5 rounded-lg border border-red-500/40 text-xs font-semibold hover:bg-red-500/20 transition"
+            className="px-3 py-1.5 rounded-control border border-error text-error text-xs font-semibold hover:bg-error/10 transition"
           >
             Reintentar
           </button>
@@ -162,7 +163,7 @@ export const TableroEstadisticas: React.FC<TableroEstadisticasProps> = ({
           {Array.from({ length: 6 }, (_, i) => (
             <div
               key={i}
-              className="h-64 rounded-2xl bg-slate-900 border border-slate-800 motion-safe:animate-pulse"
+              className="h-64 rounded-panel bg-superficie border border-borde motion-safe:animate-pulse"
             />
           ))}
         </div>
@@ -171,7 +172,7 @@ export const TableroEstadisticas: React.FC<TableroEstadisticasProps> = ({
       {vigentes &&
         estado === "listo" &&
         (sinDatos ? (
-          <p className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
+          <p className="bg-superficie border border-borde rounded-panel p-8 text-center text-texto-suave text-sm">
             No hubo turnos ni ingresos en {etiquetaDelMes(mes)}.
           </p>
         ) : (
