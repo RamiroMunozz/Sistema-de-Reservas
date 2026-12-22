@@ -60,6 +60,13 @@ import type {
 } from "../types/index.js";
 import { armarEnlaceWhatsApp, formatearTurnoUTC } from "../utils/whatsapp";
 import { mensajeDeError } from "../utils/mensajeDeError";
+import {
+  TONO_ESTADO_RESERVA,
+  TONO_INVITADO,
+  TONO_SENA,
+  clasesAviso,
+  clasesInsignia,
+} from "../utils/estilosEstado";
 import { fechaDelNegocio, horaDelNegocio } from "../utils/horaNegocio";
 import { turnosDelDia, textoDeMinutos, type TurnoDelDia } from "../utils/horarios";
 import { celdaDeLaGrilla, filasDeLaGrilla } from "../utils/grillaDelDia";
@@ -158,15 +165,6 @@ const ETIQUETAS_ESTADO: Record<EstadoAgenda, string> = {
   EXPIRED: "Vencida",
 };
 
-const CLASES_ESTADO: Record<EstadoAgenda, string> = {
-  BLOCKED: "bg-violet-500/20 text-violet-300 border border-violet-500/30",
-  PENDING: "bg-amber-500/20 text-amber-400 border border-amber-500/30",
-  CONFIRMED: "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30",
-  CANCELLED: "bg-red-500/20 text-red-400 border border-red-500/30",
-  COMPLETED: "bg-slate-500/20 text-slate-300 border border-slate-500/30",
-  EXPIRED: "bg-slate-500/20 text-slate-300 border border-slate-500/30",
-};
-
 // Mismas transiciones que admite el backend: una reserva terminal no se cancela (ADM-013, RES-022);
 // un bloqueo tampoco: se libera (ADM-051).
 const sePuedeCancelar = (estado: EstadoAgenda): boolean =>
@@ -178,13 +176,6 @@ const ETIQUETAS_SENA: Record<EstadoSenaPanel, string> = {
   PAID: "Seña pagada",
   REFUNDED: "Seña reembolsada",
   COBRADO_EN_LUGAR: "Cobrado en el lugar",
-};
-
-const CLASES_SENA: Record<EstadoSenaPanel, string> = {
-  PENDING: "bg-amber-500/20 text-amber-400",
-  PAID: "bg-emerald-500/20 text-emerald-400",
-  REFUNDED: "bg-slate-500/20 text-slate-300",
-  COBRADO_EN_LUGAR: "bg-emerald-500/20 text-emerald-400",
 };
 
 const esInvitado = (reserva: AdminBooking): boolean => !reserva.user;
@@ -236,7 +227,9 @@ const VALORES_ALTA_CANCHA: ValoresFormularioCancha = {
 };
 
 const EtiquetaInvitado: React.FC = () => (
-  <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-violet-500/20 text-violet-300">
+  <span
+    className={`text-[9px] px-1.5 py-0.5 rounded-control font-bold uppercase ${clasesInsignia(TONO_INVITADO)}`}
+  >
     Invitado
   </span>
 );
@@ -253,7 +246,7 @@ const EtiquetaSena: React.FC<{ reserva: AdminBooking }> = ({ reserva }) => {
       : "";
   return (
     <span
-      className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${CLASES_SENA[estado]}`}
+      className={`text-[9px] px-1.5 py-0.5 rounded-control font-bold uppercase ${clasesInsignia(TONO_SENA[estado])}`}
     >
       {ETIQUETAS_SENA[estado]}
       {monto}
@@ -282,7 +275,7 @@ const BotonWhatsApp: React.FC<{
         href={enlace}
         target="_blank"
         rel="noopener noreferrer"
-        className="relative z-[1] inline-flex size-6 items-center justify-center rounded text-emerald-400 transition hover:bg-emerald-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+        className="relative z-[1] inline-flex size-6 items-center justify-center rounded-control text-acento-texto transition hover:bg-acento/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento"
         title={etiqueta}
         aria-label={etiqueta}
       >
@@ -295,7 +288,7 @@ const BotonWhatsApp: React.FC<{
       href={enlace}
       target="_blank"
       rel="noopener noreferrer"
-      className="p-1 hover:bg-emerald-500/30 text-emerald-400 rounded transition inline-flex items-center gap-1"
+      className="p-1 hover:bg-acento/30 text-acento-texto rounded-control transition inline-flex items-center gap-1"
       title="Contactar por WhatsApp"
     >
       <MessageCircle className="w-3.5 h-3.5" />
@@ -328,34 +321,36 @@ const ListaPagos: React.FC<ListaPagosProps> = ({
 }) => {
   if (pagos.length === 0) return null;
   return (
-    <ul className="mt-2 space-y-1.5 border-t border-slate-800 pt-2">
+    <ul className="mt-2 space-y-1.5 border-t border-borde pt-2">
       {pagos.map((pago) => {
         const pendiente = pago.refundReason !== null && pago.refundedAt === null;
         return (
           <li
             key={pago.id}
-            className="flex flex-wrap items-center gap-2 text-xs text-slate-300"
+            className="flex flex-wrap items-center gap-2 text-xs text-texto"
           >
-            <span className="font-semibold text-white">
+            <span className="font-semibold text-texto-fuerte">
               {formatearMonto(pago.amount)}
             </span>
-            <span className="text-slate-500">Pago MP {pago.mpPaymentId}</span>
+            <span className="text-texto-tenue">Pago MP {pago.mpPaymentId}</span>
             {pago.refundedAt !== null ? (
-              <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-slate-500/20 text-slate-300">
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-control font-bold ${clasesInsignia("neutro")}`}
+              >
                 Reembolsado el {formatearFechaUTC(pago.refundedAt)}
               </span>
             ) : pago.refundReason ? (
               <span
-                className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
-                  pago.refundReason === "OWNER_DISCRETION"
-                    ? "bg-amber-500/20 text-amber-400"
-                    : "bg-red-500/20 text-red-400"
-                }`}
+                className={`text-[10px] px-1.5 py-0.5 rounded-control font-bold ${clasesInsignia(
+                  pago.refundReason === "OWNER_DISCRETION" ? "aviso" : "error",
+                )}`}
               >
                 {ETIQUETAS_REEMBOLSO[pago.refundReason]}
               </span>
             ) : (
-              <span className="text-[10px] px-1.5 py-0.5 rounded font-bold bg-emerald-500/20 text-emerald-400">
+              <span
+                className={`text-[10px] px-1.5 py-0.5 rounded-control font-bold ${clasesInsignia("exito")}`}
+              >
                 Pago válido
               </span>
             )}
@@ -364,7 +359,7 @@ const ListaPagos: React.FC<ListaPagosProps> = ({
                 type="button"
                 onClick={() => onReembolsar(pago)}
                 disabled={reembolsando !== null}
-                className="px-2 py-1 bg-sky-500/10 hover:bg-sky-500 text-sky-400 hover:text-white border border-sky-500/30 text-[11px] font-semibold rounded-lg transition flex items-center gap-1 disabled:opacity-50"
+                className="px-2 py-1 bg-superficie hover:bg-superficie-alta text-texto border border-borde-fuerte text-[11px] font-semibold rounded-control transition flex items-center gap-1 disabled:opacity-50"
               >
                 <Undo2 className="w-3 h-3" />
                 {reembolsando === pago.id ? "Reembolsando..." : "Reembolsar"}
@@ -1147,27 +1142,27 @@ export const AdminDashboard: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
       {/* Encabezado Principal */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-slate-800">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-borde">
         <div className="flex items-center gap-3">
-          <Shield className="w-8 h-8 text-emerald-400" />
+          <Shield className="w-8 h-8 text-acento-texto" />
           <div>
-            <h1 className="text-3xl font-bold text-white mb-1">
+            <h1 className="text-3xl font-bold text-texto-fuerte mb-1">
               Panel Administrativo
             </h1>
-            <p className="text-slate-400 text-sm">
+            <p className="text-texto-suave text-sm">
               Control de turnos diarios, gestión de canchas y métricas
             </p>
           </div>
         </div>
 
         {/* Pestañas */}
-        <div className="flex min-w-0 max-w-full overflow-x-auto bg-slate-900 border border-slate-800 p-1 rounded-xl">
+        <div className="flex min-w-0 max-w-full overflow-x-auto bg-superficie border border-borde p-1 rounded-panel">
           <button
             onClick={() => irAPestana("estadisticas")}
-            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-control text-xs font-bold transition flex items-center gap-2 ${
               activeTab === "estadisticas"
-                ? "bg-emerald-500 text-slate-950"
-                : "text-slate-400 hover:text-white"
+                ? "bg-acento text-sobre-acento"
+                : "text-texto-suave hover:text-texto-fuerte"
             }`}
           >
             <ChartColumn className="w-4 h-4" />
@@ -1175,10 +1170,10 @@ export const AdminDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => irAPestana("grid")}
-            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-control text-xs font-bold transition flex items-center gap-2 ${
               activeTab === "grid"
-                ? "bg-emerald-500 text-slate-950"
-                : "text-slate-400 hover:text-white"
+                ? "bg-acento text-sobre-acento"
+                : "text-texto-suave hover:text-texto-fuerte"
             }`}
           >
             <LayoutGrid className="w-4 h-4" />
@@ -1186,10 +1181,10 @@ export const AdminDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => irAPestana("courts")}
-            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-control text-xs font-bold transition flex items-center gap-2 ${
               activeTab === "courts"
-                ? "bg-emerald-500 text-slate-950"
-                : "text-slate-400 hover:text-white"
+                ? "bg-acento text-sobre-acento"
+                : "text-texto-suave hover:text-texto-fuerte"
             }`}
           >
             <Layers className="w-4 h-4" />
@@ -1197,10 +1192,10 @@ export const AdminDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => irAPestana("bookings")}
-            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-control text-xs font-bold transition flex items-center gap-2 ${
               activeTab === "bookings"
-                ? "bg-emerald-500 text-slate-950"
-                : "text-slate-400 hover:text-white"
+                ? "bg-acento text-sobre-acento"
+                : "text-texto-suave hover:text-texto-fuerte"
             }`}
           >
             <Calendar className="w-4 h-4" />
@@ -1208,10 +1203,10 @@ export const AdminDashboard: React.FC = () => {
           </button>
           <button
             onClick={() => irAPestana("mercadopago")}
-            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-control text-xs font-bold transition flex items-center gap-2 ${
               activeTab === "mercadopago"
-                ? "bg-emerald-500 text-slate-950"
-                : "text-slate-400 hover:text-white"
+                ? "bg-acento text-sobre-acento"
+                : "text-texto-suave hover:text-texto-fuerte"
             }`}
           >
             <CreditCard className="w-4 h-4" />
@@ -1241,7 +1236,9 @@ export const AdminDashboard: React.FC = () => {
 
       {/* Aviso del alta de cancha */}
       {exitoAlta && (
-        <div className="mb-6 p-4 rounded-xl flex items-center gap-3 border text-sm bg-emerald-500/10 border-emerald-500/30 text-emerald-400">
+        <div
+          className={`mb-6 p-4 rounded-panel flex items-center gap-3 text-sm ${clasesAviso("exito")}`}
+        >
           <CheckCircle className="w-5 h-5 flex-shrink-0" />
           <span>{exitoAlta}</span>
         </div>
@@ -1250,9 +1247,9 @@ export const AdminDashboard: React.FC = () => {
       {/* 1. PESTAÑA: GRILLA DIARIA (PANEL CANCHERO) */}
       {activeTab === "grid" && (
         <div className="space-y-6">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="bg-superficie border border-borde rounded-panel p-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <span className="text-sm font-semibold text-slate-300">
+              <span className="text-sm font-semibold text-texto">
                 Fecha de la grilla:
               </span>
               <CampoFecha
@@ -1276,7 +1273,7 @@ export const AdminDashboard: React.FC = () => {
                   salirDelModoBloqueo();
                   setIsManualModalOpen(true);
                 }}
-                className="w-full md:w-auto min-h-11 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-500/20"
+                className="w-full md:w-auto min-h-11 px-4 py-2 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control text-sm flex items-center justify-center gap-2 transition"
               >
                 <Plus className="w-4 h-4" />
                 Cargar Turno Manual
@@ -1286,16 +1283,16 @@ export const AdminDashboard: React.FC = () => {
                 ref={botonModoBloqueoRef}
                 aria-pressed={modoBloqueo}
                 onClick={alternarModoBloqueo}
-                className={`w-full md:w-auto min-h-11 px-4 py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-2 border transition ${
+                className={`w-full md:w-auto min-h-11 px-4 py-2 rounded-control text-sm font-bold flex items-center justify-center gap-2 border transition ${
                   modoBloqueo
-                    ? "bg-violet-500 border-violet-300 text-slate-950"
-                    : "bg-slate-950 border-slate-700 text-slate-200 hover:border-slate-500"
+                    ? "bg-bloqueo border-texto-fuerte text-sobre-acento"
+                    : "bg-superficie border-borde-fuerte text-texto hover:border-texto-tenue"
                 }`}
               >
                 <Lock className="w-4 h-4" aria-hidden="true" />
                 Bloquear turnos
                 {modoBloqueo && (
-                  <span className="rounded bg-slate-950 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-violet-200">
+                  <span className="rounded-control bg-fondo px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-texto-fuerte">
                     Activo
                   </span>
                 )}
@@ -1306,7 +1303,7 @@ export const AdminDashboard: React.FC = () => {
                   setLoadingDaily(true);
                   setRefreshGridKey((prev) => prev + 1);
                 }}
-                className="flex min-h-11 min-w-11 items-center justify-center p-2 bg-slate-950 border border-slate-800 text-slate-300 hover:text-white rounded-xl transition"
+                className="flex min-h-11 min-w-11 items-center justify-center p-2 bg-superficie border border-borde-fuerte text-texto hover:text-texto-fuerte rounded-control transition"
                 title="Refrescar"
               >
                 <RefreshCw className="w-4 h-4" />
@@ -1317,7 +1314,9 @@ export const AdminDashboard: React.FC = () => {
           {/* Aviso del panel de la grilla (ADM-051): la región está siempre montada para que se anuncie */}
           <div role="status" aria-live="polite">
             {avisoGrilla && (
-              <p className="max-h-64 overflow-y-auto whitespace-pre-line rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400">
+              <p
+                className={`max-h-64 overflow-y-auto whitespace-pre-line rounded-panel px-4 py-3 text-sm ${clasesAviso("exito")}`}
+              >
                 {avisoGrilla}
               </p>
             )}
@@ -1326,13 +1325,15 @@ export const AdminDashboard: React.FC = () => {
           {/* Indicación de uso del modo y anuncio de la cantidad seleccionada (ADM-048, ADM-049) */}
           {modoBloqueo && (
             <div className="space-y-2">
-              <p className="rounded-xl border border-violet-400/40 bg-violet-950/40 px-4 py-3 text-sm text-violet-100">
+              <p
+                className={`rounded-panel px-4 py-3 text-sm ${clasesAviso("bloqueo")}`}
+              >
                 Elige turnos libres: arrastra sobre la grilla o haz clic en el inicio y luego en el final.
               </p>
               <p
                 role="status"
                 aria-live="polite"
-                className={cantidadSeleccionada > 0 ? "text-sm text-slate-300" : "sr-only"}
+                className={cantidadSeleccionada > 0 ? "text-sm text-texto" : "sr-only"}
               >
                 {cantidadSeleccionada > 0 ? textoDeCantidad(cantidadSeleccionada) : ""}
               </p>
@@ -1350,18 +1351,18 @@ export const AdminDashboard: React.FC = () => {
           )}
 
           {loadingDaily ? (
-            <div className="text-center py-16 text-slate-400 text-sm">
+            <div className="text-center py-16 text-texto-suave text-sm">
               Cargando grilla del día...
             </div>
           ) : filasDeHorario.length === 0 ? (
-            <div className="text-center py-16 text-slate-400 text-sm">
+            <div className="text-center py-16 text-texto-suave text-sm">
               No hay turnos para este día.
             </div>
           ) : (
             <div
               ref={contenedorGrillaRef}
               {...(modoBloqueo ? manejadoresDeArrastre : {})}
-              className="max-h-[max(20rem,calc(100dvh-10rem))] overflow-auto bg-slate-900 border border-slate-800 rounded-2xl shadow-lg"
+              className="max-h-[max(20rem,calc(100dvh-10rem))] overflow-auto bg-superficie border border-borde rounded-panel shadow-lg"
             >
               <table
                 className="w-full table-fixed border-separate border-spacing-0 text-left"
@@ -1375,22 +1376,22 @@ export const AdminDashboard: React.FC = () => {
                 </colgroup>
                 <thead>
                   <tr>
-                    <th className="sticky left-0 top-0 z-30 bg-slate-900 border-b border-slate-800 py-3 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    <th className="sticky left-0 top-0 z-30 bg-superficie border-b border-borde py-3 px-4 text-xs font-bold text-texto-suave uppercase tracking-wider">
                       Horario
                     </th>
                     {columnas.map((c) => (
                       <th
                         key={c.id}
-                        className="sticky top-0 z-20 min-w-0 bg-slate-900 border-b border-slate-800 py-3 px-4 text-sm font-bold text-white"
+                        className="sticky top-0 z-20 min-w-0 bg-superficie border-b border-borde py-3 px-4 text-sm font-bold text-texto-fuerte"
                       >
                         <span className="block truncate" title={c.name}>
                           {c.name}
                         </span>
-                        <span className="block text-[10px] text-emerald-400 font-normal">
+                        <span className="block text-[10px] text-acento-texto font-normal">
                           {c.sport}
                         </span>
                         {!c.isActive && (
-                          <span className="block text-[10px] text-amber-400 font-bold uppercase">
+                          <span className="block text-[10px] text-aviso font-bold uppercase">
                             Inactiva
                           </span>
                         )}
@@ -1403,9 +1404,9 @@ export const AdminDashboard: React.FC = () => {
                     const hora = textoDeMinutos(fila);
                     return (
                     <tr key={fila}>
-                      <td className="sticky left-0 z-10 bg-slate-900 border-b border-slate-800/60 py-3 px-4 text-xs font-semibold text-slate-400">
+                      <td className="sticky left-0 z-10 bg-superficie border-b border-borde/60 py-3 px-4 text-xs font-semibold text-texto-suave">
                         <div className="flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-slate-500" />
+                          <Clock className="w-3.5 h-3.5 text-texto-tenue" />
                           {hora} hs
                         </div>
                       </td>
@@ -1433,7 +1434,7 @@ export const AdminDashboard: React.FC = () => {
                             style={{ padding: RELLENO_CELDA_GRILLA }}
                             /* Dentro del modo solo se selecciona: lo que no es "Libre" queda inerte (D17). */
                             inert={modoBloqueo && celda.tipo !== "libre"}
-                            className={`min-w-0 border-b border-slate-800/60${marca === "omitida" ? " opacity-40" : ""}`}
+                            className={`min-w-0 border-b border-borde/60${marca === "omitida" ? " opacity-40" : ""}`}
                           >
                             {seleccionable ? (
                               <CeldaLibreSeleccionable
@@ -1492,12 +1493,12 @@ export const AdminDashboard: React.FC = () => {
                             ) : (
                               <div
                                 style={{ height: ALTO_TARJETA_GRILLA }}
-                                className={`overflow-hidden rounded-lg border flex items-center justify-center text-[10px] font-medium ${
+                                className={`overflow-hidden rounded-control border flex items-center justify-center text-[10px] font-medium ${
                                   celda.tipo === "enCurso"
-                                    ? "border-dashed border-slate-700 bg-slate-950/60 text-slate-500"
+                                    ? "border-dashed border-borde-fuerte bg-fondo/60 text-texto-tenue"
                                     : celda.tipo === "fueraDeHorario"
-                                      ? "border-slate-900 bg-[repeating-linear-gradient(135deg,transparent_0_6px,rgb(30_41_59/0.5)_6px_12px)] bg-slate-950 text-slate-600"
-                                      : "border-dashed border-slate-800 text-slate-600"
+                                      ? "border-superficie bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--color-borde)_6px_12px)] bg-fondo text-texto-tenue"
+                                      : "border-dashed border-borde text-texto-tenue"
                                 }`}
                               >
                                 {celda.tipo === "enCurso"
@@ -1540,12 +1541,12 @@ export const AdminDashboard: React.FC = () => {
       {/* 2. PESTAÑA: CANCHAS */}
       {activeTab === "courts" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-1 bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-lg h-fit">
-            <h2 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
-              <PlusCircle className="w-5 h-5 text-emerald-400" />
+          <div className="lg:col-span-1 bg-superficie border border-borde p-6 rounded-panel shadow-lg h-fit">
+            <h2 className="text-lg font-bold text-texto-fuerte mb-1 flex items-center gap-2">
+              <PlusCircle className="w-5 h-5 text-acento-texto" />
               Nueva Cancha
             </h2>
-            <p className="text-slate-400 text-xs mb-6">
+            <p className="text-texto-suave text-xs mb-6">
               Agregá un nuevo espacio al catálogo
             </p>
 
@@ -1553,7 +1554,7 @@ export const AdminDashboard: React.FC = () => {
               <div className="mb-4">
                 <label
                   htmlFor="selector-complejo"
-                  className="block text-xs font-semibold text-slate-300 uppercase mb-2"
+                  className="block text-xs font-semibold text-texto uppercase mb-2"
                 >
                   Complejo
                 </label>
@@ -1561,7 +1562,7 @@ export const AdminDashboard: React.FC = () => {
                   id="selector-complejo"
                   value={complexId}
                   onChange={(e) => handleSelectComplex(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-3 text-white text-sm focus:outline-none focus:border-emerald-500 transition"
+                  className="w-full bg-campo border border-borde-fuerte rounded-control py-2.5 px-3 text-texto-fuerte text-sm focus:outline-none focus:border-acento transition"
                 >
                   {complejos.map((complejo) => (
                     <option key={complejo.id} value={complejo.id}>
@@ -1583,23 +1584,21 @@ export const AdminDashboard: React.FC = () => {
 
             <form
               onSubmit={handleSaveDepositPercent}
-              className="mt-8 pt-6 border-t border-slate-800 space-y-3"
+              className="mt-8 pt-6 border-t border-borde space-y-3"
             >
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <Percent className="w-5 h-5 text-emerald-400" />
+              <h2 className="text-lg font-bold text-texto-fuerte flex items-center gap-2">
+                <Percent className="w-5 h-5 text-acento-texto" />
                 Porcentaje de seña
               </h2>
-              <p className="text-slate-400 text-xs">
+              <p className="text-texto-suave text-xs">
                 Vigente: {depositPercent === null ? "—" : `${depositPercent}%`}.
                 Aplica a las reservas nuevas de invitados.
               </p>
               {depositFeedback && (
                 <div
-                  className={`p-3 rounded-xl text-xs border ${
-                    depositFeedback.type === "success"
-                      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
-                      : "bg-red-500/10 border-red-500/30 text-red-400"
-                  }`}
+                  className={`p-3 rounded-panel text-xs ${clasesAviso(
+                    depositFeedback.type === "success" ? "exito" : "error",
+                  )}`}
                 >
                   {depositFeedback.message}
                 </div>
@@ -1615,12 +1614,12 @@ export const AdminDashboard: React.FC = () => {
                   onChange={(e) => setDepositInput(e.target.value)}
                   disabled={depositPercent === null}
                   aria-label="Porcentaje de seña"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-3 text-white text-sm focus:outline-none focus:border-emerald-500 transition disabled:opacity-50"
+                  className="w-full bg-campo border border-borde-fuerte rounded-control py-2.5 px-3 text-texto-fuerte text-sm focus:outline-none focus:border-acento transition disabled:opacity-50"
                 />
                 <button
                   type="submit"
                   disabled={depositSaving || depositPercent === null}
-                  className="px-4 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-lg text-sm transition disabled:opacity-50"
+                  className="px-4 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control text-sm transition disabled:opacity-50"
                 >
                   {depositSaving ? "Guardando..." : "Guardar"}
                 </button>
@@ -1629,13 +1628,13 @@ export const AdminDashboard: React.FC = () => {
           </div>
 
           <div className="lg:col-span-2">
-            <h2 className="text-lg font-bold text-white mb-4">
+            <h2 className="text-lg font-bold text-texto-fuerte mb-4">
               Canchas ({courts.length})
             </h2>
             {errorCanchas && (
               <div
                 role="alert"
-                className="mb-4 p-3 rounded-xl text-xs border bg-red-500/10 border-red-500/30 text-red-400"
+                className={`mb-4 p-3 rounded-panel text-xs ${clasesAviso("error")}`}
               >
                 {errorCanchas}
               </div>
@@ -1644,23 +1643,25 @@ export const AdminDashboard: React.FC = () => {
               {courts.map((court) => (
                 <div
                   key={court.id}
-                  className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex justify-between items-center shadow"
+                  className="bg-superficie border border-borde rounded-panel p-4 flex justify-between items-center shadow"
                 >
                   <div>
-                    <h3 className="font-bold text-white text-sm flex items-center gap-2">
+                    <h3 className="font-bold text-texto-fuerte text-sm flex items-center gap-2">
                       {court.name}
                       {!court.isActive && (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-amber-500/20 text-amber-400">
+                        <span
+                          className={`text-[9px] px-1.5 py-0.5 rounded-control font-bold uppercase ${clasesInsignia("aviso")}`}
+                        >
                           Inactiva
                         </span>
                       )}
                     </h3>
-                    <p className="text-xs text-slate-400 mt-0.5">
+                    <p className="text-xs text-texto-suave mt-0.5">
                       {court.sport} • {court.surface}
                     </p>
                   </div>
                   <div className="flex flex-col items-end gap-2">
-                    <span className="text-emerald-400 font-bold text-sm">
+                    <span className="text-acento-texto font-bold text-sm">
                       ${Number(court.pricePerSlot).toLocaleString("es-AR")}
                     </span>
                     <div className="flex gap-2">
@@ -1668,7 +1669,7 @@ export const AdminDashboard: React.FC = () => {
                         type="button"
                         onClick={() => handleAbrirEdicion(court)}
                         disabled={canchaEnCurso !== null}
-                        className="px-2 py-1 border text-[11px] font-semibold rounded-lg transition disabled:opacity-50 bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700"
+                        className="px-2 py-1 border text-[11px] font-semibold rounded-control transition disabled:opacity-50 bg-superficie hover:bg-superficie-alta text-texto border-borde-fuerte"
                       >
                         Editar
                       </button>
@@ -1676,7 +1677,7 @@ export const AdminDashboard: React.FC = () => {
                         type="button"
                         onClick={() => setIdCanchaHorarios(court.id)}
                         disabled={canchaEnCurso !== null}
-                        className="px-2 py-1 border text-[11px] font-semibold rounded-lg transition disabled:opacity-50 bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700"
+                        className="px-2 py-1 border text-[11px] font-semibold rounded-control transition disabled:opacity-50 bg-superficie hover:bg-superficie-alta text-texto border-borde-fuerte"
                       >
                         Horarios
                       </button>
@@ -1688,10 +1689,10 @@ export const AdminDashboard: React.FC = () => {
                             : handleReactivarCancha(court.id)
                         }
                         disabled={canchaEnCurso !== null}
-                        className={`px-2 py-1 border text-[11px] font-semibold rounded-lg transition disabled:opacity-50 ${
+                        className={`px-2 py-1 border text-[11px] font-semibold rounded-control transition disabled:opacity-50 ${
                           court.isActive
-                            ? "bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border-red-500/30"
-                            : "bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-slate-950 border-emerald-500/30"
+                            ? "border-error text-error hover:bg-error/10"
+                            : "bg-superficie hover:bg-superficie-alta text-texto border-borde-fuerte"
                         }`}
                       >
                         {canchaEnCurso === court.id
@@ -1743,29 +1744,27 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
           {loadingBookings ? (
-            <div className="py-12 text-center text-slate-400 text-sm">
+            <div className="py-12 text-center text-texto-suave text-sm">
               Cargando reservas del complejo...
             </div>
           ) : errorHistorial ? (
             <div
               role="alert"
-              className="bg-red-500/10 border border-red-500/30 rounded-2xl p-8 text-center text-red-400 text-sm"
+              className={`rounded-panel p-8 text-center text-sm ${clasesAviso("error")}`}
             >
               No se pudieron cargar las reservas.
             </div>
           ) : allBookings.length === 0 ? (
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
+            <div className="bg-superficie border border-borde rounded-panel p-8 text-center text-texto-suave text-sm">
               {mensajeSinReservas(filtroHistorial.modo, nombreCanchaHistorial)}
             </div>
           ) : (
             <div className="space-y-3">
               {avisoReembolso && (
                 <div
-                  className={`p-3 rounded-xl text-xs border ${
-                    avisoReembolso.type === "success"
-                      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
-                      : "bg-red-500/10 border-red-500/30 text-red-400"
-                  }`}
+                  className={`p-3 rounded-panel text-xs ${clasesAviso(
+                    avisoReembolso.type === "success" ? "exito" : "error",
+                  )}`}
                 >
                   {avisoReembolso.message}
                 </div>
@@ -1788,15 +1787,15 @@ export const AdminDashboard: React.FC = () => {
                 return (
                   <div
                     key={b.id}
-                    className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow"
+                    className="bg-superficie border border-borde rounded-panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow"
                   >
                     <div>
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="text-sm font-bold text-white">
+                        <span className="text-sm font-bold text-texto-fuerte">
                           {b.court?.name || "Cancha"}
                         </span>
                         <span
-                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${CLASES_ESTADO[b.status]}`}
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${clasesInsignia(TONO_ESTADO_RESERVA[b.status])}`}
                         >
                           {ETIQUETAS_ESTADO[b.status]}
                         </span>
@@ -1804,11 +1803,9 @@ export const AdminDashboard: React.FC = () => {
                         <EtiquetaSena reserva={b} />
                         {b.refundDue && (
                           <span
-                            className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${
-                              b.refundDue === "REQUIRED"
-                                ? "bg-red-500/20 text-red-400"
-                                : "bg-amber-500/20 text-amber-400"
-                            }`}
+                            className={`text-[9px] px-1.5 py-0.5 rounded-control font-bold uppercase ${clasesInsignia(
+                              b.refundDue === "REQUIRED" ? "error" : "aviso",
+                            )}`}
                           >
                             {b.refundDue === "REQUIRED"
                               ? "Reembolso obligatorio"
@@ -1816,21 +1813,21 @@ export const AdminDashboard: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-3 text-xs text-slate-400">
+                      <div className="flex items-center gap-3 text-xs text-texto-suave">
                         <span className="flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                          <Calendar className="w-3.5 h-3.5 text-texto-tenue" />
                           {dateStr}
                         </span>
                         <span className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-slate-500" />
+                          <Clock className="w-3.5 h-3.5 text-texto-tenue" />
                           {hours}:{minutes} hs
                         </span>
                         <span className="flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-slate-500" />
+                          <MapPin className="w-3.5 h-3.5 text-texto-tenue" />
                           {b.court?.sport || "Deporte"}
                         </span>
                         {b.user?.email && (
-                          <span className="text-slate-500">
+                          <span className="text-texto-tenue">
                             (
                             {`${b.user.firstName || ""} ${b.user.lastName || ""}`.trim() ||
                               b.user.email}
@@ -1839,24 +1836,24 @@ export const AdminDashboard: React.FC = () => {
                         )}
                       </div>
                       {esInvitado(b) && (
-                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300 mt-1">
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-texto mt-1">
                           <span className="flex items-center gap-1">
-                            <User className="w-3.5 h-3.5 text-slate-500" />
+                            <User className="w-3.5 h-3.5 text-texto-tenue" />
                             {nombreDelInvitado(b)}
                           </span>
                           {contacto && <span>{contacto.telefono}</span>}
                           {b.guestEmail && (
-                            <span className="text-slate-500">
+                            <span className="text-texto-tenue">
                               {b.guestEmail}
                             </span>
                           )}
-                          <span className="text-slate-500">
+                          <span className="text-texto-tenue">
                             Turno: {formatearTurnoUTC(b.startTime)}
                           </span>
                         </div>
                       )}
                       {!esInvitado(b) && contacto && (
-                        <div className="text-xs text-slate-300 mt-1">
+                        <div className="text-xs text-texto mt-1">
                           {contacto.telefono}
                         </div>
                       )}
@@ -1871,7 +1868,7 @@ export const AdminDashboard: React.FC = () => {
                     </div>
 
                     <div className="flex items-center justify-between md:justify-end gap-4">
-                      <span className="font-bold text-emerald-400 text-sm">
+                      <span className="font-bold text-acento-texto text-sm">
                         ${Number(b.totalPrice).toLocaleString("es-AR")}
                       </span>
 
@@ -1880,7 +1877,7 @@ export const AdminDashboard: React.FC = () => {
                       {sePuedeCancelar(b.status) && (
                         <button
                           onClick={() => handleCancelBooking(b.id)}
-                          className="px-2.5 py-1.5 bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border border-red-500/30 text-xs font-semibold rounded-lg transition flex items-center gap-1"
+                          className="px-2.5 py-1.5 border border-error text-error hover:bg-error/10 text-xs font-semibold rounded-control transition flex items-center gap-1"
                         >
                           <XCircle className="w-3.5 h-3.5" />
                           Cancelar
@@ -1952,20 +1949,20 @@ export const AdminDashboard: React.FC = () => {
 
       {/* Modal Editar Cancha (CAN-018) */}
       {canchaEditada && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full max-h-full overflow-y-auto p-6 shadow-2xl relative">
+        <div className="fixed inset-0 bg-velo backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-superficie border border-borde rounded-panel max-w-md w-full max-h-full overflow-y-auto p-6 shadow-2xl relative">
             <button
               type="button"
               aria-label="Cerrar"
               onClick={() => setCanchaEditada(null)}
               disabled={guardandoEdicion}
-              className="absolute top-4 right-4 text-slate-400 hover:text-white disabled:opacity-50"
+              className="absolute top-4 right-4 text-texto-suave hover:text-texto-fuerte disabled:opacity-50"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-xl font-bold text-white mb-1">Editar Cancha</h3>
-            <p className="text-xs text-slate-400 mb-4">
+            <h3 className="text-xl font-bold text-texto-fuerte mb-1">Editar Cancha</h3>
+            <p className="text-xs text-texto-suave mb-4">
               Las reservas ya hechas no se modifican
             </p>
 
@@ -1994,12 +1991,14 @@ export const AdminDashboard: React.FC = () => {
       {isManualModalOpen && (
         <VentanaDialogo titulo="Registrar Turno Manual" onCerrar={() => setIsManualModalOpen(false)}>
           <div>
-            <p className="text-xs text-slate-400 mb-4">
+            <p className="text-xs text-texto-suave mb-4">
               Cargá una reserva telefónica o presencial en el club
             </p>
 
             {manualError && (
-              <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-2 text-red-400 text-xs">
+              <div
+                className={`mb-4 p-3 rounded-panel flex items-center gap-2 text-xs ${clasesAviso("error")}`}
+              >
                 <ShieldAlert className="w-4 h-4 flex-shrink-0" />
                 <span>{manualError}</span>
               </div>
@@ -2007,13 +2006,13 @@ export const AdminDashboard: React.FC = () => {
 
             <form onSubmit={handleCreateManualBooking} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">
+                <label className="block text-xs font-semibold text-texto-suave mb-1">
                   Cancha
                 </label>
                 <select
                   value={canchaManual}
                   onChange={(e) => setManualCourtId(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-campo border border-borde-fuerte rounded-control px-3 py-2 text-sm text-texto-fuerte focus:outline-none focus:border-acento"
                 >
                   {complejos.map((complejo) => {
                     const activas = canchasActivas(complejo.courts);
@@ -2033,14 +2032,14 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">
+                <label className="block text-xs font-semibold text-texto-suave mb-1">
                   Horario
                 </label>
                 <select
                   value={turnoManual?.inicio ?? ""}
                   onChange={(e) => setManualTime(e.target.value)}
                   disabled={turnosManual.length === 0}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 disabled:opacity-50"
+                  className="w-full bg-campo border border-borde-fuerte rounded-control px-3 py-2 text-sm text-texto-fuerte focus:outline-none focus:border-acento disabled:opacity-50"
                 >
                   {turnosManual.map((t) => (
                     <option key={t.inicio} value={t.inicio}>
@@ -2049,7 +2048,7 @@ export const AdminDashboard: React.FC = () => {
                   ))}
                 </select>
                 {turnosManual.length === 0 && (
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-texto-suave">
                     La cancha no tiene turnos este día.
                   </p>
                 )}
@@ -2059,14 +2058,14 @@ export const AdminDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setIsManualModalOpen(false)}
-                  className="w-1/2 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-xl text-sm transition"
+                  className="w-1/2 py-2.5 bg-superficie hover:bg-superficie-alta text-texto border border-borde-fuerte font-semibold rounded-control text-sm transition"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={manualLoading || !turnoManual}
-                  className="w-1/2 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm transition disabled:opacity-50"
+                  className="w-1/2 py-2.5 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control text-sm transition disabled:opacity-50"
                 >
                   {manualLoading ? "Guardando..." : "Confirmar Turno"}
                 </button>

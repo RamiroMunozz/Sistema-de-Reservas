@@ -3,6 +3,7 @@
  * Las clases van completas y literales: Tailwind solo detecta lo que ve escrito.
  */
 import type { EstadoAgenda } from "../types/index.js";
+import type { EstadoSenaPanel } from "./cobroPanel";
 
 export type TonoEstado =
   | "exito"
@@ -22,6 +23,17 @@ export const TONO_ESTADO_RESERVA: Record<EstadoAgenda, TonoEstado> = {
   EXPIRED: "neutro",
   BLOCKED: "bloqueo",
 };
+
+/** ADM-060: tono de la seña del historial del dueño. */
+export const TONO_SENA: Record<EstadoSenaPanel, TonoEstado> = {
+  PENDING: "aviso",
+  PAID: "exito",
+  COBRADO_EN_LUGAR: "exito",
+  REFUNDED: "devuelto",
+};
+
+/** La insignia "Invitado" es un atributo de la reserva, no un estado: va en neutro. */
+export const TONO_INVITADO: TonoEstado = "neutro";
 
 // Hasta T6 (paleta actual): borde, fondo translúcido y texto del tono.
 const INSIGNIA: Record<TonoEstado, string> = {

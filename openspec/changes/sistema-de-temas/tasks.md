@@ -118,17 +118,17 @@ Sin cambios por la enmienda (revisada contra D9 y D10). Nota: `BookingsPage.tsx`
 - [x] 2.3 Migrar `frontend/src/pages/BookingsPage.tsx` (campos a `bg-campo`, velo del modal, "Pagar" a primario).
 - [x] 2.4 Migrar `frontend/src/pages/ReservaInvitadoPage.tsx`: borrar `ESTILOS_ESTADO`, avisos con `clasesAviso`, "Pagar" a primario.
 - [x] 2.5 Cierre del tramo y G0 de turnos (con su modal), "Mis reservas" e invitado. Hecho el 2026-12-22 (capturas en `D:\USUARIO\Desktop\SistemaReserva\capturas-temas\t2\`, números 03 a 06, 09 y 10, más 05b, 05c y 10b): sin defectos ni derivas sin respaldo a 1280 y 360 px; derivas de D9, D10 y D15 ("Pagar" primario, "Cancelar" destructivo, "Jugada" y "Vencida" en neutro, bordes de campo más fuertes); foco visible; sin desborde; consola sin errores. Pendiente previo, ajeno a T2: el modal propio de `BookingsPage` no atrapa el foco.
-- [ ] 2.6 (usuario) Commit de T2.
+- [x] 2.6 (usuario) Commit de T2. Hecho en `96bf2ea`.
 
 ## Fase 3: T3a, panel del dueño (~285 líneas)
 
 Sin cambios por la enmienda. Todo en `frontend/src/pages/AdminDashboard.tsx` salvo 3.1.
 
-- [ ] 3.1 En `frontend/src/utils/estilosEstado.ts` agregar `TONO_SENA` y `TONO_INVITADO`.
-- [ ] 3.2 En `frontend/src/pages/AdminDashboard.tsx` reemplazar `CLASES_ESTADO`, `CLASES_SENA` y `EtiquetaInvitado` por los tonos del módulo, y migrar historial y pagos.
-- [ ] 3.3 En `frontend/src/pages/AdminDashboard.tsx` migrar pestañas, barra de la grilla (modo activo a `bg-bloqueo border-texto-fuerte` con la marca "Activo"), celdas "En curso", "Fuera de horario" (rayado con `var(--color-borde)`) y "Libre".
-- [ ] 3.4 En `frontend/src/pages/AdminDashboard.tsx` migrar la pestaña "Canchas", avisos y modales propios (`bg-velo`).
-- [ ] 3.5 Cierre del tramo y G0 de las pestañas del panel.
+- [x] 3.1 En `frontend/src/utils/estilosEstado.ts` agregar `TONO_SENA` y `TONO_INVITADO`.
+- [x] 3.2 En `frontend/src/pages/AdminDashboard.tsx` reemplazar `CLASES_ESTADO`, `CLASES_SENA` y `EtiquetaInvitado` por los tonos del módulo, y migrar historial y pagos.
+- [x] 3.3 En `frontend/src/pages/AdminDashboard.tsx` migrar pestañas, barra de la grilla (modo activo a `bg-bloqueo border-texto-fuerte` con la marca "Activo"), celdas "En curso", "Fuera de horario" (rayado con `var(--color-borde)`) y "Libre".
+- [x] 3.4 En `frontend/src/pages/AdminDashboard.tsx` migrar la pestaña "Canchas", avisos y modales propios (`bg-velo`).
+- [x] 3.5 Cierre del tramo y G0 de las pestañas del panel. Hecho el 2026-12-22 (capturas en `D:\USUARIO\Desktop\SistemaReserva\capturas-temas\t3a\`): sin defectos ni derivas sin respaldo a 1280, 768 y 360 px; las doce derivas declaradas tienen respaldo en D9, D10 o D15; medidas de ADM-044 iguales a la base (filas 113, tarjetas 96, columnas 200 a 360 y 213 a 768); sin desborde en las cinco pestañas; foco igual a la base; consola sin errores. Sin comprobar a ojo la celda "Fuera de horario" (no hay datos que la generen; el CSS compilado contiene el rayado con `var(--color-borde)`): queda para el G0 de T3b o la regresión de 12.2. Pendiente previo, ajeno a T3a: el modal "Editar Cancha" no cierra con `Esc`.
 - [ ] 3.6 (usuario) Commit de T3a.
 
 ## Fase 4: T3b, celdas, detalles y filtros (~135 líneas)

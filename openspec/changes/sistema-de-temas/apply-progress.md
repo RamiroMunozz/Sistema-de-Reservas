@@ -12,6 +12,8 @@ Modo: estándar (el frontend no tiene TDD). Almacén: hybrid.
 | 1.8 | parcial | Lint, build y `verificar:paleta` hechos; falta G0 de barra, ingreso y registro (navegador) |
 | 2.1 a 2.4 | hechas | Ver "T2: resultados" |
 | 2.5 | parcial | Lint, build, `verificar:paleta` y conteo hechos; falta G0 de turnos (con su modal), "Mis reservas" e invitado (navegador, del orquestador) |
+| 3.1 a 3.4 | hechas | Ver "T3a: resultados" |
+| 3.5 | parcial | Lint, build, `verificar:paleta` y conteo hechos; falta el G0 de las pestañas del panel (navegador, del orquestador) |
 | 0.1, 1.9, 2.6 | del usuario | Commits (2.6 pendiente) |
 
 ## T1: resultados
@@ -47,3 +49,23 @@ Modo: estándar (el frontend no tiene TDD). Almacén: hybrid.
 - Texto pequeño `slate-300` y `slate-200` pasa a `texto` (slate-200) y `slate-600` de turnos cerrados a `texto-tenue` (slate-500): un poco más claro. "Ocupado" de `rose-500` a `error` (red-400).
 - Chips de deporte y filtros: sin selección con `bg-fondo` (igual que slate-950) y borde `borde-fuerte` (slate-700, antes slate-800) en los campos y chips de filtro: borde un poco más visible. Radios: controles a 0.5 rem y paneles a 0.75 rem (antes `rounded-lg` 0.5 rem, `rounded-xl` 0.75 rem y `rounded-2xl` 1 rem en tarjetas: tarjetas un poco menos redondeadas).
 - `shadow-lg` y `shadow-2xl` de tarjetas y modal se conservan hasta T6.
+
+## T3a: resultados
+
+- `eslint`: sin errores. `tsc -b`: sin errores. `vite build`: correcto; el CSS emite `--color-borde:var(--tema-borde)` (el rayado "Fuera de horario" usa `var(--color-borde)` y resuelve), `bg-bloqueo`, `border-texto-fuerte`, `bg-velo`, `border-error` y `bg-fondo/60` con `var(--tema-*)`.
+- `verificar:paleta`: 652 al abrir T3a y 400 al cerrar (252 menos); cero en `AdminDashboard.tsx` y `estilosEstado.ts`.
+- Tamaño: 160 agregadas y 149 borradas = 309 líneas (`AdminDashboard.tsx` 148/149, `estilosEstado.ts` 12/0). Dentro del presupuesto de 400. Finales de línea preservados (LF).
+- `estilosEstado.ts`: agrega `TONO_SENA` y `TONO_INVITADO` (importa el tipo `EstadoSenaPanel` de `cobroPanel`). `CLASES_ESTADO`, `CLASES_SENA` y los colores de `EtiquetaInvitado` desaparecen de `AdminDashboard.tsx`; el historial usa `clasesInsignia(TONO_ESTADO_RESERVA[...])`.
+- Tareas 3.1 a 3.4 hechas; 3.5 parcial (lint, build, paleta y conteo hechos; falta el G0 de las pestañas del panel, del orquestador).
+
+## T3a: desvíos y derivas visibles esperables para el G0
+
+- Insignias de seña, "Invitado" y de pagos del historial: pasan de fondo sin borde a `clasesInsignia` (con `border border-<tono>/30`: 2 px más de alto y ancho) y de `rounded` (0.25 rem) a `rounded-control` (0.5 rem). "Invitado" pasa de violeta a neutro (slate-400); "Seña reembolsada" de slate-300 a `devuelto` (rose-400, `TONO_SENA`); "Completada" y "Vencida" de slate-300 a neutro (slate-400); "Bloqueado" de violet-300 a `bloqueo` (violet-400).
+- Insignia "Inactiva" de la cancha: de `amber-400` sin borde a `clasesInsignia("aviso")` con borde.
+- Botones: "Cargar Turno Manual" pierde `shadow-lg shadow-emerald-500/20` (D10) y el hover pasa a `acento-hover`; "Guardar" de seña pasa el hover de emerald-600 a `acento-hover` (emerald-300); "Reembolsar" (celeste teñido), "Reactivar" (verde teñido), "Editar" y "Horarios" pasan a secundario (`bg-superficie`, borde `borde-fuerte`; "Editar" y "Horarios" de slate-800 a `superficie`, más oscuros en reposo); "Desactivar" y "Cancelar" del historial pasan a destructivo con borde, sin relleno lleno al pasar el puntero; "Cancelar" del modal de turno manual pasa a secundario con borde (2 px más de alto) y los dos botones del modal tienen radio 0.5 rem (antes `rounded-xl`).
+- "Bloquear turnos": en reposo de `slate-950` a `bg-superficie` (D10; más claro); activo de `bg-violet-500 border-violet-300` a `bg-bloqueo border-texto-fuerte` (borde blanco en lugar de violeta claro) y la marca "Activo" de `violet-200` a `texto-fuerte`. "Refrescar" de `slate-950` a `bg-superficie`.
+- Avisos con `clasesAviso` (alta de cancha, grilla, seña, reembolso, errores, turno manual): borde y fondo al 30 % y 10 %; el aviso del modo de bloqueo pasa de `violet-950/40` con texto `violet-100` a `bloqueo` al 10 % con texto violeta 400.
+- Radios: tarjetas y paneles de `rounded-2xl` (1 rem) y `rounded-xl` (0.75 rem) a `rounded-panel` (0.75 rem); controles de `rounded-lg` y `rounded-xl` a `rounded-control` (0.5 rem). Las celdas "En curso", "Fuera de horario" y "Libre" pasan de `rounded-lg` a `rounded-control` (mismo 0.5 rem: sin cambio).
+- Rayado "Fuera de horario": de `rgb(30 41 59 / 0.5)` a `var(--color-borde)` pleno (slate-800): franjas más marcadas (D10 y 3.3). Celda "En curso": `bg-slate-950/60` a `bg-fondo/60`. Texto de las celdas pasa de `slate-600` a `texto-tenue` (slate-500): un poco más claro.
+- Fecha, encabezados y textos: `slate-300` a `texto` (slate-200), `slate-400` a `texto-suave`, `slate-500` y `slate-600` a `texto-tenue`; campos de la pestaña "Canchas" y del modal con `bg-campo` y borde `borde-fuerte` (antes `slate-800`): borde un poco más visible. `border-slate-800/60` de las filas pasa a `border-borde/60` (mismo valor).
+- Sin cambios (T6 o T3b): `shadow-lg`, `shadow` y `shadow-2xl` de tarjetas, grilla y modal; `rounded-full` del estado en el historial; `CLASES_RESUMEN_COBRO` y los componentes de celda, detalle y filtros (T3b).
