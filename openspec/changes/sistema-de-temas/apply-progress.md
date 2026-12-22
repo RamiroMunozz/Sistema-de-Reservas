@@ -110,3 +110,20 @@ Modo: estándar (el frontend no tiene TDD). Almacén: hybrid.
 - Marcador de carga de `TarjetasDelTablero`: `bg-slate-700` pasa a `bg-borde-fuerte` (igual valor; en los temas claros será un gris medio, a revisar en T5a).
 - `FormularioCancha`: el checkbox "Activa" conserva `rounded` y no recibe `accent-*` (el azul nativo del navegador no cambia; D10 no lo lista); su `text-emerald-500` pasa a `text-acento` (sin efecto sin el plugin de formularios). `EditorHorarios` ("Cerrado") sí usa `accent-acento` (ya tenía `accent-emerald-500`).
 - Sombras `shadow-lg` de tarjetas y gráficos se conservan hasta T6. Foco, disposición, textos, iconos, teclado y medidas sin cambios.
+
+## T5a: resultados
+
+- `eslint`: sin errores. `tsc -b`: sin errores. `vite build`: correcto. `verificar:paleta`: 0 (código de salida 0). `verificar:contraste`: código de salida 0, los cinco temas pasan todos los pares sin excepciones.
+- Tamaño: `index.css` 137/23, `index.html` 1/1, `package.json` 2/1 y `scripts/contraste.mjs` nuevo (119) = 284 líneas de código (estimado ~255; dentro de 400; sin `size:exception`). Finales de línea preservados (LF).
+- 6.1: cinco bloques `[data-theme]` con los 22 tokens de D3 y su `color-scheme` (`light` en Claro y Lino; `dark` en el resto). `:root` queda unido al bloque `oscuro`. El identificador del tema Bosque suave es `bosque-suave` (D3 y D5). El velo de Oscuro pasa de `rgb(0 0 0 / 0.7)` (provisional) a `rgb(0 0 0 / 0.6)` (D3).
+- 6.2: `<html lang="es" data-theme="oscuro">`, sin script (va en 9.10).
+- 6.3: `scripts/contraste.mjs` (JS plano, sin dependencias): evalúa los pares de D4 más `acento-texto` sobre `campo` (citado por D12); falla si a un tema le falta alguno de los 22 tokens o si un color no es `#rrggbb`. `package.json` agrega `verificar:contraste`.
+- 6.4: ningún par falló; no hay desvíos respecto de D3 (cero valores ajustados). Par más ajustado por tema: Oscuro `borde-fuerte`/`superficie-alta` 3,01 (mín 3,0); Claro `borde-fuerte`/`superficie-alta` 3,05; Lino `acento-texto`/`fondo` 4,60 (mín 4,5); Bosque suave `borde-fuerte`/`superficie-alta` 3,01; Cacao `texto-tenue`/`superficie-alta` 4,56. `borde-fuerte`/`superficie` (eje cero de los gráficos): ≥3,4 en los cinco temas.
+- 6.5: `@theme { --color-*: initial; }` antes del bloque `inline`. Comprobado con un archivo temporal (`bg-red-500 text-slate-300 bg-fondo`): el CSS construido no contiene `bg-red-500`, `text-slate-300` ni `--color-red-500`, y sí `.bg-fondo`; `initial` borra la paleta en Tailwind 4.3.3. Archivo de prueba retirado (la línea se conserva).
+- 6.6 abierta: faltan el G3 (cambiar `data-theme` desde la consola: restos de otro tema, campos en Claro, calendario y lista de un `select`) y el G7 en los cinco temas, del orquestador.
+
+## T5a: desvíos y derivas visibles esperables para el G3 y el G7
+
+- La paleta visible cambia de verdad en este tramo: Oscuro deja el azul noche y el verde neón por los valores de D3 (gris neutro `#17181a` con acento verde apagado `#8dbba9`); el texto sobre acento pasa a `#12211c`.
+- Los temas claros no se activan solos (el script del `<head>` va en 9.10): para verlos hay que cambiar `data-theme` desde la consola. Marcador de carga de `TarjetasDelTablero` (`bg-borde-fuerte`): ahora gris medio en los claros, a revisar en el G7.
+- El eje cero de los gráficos (`stroke-borde-fuerte`) pasa de 1,8:1 a ≥3,4:1 sobre `superficie`.

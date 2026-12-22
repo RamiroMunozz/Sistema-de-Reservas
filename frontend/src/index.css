@@ -4,39 +4,153 @@
  * Sistema de temas (ADM-059). Cada tema es un bloque con las variables `--tema-*` y su
  * `color-scheme`; `@theme inline` las traduce a las utilidades de Tailwind (`bg-fondo`,
  * `text-texto-suave`, etc.), que resuelven en el elemento según el `data-theme` de `<html>`.
- * Sin atributo rige "oscuro". Valores provisionales: copian la paleta anterior hasta T5a.
+ * Sin atributo rige "oscuro". Valores de D3, verificados con `npm run verificar:contraste`.
  */
+/* Oscuro */
 :root,
 [data-theme="oscuro"] {
   color-scheme: dark;
-  --tema-fondo: oklch(12.9% 0.042 264.695);
-  --tema-superficie: oklch(20.8% 0.042 265.755);
-  --tema-superficie-alta: oklch(27.9% 0.041 260.031);
-  --tema-campo: oklch(12.9% 0.042 264.695);
-  --tema-borde: oklch(27.9% 0.041 260.031);
-  --tema-borde-fuerte: oklch(37.2% 0.044 257.287);
-  --tema-texto-fuerte: #fff;
-  --tema-texto: oklch(92.9% 0.013 255.508);
-  --tema-texto-suave: oklch(70.4% 0.04 256.788);
-  --tema-texto-tenue: oklch(55.4% 0.046 257.417);
-  --tema-acento: oklch(69.6% 0.17 162.48);
-  --tema-acento-hover: oklch(76.5% 0.177 163.223);
-  --tema-acento-texto: oklch(76.5% 0.177 163.223);
-  --tema-sobre-acento: oklch(12.9% 0.042 264.695);
-  --tema-exito: oklch(76.5% 0.177 163.223);
-  --tema-aviso: oklch(82.8% 0.189 84.429);
-  --tema-error: oklch(70.4% 0.191 22.216);
-  --tema-info: oklch(74.6% 0.16 232.661);
-  --tema-bloqueo: oklch(70.2% 0.183 293.541);
-  --tema-devuelto: oklch(71.2% 0.194 13.428);
-  --tema-neutro: oklch(70.4% 0.04 256.788);
-  --tema-velo: rgb(0 0 0 / 0.7);
+  --tema-fondo: #17181a;
+  --tema-superficie: #202225;
+  --tema-superficie-alta: #2a2c30;
+  --tema-campo: #17181a;
+  --tema-borde: #34373b;
+  --tema-borde-fuerte: #70757c;
+  --tema-texto-fuerte: #f3f4f5;
+  --tema-texto: #e7e8ea;
+  --tema-texto-suave: #9ea3aa;
+  --tema-texto-tenue: #8f949b;
+  --tema-acento: #8dbba9;
+  --tema-acento-hover: #a3c9ba;
+  --tema-acento-texto: #8dbba9;
+  --tema-sobre-acento: #12211c;
+  --tema-exito: #8dbba9;
+  --tema-aviso: #cdb277;
+  --tema-error: #d9928e;
+  --tema-info: #93aecb;
+  --tema-bloqueo: #a3abbd;
+  --tema-devuelto: #c99aae;
+  --tema-neutro: #9ea3aa;
+  --tema-velo: rgb(0 0 0 / 0.6);
+}
+
+/* Claro */
+[data-theme="claro"] {
+  color-scheme: light;
+  --tema-fondo: #f6f7f8;
+  --tema-superficie: #ffffff;
+  --tema-superficie-alta: #eef0f2;
+  --tema-campo: #ffffff;
+  --tema-borde: #dfe2e6;
+  --tema-borde-fuerte: #838a93;
+  --tema-texto-fuerte: #111418;
+  --tema-texto: #1d2024;
+  --tema-texto-suave: #5b626b;
+  --tema-texto-tenue: #646b74;
+  --tema-acento: #24594a;
+  --tema-acento-hover: #1c4a3d;
+  --tema-acento-texto: #24594a;
+  --tema-sobre-acento: #ffffff;
+  --tema-exito: #24594a;
+  --tema-aviso: #7a5a14;
+  --tema-error: #963a36;
+  --tema-info: #305b82;
+  --tema-bloqueo: #4d5566;
+  --tema-devuelto: #8a4560;
+  --tema-neutro: #5b626b;
+  --tema-velo: rgb(17 20 24 / 0.4);
+}
+
+/* Lino */
+[data-theme="lino"] {
+  color-scheme: light;
+  --tema-fondo: #ede6d9;
+  --tema-superficie: #f7f2e8;
+  --tema-superficie-alta: #efe7d8;
+  --tema-campo: #fdfbf6;
+  --tema-borde: #e0d6c4;
+  --tema-borde-fuerte: #877d6a;
+  --tema-texto-fuerte: #2a251f;
+  --tema-texto: #38322a;
+  --tema-texto-suave: #6b6255;
+  --tema-texto-tenue: #6e6558;
+  --tema-acento: #5d6b4f;
+  --tema-acento-hover: #4e5a42;
+  --tema-acento-texto: #5d6b4f;
+  --tema-sobre-acento: #fbf8f1;
+  --tema-exito: #4c6144;
+  --tema-aviso: #825c1f;
+  --tema-error: #91473b;
+  --tema-info: #3f5f7d;
+  --tema-bloqueo: #565d70;
+  --tema-devuelto: #8a4a62;
+  --tema-neutro: #6b6255;
+  --tema-velo: rgb(56 50 42 / 0.4);
+}
+
+/* Bosque suave */
+[data-theme="bosque-suave"] {
+  color-scheme: dark;
+  --tema-fondo: #26302c;
+  --tema-superficie: #2e3a35;
+  --tema-superficie-alta: #36443e;
+  --tema-campo: #222b27;
+  --tema-borde: #414f49;
+  --tema-borde-fuerte: #7f8f87;
+  --tema-texto-fuerte: #f1f4f1;
+  --tema-texto: #e6ebe6;
+  --tema-texto-suave: #a9b6ae;
+  --tema-texto-tenue: #a3b0a8;
+  --tema-acento: #c9d5c4;
+  --tema-acento-hover: #dae3d6;
+  --tema-acento-texto: #c9d5c4;
+  --tema-sobre-acento: #1f2925;
+  --tema-exito: #a9ccae;
+  --tema-aviso: #dcc48e;
+  --tema-error: #e0a89f;
+  --tema-info: #a3bfd9;
+  --tema-bloqueo: #b4bed3;
+  --tema-devuelto: #d4a9bb;
+  --tema-neutro: #a9b6ae;
+  --tema-velo: rgb(0 0 0 / 0.55);
+}
+
+/* Cacao */
+[data-theme="cacao"] {
+  color-scheme: dark;
+  --tema-fondo: #342e2a;
+  --tema-superficie: #3e3732;
+  --tema-superficie-alta: #48403a;
+  --tema-campo: #362f2b;
+  --tema-borde: #524a43;
+  --tema-borde-fuerte: #988c80;
+  --tema-texto-fuerte: #f7f2eb;
+  --tema-texto: #efe8df;
+  --tema-texto-suave: #bdb1a4;
+  --tema-texto-tenue: #b8ac9f;
+  --tema-acento: #d9c7ae;
+  --tema-acento-hover: #e6d8c3;
+  --tema-acento-texto: #d9c7ae;
+  --tema-sobre-acento: #2c2622;
+  --tema-exito: #b3c7a5;
+  --tema-aviso: #dfc28a;
+  --tema-error: #e2a596;
+  --tema-info: #a9bfd6;
+  --tema-bloqueo: #bcc0d0;
+  --tema-devuelto: #d8a7b4;
+  --tema-neutro: #bdb1a4;
+  --tema-velo: rgb(0 0 0 / 0.55);
 }
 
 /* Radios iguales en los cinco temas: botones, campos y chips; tarjetas, paneles y ventanas. */
 @theme {
   --radius-control: 0.5rem;
   --radius-panel: 0.75rem;
+}
+
+/* Cierra la paleta por defecto de Tailwind (D14): una clase como `bg-red-500` ya no genera CSS. */
+@theme {
+  --color-*: initial;
 }
 
 @theme inline {
