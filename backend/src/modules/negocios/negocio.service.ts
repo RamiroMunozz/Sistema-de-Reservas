@@ -5,6 +5,7 @@ import { ConflictError, NotFoundError } from "../../core/errors/AppError.js";
 import { violaUnicidadDe } from "../../core/errors/unicidad.js";
 import { conBloqueoDeSlugs, descartarExcedentes, slugOcupadoPorOtro } from "./direcciones.js";
 import type { AltaNegocioDTO, EdicionNegocioDTO } from "./negocio.dto.js";
+import { temaDeLaBase, type TemaNegocio } from "./tema.js";
 
 const MENSAJE_SLUG_EN_USO = "El slug ya está en uso.";
 // El cambio del dueño usa su propio mensaje y no revela si la dirección es vigente o anterior (NEG-027).
@@ -18,12 +19,14 @@ export interface NegocioPublico {
   nombre: string;
   slug: string;
   politicaCobro: PoliticaCobro;
+  tema: TemaNegocio;
 }
 
 // Lo que el dueño ve de su negocio: sin id, estado, política, datos del dueño ni Mercado Pago (ADM-052).
 export interface NegocioDelDueno {
   nombre: string;
   slug: string;
+  tema: TemaNegocio;
   // De la más antigua a la más reciente.
   direccionesAnteriores: string[];
 }
@@ -37,6 +40,7 @@ const leerNegocioDelDueno = async (
     select: {
       nombre: true,
       slug: true,
+      tema: true,
       direccionesAnteriores: {
         select: { slug: true },
         orderBy: [{ createdAt: "asc" }, { slug: "asc" }],
@@ -51,6 +55,7 @@ const leerNegocioDelDueno = async (
   return {
     nombre: negocio.nombre,
     slug: negocio.slug,
+    tema: temaDeLaBase(negocio.tema),
     direccionesAnteriores: negocio.direccionesAnteriores.map((direccion) => direccion.slug),
   };
 };
@@ -133,10 +138,12 @@ export class NegocioService {
   // Solo un negocio activo es visible por slug, vigente o anterior (NEG-005, NEG-006). Una sola consulta:
   // durante un cambio de slug una de las dos filas siempre es visible. Devuelve el slug vigente.
   async resolverPorSlug(slug: string): Promise<NegocioPublico | null> {
-    return prisma.negocio.findFirst({
+    const negocio = await prisma.negocio.findFirst({
       where: { activo: true, OR: [{ slug }, { direccionesAnteriores: { some: { slug } } }] },
-      select: { id: true, nombre: true, slug: true, politicaCobro: true },
+      select: { id: true, nombre: true, slug: true, politicaCobro: true, tema: true },
     });
+
+    return negocio ? { ...negocio, tema: temaDeLaBase(negocio.tema) } : null;
   }
 
   // Crea el negocio y su dueño en una sola transacción: si una parte falla no queda nada (NEG-008).

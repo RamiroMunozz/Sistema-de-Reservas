@@ -87,6 +87,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Edición del negocio por su dueño", () =>
         nombre: `Negocio ${negocio.slug}`,
         slug: negocio.slug,
         direccionesAnteriores: [],
+        tema: "oscuro",
       });
     });
 
@@ -109,7 +110,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Edición del negocio por su dueño", () =>
 
       const respuesta = await request(app).get(RUTA).set(tokenDe(negocio));
 
-      expect(Object.keys(respuesta.body).sort()).toEqual(["direccionesAnteriores", "nombre", "slug"]);
+      expect(Object.keys(respuesta.body).sort()).toEqual(["direccionesAnteriores", "nombre", "slug", "tema"]);
     });
   });
 
@@ -127,6 +128,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Edición del negocio por su dueño", () =>
         nombre: "Pádel Nuevo",
         slug: negocio.slug,
         direccionesAnteriores: [],
+        tema: "oscuro",
       });
       expect((await estadoDe(negocio.id)).nombre).toBe("Pádel Nuevo");
     });
@@ -145,6 +147,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Edición del negocio por su dueño", () =>
         nombre: "Pádel Norte",
         slug: nuevo,
         direccionesAnteriores: [negocio.slug],
+        tema: "oscuro",
       });
     });
 
@@ -272,6 +275,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Edición del negocio por su dueño", () =>
         nombre: "Solo el nombre",
         slug: negocio.slug,
         direccionesAnteriores: [],
+        tema: "oscuro",
       });
       expect(await anterioresDe(negocio.id)).toEqual([]);
     });
@@ -403,6 +407,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Edición del negocio por su dueño", () =>
         nombre: "Solo cambia el nombre",
         slug: negocio.slug,
         direccionesAnteriores: anteriores,
+        tema: "oscuro",
       });
     });
 

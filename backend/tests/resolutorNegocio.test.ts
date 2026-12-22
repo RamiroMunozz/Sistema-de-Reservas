@@ -36,6 +36,7 @@ describe("resolutor de negocio por slug (NEG-005, NEG-006)", () => {
       nombre: "Pádel Norte",
       slug: "padel-norte",
       politicaCobro: "SENA",
+      tema: "oscuro",
     };
     buscarNegocio.mockResolvedValue(negocio);
     const req = solicitud("padel-norte");
@@ -52,6 +53,7 @@ describe("resolutor de negocio por slug (NEG-005, NEG-006)", () => {
       nombre: true,
       slug: true,
       politicaCobro: true,
+      tema: true,
     });
     expect(req.idNegocio).toBe(ID_NEGOCIO);
     expect(req.negocio).toEqual(negocio);
@@ -63,6 +65,7 @@ describe("resolutor de negocio por slug (NEG-005, NEG-006)", () => {
       nombre: "Pádel Norte",
       slug: "padel-norte-2",
       politicaCobro: "SENA",
+      tema: "oscuro",
     };
     buscarNegocio.mockResolvedValue(negocio);
     const req = solicitud("padel-norte");

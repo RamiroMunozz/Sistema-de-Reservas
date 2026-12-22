@@ -132,6 +132,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Rutas por slug: resolutor, catálogo y dis
         nombre: `Negocio ${negocioA.slug}`,
         slug: negocioA.slug,
         politicaCobro: "SENA",
+        tema: "oscuro",
       });
     });
 
@@ -356,6 +357,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Rutas por slug: resolutor, catálogo y dis
         nombre: `Negocio ${negocioA.slug}`,
         slug: negocioA.slug,
         politicaCobro: "SENA",
+        tema: "oscuro",
       });
       expect(JSON.stringify(respuesta.body)).not.toContain(aliasDeA);
     });

@@ -142,6 +142,9 @@ model Negocio {
   slug          String        @unique @db.VarChar(40)
   activo        Boolean       @default(true)
   politicaCobro PoliticaCobro @default(SENA) @map("politica_cobro")
+  // La migración <timestamp>_tema_negocio agrega negocios_tema_valido (CHECK con los cinco temas, NEG-034),
+  // que Prisma no representa. La lista vive en src/modules/negocios/tema.ts.
+  tema          String        @default("oscuro") @db.VarChar(20)
   createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz()
 
   complejos Complex[]

@@ -143,6 +143,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migración de las direcciones anteriores (
       "nombre",
       "politica_cobro",
       "slug",
+      // Agregada después por la migración `tema_negocio` (NEG-034).
+      "tema",
     ]);
   });
 });

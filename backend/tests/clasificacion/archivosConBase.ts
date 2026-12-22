@@ -38,6 +38,7 @@ export const ARCHIVOS_CON_BASE: readonly string[] = [
   "tests/rutasAdminReservas.test.ts",
   "tests/secretosJwt.test.ts",
   "tests/sesionPersistente.test.ts",
+  "tests/temaNegocio.test.ts",
   "tests/topesPorTitular.test.ts",
 ];
 

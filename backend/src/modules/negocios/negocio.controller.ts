@@ -56,7 +56,7 @@ export class NegocioController {
     }
 
     // El identificador interno no se expone (NEG-006).
-    const { nombre, slug, politicaCobro } = req.negocio;
-    res.status(200).json({ nombre, slug, politicaCobro });
+    const { nombre, slug, politicaCobro, tema } = req.negocio;
+    res.status(200).json({ nombre, slug, politicaCobro, tema });
   };
 }

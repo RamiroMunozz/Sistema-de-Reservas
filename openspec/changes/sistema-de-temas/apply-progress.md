@@ -15,6 +15,8 @@ Modo: estándar (el frontend no tiene TDD). Almacén: hybrid.
 | 3.1 a 3.4 | hechas | Ver "T3a: resultados" |
 | 3.5 | parcial | Lint, build, `verificar:paleta` y conteo hechos; falta el G0 de las pestañas del panel (navegador, del orquestador) |
 | 0.1, 1.9, 2.6 | del usuario | Commits (2.6 pendiente) |
+| 7.1 a 7.8 | hechas | Ver "TB1: resultados" |
+| 7.10 | parcial | Parte estática y medición hechas; falta la 7.9 (orquestador: base 5433 y HTTP real) |
 
 ## T1: resultados
 
@@ -127,3 +129,14 @@ Modo: estándar (el frontend no tiene TDD). Almacén: hybrid.
 - La paleta visible cambia de verdad en este tramo: Oscuro deja el azul noche y el verde neón por los valores de D3 (gris neutro `#17181a` con acento verde apagado `#8dbba9`); el texto sobre acento pasa a `#12211c`.
 - Los temas claros no se activan solos (el script del `<head>` va en 9.10): para verlos hay que cambiar `data-theme` desde la consola. Marcador de carga de `TarjetasDelTablero` (`bg-borde-fuerte`): ahora gris medio en los claros, a revisar en el G7.
 - El eje cero de los gráficos (`stroke-borde-fuerte`) pasa de 1,8:1 a ≥3,4:1 sobre `superficie`.
+
+## TB1: resultados (2026-12-22)
+
+- Línea de base (7.2, sobre e6308bd, `reservas_prueba` con semilla recargada): `tsc --noEmit` sin errores; `test:unit` 61 archivos y 1510 pruebas; `npm test` 95 archivos y 2154 pruebas, omitidas 0.
+- RED 7.3: `tests/temaNegocio.test.ts` (18 pruebas, en `ARCHIVOS_CON_BASE`): 17 fallan (`Unknown field "tema"` en el `select` y `UPDATE` directo con columna inexistente); solo pasa el 404 sin `tema`.
+- RED 7.4: 9 pruebas fallan por la ausencia de `tema` (6 de `edicionNegocio.test.ts`, 2 de `negociosPorSlug.test.ts`, 1 de `resolutorNegocio.test.ts`, que además espera `tema: true` en el `select`). `preferenciaPago.test.ts:138` no es `NegocioPublico`: sin cambio.
+- GREEN 1 (7.5): migración `backend/prisma/migrations/20261222155720_tema_negocio/migration.sql` (columna generada por Prisma más el `CHECK negocios_tema_valido` a mano, con la reversa en la cabecera). 7.1(a): el SQL generado es exactamente `ADD COLUMN "tema" VARCHAR(20) NOT NULL DEFAULT oscuro`. 7.1(b): tras `migrate deploy`, `migrate diff --from-url` y `migrate diff --from-migrations --to-schema-datamodel --shadow-database-url` (base temporal `sombra_tema_tb1` creada y borrada en el contenedor de pruebas) dieron "No difference detected"; no se creó ninguna migración extra ni se reseteó nada. `prisma generate` dio `EPERM` (DLL del motor abierta por otro proceso) pero los tipos y el cliente JS quedaron al día.
+- GREEN 2 y 3 (7.6, 7.7): `modules/negocios/tema.ts` (nuevo, sin `as` ni `any`); `negocio.service.ts` (`tema` en los dos `select`, en `NegocioDelDueno` y `NegocioPublico`, con `temaDeLaBase`); `negocio.controller.ts` (`obtener` devuelve `tema`).
+- REFACTOR (7.8): sin duplicación. Final: `tsc` sin errores; `test:unit` 61 archivos y 1510 pruebas (también con `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`); `npm test` 96 archivos y 2172 pruebas, omitidas 0 (2154 + 18 nuevas). Una corrida intermedia dio 2171 de 2172: `migracionDireccionesAnteriores.test.ts` enumeraba las columnas de `negocios` y ahora incluye `tema`.
+- Tamaño (7.10): 277 líneas (altas más bajas): código 34 (`schema.prisma` 3, controlador 4, servicio 11, `tema.ts` 16), migración 13, pruebas 230 (`temaNegocio.test.ts` 215 nuevo y 15 en los ajustes). Estimado ~230; dentro de 400; sin `size:exception`.
+- Pendiente del orquestador: 7.9 (migración en la base 5433 y HTTP real), que cierra 7.10.
