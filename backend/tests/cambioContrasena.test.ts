@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import bcrypt from "bcrypt";
+import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
 import type { Rol } from "../src/core/config/security.js";
 import { MENSAJE_SESION_INVALIDA } from "../src/modules/auth/mensajes.js";
@@ -14,8 +16,8 @@ import { generarToken, hashearToken } from "../src/modules/public/tokenAcceso.js
 import { borrarNegocioDePrueba, crearNegocioDePrueba } from "./ayudantes/negociosDePrueba.js";
 import { enOrden } from "./ayudantes/retencionDeFilas.js";
 
-// Cambio de contraseña contra la base (AUT-034, AUT-035), llamando al servicio: la ruta todavía no
-// existe. Solo corre contra la base descartable: crea sus usuarios y negocios y los borra al final.
+// Cambio de contraseña contra la base (AUT-034, AUT-035), por el servicio y por HTTP. Solo corre
+// contra la base descartable: crea sus usuarios y negocios y los borra al final.
 const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 const CONTRASENA = "ClaveSegura123";
 const NUEVA = "OtraClave456";
@@ -352,6 +354,66 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cambio de contraseña (base descartable)",
       expect(revocadas).toBe(1);
       expect(await estadoDe(usuario)).toStrictEqual(antes);
       expect(lineasDelLog()).toStrictEqual([]);
+    });
+  });
+
+  describe("por HTTP, con ingresos reales", () => {
+    const ingresar = (id: string, password: string) =>
+      request(app)
+        .post("/api/v1/auth/login")
+        .send({ email: `cambio-${id}@prueba.test`, password });
+
+    const renovar = (refreshToken: string) =>
+      request(app).post("/api/v1/auth/refresh").send({ refreshToken });
+
+    const conAcceso = (accessToken: string) => ({ Authorization: `Bearer ${accessToken}` });
+
+    const cambiarPorHttp = (accessToken: string, refreshToken: string) =>
+      request(app)
+        .put("/api/v1/perfil/contrasena")
+        .set(conAcceso(accessToken))
+        .send(datos(refreshToken));
+
+    it("sin teléfono: 204, la contraseña anterior ya no ingresa y la nueva sí", async () => {
+      const usuario = await crearUsuario({ phone: null });
+      const { body: actual } = await ingresar(usuario, CONTRASENA);
+
+      const respuesta = await cambiarPorHttp(actual.accessToken, actual.refreshToken);
+
+      expect(respuesta.status).toBe(204);
+      expect(respuesta.text).toBe("");
+      const anterior = await ingresar(usuario, CONTRASENA);
+      expect(anterior.status).toBe(401);
+      expect(anterior.body.detail).toBe("Credenciales inválidas");
+      expect((await ingresar(usuario, NUEVA)).status).toBe(200);
+    });
+
+    it("la sesión actual renueva y las demás responden 401", async () => {
+      const usuario = await crearUsuario();
+      const { body: actual } = await ingresar(usuario, CONTRASENA);
+      const { body: segunda } = await ingresar(usuario, CONTRASENA);
+      const { body: tercera } = await ingresar(usuario, CONTRASENA);
+
+      expect((await cambiarPorHttp(actual.accessToken, actual.refreshToken)).status).toBe(204);
+
+      expect((await renovar(actual.refreshToken)).status).toBe(200);
+      expect((await renovar(segunda.refreshToken)).status).toBe(401);
+      expect((await renovar(tercera.refreshToken)).status).toBe(401);
+      expect(lineasDelLog()).toStrictEqual([
+        [`[PERFIL] El usuario ${usuario} cambió su contraseña y se cerraron 2 sesiones.`],
+      ]);
+    });
+
+    it("el token de acceso de una sesión cerrada se acepta hasta vencer, pero no renueva", async () => {
+      const usuario = await crearUsuario();
+      const { body: actual } = await ingresar(usuario, CONTRASENA);
+      const { body: segunda } = await ingresar(usuario, CONTRASENA);
+
+      expect((await cambiarPorHttp(actual.accessToken, actual.refreshToken)).status).toBe(204);
+
+      const consulta = await request(app).get("/api/v1/perfil").set(conAcceso(segunda.accessToken));
+      expect(consulta.status).toBe(200);
+      expect((await renovar(segunda.refreshToken)).status).toBe(401);
     });
   });
 });

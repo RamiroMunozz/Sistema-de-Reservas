@@ -185,22 +185,24 @@ Implementa D9 y D21. Cubre AUT-035.
 - [x] 5.4 REFACTOR y cierre del backend: limpiar las pruebas y ejecutar las comprobaciones. Criterio de hecho: todo en verde, sin omitidas. Si una carrera falla sin mutación, detenerse e informar: es un defecto de T2a o T2b1.
 - [x] 5.5 Medir las líneas de T2b2. Criterio de hecho: número anotado.
   - Medido: 285 líneas (solo pruebas y su clasificación), sin código de producción. Supera la previsión de 100 a 170 y queda bajo 400.
-- [ ] 5.6 (usuario) Commit: `test(perfil): cubrir las carreras del cambio de contraseña`.
+- [x] 5.6 (usuario) Commit: `test(perfil): cubrir las carreras del cambio de contraseña`.
+  - Commit `a063048`, comprobado con git.
 
 ## Fase 6: T2c, DTO, límite y ruta `PUT` (260-370 líneas)
 
 Implementa D3, D11 y D12. Cubre AUT-034, AUT-035 (acceso residual) y AUT-036.
 
-- [ ] 6.1 RED: crear `backend/tests/rutasCambioContrasena.test.ts` (proyecto `unit`, `vi.resetModules()` y aplicación nueva por caso): cuerpo inválido y sin cuerpo con `errors` y sus mensajes, contraseña nueva débil o de más de 72 bytes, 204 sin cuerpo e identificador desde el token aunque el pedido envíe otro. Criterio de hecho: falla porque la ruta no existe.
-- [ ] 6.2 RED: en `backend/tests/cambioContrasena.test.ts` agregar por HTTP: ingreso con la anterior 401 y con la nueva 200, sesión actual que renueva, las demás 401, acceso residual con el token de acceso anterior y cuenta sin teléfono. Criterio de hecho: falla por la ruta ausente.
-- [ ] 6.3 RED: en `backend/tests/rutasCambioContrasena.test.ts` agregar el límite: 401 sin contar, 400 que cuentan, undécimo intento 429, otro usuario desde la misma IP, mismo usuario desde otra IP (`TRUST_PROXY=1`), 9 fallos más un éxito, independencia del límite de ingreso, y `GET`, `PATCH`, ingreso y renovación sin afectar. Criterio de hecho: falla porque no hay límite.
-- [ ] 6.4 GREEN: crear `backend/src/core/middlewares/limitadorCambioContrasena.ts` con las opciones de `limitadorAutenticacion` y el `keyGenerator` por usuario que lanza sin sesión (D11). Criterio de hecho: contador propio.
-- [ ] 6.5 GREEN: agregar `cambioContrasenaSchema` en `backend/src/modules/perfil/perfil.dto.ts` y `cambiarContrasena` en `backend/src/modules/perfil/perfil.controller.ts` (D3). Criterio de hecho: mensajes iguales a AUT-034.
-- [ ] 6.6 GREEN: agregar la ruta `PUT` para la contraseña en `backend/src/modules/perfil/perfil.routes.ts`, en orden autenticación, límite y controlador (D1, D11). Criterio de hecho: 6.1 a 6.3 en verde.
-- [ ] 6.7 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any`.
-- [ ] 6.8 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
-- [ ] 6.9 Con HTTP real contra `reservas_prueba`, cambiar la contraseña de una cuenta creada para la prueba: 204, ingreso anterior 401, nuevo 200 y línea de log. Criterio de hecho: resultados registrados sin contraseñas ni tokens.
-- [ ] 6.10 Medir las líneas de T2c. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 6.1 RED: crear `backend/tests/rutasCambioContrasena.test.ts` (proyecto `unit`, `vi.resetModules()` y aplicación nueva por caso): cuerpo inválido y sin cuerpo con `errors` y sus mensajes, contraseña nueva débil o de más de 72 bytes, 204 sin cuerpo e identificador desde el token aunque el pedido envíe otro. Criterio de hecho: falla porque la ruta no existe.
+- [x] 6.2 RED: en `backend/tests/cambioContrasena.test.ts` agregar por HTTP: ingreso con la anterior 401 y con la nueva 200, sesión actual que renueva, las demás 401, acceso residual con el token de acceso anterior y cuenta sin teléfono. Criterio de hecho: falla por la ruta ausente.
+- [x] 6.3 RED: en `backend/tests/rutasCambioContrasena.test.ts` agregar el límite: 401 sin contar, 400 que cuentan, undécimo intento 429, otro usuario desde la misma IP, mismo usuario desde otra IP (`TRUST_PROXY=1`), 9 fallos más un éxito, independencia del límite de ingreso, y `GET`, `PATCH`, ingreso y renovación sin afectar. Criterio de hecho: falla porque no hay límite.
+- [x] 6.4 GREEN: crear `backend/src/core/middlewares/limitadorCambioContrasena.ts` con las opciones de `limitadorAutenticacion` y el `keyGenerator` por usuario que lanza sin sesión (D11). Criterio de hecho: contador propio.
+- [x] 6.5 GREEN: agregar `cambioContrasenaSchema` en `backend/src/modules/perfil/perfil.dto.ts` y `cambiarContrasena` en `backend/src/modules/perfil/perfil.controller.ts` (D3). Criterio de hecho: mensajes iguales a AUT-034.
+- [x] 6.6 GREEN: agregar la ruta `PUT` para la contraseña en `backend/src/modules/perfil/perfil.routes.ts`, en orden autenticación, límite y controlador (D1, D11). Criterio de hecho: 6.1 a 6.3 en verde.
+- [x] 6.7 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any`.
+- [x] 6.8 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
+- [x] 6.9 Con HTTP real contra `reservas_prueba`, cambiar la contraseña de una cuenta creada para la prueba: 204, ingreso anterior 401, nuevo 200 y línea de log. Criterio de hecho: resultados registrados sin contraseñas ni tokens.
+- [x] 6.10 Medir las líneas de T2c. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+  - Medido: 445 líneas (55 de producción y 390 de pruebas). Pasa de 400: falta la consulta al usuario antes de 6.11.
 - [ ] 6.11 (usuario) Commit: `feat(perfil): exponer el cambio de contraseña con límite por usuario`.
 
 ## Fase 7: T3a, ruta, barra, copias y página de solo lectura (180-260 líneas)

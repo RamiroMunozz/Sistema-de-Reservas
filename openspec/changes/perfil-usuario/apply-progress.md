@@ -1,7 +1,7 @@
 # Progreso de aplicación: perfil-usuario (N.º 20)
 
 Modo: TDD estricto (Vitest). Entrega: un commit del usuario por tramo en `desarrollo`, sin PR.
-Alcance aplicado hasta ahora: fase 0, fase 1 (T1a, commit `b7c0a76`), fase 2 (T1b, commit `7a75a7e`) fase 3 (T2a, commit `d85ed34`) y fase 4 (T2b1, commit `572a6ce`) y fase 5 (T2b2, 5.1 a 5.5, sin commit). La fase 6 en adelante está pendiente.
+Alcance aplicado hasta ahora: fase 0, fase 1 (T1a, commit `b7c0a76`), fase 2 (T1b, commit `7a75a7e`) fase 3 (T2a, commit `d85ed34`) y fase 4 (T2b1, commit `572a6ce`) fase 5 (T2b2, commit `a063048`) y fase 6 (T2c, 6.1 a 6.10, sin commit). La fase 7 en adelante está pendiente.
 
 ## Fase 0: línea de base (2026-12-23)
 
@@ -277,7 +277,70 @@ Altas más bajas en `backend/`: 285 líneas (284 del archivo nuevo y 1 de la cla
 
 Ninguno de comportamiento. Precisiones que D21 no fija: el ingreso se lanza con `AuthService.login` y no por HTTP (así no interviene el limitador por IP); la carrera de los tres a la vez retiene la otra sesión, porque la renovación no toca la fila de `users`; "dos cambios" se prueba desde la misma sesión y desde sesiones distintas.
 
+## Fase 6: T2c, DTO, límite y ruta `PUT`
+
+5.6 comprobada con git: commit del usuario `a063048` (`test(perfil): cubrir las carreras del cambio de contraseña`), árbol limpio antes de editar.
+
+### Evidencia del ciclo TDD
+
+Red de seguridad antes de editar: `rutasPerfil` y `cambioContrasena`, 65 de 65.
+
+| Tarea | Archivo de prueba | Capa | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|
+| 6.1, 6.5, 6.6 | `tests/rutasCambioContrasena.test.ts` | unit (supertest) | 25 de 25 fallan junto con 6.3: la ruta no existe (404 en lugar de 204, 400, 429 o 500) | 25 de 25 | Tabla de inválidos por campo; sin cuerpo; tres roles; identificador ajeno en la dirección y en el cuerpo; rechazo del servicio | Variables de entorno preparadas y restauradas en los ganchos |
+| 6.2, 6.6 | `tests/cambioContrasena.test.ts` | db (HTTP) | 3 fallan y 25 pasan: `expected 404 to be 204` | 28 de 28 | Sin teléfono e ingresos anterior y nuevo; sesión actual y otras dos; acceso residual | Comentario de cabecera actualizado |
+| 6.3, 6.4 | `tests/rutasCambioContrasena.test.ts` | unit | El mismo de 6.1; el caso del montaje sin sesión falla con `Cannot find module` | 25 de 25 | 401 sin contar; 400 y 500 cuentan; otro usuario; otra IP con `TRUST_PROXY=1`; 9 fallos y un éxito; independencia del ingreso, la renovación, `GET` y `PATCH` | Sin cambios en producción |
+
+Pruebas nuevas: 28 (25 `unit` y 3 `db`). Pruebas de aprobación: ninguna. Funciones puras nuevas: ninguna (el DTO reutiliza `contrasenaSchema` y `tokenRefrescoSchema`).
+
+Mutación del límite: sin `keyGenerator` (clave por IP) fallan 3 de 25 (otro usuario desde la misma IP, mismo usuario desde otra IP y montaje sin sesión). Restaurado desde una copia y comparado con `cmp`.
+
+### Cierre (6.7 y 6.8)
+
+| Comando (desde `backend/`) | Resultado |
+|---|---|
+| `tsc --noEmit` | Sin errores |
+| `vitest run --project unit` con `DATABASE_URL` inalcanzable | 1730 de 1730 (66 archivos), sin omitidas |
+| `prisma migrate deploy` sobre `reservas_prueba` | 15 migraciones, sin pendientes |
+| `tsx prisma/seed.ts` y `vitest run --project db` con las dos variables en `reservas_prueba` | 753 de 753 (40 archivos), sin omitidas |
+| `tsx prisma/seed.ts` al final | Semilla recargada |
+
+Sin apariciones nuevas de `any`, `eslint-disable`, `@ts-ignore` ni `@ts-expect-error`.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `vitest run tests/rutasCambioContrasena.test.ts`: 25 de 25; `vitest run tests/cambioContrasena.test.ts`: 28 de 28 |
+| Comprobación en ejecución (6.9) | Servidor propio en el puerto 3101 contra `reservas_prueba`, secreto inventado, lanzado desde un directorio sin `.env`; detenido al terminar, puerto libre y cuenta borrada |
+| Límite de reversa | `core/middlewares/limitadorCambioContrasena.ts`, los cambios de `perfil.dto.ts`, `perfil.controller.ts` y `perfil.routes.ts`, `rutasCambioContrasena.test.ts` y el bloque HTTP de `cambioContrasena.test.ts` |
+
+HTTP real observado:
+
+| Pedido | Resultado |
+|---|---|
+| Registro y dos ingresos | 201 y 200 |
+| `PUT` sin token | 401 |
+| `PUT` sin cuerpo | 400, `errors` en `passwordActual`, `passwordNueva` y `refreshToken` |
+| `PUT` con la actual incorrecta | 400 "La contraseña actual es incorrecta." |
+| `PUT` correcto | 204, cuerpo de 0 bytes, política `10-in-15min` |
+| Ingreso con la anterior y con la nueva | 401 "Credenciales inválidas" y 200 |
+| Renovación de la sesión actual y de otra | 200 y 401 |
+| Ocho fallos más y el undécimo | 400 ocho veces y 429 "Demasiados intentos. Probá de nuevo más tarde." |
+| `GET /perfil` con el límite agotado | 200 |
+| Log | Una línea `[PERFIL]` con el id de la cuenta y 2 sesiones cerradas (la del registro y la otra); sin contraseñas, tokens ni hashes; sin avisos de `express-rate-limit` |
+
+### Medición (6.10)
+
+Altas más bajas, sin `openspec/`: 445 líneas. En archivos existentes, 97 (`git diff --numstat`); en archivos nuevos, 348 (`rutasCambioContrasena.test.ts` 324 y `limitadorCambioContrasena.ts` 24). Producción: 55; pruebas: 390.
+
+**Pasa del presupuesto de 400** y del estimado de 260 a 370. No se recortaron pruebas. Falta la consulta al usuario antes del commit 6.11 (`ask-on-risk`): es una unidad cohesiva y casi todo son pruebas.
+
+### Desvíos del diseño
+
+Ninguno. El mensaje del 429 se repite en el middleware nuevo, como ya ocurre en `limitadorRenovacion.ts`.
+
 ## Pendiente
 
-- 5.6 (usuario): commit `test(perfil): cubrir las carreras del cambio de contraseña`.
-- Fases 6 a 12.
+- 6.11 (usuario): commit `feat(perfil): exponer el cambio de contraseña con límite por usuario`, después de aceptar las 445 líneas.
+- Fases 7 a 12.
