@@ -380,31 +380,36 @@ Descartado: guardar en la reserva quién la cargó (columna y migración para al
 
 `pestanaInicial(search)` devuelve `configuracion` con `mercadopago=conectado` o `error`, y `grid` en cualquier otro caso. Reemplaza el inicializador de las líneas 404 a 413.
 
-### D17. `SeccionConfiguracion`
+### D17. `SeccionConfiguracion`: una sección por vez
 
-`components/SeccionConfiguracion.tsx` recibe `complejos`, `errorComplejos` y `mostrarMercadoPago`. Muestra siempre todas las secciones, en el orden de ADM-066, dentro de contenedores con id (`config-negocio`, `config-cobro`, `config-mercadopago`, `config-tema`, `config-empleados`), `tabIndex={-1}` y `scroll-mt-4`. Las cuatro primeras son los componentes actuales; "Empleados" llega en T6.
+Diseño aprobado por el usuario sobre una muestra el 2026-12-23.
 
-Navegación interna: `<nav aria-label="Secciones de configuración">` con un botón por sección. Al pulsar, desplaza el contenedor con `scrollIntoView({ block: "start" })` y le da el foco con `preventScroll`.
+`components/SeccionConfiguracion.tsx` recibe `complejos`, `errorComplejos` y `seccionInicial`, y guarda en estado la sección visible. `utils/seccionesConfiguracion.ts` define `IdSeccion` (`"negocio" | "cobro" | "mercadopago" | "tema" | "empleados"`) y la lista con id, rótulo y descripción, en el orden de ADM-066. "Empleados" se agrega en T6.
 
-- Celular: los botones van en `flex flex-wrap`, de 44 px de alto, en varias líneas. No hay barra horizontal ni menú desplegable.
-- Desde `lg`: `lg:grid lg:grid-cols-[13rem_minmax(0,1fr)]`, con la navegación en columna y `lg:sticky lg:top-4`. `minmax(0,1fr)` evita que un contenido largo ensanche la página.
+- Todas las secciones quedan montadas y las no elegidas llevan `hidden`. Así se conserva lo escrito al cambiar de sección, y las consultas son las mismas que con todas a la vista. El contenedor oculto no lleva clases de `display`, que anularían `hidden`.
+- Desde `lg`: `lg:grid lg:grid-cols-[13rem_minmax(0,1fr)]`, con `<nav aria-label="Secciones de configuración">` y un botón de 44 px por sección. La visible lleva `aria-current="page"`, fondo `superficie-alta` y borde `borde-fuerte`: solo con el fondo casi no se distingue en Lino.
+- Por debajo de `lg`: un `<select>` nativo con el rótulo "Sección". El menú y el selector comparten estado y se alternan con `hidden lg:block` y `lg:hidden`.
+- El foco queda en el botón o en el selector usado. El contenido va después en el orden del documento.
+- Ancho máximo del contenido: `max-w-[820px]`.
+
+`components/EncabezadoSeccion.tsx` muestra título, descripción y una acción opcional ("Agregar empleado"). Las tarjetas quedan debajo, sin repetir el título.
 
 `versionConexion` se muda de `AdminDashboard.tsx:416` a este componente: `SeccionMercadoPago` la incrementa al desconectar y `SeccionPoliticaCobro` vuelve a consultar. Al conectar se sale del sitio y se vuelve con una carga nueva, que consulta el estado vigente (ADM-024). Las dos secciones consultan `GET /negocio/mercadopago` por separado, como hoy: así el error de una no afecta a la otra.
 
 Descartado:
-- Mostrar una sección a la vez: ADM-066 pide ver las cinco.
-- Enlaces con `#ancla`: agregan entradas al historial y el router los trata como cambio de ubicación junto al parámetro `mercadopago`.
-- Resaltar la sección visible al desplazar: no lo pide ninguna spec.
+- Las cinco secciones una debajo de otra: fue la primera muestra; en el celular quedaba una página muy larga.
+- Desmontar la sección que se deja: pierde lo escrito y repite las consultas.
+- Una dirección por sección: agrega entradas al historial y convive mal con el parámetro `mercadopago`.
 
-### D18. Volver de Mercado Pago con la sección a la vista
+### D18. Volver de Mercado Pago y pestaña a la vista
 
-Las secciones de arriba crecen cuando llegan sus datos, así que un solo desplazamiento al montar dejaría la sección fuera de lugar. `hooks/useMantenerALaVista.ts` recibe el id y si está activo; en un efecto observa con `ResizeObserver` el contenedor de las secciones y vuelve a llamar a `scrollIntoView` en cada cambio de alto. Deja de hacerlo ante la primera acción de la persona (`wheel`, `touchstart`, `pointerdown` o `keydown`), a los 3 segundos o al desmontar. No usa estado.
+`AdminDashboard` pasa `seccionInicial="mercadopago"` cuando `pestanaInicial` dio `configuracion`, e `irAPestana` la vuelve a `negocio`: al regresar más tarde a la pestaña se abre la primera sección. Con una sección por vez no hace falta desplazar la página. El aviso, su cierre y la limpieza del parámetro siguen en `SeccionMercadoPago.tsx:73-89`; el aviso suma `role="status"` o `role="alert"`.
 
-`AdminDashboard` guarda `mostrarMercadoPago` con el valor inicial de D16, e `irAPestana` lo pone en falso: volver más tarde a la pestaña no vuelve a desplazar. El aviso, su cierre y la limpieza del parámetro siguen en `SeccionMercadoPago.tsx:73-89`; el aviso suma `role="status"` o `role="alert"`.
+`BarraPestanas` deja a la vista la pestaña activa: un efecto que depende de la activa ajusta `scrollLeft` de la barra con las posiciones del botón. No se usa `scrollIntoView`, que también puede desplazar la página.
 
 ### D19. Seña con su propio selector de complejo
 
-`components/PorcentajeSena.tsx` se muestra al final de la tarjeta de `SeccionPoliticaCobro`, que recibe `children`; queda fuera del `<form>` de la política para no anidar formularios.
+`components/PorcentajeSena.tsx` es una tarjeta propia debajo de la política, dentro de la misma sección, con su propio formulario.
 
 - El componente externo guarda el complejo elegido, deriva el efectivo (el elegido si existe o el primero) y muestra el selector si hay más de uno.
 - El interno, `<FormularioSena key={idComplejo} />`, pide `GET /admin/complexes/:id/deposit-percent` al montarse y guarda con `PATCH`. La clave descarta el estado del complejo anterior, sin reinicios a mano ni `setState` síncrono en el efecto.
@@ -412,6 +417,24 @@ Las secciones de arriba crecen cuando llegan sus datos, así que un solo desplaz
 - Se corrige el texto de `SeccionPoliticaCobro.tsx:32`: "El porcentaje se ajusta en esta misma sección."
 
 Con esto el porcentaje deja de pedirse al abrir el panel en cualquier pestaña, que en un empleado sería un 403.
+
+### D25. Pie común y secciones existentes (T4c)
+
+`components/PieDeFormulario.tsx` recibe `hayCambios`, `guardando`, `guardado`, `rotuloGuardar` y `onDescartar`. Muestra el estado en un `role="status"`, "Descartar" y el botón de guardar (`type="submit"`, "Guardando..." durante el pedido). En el celular el estado va en su propia línea. Lo usan datos, política, seña y tema.
+
+- "Cambios guardados" reemplaza a los avisos de éxito actuales. Los errores siguen en su aviso, con `role="alert"`, o junto al campo.
+- **Datos del negocio:** un renglón por campo (rótulo y ayuda a la izquierda, control a la derecha; apilados por debajo de `md`). El origen del sitio se ve como prefijo del campo "Dirección" desde `md`, y la línea "Enlace público" se conserva en todos los anchos, porque es la vista previa de ADM-055. Los avisos de dirección no cambian.
+- **Política de cobro:** las tres opciones en renglones, con los títulos y descripciones actuales y "Vigente" en la guardada. El aviso sin Mercado Pago queda arriba de la tarjeta.
+- **Mercado Pago:** la cuenta y su estado arriba, y un renglón por acción con su explicación. No lleva pie: sus acciones se aplican al confirmarlas. Textos, advertencias y estados "No conectado" y revocada no cambian.
+
+### D26. Tema con vista previa (T4d)
+
+`SeccionTema` conserva su estado y su guardado. Cambia la presentación:
+
+- Cinco opciones en renglones dentro de un `<fieldset>`: radio, nombre, "Vigente" si corresponde y una muestra de cuatro colores (fondo, superficie, texto fuerte y acento).
+- `components/VistaPreviaTema.tsx`: barra, horarios, una reserva confirmada, una pendiente y un botón, hechos con `<span>` y `<div>`, sin controles. Lleva `aria-hidden="true"`; el rótulo "Vista previa: <tema>" queda afuera.
+- La muestra y la vista previa llevan `data-theme` en su contenedor. Funciona porque los bloques de `index.css` son `[data-theme="..."]` sin atarse a `<html>` y `@theme inline` resuelve cada utilidad en el elemento. El contenedor debe fijar `bg-fondo` y `text-texto`, porque el color heredado llega ya calculado con el tema del panel.
+- Ningún color se escribe a mano: si cambia una paleta, cambian la muestra y la vista previa.
 
 ## Frontend: el empleado (T5)
 
@@ -486,9 +509,9 @@ En `index.html:35` la condición pasa a `rol === "DUENO" || rol === "EMPLEADO"`.
 ### D24. Componentes
 
 - `api/empleados.ts`: `listarEmpleados`, `crearEmpleado` y `cambiarEstadoDeEmpleado`. Tipos `Empleado` y `AltaDeEmpleado` en `types/index.ts`.
-- `components/SeccionEmpleados.tsx`: carga al montarse, con estados cargando, error con "Reintentar" y lista. Cada fila muestra nombre, correo, teléfono, "Admin" (`ETIQUETAS_ROL.EMPLEADO`), la insignia "Activo" o "Desactivado" (`clasesInsignia`) y un botón. Sin empleados dice "Todavía no hay empleados.". Textos largos con `min-w-0 break-words`.
+- `components/SeccionEmpleados.tsx`: carga al montarse, con estados cargando, error con "Reintentar" y tabla: nombre y correo, teléfono, "Admin" (`ETIQUETAS_ROL.EMPLEADO`), la insignia "Activo" o "Desactivado" (`clasesInsignia`) y un botón. Por debajo de `md` las celdas se apilan; como cambiar `display` puede quitar la semántica de tabla, se escriben los `role` de tabla, fila y celda. "Agregar empleado" va en el encabezado de la sección. Sin empleados dice "Todavía no hay empleados.". Textos largos con `min-w-0 break-words`.
 - Desactivar pide `window.confirm`, como las demás confirmaciones del panel (por ejemplo, `AdminDashboard.tsx:1021`): "¿Desactivar a <nombre>? Pierde el acceso en el momento. Sus reservas se conservan." Reactivar no pide confirmación. La fila se reemplaza con la respuesta del servidor; mientras hay un pedido, los botones se deshabilitan.
-- `components/FormularioEmpleado.tsx`: cinco campos con las clases de "Mi perfil" (`utils/clasesCampo.ts`), prefijo +54 9 y `telefonoInternacional`. Contraseña con `type="password"` y `autoComplete="new-password"`, y la nota "Es la contraseña inicial. El empleado puede cambiarla desde Mi Perfil.". Al crear, vacía el formulario y agrega la cuenta al final, que es el orden del servidor.
+- `components/FormularioEmpleado.tsx`, dentro de `VentanaDialogo` ("ancha"): cinco campos con las clases de "Mi perfil" (`utils/clasesCampo.ts`), prefijo +54 9 y `telefonoInternacional`. Contraseña con `type="password"` y `autoComplete="new-password"`, y la nota "Es la contraseña inicial. El empleado puede cambiarla desde Mi Perfil.". Al crear, cierra la ventana y agrega la cuenta al final, que es el orden del servidor. "Cancelar", "Cerrar", `Esc` y el fondo cierran sin pedir nada, salvo durante el envío.
 - `utils/mensajeDeError.ts` suma `erroresPorCampo(error): Record<string, string>`, que agrupa los `errors` de un 400. Cada campo muestra el suyo con `aria-invalid` y `aria-describedby`; el foco va al primero. Sin errores de campo se muestra `mensajeDeError` en un aviso general. En ambos casos se conserva lo escrito.
 
 La contraseña no se guarda ni se muestra después del alta, y el dueño la comunica por su cuenta: el sistema todavía no envía correos.
@@ -515,14 +538,16 @@ Frontend, en cada tramo: `npm run lint`, `npm run build`, `verificar:paleta`, `v
 
 | Guion | Tramo | Contenido |
 | --- | --- | --- |
-| G1 | T4 | Dueño: orden de pestañas y secciones, navegación interna con teclado, "Canchas" sin configuración, seña con uno y con dos complejos, cinco temas, sin desplazamiento horizontal |
+| G1 | T4 | Dueño: orden de pestañas y secciones, menú y selector con teclado, borrador conservado al cambiar de sección, pestaña activa a la vista, "Canchas" sin configuración, seña con uno y con dos complejos, cinco temas, sin desplazamiento horizontal |
 | G2 | T4 | `/admin?mercadopago=conectado`, `error` y un valor desconocido: sección a la vista con respuestas lentas, cierre del aviso, aviso de la política tras desconectar, y Mercado Pago con error |
+| G7 | T4c | Pie de los formularios: estados, descartar y guardar; avisos de dirección; tres opciones de cobro; Mercado Pago conectado, sin conexión y revocado |
+| G8 | T4d | Muestras y vista previa de los cinco temas desde cada tema vigente; elegir, descartar, guardar y error |
 | G3 | T5 | Empleado: pestañas, consola de red sin 403 ni rutas del dueño al cargar, cobrar, bloquear, cancelar y editar una cancha; devolución pendiente sin botón; retorno de Mercado Pago ignorado |
 | G4 | T5 | Empleado: barra, `/`, `/mis-reservas`, `/perfil`, tema y recarga sin destello; cambio de cuenta en otra pestaña; rótulos de los cuatro roles |
 | G5 | T6 | Alta, errores por campo, correo en uso, lista vacía, confirmar y cancelar, reactivar |
 | G6 | T6 | Desactivar a un empleado con el panel abierto en otro navegador: su siguiente acción lo lleva al ingreso; luego ve el mensaje de cuenta desactivada |
 
-Trazabilidad de lo que solo se ve en pantalla: ADM-010, 018, 020 a 022, 024, 055, 062 y 066 (G1, G2); ADM-009, 016, 017, 019, 035, 039, 045, 057, 059 y 067, AUT-012, 014 y 041, NEG-029 y 032 (G3, G4); ADM-068 (G5, G6).
+Trazabilidad de lo que solo se ve en pantalla: ADM-010, 018, 020 a 022, 024, 055, 062 y 066 (G1, G2, G7, G8); ADM-009, 016, 017, 019, 035, 039, 045, 057, 059 y 067, AUT-012, 014 y 041, NEG-029 y 032 (G3, G4); ADM-068 (G5, G6).
 
 ## Tramos
 
@@ -534,11 +559,11 @@ Las líneas suman altas y bajas. La mudanza de código cuenta dos veces.
 | T2 | `negocio.ts`, `admin.routes.ts`, `booking.routes.ts`, `perfil.routes.ts`, `bloqueo.service.ts`, 2 pruebas | 450 a 600 | T2a permisos y matriz (~350); T2b operación con base (~200) |
 | T3a | `modules/empleados/` (3), `admin.routes.ts`, `auth/mensajes.ts`, `auth.service.ts`, `negocio.service.ts`, 1 prueba | 380 a 450 | No |
 | T3b | `estadoEmpleado.ts`, `auth.ts`, `bloqueoUsuario.ts`, `auth.service.ts`, `sesion.service.ts`, `cambioContrasena.service.ts`, `modules/empleados/`, 5 o 6 pruebas | 500 a 620 | T3b1 protecciones (D10, D11, `rotar`), probadas fijando `activo` en la base (~300); T3b2 `PATCH`, `cerrarTodas` y carreras (~300) |
-| T4 | `PorcentajeSena`, `SeccionConfiguracion`, `BarraPestanas`, `pestanasPanel`, `useMantenerALaVista`, `SeccionPoliticaCobro`, `SeccionMercadoPago`, `AdminDashboard` | 600 a 700 | T4a la seña pasa a la tarjeta de la política, todavía en "Canchas" (~330); T4b pestaña "Configuración" (~350) |
+| T4 | `PorcentajeSena`, `SeccionConfiguracion`, `BarraPestanas`, `pestanasPanel`, `seccionesConfiguracion`, `EncabezadoSeccion`, `PieDeFormulario`, `VistaPreviaTema`, `SeccionDatosNegocio`, `SeccionPoliticaCobro`, `SeccionMercadoPago`, `SeccionTema`, `AdminDashboard` | 1.060 a 1.320 | T4a la seña pasa junto a la política, todavía en "Canchas" (~330); T4b pestaña "Configuración" (~320); T4c pie común y secciones existentes (~350); T4d tema con vista previa (~200) |
 | T5 | `vistaAdmin.ts` y 2 pruebas; `rol.ts`, `types`, `sesion.ts`, `ProtectedRoute`, `App`, `NegocioContext`, `negocioActual`, `tema`, `opcionesNavegacion`, `pestanasPanel`, `AdminDashboard`, `FormularioDatosPersonales`, `index.html`, `coherencia-temas.mjs` | 330 a 420 | Solo si supera 400: servidor y pantalla |
-| T6 | `SeccionEmpleados`, `FormularioEmpleado`, `api/empleados.ts`, `types`, `mensajeDeError.ts`, `SeccionConfiguracion` | 380 a 450 | No |
+| T6 | `SeccionEmpleados`, `FormularioEmpleado`, `api/empleados.ts`, `types`, `mensajeDeError.ts`, `SeccionConfiguracion` | 400 a 480 | Solo si supera 400: alta y listado |
 
-Total: 2.940 a 3.620 líneas, por encima de las 1.950 a 3.050 de la propuesta. La diferencia está en las pruebas con base y en la mudanza de T4.
+Total: 3.420 a 4.270 líneas, por encima de las 1.950 a 3.050 de la propuesta. La diferencia está en las pruebas con base, en la mudanza de T4 y en el diseño aprobado de "Configuración" (T4c, T4d).
 
 Cada tramo compila y deja el sistema usable para los roles actuales. Desde T3a existe la API de empleados, pero el frontend descarta su sesión hasta T5: no se integra en `main` antes de T5. T3b1 va antes que T3b2 para que no exista una desactivación sin sus protecciones. T4 no depende de T2 ni de T3. `revisor-multitenant` revisa T2, T3a y T3b; conviene sumarle D15 en T5.
 
@@ -579,8 +604,8 @@ Documentación del cierre: `docs/operacion/despliegue.md`, `docs/producto/glosar
 - **Permisos del empleado sobre las canchas.** Puede cambiar precios y desactivar canchas. Es decisión de producto.
 - **Contraseña inicial conocida por el dueño.** Hasta que el empleado la cambie. No se fuerza el cambio.
 - **Correo ya registrado.** Un cliente que pasa a trabajar en el negocio necesita otro correo.
-- **"Datos del negocio" y "Tema" en la misma vista.** Guardar los dos a la vez puede reponer un nombre anterior en la barra hasta recargar. Es un pendiente previo de `sistema-de-temas` y no se agrava: ya compartían pestaña.
-- **Desplazamiento a Mercado Pago en Safari de iOS.** D18 no depende del anclaje de desplazamiento del navegador, pero hay que probarlo en un teléfono.
+- **"Datos del negocio" y "Tema" en la misma pestaña.** Guardar los dos a la vez puede reponer un nombre anterior en la barra hasta recargar. Es un pendiente previo de `sistema-de-temas` y no se agrava: ya compartían pestaña.
+- **Cambios sin guardar al salir de la pestaña.** Pasar a otra pestaña del panel los descarta sin aviso, como hoy.
 
 ## Observaciones sobre las specs
 
@@ -603,10 +628,9 @@ No hubo acceso a documentación externa ni ejecución. Para la fase 0:
 | Express y `router` | 5.2 y la instalada | `app.router.stack`, `layer.match` y `layer.path`; rechazo de un middleware asíncrono hacia el manejador de errores (visto en `layer.js:142-167`) |
 | bcrypt | 6 | `compare` contra `'!'` devuelve falso y no lanza; si lanzara, el ingreso daría 500 y habría que usar un hash bien formado de un valor aleatorio |
 | Zod | 4.4.3 local, 4.6.7 en el lockfile | `discriminatedUnion` con cuatro objetos |
-| React y su plugin de reglas | 19 | Referencias y efecto de `useMantenerALaVista` |
-| Tailwind | 4 | `scroll-mt-4`, `lg:sticky` y la columna arbitraria en el CSS compilado |
-| `ResizeObserver` y `scrollIntoView` | Safari de iOS | Comportamiento durante la carga |
+| React y su plugin de reglas | 19 | Referencia y efecto que ajusta `scrollLeft` en `BarraPestanas` |
+| Tailwind | 4 | La columna arbitraria en el CSS compilado y las utilidades de color dentro de un `data-theme` anidado |
 
 ## Preguntas abiertas
 
-Ninguna de producto. Para el usuario, por el presupuesto de 400 líneas: aceptar los cortes recomendados de T2, T3b y T4.
+Ninguna de producto. Para el usuario, por el presupuesto de 400 líneas: aceptar los cortes recomendados de T2, T3b y T4 (este último, en cuatro).

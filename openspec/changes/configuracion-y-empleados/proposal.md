@@ -37,7 +37,7 @@ Confirmadas por el usuario el 2026-12-23.
 | P3 | "Súper admin" (dueño), "Admin" (empleado) y "Cliente" se leen en "Mi Perfil"; "Súper admin" y "Admin", también en la sección "Empleados" donde corresponda. "Panel Canchero" no cambia. | AUT-041, ADM-068 |
 | P4 | El dueño no corrige los datos ni la contraseña de un empleado en este cambio. Correo mal escrito: desactivar y crear otra cuenta. Contraseña olvidada: `recuperacion-contrasena`. | NEG-037, ADM-068 |
 
-El usuario confirmó además que el empleado ve los importes de cada reserva.
+El usuario confirmó además que el empleado ve los importes de cada reserva y aprobó, sobre una muestra, el diseño de "Configuración": una sección por vez, pie común en los formularios, tema con vista previa y empleados en tabla con el alta en una ventana (D17, D24 a D26).
 
 Supuesto técnico: la cuenta de plataforma (`SUPER_ADMIN`) se rotula "Plataforma" en "Mi Perfil", para no confundirla con el dueño.
 
@@ -169,15 +169,17 @@ Líneas agregadas más borradas, con pruebas, según el diseño (sección "Tramo
 | T3a | API de empleados: alta y listado | 380 a 450 |
 | T3b1 | Protecciones de la cuenta inactiva | 250 a 310 |
 | T3b2 | Desactivación, sesiones y carreras | 250 a 310 |
-| T4a | La seña pasa a la tarjeta de la política de cobro | 300 a 350 |
-| T4b | Pestaña "Configuración" para el dueño | 300 a 350 |
+| T4a | La seña pasa junto a la política de cobro | 300 a 350 |
+| T4b | Pestaña "Configuración" para el dueño, una sección por vez | 290 a 350 |
+| T4c | Pie común y presentación de las secciones existentes | 300 a 400 |
+| T4d | Tema con vista previa | 170 a 220 |
 | T5 | Panel del empleado y contacto oculto | 330 a 420 |
-| T6 | Sección "Empleados" | 380 a 450 |
-| **Total** | | **2.940 a 3.620** |
+| T6 | Sección "Empleados" | 400 a 480 |
+| **Total** | | **3.420 a 4.270** |
 
 El total supera las 400 líneas: va en tramos, con un commit del usuario por cada uno y un presupuesto de unas 400 líneas. El plan tenía un solo T2, T3 y T4; el diseño los divide, y T3b queda además en dos para que no exista una desactivación sin sus protecciones. Los candidatos a superar 400 son T3a, T5 y T6: si un tramo lo supera, se consulta al usuario antes del commit y nunca se recortan pruebas.
 
-**Orden.** T1, T2a, T2b, T3a, T3b1, T3b2, T4a, T4b, T5 y T6. No se integra en `main` hasta terminar T5: antes, un empleado vería un panel con errores 403. El riesgo es bajo mientras tanto, porque la pantalla para crear empleados llega en T6.
+**Orden.** T1, T2a, T2b, T3a, T3b1, T3b2, T4a, T4b, T4c, T4d, T5 y T6. No se integra en `main` hasta terminar T5: antes, un empleado vería un panel con errores 403. El riesgo es bajo mientras tanto, porque la pantalla para crear empleados llega en T6.
 
 `revisor-multitenant` revisa al cerrar T2b (T2a y T2b) y al cerrar T3b2 (T3a, T3b1 y T3b2), y la decisión del teléfono en T5.
 
@@ -191,7 +193,7 @@ El total supera las 400 líneas: va en tramos, con un commit del usuario por cad
 | La migración falla con datos existentes | Baja | Las restricciones nuevas admiten todas las filas que admitían las anteriores; se prueba desde cero y sobre la semilla |
 | El empleado deduce la recaudación sumando reservas | Alta | Aceptado: necesita los importes para cobrar. Se documenta que ocultar estadísticas no es confidencialidad |
 | El dueño no encuentra la seña, el tema o Mercado Pago en su lugar nuevo | Media | Textos actualizados; la vuelta de Mercado Pago abre "Configuración" en esa sección |
-| Regresión del panel al mover secciones | Media | T4 solo mueve, sin cambiar reglas; recorrido completo del dueño en el navegador |
+| Regresión del panel al mover secciones | Media | T4a y T4b solo mueven, y T4c y T4d cambian la presentación, sin tocar reglas; recorrido completo del dueño en el navegador |
 | Un empleado olvida la contraseña y no puede recuperarla | Media | Aceptado (P4); se resuelve en `recuperacion-contrasena` |
 
 ## Plan de reversa

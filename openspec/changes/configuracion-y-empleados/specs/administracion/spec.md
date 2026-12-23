@@ -14,19 +14,42 @@ En los requisitos que no se copian aquí y que nombran al "dueño" o al "cancher
 
 ### ADM-066: Pestaña "Configuración"
 
-El panel DEBE ofrecer al `DUENO` una pestaña "Configuración", la última de la barra, con estas cinco secciones en este orden: "Datos del negocio" (ADM-055), "Política de cobro" (ADM-024) con el porcentaje de seña (ADM-018), "Mercado Pago" (ADM-020 a ADM-022), "Tema" (ADM-062) y "Empleados" (ADM-068). Reemplaza a la pestaña "Mercado Pago". Esas secciones NO DEBEN mostrarse en ninguna otra pestaña. La barra de pestañas y las secciones DEBEN usarse sin desplazamiento horizontal de la página a 320, 360, 768 y 1400 px y en los cinco temas. Con la pestaña abierta, el fallo de una sección NO DEBE impedir usar las demás, con una salvedad: "Datos del negocio" y "Tema" comparten la consulta del negocio (ADM-052), de modo que, si esa consulta falla, las dos muestran su error con "Reintentar" a la vez.
+El panel DEBE ofrecer al `DUENO` una pestaña "Configuración", la última de la barra, con estas cinco secciones en este orden: "Datos del negocio" (ADM-055), "Política de cobro" (ADM-024) con el porcentaje de seña (ADM-018), "Mercado Pago" (ADM-020 a ADM-022), "Tema" (ADM-062) y "Empleados" (ADM-068). Reemplaza a la pestaña "Mercado Pago". Esas secciones NO DEBEN mostrarse en ninguna otra pestaña.
 
-Motivo: la configuración estaba repartida entre "Canchas" y "Mercado Pago".
+La pestaña DEBE mostrar una sección por vez, con su título y una descripción breve. Al abrirla, la sección visible es "Datos del negocio", salvo al volver de Mercado Pago (ADM-022). Desde 1024 px de ancho, un menú lateral lista las cinco secciones y marca la visible (`aria-current`); por debajo, lo reemplaza un selector con el rótulo "Sección". Cambiar de sección NO DEBE perder lo escrito sin guardar en las demás mientras la pestaña siga abierta.
+
+Donde otro requisito dice que el dueño abre "Configuración" y ve una sección, se entiende que la elige en ese menú o selector.
+
+Los formularios de "Datos del negocio", "Política de cobro", porcentaje de seña y "Tema" DEBEN terminar con un pie igual en todos: el estado ("Sin cambios", "Cambios sin guardar" o "Cambios guardados"), "Descartar", que vuelve a los valores vigentes sin llamar a la API, y el botón de guardar. Sin cambios, los dos botones DEBEN estar deshabilitados. "Cambios guardados" es la confirmación de esas secciones y DEBE anunciarse a los lectores de pantalla.
+
+Al abrir el panel o cambiar de pestaña, la barra de pestañas DEBE dejar a la vista la pestaña activa, sin desplazar la página. La barra de pestañas y las secciones DEBEN usarse sin desplazamiento horizontal de la página a 320, 360, 768 y 1400 px y en los cinco temas. Con la pestaña abierta, el fallo de una sección NO DEBE impedir usar las demás, con una salvedad: "Datos del negocio" y "Tema" comparten la consulta del negocio (ADM-052), de modo que, si esa consulta falla, las dos muestran su error con "Reintentar" a la vez.
+
+Motivo: la configuración estaba repartida entre "Canchas" y "Mercado Pago". El usuario aprobó este diseño sobre una muestra el 2026-12-23.
 
 #### Escenario: Secciones reunidas
 - Dado un dueño en el panel
 - Cuando abre "Configuración"
-- Entonces ve las cinco secciones en el orden indicado, y en "Canchas" solo la gestión de canchas
+- Entonces el menú ofrece las cinco secciones en el orden indicado, con "Datos del negocio" visible, y en "Canchas" solo está la gestión de canchas
+
+#### Escenario: Cambio de sección
+- Dado un dueño en "Datos del negocio" con un nombre escrito sin guardar
+- Cuando elige "Tema" y vuelve a "Datos del negocio"
+- Entonces cada vez ve solo la sección elegida, marcada en el menú, y el nombre escrito sigue ahí con "Cambios sin guardar"
+
+#### Escenario: Descartar
+- Dado un formulario con cambios sin guardar
+- Cuando el dueño pulsa "Descartar"
+- Entonces vuelven los valores vigentes, el pie dice "Sin cambios" y no se envía ningún pedido
+
+#### Escenario: Pestaña activa a la vista
+- Dado un dueño a 360 px
+- Cuando abre "Configuración"
+- Entonces la barra de pestañas muestra "Configuración" sin que el dueño la desplace
 
 #### Escenario: Error en una sección
 - Dado que la consulta de Mercado Pago falla
-- Cuando el dueño abre "Configuración"
-- Entonces esa sección muestra su error y las otras cuatro funcionan
+- Cuando el dueño recorre las secciones de "Configuración"
+- Entonces "Mercado Pago" muestra su error y las otras cuatro funcionan
 
 #### Escenario: Error en la consulta del negocio
 - Dado que la consulta del negocio (`GET /api/v1/admin/negocio`) falla
@@ -35,7 +58,7 @@ Motivo: la configuración estaba repartida entre "Canchas" y "Mercado Pago".
 
 #### Escenario: Ancho del celular
 - Dado un dueño a 320 px
-- Cuando recorre las pestañas y "Configuración"
+- Cuando recorre las pestañas y, con el selector "Sección", las cinco secciones
 - Entonces no hay desplazamiento horizontal de la página
 
 ### ADM-067: Panel según el rol
@@ -76,19 +99,19 @@ Motivo: el empleado atiende el día sin llegar a la configuración ni a las esta
 
 ### ADM-068: Sección "Empleados"
 
-La sección "Empleados" de "Configuración" DEBE listar los empleados del negocio (NEG-036) con nombre, apellido, correo, teléfono, el rótulo "Admin" y si están activos o desactivados; donde mencione al dueño, lo nombra "Súper admin". DEBE ofrecer un formulario de alta con nombre, apellido, correo, teléfono obligatorio y contraseña inicial (NEG-035), y por cada empleado la acción "Desactivar" (con confirmación que indique que pierde el acceso en el momento) o "Reactivar" (NEG-037). NO DEBE ofrecer editar sus datos, cambiar su contraseña ni borrarlo. Ante un error DEBE mostrar el `errors` junto al campo, o el `detail` o `message`, y conservar lo escrito. Tras una operación correcta, la lista DEBE reflejarla sin recargar la página. Sin empleados DEBE decirlo.
+La sección "Empleados" de "Configuración" DEBE listar los empleados del negocio (NEG-036) con nombre, apellido, correo, teléfono, el rótulo "Admin" y si están activos o desactivados; donde mencione al dueño, lo nombra "Súper admin". DEBE ofrecer el botón "Agregar empleado", que abre en una ventana de diálogo un formulario de alta con nombre, apellido, correo, teléfono obligatorio y contraseña inicial (NEG-035), y por cada empleado la acción "Desactivar" (con confirmación que indique que pierde el acceso en el momento) o "Reactivar" (NEG-037). NO DEBE ofrecer editar sus datos, cambiar su contraseña ni borrarlo. Ante un error DEBE mostrar el `errors` junto al campo, o el `detail` o `message`, y conservar lo escrito. Tras una operación correcta, la lista DEBE reflejarla sin recargar la página, y el alta DEBE cerrar la ventana. Cancelarla o cerrarla NO DEBE enviar ningún pedido. Desde 768 px la lista es una tabla con empleado, teléfono, rol, estado y acción; por debajo, los mismos datos se apilan por empleado. Sin empleados DEBE decirlo.
 
 Motivo: el dueño gestiona quién tiene acceso.
 
 #### Escenario: Alta
 - Dado el dueño en "Empleados"
-- Cuando completa el formulario y lo envía
-- Entonces el nuevo empleado aparece como "Admin" activo
+- Cuando pulsa "Agregar empleado", completa el formulario y lo envía
+- Entonces la ventana se cierra y el nuevo empleado aparece como "Admin" activo
 
 #### Escenario: Correo en uso
 - Dado un correo ya registrado
 - Cuando el dueño envía el alta
-- Entonces ve "El correo electrónico ya se encuentra en uso", conserva lo escrito y la lista no cambia
+- Entonces ve "El correo electrónico ya se encuentra en uso" en la ventana, que sigue abierta con lo escrito, y la lista no cambia
 
 #### Escenario: Desactivar y reactivar
 - Dado un empleado activo
@@ -103,7 +126,7 @@ Motivo: el dueño gestiona quién tiene acceso.
 #### Escenario: Sin empleados
 - Dado un negocio sin empleados
 - Cuando el dueño abre la sección
-- Entonces ve que no hay empleados y el formulario de alta
+- Entonces ve que no hay empleados y el botón "Agregar empleado"
 
 ## MODIFICADO
 
@@ -1009,7 +1032,7 @@ Motivo: la sección pasa a "Configuración".
 #### Escenario: Visible solo en "Configuración"
 - Dado un dueño en el panel
 - Cuando abre "Configuración"
-- Entonces ve "Datos del negocio" encima de "Política de cobro", con su nombre y su dirección actuales; en las otras pestañas no la ve
+- Entonces ve "Datos del negocio", la primera sección, con su nombre y su dirección actuales; en las otras pestañas no la ve
 
 #### Escenario: Sin cambios
 - Dada la sección recién cargada
@@ -1270,12 +1293,12 @@ Motivo: el empleado trabaja en el panel y en las pantallas sin negocio con el te
 
 ### ADM-062: Sección "Tema" del panel
 
-El panel DEBE mostrar al `DUENO`, en la pestaña "Configuración" (ADM-066), una sección "Tema" con los cinco temas por nombre en este orden: "Oscuro", "Claro", "Lino", "Bosque suave" y "Cacao" (sin descripciones ni traducciones), con el tema vigente del negocio (`GET /admin/negocio`, ADM-052) seleccionado, y un botón "Guardar tema" deshabilitado mientras la selección sea igual al tema guardado. NO DEBE mostrarla en otras pestañas, ni a ningún otro rol, ni en ninguna página pública. Elegir una opción NO DEBE cambiar el tema del panel ni el del negocio: solo "Guardar tema" lo hace.
+El panel DEBE mostrar al `DUENO`, en la pestaña "Configuración" (ADM-066), una sección "Tema" con los cinco temas por nombre en este orden: "Oscuro", "Claro", "Lino", "Bosque suave" y "Cacao" (sin descripciones ni traducciones), con el tema vigente del negocio (`GET /admin/negocio`, ADM-052) seleccionado, y un botón "Guardar tema" deshabilitado mientras la selección sea igual al tema guardado. NO DEBE mostrarla en otras pestañas, ni a ningún otro rol, ni en ninguna página pública. Cada opción DEBE mostrar una muestra de los colores reales de su tema, y la del tema guardado, además, "Vigente". Junto a las opciones DEBE haber una vista previa, con contenido de ejemplo y no interactiva, pintada con el tema elegido y rotulada con su nombre. Elegir una opción DEBE cambiar solo la vista previa: NO DEBE cambiar el tema del resto del panel ni el del negocio; solo "Guardar tema" lo hace.
 
 Al guardar, DEBE enviar `PATCH /admin/tema` (ADM-061) solo con `tema`. Con éxito DEBE mostrar una confirmación, el panel DEBE cambiar de inmediato al tema guardado sin recargar la página y la caché del tema del panel DEBE actualizarse. Ante un error del servidor DEBE mostrar el `detail` o `message` recibido, conservar la selección escrita y mantener el tema anterior del panel. La sección NO DEBE modificar la barra, el menú ni el modo "Bloquear turnos" (ADM-048 a ADM-051, que viven en otra pestaña).
 
-Motivo: la sección pasa a "Configuración".
-(Previously: estaba en la pestaña "Canchas".)
+Motivo: la sección pasa a "Configuración" y el dueño ve cómo queda un tema antes de guardarlo.
+(Previously: estaba en la pestaña "Canchas" y las opciones eran solo nombres.)
 
 #### Escenario: Visible solo en "Configuración"
 - Dado un dueño en el panel
@@ -1290,7 +1313,12 @@ Motivo: la sección pasa a "Configuración".
 #### Escenario: Elegir no publica
 - Dado un negocio en "Oscuro"
 - Cuando el dueño elige "Lino" sin guardar
-- Entonces el panel sigue en "Oscuro", la página pública sigue en "Oscuro" y "Guardar tema" está habilitado
+- Entonces la vista previa pasa a "Lino", el resto del panel y la página pública siguen en "Oscuro", "Vigente" sigue en "Oscuro" y "Guardar tema" está habilitado
+
+#### Escenario: Descartar la elección
+- Dado un negocio en "Oscuro" con "Lino" elegido sin guardar
+- Cuando el dueño pulsa "Descartar"
+- Entonces la selección y la vista previa vuelven a "Oscuro"
 
 #### Escenario: Guardar
 - Dado un dueño con "Lino" elegido

@@ -1,12 +1,12 @@
 # Tareas: configuracion-y-empleados (N.º 21)
 
-Desglose de `proposal.md`, `design.md` (D1 a D24) y las delta specs de `autenticacion`, `negocios`, `administracion`, `reservas` y `canchas`. Base: `desarrollo` en `f811279`. La fuente técnica es `design.md`: las tareas citan sus decisiones por número. Donde la propuesta difiere, rige el diseño.
+Desglose de `proposal.md`, `design.md` (D1 a D26) y las delta specs de `autenticacion`, `negocios`, `administracion`, `reservas` y `canchas`. Base: `desarrollo` en `f811279`. La fuente técnica es `design.md`: las tareas citan sus decisiones por número. Donde la propuesta difiere, rige el diseño.
 
-Orden de aplicación, sin reordenar: T1, T2a, T2b, T3a, T3b1, T3b2, T4a, T4b, T5 y T6. Un commit del usuario por tramo en `desarrollo`, sin PR.
+Orden de aplicación, sin reordenar: T1, T2a, T2b, T3a, T3b1, T3b2, T4a, T4b, T4c, T4d, T5 y T6. Un commit del usuario por tramo en `desarrollo`, sin PR.
 
 **No se integra en `main` antes de cerrar T5.** El cierre de sesión (`/cerrar-sesion`) integra `desarrollo` en `main`: si se cierra una sesión entre T1 y T5, hay que omitir esa integración.
 
-TDD estricto en el backend: cada comportamiento tiene tarea RED (fallo observado y registrado), GREEN y REFACTOR. El frontend no tiene ejecutor de pruebas (`calidad-ci`): se verifica con lint, build, `verificar:paleta`, `verificar:contraste`, `verificar:temas` y los guiones G0 a G6.
+TDD estricto en el backend: cada comportamiento tiene tarea RED (fallo observado y registrado), GREEN y REFACTOR. El frontend no tiene ejecutor de pruebas (`calidad-ci`): se verifica con lint, build, `verificar:paleta`, `verificar:contraste`, `verificar:temas` y los guiones G0 a G8.
 
 ## Review Workload Forecast
 
@@ -21,17 +21,19 @@ Líneas agregadas más borradas, con pruebas, sin `openspec/`. La mudanza de có
 | T3b1 | Protecciones de la cuenta inactiva | 250-310 | Medio |
 | T3b2 | Desactivación, sesiones y carreras | 250-310 | Medio |
 | T4a | La seña pasa a la tarjeta de la política | 300-350 | Medio |
-| T4b | Pestaña "Configuración" | 300-350 | Medio |
+| T4b | Pestaña "Configuración" | 290-350 | Medio |
+| T4c | Pie común y secciones existentes | 300-400 | Medio a alto |
+| T4d | Tema con vista previa | 170-220 | Bajo |
 | T5 | Panel del empleado y contacto oculto | 330-420 | Alto |
-| T6 | Sección "Empleados" | 380-450 | Alto |
+| T6 | Sección "Empleados" | 400-480 | Alto |
 
 | Campo | Valor |
 |---|---|
-| Líneas estimadas | 2.940 a 3.620, más la documentación |
+| Líneas estimadas | 3.420 a 4.270, más la documentación |
 | Riesgo contra el presupuesto de 400 | Alto en el total; cada tramo se planifica en torno a 400 o menos |
 | Margen de error | Los tramos con base de este repositorio suelen superar lo estimado (`perfil-usuario`: 476, 518 y 445) |
 | PR encadenados recomendados | Sí, como commits secuenciales por tramo en `desarrollo`, sin PR |
-| División sugerida | T1, T2a, T2b, T3a, T3b1, T3b2, T4a, T4b, T5, T6 (diez commits de código), más documentación y archivo |
+| División sugerida | T1, T2a, T2b, T3a, T3b1, T3b2, T4a, T4b, T4c, T4d, T5, T6 (doce commits de código), más documentación y archivo |
 | Estrategia de entrega | ask-on-risk |
 | Estrategia de cadena | No hay PR: un commit del usuario por tramo (se registra como stacked-to-main, práctica del proyecto) |
 
@@ -56,16 +58,18 @@ No hay PR: cada unidad es un commit. Las pruebas con base llevan las dos variabl
 | T3b2 | Desactivar y reactivar | `feat(empleados): desactivar y reactivar con cierre de sesiones` | `npm run test:db -- tests/concurrenciaDesactivacion.test.ts` | HTTP real contra `reservas_prueba` (7.10) | Primero en revertirse dentro de T3 |
 | T4a | Seña junto a la política de cobro | `refactor(frontend): mover la seña a la política de cobro` | `npm run build` | G0 | Sin datos |
 | T4b | Pestaña "Configuración" | `feat(frontend): reunir la configuración en una pestaña` | `npm run build` | G1 y G2 | Sin datos |
+| T4c | Pie común y secciones existentes | `feat(frontend): ordenar los formularios de Configuración` | `npm run build` | G7 | Sin datos |
+| T4d | Tema con vista previa | `feat(frontend): elegir el tema con vista previa` | `npm run build` | G8 | Sin datos |
 | T5 | Panel del empleado y teléfono oculto | `feat(frontend): mostrar el panel según el rol` | `npm run verificar:temas` | G3 y G4 | Sin datos |
 | T6 | Sección "Empleados" | `feat(frontend): gestionar empleados desde Configuración` | `npm run build` | G5 y G6 | Sin datos |
 
 ### Orden y dependencias
 
-- Todo es secuencial y con un solo escritor. T2b depende de T2a; T3a de T1 y T2a; T3b1 de T3a; T3b2 de T3b1; T4b de T4a; T5 de T2a, T3b1 y T4b; T6 de T3b2 y T5.
-- T4a y T4b no dependen de T2 ni de T3, pero se mantienen en este orden.
+- Todo es secuencial y con un solo escritor. T2b depende de T2a; T3a de T1 y T2a; T3b1 de T3a; T3b2 de T3b1; T4b de T4a; T4c de T4b; T4d de T4c; T5 de T2a, T3b1 y T4b; T6 de T3b2 y T5.
+- T4a a T4d no dependen de T2 ni de T3, pero se mantienen en este orden.
 - T3b1 va antes que T3b2 para que no exista una desactivación sin sus protecciones.
 - La fase 2 (base de desarrollo) es de usuario y no bloquea los tramos, que se prueban contra `reservas_prueba`.
-- Archivos compartidos entre tramos: `backend/src/modules/admin/admin.routes.ts` (T2a, T3a, T3b2), `backend/tests/matrizDePermisos.test.ts` (T2a, T3a, T3b1, T3b2), `backend/src/modules/empleados/` (T3a, T3b2), `frontend/src/pages/AdminDashboard.tsx` (T4a, T4b, T5), `frontend/src/components/SeccionConfiguracion.tsx` (T4b, T6).
+- Archivos compartidos entre tramos: `backend/src/modules/admin/admin.routes.ts` (T2a, T3a, T3b2), `backend/tests/matrizDePermisos.test.ts` (T2a, T3a, T3b1, T3b2), `backend/src/modules/empleados/` (T3a, T3b2), `frontend/src/pages/AdminDashboard.tsx` (T4a, T4b, T5), `frontend/src/components/SeccionConfiguracion.tsx` (T4b, T6), `frontend/src/components/SeccionPoliticaCobro.tsx` (T4a, T4b, T4c), `frontend/src/components/SeccionMercadoPago.tsx` (T4b, T4c).
 - Paralelizable: solo las tareas 0.6 a 0.10 entre sí y las de la fase 13 entre sí.
 
 ### Reglas que rigen las tareas
@@ -130,7 +134,7 @@ npm run verificar:temas
 - [ ] 0.5 Línea de base del frontend: lint, build y los tres `verificar`. Criterio de hecho: resultados anotados.
 - [ ] 0.6 Consultar la documentación de PostgreSQL (15 y la versión de la CI) sobre `ADD VALUE` seguido de su uso en otra migración y la exclusión parcial con un enum en el predicado; y de Prisma 5.22 sobre `migrate deploy` por archivo y `migrate diff` con restricciones manuales. Criterio de hecho: respuesta y fuente anotadas, o "no disponible" con el precedente de `20261217120000` y `20261217120100`.
 - [ ] 0.7 Consultar la documentación de Express 5.2 y de la versión instalada de `router` (`app.router.stack`, `layer.match`, `layer.path`, rechazo de un middleware asíncrono) y de Zod (`discriminatedUnion` con cuatro objetos; local 4.4.3, lockfile 4.6.7). Criterio de hecho: anotado, con la versión instalada comprobada.
-- [ ] 0.8 Consultar la documentación de React 19 (referencias y efectos para `useMantenerALaVista`, regla `react-hooks`), Tailwind 4 (`scroll-mt-4`, `lg:sticky`, columna arbitraria) y de `ResizeObserver` y `scrollIntoView` en Safari de iOS. Criterio de hecho: anotado, con lo no confirmado explícito.
+- [ ] 0.8 Consultar la documentación de React 19 (referencias y efectos para la barra de pestañas, regla `react-hooks`) y de Tailwind 4 (columna arbitraria, y utilidades de `@theme inline` dentro de un `data-theme` anidado). Criterio de hecho: anotado, con lo no confirmado explícito.
 - [ ] 0.9 Comprobar en `backend/` que `bcrypt.compare` contra `'!'` devuelve falso y no lanza: `node -e "require('bcrypt').compare('x','!').then(console.log,console.error)"`. Criterio de hecho: salida `false` registrada. Si lanza, detenerse: la reversa (D3) usa un hash bien formado de un valor aleatorio y se actualiza `openspec/changes/configuracion-y-empleados/design.md` antes de T1.
 - [ ] 0.10 Anotar las versiones instaladas de Prisma, Express, `router`, bcrypt y Zod frente al lockfile. Criterio de hecho: tabla en `openspec/changes/configuracion-y-empleados/apply-progress.md`.
 
@@ -245,27 +249,51 @@ Implementa D12 a D14. Cubre NEG-037, NEG-038, AUT-016, AUT-039 y AUT-040.
 Implementa D19. Cubre ADM-018 y ADM-024. La tarjeta sigue en "Canchas" hasta T4b.
 
 - [ ] 8.1 Crear `frontend/src/components/PorcentajeSena.tsx`: selector de complejo propio y `FormularioSena` con `key` por complejo, mudando sin cambiar reglas ni textos la carga y el guardado desde `frontend/src/pages/AdminDashboard.tsx`. Criterio de hecho: sin `setState` síncrono en el efecto.
-- [ ] 8.2 En `frontend/src/components/SeccionPoliticaCobro.tsx` recibir `children`, mostrar la seña al final de la tarjeta fuera del formulario y cambiar el texto a "El porcentaje se ajusta en esta misma sección.". Criterio de hecho: sin formularios anidados.
-- [ ] 8.3 En `frontend/src/pages/AdminDashboard.tsx` montar la seña dentro de la tarjeta, dejar el selector de complejo solo para el alta de cancha y reducir `handleSelectComplex`. Criterio de hecho: el porcentaje ya no se pide al abrir el panel en otra pestaña.
+- [ ] 8.2 En `frontend/src/components/SeccionPoliticaCobro.tsx` mostrar la seña en su propia tarjeta debajo de la política (D19) y cambiar el texto a "El porcentaje se ajusta en esta misma sección.". Criterio de hecho: sin formularios anidados.
+- [ ] 8.3 En `frontend/src/pages/AdminDashboard.tsx` montar la seña debajo de la política, dejar el selector de complejo solo para el alta de cancha y reducir `handleSelectComplex`. Criterio de hecho: el porcentaje ya no se pide al abrir el panel en otra pestaña.
 - [ ] 8.4 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
 - [ ] 8.5 Guion G0 (orquestador). Criterio de hecho: cada paso registrado.
 - [ ] 8.6 Medir las líneas de T4a. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [ ] 8.7 (usuario) Commit: `refactor(frontend): mover la seña a la política de cobro`.
 
-## Fase 9: T4b, pestaña "Configuración" (300-350 líneas)
+## Fase 9: T4b, pestaña "Configuración" (290-350 líneas)
 
 Implementa D16 a D18. Cubre ADM-010, ADM-018, ADM-020 a ADM-022, ADM-024, ADM-039, ADM-055, ADM-062 y ADM-066.
 
 - [ ] 9.1 Crear `frontend/src/utils/pestanasPanel.ts` con `IdPestana`, `PESTANAS` y `pestanaInicial` (D16). Comprobar `pestanaInicial` con un guion descartable fuera del repositorio. Criterio de hecho: `conectado` y `error` dan "configuracion"; el resto, "grid".
-- [ ] 9.2 Crear `frontend/src/components/BarraPestanas.tsx` con las clases actuales y el desplazamiento interno de la barra. Criterio de hecho: sin botones repetidos en el panel.
-- [ ] 9.3 Crear `frontend/src/hooks/useMantenerALaVista.ts` (D18): `ResizeObserver`, corte ante la primera acción, a los 3 segundos o al desmontar. Criterio de hecho: sin estado y con limpieza completa.
-- [ ] 9.4 Crear `frontend/src/components/SeccionConfiguracion.tsx` (D17): cuatro secciones con sus ids, navegación interna con botones de 44 px, `versionConexion` y la columna desde `lg`. Criterio de hecho: el lugar de "Empleados" queda para T6, sin contenido provisorio.
-- [ ] 9.5 En `frontend/src/pages/AdminDashboard.tsx` usar la barra nueva, quitar de "Canchas" los datos del negocio, la política con la seña y el tema, reemplazar la pestaña "Mercado Pago" y guardar `mostrarMercadoPago` (D16, D18). Criterio de hecho: volver a la pestaña no desplaza de nuevo.
+- [ ] 9.2 Crear `frontend/src/components/BarraPestanas.tsx` con las clases actuales, el desplazamiento interno de la barra y la pestaña activa a la vista (D18). Criterio de hecho: sin botones repetidos en el panel y sin desplazar la página.
+- [ ] 9.3 Crear `frontend/src/utils/seccionesConfiguracion.ts` y `frontend/src/components/EncabezadoSeccion.tsx` (D17). Criterio de hecho: orden y rótulos de ADM-066.
+- [ ] 9.4 Crear `frontend/src/components/SeccionConfiguracion.tsx` (D17): cuatro secciones montadas con una visible, menú lateral desde `lg`, selector "Sección" por debajo y `versionConexion`. Criterio de hecho: lo escrito se conserva al cambiar de sección; "Empleados" queda para T6, sin contenido provisorio.
+- [ ] 9.5 En `frontend/src/pages/AdminDashboard.tsx` usar la barra nueva, quitar de "Canchas" los datos del negocio, la política con la seña y el tema, reemplazar la pestaña "Mercado Pago" y pasar `seccionInicial` (D16, D18). Criterio de hecho: al volver a la pestaña se abre "Datos del negocio".
 - [ ] 9.6 En `frontend/src/components/SeccionMercadoPago.tsx` sumar `role="status"` o `role="alert"` al aviso, y en `frontend/src/components/SeccionPoliticaCobro.tsx` actualizar el comentario que nombra la pestaña anterior. Criterio de hecho: sin textos visibles que remitan a "Canchas" o a la pestaña "Mercado Pago".
-- [ ] 9.7 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde; `scroll-mt-4`, `lg:sticky` y la columna presentes en el CSS compilado.
+- [ ] 9.7 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde; la columna presente en el CSS compilado.
 - [ ] 9.8 Guiones G1 y G2 (orquestador). Criterio de hecho: cada paso registrado.
 - [ ] 9.9 Medir las líneas de T4b. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [ ] 9.10 (usuario) Commit: `feat(frontend): reunir la configuración en una pestaña`.
+
+## Fase 9b: T4c, pie común y secciones existentes (300-400 líneas)
+
+Implementa D25. Cubre ADM-018, ADM-020, ADM-021, ADM-024, ADM-055 y ADM-066.
+
+- [ ] 9b.1 Crear `frontend/src/components/PieDeFormulario.tsx` con los tres estados, "Descartar" y guardar. Criterio de hecho: estado en `role="status"` y botones de 44 px.
+- [ ] 9b.2 Aplicarlo en `frontend/src/components/SeccionDatosNegocio.tsx`, con un renglón por campo y el prefijo de la dirección. Criterio de hecho: avisos de dirección, errores por campo y "Enlace público" sin cambios.
+- [ ] 9b.3 Aplicarlo en `frontend/src/components/SeccionPoliticaCobro.tsx` y `frontend/src/components/PorcentajeSena.tsx`, con las opciones en renglones. Criterio de hecho: mismas reglas y textos de cada opción.
+- [ ] 9b.4 Reordenar `frontend/src/components/SeccionMercadoPago.tsx` en cuenta y acciones. Criterio de hecho: advertencias y los tres estados de conexión sin cambios.
+- [ ] 9b.5 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
+- [ ] 9b.6 Guion G7 (orquestador). Criterio de hecho: cada paso registrado.
+- [ ] 9b.7 Medir las líneas de T4c. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [ ] 9b.8 (usuario) Commit: `feat(frontend): ordenar los formularios de Configuración`.
+
+## Fase 9c: T4d, tema con vista previa (170-220 líneas)
+
+Implementa D26. Cubre ADM-062.
+
+- [ ] 9c.1 Crear `frontend/src/components/VistaPreviaTema.tsx` con `data-theme` propio y `aria-hidden`. Criterio de hecho: solo tokens, sin controles.
+- [ ] 9c.2 En `frontend/src/components/SeccionTema.tsx` mostrar las opciones en renglones con muestra de colores y "Vigente", la vista previa con su rótulo y el pie común. Criterio de hecho: elegir no cambia el tema del resto del panel.
+- [ ] 9c.3 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde, incluida `verificar:paleta` en 0.
+- [ ] 9c.4 Guion G8 (orquestador). Criterio de hecho: cada paso registrado.
+- [ ] 9c.5 Medir las líneas de T4d. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [ ] 9c.6 (usuario) Commit: `feat(frontend): elegir el tema con vista previa`.
 
 ## Fase 10: T5, panel del empleado y contacto oculto (330-420 líneas)
 
@@ -294,9 +322,9 @@ Implementa D24. Cubre ADM-066, ADM-068 y AUT-041.
 
 - [ ] 11.1 Agregar `Empleado` y `AltaDeEmpleado` en `frontend/src/types/index.ts` y crear `frontend/src/api/empleados.ts`. Criterio de hecho: sin `any`.
 - [ ] 11.2 Agregar `erroresPorCampo` en `frontend/src/utils/mensajeDeError.ts` y comprobarla con un guion descartable fuera del repositorio. Criterio de hecho: agrupa los `errors` de un 400 y devuelve vacío en otro caso.
-- [ ] 11.3 Crear `frontend/src/components/FormularioEmpleado.tsx`: cinco campos, prefijo de teléfono, nota de contraseña inicial, errores por campo con `aria-invalid` y `aria-describedby`, foco al primero y conservación de lo escrito (D24). Criterio de hecho: textos de ADM-068.
-- [ ] 11.4 Crear `frontend/src/components/SeccionEmpleados.tsx`: cargando, error con "Reintentar", vacío "Todavía no hay empleados.", filas con "Admin" e insignia, confirmación al desactivar y botones deshabilitados durante un pedido (D24). Criterio de hecho: la lista se actualiza sin recargar; no ofrece editar ni borrar.
-- [ ] 11.5 Montar la sección en `frontend/src/components/SeccionConfiguracion.tsx` como quinta, con su botón de navegación. Criterio de hecho: orden de ADM-066.
+- [ ] 11.3 Crear `frontend/src/components/FormularioEmpleado.tsx` para la ventana de `frontend/src/components/VentanaDialogo.tsx` (read-only): cinco campos, prefijo de teléfono, nota de contraseña inicial, errores por campo con `aria-invalid` y `aria-describedby`, foco al primero y conservación de lo escrito (D24). Criterio de hecho: textos de ADM-068.
+- [ ] 11.4 Crear `frontend/src/components/SeccionEmpleados.tsx`: cargando, error con "Reintentar", vacío "Todavía no hay empleados.", tabla con "Admin" e insignia que se apila por debajo de `md`, botón "Agregar empleado", confirmación al desactivar y botones deshabilitados durante un pedido (D24). Criterio de hecho: la lista se actualiza sin recargar; no ofrece editar ni borrar.
+- [ ] 11.5 Montar la sección en `frontend/src/components/SeccionConfiguracion.tsx` como quinta, en el menú y en el selector. Criterio de hecho: orden de ADM-066.
 - [ ] 11.6 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
 - [ ] 11.7 Guiones G5 y G6 (orquestador). Criterio de hecho: cada paso registrado.
 - [ ] 11.8 Medir las líneas de T6. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
@@ -308,12 +336,14 @@ Todos contra `reservas_prueba`, con servidores propios. Salvo que se indique otr
 
 | Guion | Pasos | Resultado esperado |
 |---|---|---|
-| G0 (T4a) | 1. Dueño abre "Canchas". 2. Cambia la seña a 40 y guarda. 3. Ingresa 0 y 150. 4. Con dos complejos, cambia el selector. 5. Abre el panel en la grilla con la consola de red. 6. Provoca un error al guardar. | 1. La seña está al final de "Política de cobro". 2. Se guarda y se ve 40. 3. Aviso de rango, sin pedido. 4. Cada complejo muestra su valor. 5. No se pide la seña. 6. Mensaje del servidor y valor anterior. |
-| G1 (T4b) | 1. Dueño abre el panel. 2. Recorre las pestañas. 3. Abre "Configuración" y usa la navegación interna con teclado. 4. Revisa "Canchas". 5. Cambia nombre y tema. 6. Repite en los cinco temas. 7. Hace fallar la consulta de Mercado Pago y, aparte, la del negocio. | 1. "Grilla del Día" activa. 2. Cinco pestañas en el orden de ADM-010. 3. Cuatro secciones en orden (la quinta llega en T6), con foco en la elegida. 4. Solo canchas. 5. Barra y tema se actualizan sin recargar. 6. Sin restos de otro tema. 7. Con Mercado Pago, solo falla esa sección; con la del negocio, "Datos del negocio" y "Tema" fallan juntas y "Reintentar" recupera las dos. |
-| G2 (T4b) | 1. Abrir el panel con `mercadopago=conectado` y la API demorada. 2. Igual con `error`. 3. Con un valor desconocido. 4. Cerrar el aviso. 5. Cambiar de pestaña y volver. 6. Desconectar con la política de seña. | 1 y 2. "Configuración" con la sección a la vista tras las cargas, y aviso de éxito o de error. 3. Grilla, sin aviso. 4. El parámetro desaparece. 5. No vuelve a desplazar. 6. Aparece el aviso de la política. |
+| G0 (T4a) | 1. Dueño abre "Canchas". 2. Cambia la seña a 40 y guarda. 3. Ingresa 0 y 150. 4. Con dos complejos, cambia el selector. 5. Abre el panel en la grilla con la consola de red. 6. Provoca un error al guardar. | 1. La seña está debajo de "Política de cobro". 2. Se guarda y se ve 40. 3. Aviso de rango, sin pedido. 4. Cada complejo muestra su valor. 5. No se pide la seña. 6. Mensaje del servidor y valor anterior. |
+| G1 (T4b) | 1. Dueño abre el panel. 2. Recorre las pestañas. 3. Abre "Configuración" y recorre el menú y, a 360 px, el selector "Sección" con teclado, dejando un nombre sin guardar. 4. Revisa "Canchas". 5. Cambia nombre y tema. 6. Repite en los cinco temas. 7. Hace fallar la consulta de Mercado Pago y, aparte, la del negocio. | 1. "Grilla del Día" activa. 2. Cinco pestañas en el orden de ADM-010. 3. Cuatro secciones en orden (la quinta llega en T6), una visible por vez, el nombre escrito se conserva y la pestaña activa queda a la vista. 4. Solo canchas. 5. Barra y tema se actualizan sin recargar. 6. Sin restos de otro tema. 7. Con Mercado Pago, solo falla esa sección; con la del negocio, "Datos del negocio" y "Tema" fallan juntas y "Reintentar" recupera las dos. |
+| G2 (T4b) | 1. Abrir el panel con `mercadopago=conectado` y la API demorada. 2. Igual con `error`. 3. Con un valor desconocido. 4. Cerrar el aviso. 5. Cambiar de pestaña y volver. 6. Desconectar con la política de seña. | 1 y 2. "Configuración" en la sección "Mercado Pago", y aviso de éxito o de error. 3. Grilla, sin aviso. 4. El parámetro desaparece. 5. Se abre en "Datos del negocio". 6. Aparece el aviso de la política. |
+| G7 (T4c) | 1. En datos, política y seña: modificar, descartar, modificar y guardar. 2. Escribir otra dirección, una en uso y ninguna. 3. Provocar un error al guardar la política. 4. Ver Mercado Pago conectado, sin conexión y revocado; cancelar las advertencias. 5. Repetir en los cinco temas y con teclado. | 1. "Sin cambios", "Cambios sin guardar" y "Cambios guardados"; descartar no envía pedidos. 2. Avisos y errores de ADM-055. 3. Mensaje y política anterior. 4. Textos y acciones de ADM-020 y ADM-021, sin pedidos al cancelar. 5. Utilizable y sin desborde. |
+| G8 (T4d) | 1. Con cada tema vigente, elegir los otros cuatro. 2. Descartar. 3. Guardar y abrir la página pública. 4. Provocar un error. | 1. La vista previa toma los colores del elegido y el resto del panel no cambia; "Vigente" no se mueve. 2. Vuelve al vigente. 3. Panel y página pública cambian, sin recargar el panel. 4. Mensaje, selección conservada y panel con su tema anterior. |
 | G3 (T5) | 1. Ingresar como empleado y abrir el panel con la consola de red. 2. Cargar, cobrar, bloquear, liberar y cancelar en la grilla. 3. Filtrar el historial y ver una devolución pendiente. 4. Editar una cancha y sus horarios. 5. Abrir el panel con `mercadopago=conectado`. 6. Ver una carga manual del dueño y una reserva de cliente. | 1. "Grilla del Día", "Canchas" y "Todas las Reservas", sin tarjetas. 2 a 4. Ningún 403 ni ruta solo del dueño; "Devolución pendiente" sin botón; importes visibles. 5. Grilla, sin aviso ni pedido a Mercado Pago. 6. La carga manual no muestra teléfono ni contacto; la de cliente, sí. |
 | G4 (T5) | 1. Revisar barra y menú del empleado. 2. Abrir la raíz, la dirección de "Mis reservas" y "Mi Perfil". 3. Recargar el panel y el perfil con un tema distinto de "Oscuro". 4. Dejar el panel del dueño en "Configuración" e ingresar el empleado en otra pestaña. 5. Abrir "Mi Perfil" con los cuatro roles. 6. Recorrer como cliente e invitado la reserva. | 1. "Turnos Disponibles", "Panel Canchero", "Mi Perfil" y "Cerrar sesión". 2. Raíz a su negocio; "Mis reservas" redirige sin pedir reservas. 3. Sin destello. 4. El panel pasa al del empleado. 5. "Súper admin", "Admin", "Cliente" y "Plataforma". 6. Sin cambios. |
-| G5 (T6) | 1. Dueño sin empleados abre la sección. 2. Envía el alta vacía y con datos inválidos. 3. Alta con un correo registrado. 4. Alta válida. 5. Desactivar y cancelar la confirmación. 6. Desactivar y confirmar; reactivar. 7. Repetir en los cinco temas y solo con teclado. | 1. "Todavía no hay empleados." y formulario. 2. Errores por campo y foco en el primero. 3. "El correo electrónico ya se encuentra en uso", sin perder lo escrito. 4. Aparece "Admin" activo y el formulario queda vacío. 5. Ningún pedido. 6. La insignia cambia sin recargar. 7. Utilizable y sin desborde. |
+| G5 (T6) | 1. Dueño sin empleados abre la sección. 2. Envía el alta vacía y con datos inválidos. 3. Alta con un correo registrado. 4. Alta válida. 5. Desactivar y cancelar la confirmación. 6. Desactivar y confirmar; reactivar. 7. Repetir en los cinco temas y solo con teclado. | 1. "Todavía no hay empleados." y el botón "Agregar empleado". 2. Errores por campo y foco en el primero. 3. "El correo electrónico ya se encuentra en uso", sin perder lo escrito. 4. La ventana se cierra y aparece "Admin" activo. 5. Ningún pedido. 6. La insignia cambia sin recargar. 7. Utilizable y sin desborde. |
 | G6 (T6) | 1. Empleado con el panel abierto en otro navegador. 2. El dueño lo desactiva. 3. El empleado hace una acción. 4. Intenta ingresar con la contraseña correcta y con una incorrecta. 5. El dueño lo reactiva y el empleado ingresa. | 3. La acción no se ejecuta y va al ingreso. 4. "Tu cuenta está desactivada. Consulta con el dueño del negocio." y "Credenciales inválidas". 5. Ingresa y ve el panel. |
 
 ## Fase 12: verificación final
@@ -322,7 +352,7 @@ Todos contra `reservas_prueba`, con servidores propios. Salvo que se indique otr
 - [ ] 12.2 Revisar el alcance con `git diff --stat f811279..HEAD`. Criterio de hecho: solo archivos previstos, sin dependencias nuevas; cada desvío explicado.
 - [ ] 12.3 Buscar en las líneas agregadas `any`, `eslint-disable`, `@ts-ignore` y `@ts-expect-error`. Criterio de hecho: ninguna aparición nueva.
 - [ ] 12.4 Repasar los 13 criterios de éxito de `openspec/changes/configuracion-y-empleados/proposal.md` (read-only) y los escenarios de las cinco delta specs con su evidencia. Criterio de hecho: tabla en `openspec/changes/configuracion-y-empleados/apply-progress.md`.
-- [ ] 12.5 Registrar lo no verificado: Firefox, lector de pantalla, teléfono real y el desplazamiento a Mercado Pago en Safari de iOS. Criterio de hecho: lista anotada.
+- [ ] 12.5 Registrar lo no verificado: Firefox, lector de pantalla y teléfono real. Criterio de hecho: lista anotada.
 - [ ] 12.6 Limpiar: recargar la semilla, detener los procesos propios, borrar guiones descartables y bases temporales, y recompilar el frontend sin `VITE_API_URL`. Criterio de hecho: puertos libres y árbol sin archivos sueltos.
 - [ ] 12.7 (usuario) Publicar `desarrollo` y confirmar la CI en verde. Criterio de hecho: ejecución anotada.
 
@@ -377,22 +407,22 @@ Requisitos nuevos y modificados de las delta specs.
 | ADM-010 (estructura del panel) | 9.1, 9.2, 9.5, G1 |
 | ADM-016 (invitado y contacto) | 10.3, 10.9, G3 |
 | ADM-017 (reembolso) | 3.1, 10.9, G3 |
-| ADM-018 (seña) | 8.1 a 8.3, G0, G1 |
+| ADM-018 (seña) | 8.1 a 8.3, 9b.3, G0, G1, G7 |
 | ADM-019 (solo su negocio) | 4.2, 10.9, G3 |
-| ADM-020 (sección Mercado Pago) | 9.4, 9.5, G1 |
-| ADM-021 (conectar y desconectar) | 9.4, G2 |
-| ADM-022 (retorno de Mercado Pago) | 9.1, 9.3, 9.5, 9.6, G2 |
-| ADM-024 (política de cobro) | 8.2, 9.4, G0, G2 |
+| ADM-020 (sección Mercado Pago) | 9.4, 9.5, 9b.4, G1, G7 |
+| ADM-021 (conectar y desconectar) | 9.4, 9b.4, G2, G7 |
+| ADM-022 (retorno de Mercado Pago) | 9.1, 9.4, 9.5, 9.6, G2 |
+| ADM-024 (política de cobro) | 8.2, 9.4, 9b.3, G0, G2, G7 |
 | ADM-035 (estadísticas del período) | 10.9, G3 |
 | ADM-039 (pestaña Estadísticas) | 9.1, 10.9, G1, G3 |
 | ADM-045 (detalle de la reserva) | 10.3, 10.9, G3 |
 | ADM-052 (consulta del negocio) | 3.3, 4.1 |
 | ADM-054 (acceso y aislamiento) | 3.1, 3.3, 4.1, 4.3 |
-| ADM-055 (datos del negocio) | 9.4, 9.5, G1 |
+| ADM-055 (datos del negocio) | 9.4, 9.5, 9b.2, G1, G7 |
 | ADM-057 (menú por rol) | 10.8, G4 |
 | ADM-059 (tema por negocio) | 10.5, 10.8, 10.11, G4 |
-| ADM-062 (sección Tema) | 9.4, 9.5, G1 |
-| ADM-066 (pestaña Configuración) | 9.4, 9.5, 11.5, G1 |
+| ADM-062 (sección Tema) | 9.4, 9.5, 9c.1, 9c.2, G1, G8 |
+| ADM-066 (pestaña Configuración) | 9.2 a 9.5, 9b.1, 11.5, G1, G7 |
 | ADM-067 (panel según el rol) | 10.9, G3, G6 |
 | ADM-068 (sección Empleados) | 11.1 a 11.5, G5, G6 |
 | RES-013 (agenda diaria) | 4.1, 4.2, 10.1, 10.3 |
