@@ -81,6 +81,18 @@ comprobar(
   [true, true],
 );
 
+// Claves de `localStorage` que el script comparte con la aplicación.
+const ultimoNegocio = leer(frontend, "src", "utils", "ultimoNegocio.ts");
+comprobar(
+  "Claves de localStorage del script",
+  conjunto(cadenas(script, /getItem\("([^"]+)"\)/g)),
+  conjunto([
+    extraer(modulo, /CLAVE_CACHE_TEMAS = "([^"]+)"/, "CLAVE_CACHE_TEMAS de utils/tema.ts"),
+    extraer(ultimoNegocio, /CLAVE = "([^"]+)"/, "CLAVE de utils/ultimoNegocio.ts"),
+    "user",
+  ]),
+);
+
 // 3. Comportamiento del script, con el navegador simulado.
 const ejecutar = ({ ruta, almacen = {}, bloqueado = false }) => {
   let tema = null;
@@ -106,6 +118,7 @@ const ejecutar = ({ ruta, almacen = {}, bloqueado = false }) => {
 const cache = JSON.stringify({
   negocios: [
     ["principal", "lino"],
+    ["sur", "claro"],
     ["login", "claro"],
     ["admin", "claro"],
     ["reserva", "claro"],
@@ -116,6 +129,7 @@ const cache = JSON.stringify({
 const sesion = (id, role) => JSON.stringify({ id, role });
 const conCache = { cacheTemas: cache };
 const conSesion = (id, role = "DUENO") => ({ ...conCache, user: sesion(id, role) });
+const recordando = (slug, almacen = conCache) => ({ ...almacen, ultimoNegocio: slug });
 
 const CASOS = [
   ["negocio con caché", { ruta: "/principal", almacen: conCache }, "lino"],
@@ -129,11 +143,24 @@ const CASOS = [
   ["panel con otro dueño", { ruta: "/admin", almacen: conSesion("dueno-2") }, "oscuro"],
   ["panel con un jugador", { ruta: "/admin", almacen: conSesion("dueno-1", "JUGADOR") }, "oscuro"],
   ["panel sin sesión", { ruta: "/admin", almacen: conCache }, "oscuro"],
-  ["ingreso", { ruta: "/login", almacen: conCache }, "oscuro"],
-  ["registro", { ruta: "/registro", almacen: conCache }, "oscuro"],
-  ["mis reservas", { ruta: "/mis-reservas", almacen: conSesion("dueno-1") }, "oscuro"],
-  ["raíz", { ruta: "/", almacen: conCache }, "oscuro"],
-  ["dos segmentos", { ruta: "/principal/otra", almacen: conCache }, "oscuro"],
+  ["ingreso de un visitante", { ruta: "/login", almacen: recordando("principal") }, "lino"],
+  ["registro de un visitante", { ruta: "/registro", almacen: recordando("principal") }, "lino"],
+  ["mis reservas de un jugador", { ruta: "/mis-reservas", almacen: recordando("principal", conSesion("jugador-1", "JUGADOR")) }, "lino"],
+  ["ruta fija en mayúsculas", { ruta: "/MIS-RESERVAS/", almacen: recordando("principal") }, "lino"],
+  ["raíz", { ruta: "/", almacen: recordando("principal") }, "lino"],
+  ["dos segmentos", { ruta: "/principal/otra", almacen: recordando("sur") }, "claro"],
+  ["dueño en mis reservas con otro negocio visitado", { ruta: "/mis-reservas", almacen: recordando("sur", conSesion("dueno-1")) }, "lino"],
+  ["dueño en la raíz sin negocio visitado", { ruta: "/", almacen: conSesion("dueno-1") }, "lino"],
+  ["dueño sin su negocio en la caché", { ruta: "/login", almacen: recordando("sur", conSesion("dueno-2")) }, "oscuro"],
+  ["súper admin", { ruta: "/mis-reservas", almacen: recordando("principal", conSesion("admin-1", "SUPER_ADMIN")) }, "oscuro"],
+  ["sin negocio visitado", { ruta: "/login", almacen: conCache }, "oscuro"],
+  ["negocio visitado sin caché", { ruta: "/login", almacen: recordando("norte") }, "oscuro"],
+  ["negocio visitado ilegible", { ruta: "/login", almacen: recordando("{no es un slug") }, "oscuro"],
+  ["sesión ilegible", { ruta: "/login", almacen: recordando("principal", { ...conCache, user: "{" }) }, "lino"],
+  ["la página de un negocio no mira el visitado", { ruta: "/norte", almacen: recordando("principal") }, "oscuro"],
+  ["la reserva de invitado no mira el visitado", { ruta: "/reserva/abc", almacen: recordando("principal") }, "oscuro"],
+  ["el panel no mira el visitado", { ruta: "/admin", almacen: recordando("principal") }, "oscuro"],
+  ["almacenamiento que lanza en mis reservas", { ruta: "/mis-reservas", bloqueado: true }, "oscuro"],
   ["caché ilegible", { ruta: "/principal", almacen: { cacheTemas: "{" } }, "oscuro"],
   ["caché con otra forma", { ruta: "/principal", almacen: { cacheTemas: '{"negocios":"x"}' } }, "oscuro"],
   ["entrada nula", { ruta: "/principal", almacen: { cacheTemas: '{"negocios":[null,["principal","cacao"]]}' } }, "cacao"],

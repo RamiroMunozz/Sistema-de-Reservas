@@ -122,14 +122,18 @@ export const NegocioProvider: React.FC<{ children: React.ReactNode }> = ({
   const idUsuario = user?.id;
   const rol = user?.role ?? null;
 
-  // El recordado se vuelve a consultar antes de mostrarlo (NEG-030).
+  // El recordado se vuelve a consultar antes de mostrarlo (NEG-030). La respuesta trae
+  // además su tema, que rige en las pantallas sin negocio (ADM-059).
   useEffect(() => {
     if (slugRecordado === null || verificacion?.slug === slugRecordado) return;
     let vivo = true;
 
     consultarNegocioPublico(slugRecordado)
-      .then(({ nombre, slug }) => {
+      .then(({ nombre, slug, tema }) => {
         if (!vivo) return;
+        setCache((anterior) =>
+          conTemaDeNegocio(anterior, slug, normalizarTema(tema)),
+        );
         // El slug de la respuesta puede ser el vigente de una dirección anterior.
         guardarUltimoNegocio(slug);
         setVerificacion({ slug, resultado: { nombre, slug } });
@@ -140,8 +144,9 @@ export const NegocioProvider: React.FC<{ children: React.ReactNode }> = ({
         if (isAxiosError(err) && err.response?.status === 404) {
           olvidarUltimoNegocio();
           setSlugRecordado(null);
+          setCache((anterior) => sinNegocio(anterior, slugRecordado));
         } else {
-          // Una caída de red no hace olvidar el negocio.
+          // Una caída de red no hace olvidar el negocio ni su tema.
           setVerificacion({ slug: slugRecordado, resultado: "errorDeRed" });
         }
       });
@@ -271,7 +276,8 @@ export const NegocioProvider: React.FC<{ children: React.ReactNode }> = ({
     recordado: recordado.estado === "verificado" ? recordado.negocio : null,
   });
 
-  // El tema no usa `negocioMostrado`: el último negocio visitado solo rige el nombre.
+  // El tema no usa `negocioMostrado`: se decide con la caché antes de que el nombre del
+  // último negocio visitado esté verificado.
   let informado: TemaInformado;
   if (informadoEnEstaRuta?.resultado === "listo") {
     const { negocio, tema } = informadoEnEstaRuta;
@@ -286,6 +292,7 @@ export const NegocioProvider: React.FC<{ children: React.ReactNode }> = ({
     idUsuario: idUsuario ?? null,
     informado,
     negocioDelDueno,
+    slugRecordado,
     cache,
   });
 

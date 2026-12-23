@@ -141,8 +141,9 @@ export type TemaInformado =
   | undefined;
 
 /**
- * Tema de una pantalla (ADM-059, RES-021). No recibe el último negocio visitado: ese solo
- * rige el nombre de la barra. El script de `index.html` replica los casos previos a la API.
+ * Tema de una pantalla (ADM-059, RES-021). En las pantallas sin negocio propio sigue al
+ * negocio que muestra la barra: el del dueño o, para visitantes y jugadores, el último
+ * visitado. El script de `index.html` replica los casos previos a la API.
  */
 export const temaDePantalla = ({
   pantalla,
@@ -150,6 +151,7 @@ export const temaDePantalla = ({
   idUsuario,
   informado,
   negocioDelDueno,
+  slugRecordado,
   cache,
 }: {
   pantalla: Pantalla;
@@ -157,6 +159,8 @@ export const temaDePantalla = ({
   idUsuario: string | null;
   informado: TemaInformado;
   negocioDelDueno: EstadoNegocioDelDueno;
+  /** Dirección del último negocio visitado (NEG-030); `null` si no hay ninguno. */
+  slugRecordado: string | null;
   cache: CacheTemas;
 }): IdTema => {
   switch (pantalla.tipo) {
@@ -173,15 +177,23 @@ export const temaDePantalla = ({
         ? informado.tema
         : TEMA_POR_DEFECTO;
     case "panel":
-      if (rol !== "DUENO") return TEMA_POR_DEFECTO;
-      if (negocioDelDueno.estado === "listo") {
-        return normalizarTema(negocioDelDueno.datos.tema);
-      }
-      if (negocioDelDueno.estado !== "cargando") return TEMA_POR_DEFECTO;
-      return cache.panel !== null && cache.panel.usuario === idUsuario
-        ? (temaEnCache(cache, cache.panel.slug) ?? TEMA_POR_DEFECTO)
-        : TEMA_POR_DEFECTO;
     case "otra":
-      return TEMA_POR_DEFECTO;
+      if (rol === "DUENO") {
+        if (negocioDelDueno.estado === "listo") {
+          return normalizarTema(negocioDelDueno.datos.tema);
+        }
+        if (negocioDelDueno.estado !== "cargando") return TEMA_POR_DEFECTO;
+        return cache.panel !== null && cache.panel.usuario === idUsuario
+          ? (temaEnCache(cache, cache.panel.slug) ?? TEMA_POR_DEFECTO)
+          : TEMA_POR_DEFECTO;
+      }
+      if (
+        pantalla.tipo === "panel" ||
+        rol === "SUPER_ADMIN" ||
+        slugRecordado === null
+      ) {
+        return TEMA_POR_DEFECTO;
+      }
+      return temaEnCache(cache, slugRecordado) ?? TEMA_POR_DEFECTO;
   }
 };

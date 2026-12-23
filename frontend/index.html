@@ -13,20 +13,36 @@
         try {
           var segmentos = location.pathname.split("/").filter(Boolean);
           var primero = (segmentos[0] || "").toLowerCase();
-          if (segmentos.length === 1 && rutasFijas.indexOf(primero) === -1) {
+          // La reserva de invitado no sabe de qué negocio es antes de la API.
+          if (segmentos.length !== 2 || primero !== "reserva") {
             var cache = JSON.parse(localStorage.getItem("cacheTemas") || "null");
             var negocios =
               cache && Array.isArray(cache.negocios) ? cache.negocios : [];
             var slug = segmentos[0];
-            if (primero === "admin") {
-              // Solo el tema del dueño que tiene la sesión guardada.
-              var usuario = JSON.parse(localStorage.getItem("user") || "null");
+            var esPanel = segmentos.length === 1 && primero === "admin";
+            var sinNegocio =
+              segmentos.length !== 1 || rutasFijas.indexOf(primero) !== -1;
+            if (esPanel || sinNegocio) {
+              var usuario = null;
+              try {
+                usuario = JSON.parse(localStorage.getItem("user") || "null");
+              } catch (e) {
+                // Sesión ilegible: vale como visitante.
+              }
+              var rol = usuario && usuario.role;
               var panel = cache && cache.panel;
-              slug =
-                panel && usuario && usuario.role === "DUENO" &&
-                typeof panel.usuario === "string" && usuario.id === panel.usuario
-                  ? panel.slug
-                  : null;
+              slug = null;
+              if (rol === "DUENO") {
+                // Solo el tema del dueño que tiene la sesión guardada.
+                if (
+                  panel && typeof panel.usuario === "string" &&
+                  usuario.id === panel.usuario
+                ) {
+                  slug = panel.slug;
+                }
+              } else if (sinNegocio && rol !== "SUPER_ADMIN") {
+                slug = localStorage.getItem("ultimoNegocio");
+              }
             }
             for (var i = 0; i < negocios.length; i++) {
               var entrada = negocios[i];
