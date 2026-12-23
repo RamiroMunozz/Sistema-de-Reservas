@@ -201,7 +201,7 @@ Implementa D15 a D17. Requisitos ADM-065, ADM-040 y ADM-042. Depende de la fase 
 - [x] 5.13 (usuario) Commit: `feat(panel): animar las estadísticas al entrar en pantalla`. Hecho: `fc7a8b2`.
 - [x] 5.14 Pedido del usuario del 2026-12-23: animar en cada entrada a la pestaña. `olvidarEntradas` en el hook y su llamada al desmontar `TableroEstadisticas` (D15; ADM-065).
 - [x] 5.15 (orquestador) Comprobar en el navegador que volver a la pestaña repite conteo y gráficos, y que cambiar de mes no.
-- [ ] 5.16 (usuario) Commit: `feat(panel): animar las estadísticas en cada entrada y suavizar el cambio de fecha` (incluye T4b; después de 5.25).
+- [x] 5.16 (usuario) Commit: `feat(panel): animar las estadísticas en cada entrada y suavizar el cambio de fecha` (incluye T4b; después de 5.25). Hecho: `27d0295`.
 
 ### T4b: cambio de fecha sin saltos
 
@@ -225,18 +225,18 @@ Implementa D20. Requisitos ADM-011, ADM-012, ADM-035, ADM-043 y ADM-065. Pedido 
 - [x] 6.4 (orquestador) Recorrido de cierre en los cinco temas, a 360, 768 y 1280 px y con teclado: grilla con reservas de todos los estados, celda "Libre" tras cancelar, modo "Bloquear turnos", historial y "Mis reservas" con el color de su estado (T2b) y las etiquetas de pago (T2c), y "Estadísticas" (ADM-060, ADM-063 a ADM-065).
 - [x] 6.5 Recorrer los 13 criterios de éxito de `proposal.md` (read-only) con su evidencia y registrar en `apply-progress.md` el estado de G1 a G10 y lo no verificado (Firefox, lector de pantalla real, móviles).
 - [x] 6.6 (orquestador) Recargar la semilla de `reservas_prueba`, devolver los negocios de prueba a `oscuro`, detener los procesos propios y recompilar sin `VITE_API_URL`.
-- [ ] 6.7 (usuario) Publicar `desarrollo` y confirmar la CI en verde.
+- [x] 6.7 (usuario) Publicar `desarrollo` y confirmar la CI en verde.
 
 ## Fase 7: documentación
 
 - [x] 7.1 En `.claude/skills/dominio-reservas/SKILL.md` documentar los colores de la tarjeta (tokens `--tema-tarjeta-*`, fondo y borde opacos por tema), los filtros de estado y pago, las animaciones de "Estadísticas" y que `verificar:contraste` mide las tarjetas pero no los fondos con opacidad; frontmatter intacto.
 - [x] 7.2 En `docs/producto/glosario.md` agregar los términos que aporten ("Color de estado de la tarjeta", "Con saldo" y "Devolución pendiente"); si no aportan, marcar la tarea con el motivo.
 - [x] 7.3 En `docs/producto/hoja-de-ruta.md` registrar cómo se resolvieron los puntos del N.º 18 (orientación de la grilla, "pagadas" como filtro aparte y filtro de "Ingresos por día").
-- [ ] 7.4 (usuario) Commit: `docs: documentar los estados, filtros y animaciones del panel`.
+- [x] 7.4 (usuario) Commit: `docs: documentar los estados, filtros y animaciones del panel`. Hecho: `91920d9`.
 
 ## Fase 8: archivo (las ejecuta `sdd-archive`)
 
-- [ ] 8.1 Fusionar la delta en `openspec/specs/administracion/spec.md` con el puente de formato de los archivos anteriores: agregar ADM-063 a ADM-065 y reemplazar ADM-011, ADM-012, ADM-013, ADM-017, ADM-025, ADM-035, ADM-041, ADM-042, ADM-043, ADM-044, ADM-047 y ADM-060; `administracion` pasa de 62 a 65 requisitos, sin IDs duplicados ni faltantes y con los no modificados idénticos. Fusionar también la delta en `openspec/specs/reservas/spec.md`: reemplazar RES-021 y RES-046; `reservas` queda en 48 requisitos.
-- [ ] 8.2 En `openspec/specs/administracion/spec.md` actualizar la observación 40: desde este cambio `verificar:contraste` mide los fondos y bordes de la tarjeta de la grilla; los fondos con opacidad siguen sin medirse.
-- [ ] 8.3 Marcar el N.º 18 como `hecho` en `docs/producto/hoja-de-ruta.md`, anotar los pendientes en `archive-report.md` y marcar las casillas de esta fase.
+- [x] 8.1 Fusionar la delta en `openspec/specs/administracion/spec.md` con el puente de formato de los archivos anteriores: agregar ADM-063 a ADM-065 y reemplazar ADM-011, ADM-012, ADM-013, ADM-017, ADM-025, ADM-035, ADM-041, ADM-042, ADM-043, ADM-044, ADM-047 y ADM-060; `administracion` pasa de 62 a 65 requisitos, sin IDs duplicados ni faltantes y con los no modificados idénticos. Fusionar también la delta en `openspec/specs/reservas/spec.md`: reemplazar RES-021 y RES-046; `reservas` queda en 48 requisitos.
+- [x] 8.2 En `openspec/specs/administracion/spec.md` actualizar la observación 40: desde este cambio `verificar:contraste` mide los fondos y bordes de la tarjeta de la grilla; los fondos con opacidad siguen sin medirse.
+- [x] 8.3 Marcar el N.º 18 como `hecho` en `docs/producto/hoja-de-ruta.md`, anotar los pendientes en `archive-report.md` y marcar las casillas de esta fase.
 - [ ] 8.4 (usuario) Commit: `docs(openspec): archivar panel-estados-filtros-animaciones y fusionar sus specs`.

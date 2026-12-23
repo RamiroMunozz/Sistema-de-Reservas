@@ -541,7 +541,7 @@ El panel NO DEBE mostrar un resumen del mes sobre las pestañas: el resumen del 
 La carga del tablero y la de complejos con sus canchas (`GET /admin/complexes`) DEBEN ser independientes: un fallo de una NO DEBE impedir mostrar la otra. Al montarse el panel, DEBE pedir los complejos y NO DEBE pedir las estadísticas del mes mientras la pestaña "Estadísticas" no esté abierta.
 
 Motivo: el usuario decidió el 2026-12-12 (P3) quitar el resumen de sobre las pestañas, porque la pestaña "Estadísticas" lo cubre con más información y evita dos selectores de mes y dos avisos de error simultáneos; un fallo de las métricas vaciaba la lista de canchas sin avisar.
-(Previously: al montarse, el panel mostraba sobre las pestañas el resumen del mes elegido con su selector de mes, tres tarjetas "Recaudación", "Reservas Confirmadas" y "Reservas Canceladas" pedidas con `GET /admin/metrics` y `GET /admin/recaudacion`, el aviso "No se pudo cargar el resumen." con "Reintentar", y la carga independiente de los complejos.)
+(Previously: al montarse, el panel mostraba sobre las pestañas el resumen del mes elegido con su selector de mes, tres tarjetas "Recaudación", "Reservas Confirmadas" y "Reservas Canceladas" pedidas con `GET /admin/metrics` y `GET /admin/recaudacion`, el aviso "No se pudo cargar el resumen." con "Reintentar", y la carga independiente de los complejos. Además, al cambiar de mes las tarjetas mostraban el esqueleto mientras llegaban los datos.)
 
 #### Escenario: Sin resumen sobre las pestañas
 - Dado un dueño que abre el panel
@@ -563,7 +563,7 @@ Motivo: el usuario decidió el 2026-12-12 (P3) quitar el resumen de sobre las pe
 
 - Dada la pestaña "Estadísticas" con el mes en curso
 - Cuando el dueño elige el mes anterior
-- Entonces se piden la recaudación y la ocupación con el primero y el último día de ese mes y las tarjetas muestran el esqueleto de carga mientras llegan (ADM-043)
+- Entonces se piden la recaudación y la ocupación con el primero y el último día de ese mes y mientras llegan, las tarjetas y los gráficos del mes anterior siguen en pantalla, atenuados y con su propio título (ADM-043)
 
 #### Escenario: Falla la carga de las estadísticas
 
@@ -603,7 +603,7 @@ Las filas de la tabla DEBEN ser la unión, sin repetir, de las horas de inicio d
 
 Cada celda de una cancha en una fila (hora de inicio `t`) DEBE mostrar, en este orden de precedencia: (1) la tarjeta de la reserva de esa cancha, no cancelada y que no sea un bloqueo, cuya hora de inicio en UTC (`getUTCHours()`, `getUTCMinutes()`) coincide con `t`; (2) si no, y si hay un bloqueo (estado `BLOCKED`) de esa cancha cuya hora de inicio en UTC coincide con `t`, la celda "Bloqueado"; (3) si no, y si una reserva o un bloqueo de esa cancha, no cancelados, empezó antes de `t` y termina después de `t`, una celda atenuada "En curso" (sin tarjeta, sin acciones); (4) si no, y la cancha es inactiva, "No disponible"; (5) si no, y la cancha tiene un turno que empieza exactamente en `t`, "Libre"; (6) en cualquier otro caso, una celda atenuada "Fuera de horario". Las reservas `CANCELLED` no cuentan para (1) ni (3).
 
-La reserva DEBE mostrarse como una tarjeta compacta de tamaño fijo (ADM-044) con: el nombre del usuario (`firstName` y `lastName`, o la parte local del correo, o "Cliente"), la marca de invitado cuando corresponde (ADM-016), un único chip de estado de cobro (ADM-025), el precio formateado `es-AR` y, a un clic, las acciones de contacto (ADM-016), "Marcar como jugado" o "Desmarcar jugado" (el mismo botón, en el mismo lugar de la tarjeta, según el estado de la reserva) y "Cancelar turno" (RES-022). Tocar la tarjeta abre el detalle de la reserva (ADM-045). La tarjeta NO DEBE mostrar el teléfono, el medio de cobro, la fecha del cobro ni botones de cobro, que están en el detalle, y NO DEBE mostrar una etiqueta de pago derivada de `paymentMethod`. Las celdas "En curso" y "Fuera de horario" NO DEBEN ofrecer ninguna acción ni abrir el detalle. La operación sobre esas reservas, también en canchas inactivas, y la carga de turnos manuales se rigen por `reservas` (RES-016 y RES-022).
+La reserva DEBE mostrarse como una tarjeta compacta de tamaño fijo (ADM-044) con: el nombre del usuario (`firstName` y `lastName`, o la parte local del correo, o "Cliente"), la marca de invitado cuando corresponde (ADM-016), el estado de la reserva (ADM-063), un único chip de estado de cobro (ADM-025), el precio formateado `es-AR` y, a un clic, las acciones de contacto (ADM-016), "Marcar como jugado" o "Desmarcar jugado" (el mismo botón, en el mismo lugar de la tarjeta, según el estado de la reserva) y "Cancelar turno" (RES-022). Tocar la tarjeta abre el detalle de la reserva (ADM-045). La tarjeta NO DEBE mostrar el teléfono, el medio de cobro, la fecha del cobro ni botones de cobro, que están en el detalle, y NO DEBE mostrar una etiqueta de pago derivada de `paymentMethod`. Las celdas "En curso" y "Fuera de horario" NO DEBEN ofrecer ninguna acción ni abrir el detalle. La operación sobre esas reservas, también en canchas inactivas, y la carga de turnos manuales se rigen por `reservas` (RES-016 y RES-022).
 
 La celda "Bloqueado" DEBE mostrar el rótulo "Bloqueado", la nota del bloqueo recortada en una sola línea con puntos suspensivos si no entra (su texto completo disponible como `title` y en el detalle, ADM-051) y, si el bloqueo tiene `serieId`, un ícono de serie con nombre accesible "Parte de una serie". DEBE distinguirse de una tarjeta de reserva y de las demás celdas sin depender solo del color (por el rótulo, el ícono y un patrón o borde propio). NO DEBE mostrar nombre de usuario, teléfono, precio, chip de cobro ni botones de contacto, de "Marcar como jugado", "Desmarcar jugado", "Cancelar turno" ni de cobro: el bloqueo no es una reserva (RES-045). Fuera del modo "Bloquear turnos" (ADM-048), la celda DEBE poder recibir foco y, al tocarla o con `Enter` o `Espacio`, abrir el detalle del bloqueo (ADM-051). Su alto es el de las demás celdas (ADM-044). El bloqueo de una cancha inactiva se muestra en su columna "Inactiva" igual que una reserva.
 
@@ -611,8 +611,10 @@ La carga de un turno manual DEBE ofrecer en su selector de horario únicamente l
 
 La tabla DEBE ser simétrica con cualquier cantidad de canchas: todas las columnas de canchas tienen el mismo ancho, con un ancho mínimo por cancha de 200 px, y la columna del horario tiene un ancho fijo. Todas las filas tienen el mismo alto (ADM-044), también las de las celdas "En curso", "Fuera de horario" y "Bloqueado" y las de madrugada. Cuando las columnas no caben en pantalla, la tabla DEBE desplazarse en horizontal y la columna del horario DEBE quedar fija a la izquierda, con fondo propio, durante el desplazamiento; el desplazamiento vertical y el encabezado fijo se rigen por ADM-044. Un nombre de cancha o de usuario más largo que su columna NO DEBE ensanchar la columna: se recorta y el nombre completo de la cancha queda disponible como texto del encabezado. La fecha se elige con el campo de fecha de ADM-034. El modo de selección de turnos para bloquear (ADM-048 a ADM-050) se superpone a esta grilla sin cambiarla fuera de él.
 
-Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mostraba "Efectivo" para Mercado Pago; con muchas canchas las columnas tomaban el ancho de su contenido y la grilla se deformaba; la celda ocupada, sin alto propio, hacía que las filas y las tarjetas vecinas midieran distinto; la grilla era fija (08:00 a 22:00, una fila por hora) y buscaba la reserva por coincidencia exacta de la hora de inicio, por lo que no podía mostrar turnos de otra duración, con minutos o de madrugada, y una reserva fuera de esas horas desaparecía; y el bloqueo de turnos no tenía celda propia: se habría mostrado como una reserva de precio 0.
-(Previously: la tabla tenía una fila por cada hora de 08:00 a 22:00 y las celdas eran "Libre" o "No disponible"; el turno manual enviaba un fin de una hora después del inicio; la precedencia de la celda tenía cinco pasos y no había celda "Bloqueado": un bloqueo habría pasado por una reserva.)
+Al cambiar de fecha, la grilla anterior DEBE quedar en pantalla, dibujada con la fecha de sus propios datos (columnas, turnos y celdas "En curso" o pasadas), atenuada como las estadísticas (ADM-043, tras unos 150 ms) hasta que llegue la nueva, que DEBE aparecer con un fundido breve (sin él con movimiento reducido). Mientras hay un pedido de la agenda en curso, la grilla NO DEBE aceptar acciones (`inert`) y DEBE marcarse como ocupada (`aria-busy`), de modo que una celda "Libre" de la fecha anterior no pueda reservar ni bloquear en la nueva. Volver a pedir la misma fecha NO DEBE atenuar ni fundir la grilla. El mensaje "Cargando grilla del día..." queda para la primera carga o cuando no hay una grilla anterior. Si falla el pedido de una fecha distinta de la que está en pantalla, DEBE mostrar "No se pudo cargar la grilla del día." y NO DEBE dejar la grilla anterior como si fuera la de la fecha elegida; si falla el pedido de la misma fecha, conserva la grilla. Cambiar de fecha con el modo "Bloquear turnos" activo sale del modo y limpia la selección.
+
+Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mostraba "Efectivo" para Mercado Pago; con muchas canchas las columnas tomaban el ancho de su contenido y la grilla se deformaba; la celda ocupada, sin alto propio, hacía que las filas y las tarjetas vecinas midieran distinto; la grilla era fija (08:00 a 22:00, una fila por hora) y buscaba la reserva por coincidencia exacta de la hora de inicio, por lo que no podía mostrar turnos de otra duración, con minutos o de madrugada, y una reserva fuera de esas horas desaparecía; el bloqueo de turnos no tenía celda propia: se habría mostrado como una reserva de precio 0; y el estado de la reserva no se distinguía en la tarjeta.
+(Previously: la tarjeta no incluía el estado de la reserva entre sus datos, y al cambiar de fecha o volver a pedir la agenda la grilla se reemplazaba por "Cargando grilla del día...".)
 
 #### Escenario: Turno ocupado
 
@@ -673,6 +675,30 @@ Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mo
 - Dada una cancha inactiva con reservas un día y sin reservas al siguiente
 - Cuando el dueño cambia la fecha de uno al otro
 - Entonces la columna aparece solo en el día con reservas
+
+#### Escenario: Grilla anterior mientras llega la nueva
+
+- Dada la grilla del 12 en pantalla
+- Cuando el dueño elige el 13 y la respuesta todavía no llegó
+- Entonces sigue la grilla del 12, atenuada, sin aceptar clics ni teclado, y la página no cambia de altura; al llegar, aparece la del 13 con un fundido
+
+#### Escenario: Respuestas fuera de orden
+
+- Dado el dueño que elige el 13 y enseguida el 14
+- Cuando la respuesta del 13 llega después de elegir el 14
+- Entonces se ignora y la grilla termina mostrando el 14
+
+#### Escenario: Refresco de la misma fecha
+
+- Dada la grilla del 12 en pantalla
+- Cuando el dueño pulsa "Refrescar" o marca una reserva como jugada
+- Entonces la grilla no se reemplaza por el mensaje de carga ni se atenúa
+
+#### Escenario: Falla la carga de otra fecha
+
+- Dada la grilla del 12 en pantalla
+- Cuando el dueño elige el 13 y el pedido falla
+- Entonces se muestra "No se pudo cargar la grilla del día." y no la grilla del 12
 
 #### Escenario: Turno manual sin canchas inactivas
 
@@ -874,18 +900,30 @@ Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mo
 
 ### ADM-013: Historial de reservas del panel
 
-La pestaña "Todas las Reservas" DEBE pedir `GET /bookings/admin/all` al activarse y listar cada reserva con el nombre de la cancha, el estado, la fecha y la hora de inicio en UTC, el deporte, el usuario (nombre completo o correo) y el precio formateado `es-AR`. El estado DEBE mostrarse con su etiqueta en español: `PENDING` "Pendiente", `CONFIRMED` "Confirmada", `CANCELLED` "Cancelada", `COMPLETED` "Completada" y `EXPIRED` "Vencida", con un color de estado propio del tema vigente (aviso para `PENDING`, éxito para `CONFIRMED`, error para `CANCELLED` y neutro para `COMPLETED` y `EXPIRED`), presentado según ADM-060. El historial no lista bloqueos de turnos (ADM-008); los estados mostrados siguen siendo los cinco anteriores. Los rótulos de reembolso de la reserva se rigen por ADM-017. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED`.
+La pestaña "Todas las Reservas" DEBE pedir `GET /bookings/admin/all` al activarse y listar cada reserva con el nombre de la cancha, el estado, la fecha y la hora de inicio en UTC, el deporte, el usuario (nombre completo o correo) y el precio formateado `es-AR`. El estado DEBE mostrarse con su etiqueta en español: `PENDING` "Pendiente", `CONFIRMED` "Confirmada", `CANCELLED` "Cancelada", `COMPLETED` "Jugada" y `EXPIRED` "Vencida", con un color de estado propio del tema vigente (aviso para `PENDING`, éxito para `CONFIRMED`, error para `CANCELLED`, información para `COMPLETED` y neutro para `EXPIRED`), presentado según ADM-060. Cada reserva del historial DEBE mostrarse en una tarjeta con el fondo y el borde de su estado. Cada tema (ADM-059) DEBE definir ambos como valores opacos para los cinco estados: los de `PENDING`, `CONFIRMED` y `COMPLETED` son los de la tarjeta de la grilla (ADM-063), los de `CANCELLED` son del matiz de error y los de `EXPIRED`, del neutro. En los cinco temas, todos los textos de la tarjeta (datos, palabra de estado, insignias, precio y botones) DEBEN contrastar al menos 4,5:1 contra su fondo en reposo, salvo el texto de un botón con fondo propio, que contrasta contra ese fondo; el borde de la tarjeta, al menos 3:1 contra la superficie que la rodea, y los bordes de sus botones, al menos 3:1 contra el fondo de la tarjeta. La disposición y las acciones de la fila no cambian, y sus textos tampoco, salvo las etiquetas de pago.
+
+Junto al estado, en la primera línea de la tarjeta, DEBE mostrarse una etiqueta rellena por cada situación de pago de la reserva:
+
+| Etiqueta | Reservas que la muestran | Color |
+|---|---|---|
+| "Pagada" | `CONFIRMED` o `COMPLETED` con `saldoPendiente` 0 | Turquesa |
+| "Con saldo" | `CONFIRMED` o `COMPLETED` con `saldoPendiente` mayor que 0 | Amarillo |
+| "Devolución pendiente" | `refundDue` no nulo, en cualquier estado | Violeta |
+
+Las etiquetas salen de la misma regla que el filtro por pago (ADM-064): una tarjeta figura con una opción de pago elegida si y solo si muestra la etiqueta de esa opción. Una reserva puede mostrar dos; una `PENDING`, `CANCELLED` o `EXPIRED` sin devolución no muestra ninguna. Solo la etiqueta lleva el color del pago: la tarjeta conserva el de su estado. Cada tema DEBE definir el fondo, el texto y el borde de cada una como valores opacos, de matices distintos de los de los estados; en los cinco temas, el texto DEBE contrastar al menos 4,5:1 contra el fondo de la etiqueta, y su borde, al menos 3:1 contra el fondo de la página y contra el de las cinco tarjetas de estado. Cuando no entran en una línea, la primera línea DEBE partirse sin desborde horizontal. "Devolución pendiente" reemplaza en la primera línea al rótulo de reembolso de la reserva (ADM-017). Las etiquetas de pago no se muestran en la "Grilla del Día", en la ventana de detalle, en "Mis reservas" ni en la página de la reserva de invitado.
+
+Las mismas etiquetas de estado rigen en el estado de la ventana de detalle de la grilla (ADM-045), y los mismos colores en "Mis reservas" (RES-021) y en la página de la reserva de invitado. La interfaz NO DEBE mostrar "Completada". El historial no lista bloqueos de turnos (ADM-008); los estados mostrados siguen siendo los cinco anteriores. La devolución pendiente y sus motivos se rigen por ADM-017. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED`.
 
 La pestaña DEBE ofrecer un filtro con tres modos: "Todas" (modo inicial, sin parámetros, con el listado completo), "Día" (con el campo de fecha de ADM-034, inicialmente el día actual del negocio) y "Mes" (con el selector de mes de ADM-031, inicialmente el mes actual del negocio, sin mes máximo). En los modos "Día" y "Mes" DEBE pedir el listado con `?date=` o `?month=` (ADM-008) y volver a pedirlo al cambiar la fecha o el mes; el filtro es por la fecha del turno y no por la de creación.
 
-La pestaña DEBE ofrecer además un selector de cancha, de selección única, junto al filtro. Su opción inicial y por defecto es "Todas las canchas", que no envía `courtId`. DEBE ofrecer todas las canchas del negocio, activas e inactivas (las inactivas con el rótulo "(inactiva)" junto al nombre), y, cuando el negocio tiene más de un complejo, el nombre del complejo en el rótulo de cada cancha. Al elegir una cancha DEBE volver a pedir el listado con `?courtId=` (ADM-008) y combinarlo con el modo vigente: con "Todas" pide solo `?courtId=`, con "Día" agrega `date=` y con "Mes" agrega `month=`. La cancha elegida se conserva al cambiar entre los modos "Todas", "Día" y "Mes" y al cambiar la fecha o el mes, y se vuelve a pedir el listado al cambiar la cancha. Si no se pudo cargar la lista de canchas, el selector DEBE informarlo con el aviso "No se pudieron cargar las canchas." en vez de quedar vacío sin explicación, conservando la opción "Todas las canchas", y el historial DEBE seguir funcionando sin el filtro por cancha. Las filas siguen siendo filas, con las mismas columnas.
+La pestaña DEBE ofrecer además un selector de cancha, de selección única, junto al filtro. Su opción inicial y por defecto es "Todas las canchas", que no envía `courtId`. DEBE ofrecer todas las canchas del negocio, activas e inactivas (las inactivas con el rótulo "(inactiva)" junto al nombre), y, cuando el negocio tiene más de un complejo, el nombre del complejo en el rótulo de cada cancha. Al elegir una cancha DEBE volver a pedir el listado con `?courtId=` (ADM-008) y combinarlo con el modo vigente: con "Todas" pide solo `?courtId=`, con "Día" agrega `date=` y con "Mes" agrega `month=`. La cancha elegida se conserva al cambiar entre los modos "Todas", "Día" y "Mes" y al cambiar la fecha o el mes, y se vuelve a pedir el listado al cambiar la cancha. Si no se pudo cargar la lista de canchas, el selector DEBE informarlo con el aviso "No se pudieron cargar las canchas." en vez de quedar vacío sin explicación, conservando la opción "Todas las canchas", y el historial DEBE seguir funcionando sin el filtro por cancha. Las filas siguen siendo filas, con las mismas columnas. Los filtros por estado y por pago se rigen por ADM-064.
 
-Si no hay reservas DEBE mostrar un mensaje según el modo y la cancha. Con "Todas las canchas": "No hay reservas registradas en el sistema." en "Todas", "No hay reservas para este día." en "Día" y "No hay reservas para este mes." en "Mes". Con una cancha elegida, el mensaje DEBE nombrarla: "No hay reservas registradas para <cancha>." en "Todas", "No hay reservas de <cancha> para este día." en "Día" y "No hay reservas de <cancha> para este mes." en "Mes".
+Si el servidor no devuelve reservas DEBE mostrar un mensaje según el modo y la cancha. Con "Todas las canchas": "No hay reservas registradas en el sistema." en "Todas", "No hay reservas para este día." en "Día" y "No hay reservas para este mes." en "Mes". Con una cancha elegida, el mensaje DEBE nombrarla: "No hay reservas registradas para <cancha>." en "Todas", "No hay reservas de <cancha> para este día." en "Día" y "No hay reservas de <cancha> para este mes." en "Mes".
 
 Si falla el pedido de `GET /bookings/admin/all` (error de servidor, o el 404 de una cancha que ya no existe), la lista DEBE mostrar el aviso "No se pudieron cargar las reservas." y NO DEBE seguir mostrando las reservas del filtro anterior, para que no parezcan las del filtro nuevo. El aviso se quita al iniciar un pedido nuevo, y al volver a cambiar el filtro (modo, fecha, mes o cancha) el listado se vuelve a pedir.
 
-Motivo: los colores por estado estaban fijados como matices concretos (ámbar, verde, rojo y gris), que no valen para cinco temas.
-(Previously: el color por estado se nombraba como ámbar, verde, rojo o gris, y el estado se mostraba como una píldora con fondo.)
+Motivo: los colores por estado estaban fijados como matices concretos (ámbar, verde, rojo y gris), que no valen para cinco temas; la reserva jugada se confundía con la vencida al compartir el neutro; y el dueño quiere reconocer cada estado con el mismo color que tiene en la grilla, y la situación de pago de un vistazo.
+(Previously: `COMPLETED` se rotulaba "Completada" y usaba el neutro, no había filtros por estado ni por pago y las filas no tenían color de fondo.)
 
 #### Escenario: Listado con reservas
 
@@ -897,13 +935,54 @@ Motivo: los colores por estado estaban fijados como matices concretos (ámbar, v
 
 - Dadas reservas `PENDING`, `CONFIRMED`, `CANCELLED`, `COMPLETED` y `EXPIRED`
 - Cuando se muestra el historial
-- Entonces figuran como "Pendiente", "Confirmada", "Cancelada", "Completada" y "Vencida", y ninguna muestra el valor en inglés
+- Entonces figuran como "Pendiente", "Confirmada", "Cancelada", "Jugada" y "Vencida", y ninguna muestra el valor en inglés ni "Completada"
 
 #### Escenario: Color por estado
 
-- Dadas una reserva `PENDING`, una `CONFIRMED` y una `COMPLETED`
+- Dadas una reserva `PENDING`, una `CONFIRMED`, una `CANCELLED`, una `COMPLETED` y una `EXPIRED`
 - Cuando se muestra el historial
-- Entonces la `PENDING` y la `COMPLETED` no se muestran con el color de la confirmada
+- Entonces usan respectivamente aviso, éxito, error, información y neutro, y cada tarjeta tiene el fondo y el borde de su estado (naranja, verde, rojo, azul y gris)
+
+#### Escenario: Mismo color que en la grilla
+- Dada una reserva `CONFIRMED` visible en la grilla y en el historial
+- Cuando se comparan sus dos tarjetas en el mismo tema
+- Entonces tienen el mismo fondo y el mismo borde
+
+#### Escenario: Contraste en las tarjetas del historial
+- Dado cada uno de los cinco temas y una reserva de cada estado, con insignias de seña y de reembolso, pagos y acciones
+- Cuando se miden los textos y los bordes en reposo
+- Entonces los textos dan al menos 4,5:1 y los bordes al menos 3:1
+
+#### Escenario: Etiqueta de pago en la tarjeta
+- Dadas una `CONFIRMED` con saldo 0, una `COMPLETED` con saldo $700 y una `PENDING` sin cobros
+- Cuando se muestra el historial
+- Entonces la primera muestra "Pagada" en turquesa, la segunda "Con saldo" en amarillo y la `PENDING` ninguna etiqueta de pago, y cada tarjeta conserva el color de su estado
+
+#### Escenario: Dos etiquetas de pago
+- Dada una `CONFIRMED` con saldo 0 y `refundDue` `REQUIRED`
+- Cuando se muestra el historial
+- Entonces su tarjeta muestra "Pagada" y "Devolución pendiente", y figura al elegir "Pagadas" y también al elegir "Devolución pendiente"
+
+#### Escenario: Devolución en una cancelada
+- Dadas una `CANCELLED` con `refundDue` `AT_DISCRETION` y otra `CANCELLED` sin nada por reembolsar
+- Cuando se muestra el historial
+- Entonces solo la primera muestra "Devolución pendiente", en violeta sobre su tarjeta roja
+
+#### Escenario: Contraste de las etiquetas
+- Dado cada uno de los cinco temas
+- Cuando se miden el texto de cada etiqueta contra su fondo y su borde contra la página y las cinco tarjetas
+- Entonces el texto da al menos 4,5:1 y el borde al menos 3:1
+
+#### Escenario: Primera línea en pantalla angosta
+- Dada una pantalla de 360 px y una reserva de invitado con seña y dos etiquetas de pago
+- Cuando se muestra el historial
+- Entonces la primera línea se parte en varias y la página no se desplaza en horizontal
+
+#### Escenario: Jugada en las demás pantallas
+
+- Dada una reserva `COMPLETED`
+- Cuando se muestra en "Mis reservas", en la página de la reserva de invitado y en la ventana de detalle de la grilla
+- Entonces dice "Jugada", y en "Mis reservas" y en la página del invitado su línea de estado es del color de información
 
 #### Escenario: Reserva completada
 
@@ -1169,22 +1248,22 @@ Motivo: las reservas con cuenta también pueden tener seña o pago total, y las 
 
 ### ADM-017: Reembolso pendiente y reembolso manual en el panel
 
-El panel DEBE mostrar, en "Todas las Reservas", para cada reserva con pagos pendientes de reembolso, la lista de esos pagos (los que tienen motivo de reembolso y no tienen `refundedAt`, PAG-026) con su monto y la etiqueta de su motivo: `AMOUNT_MISMATCH` "monto no coincide", `SLOT_TAKEN` "pago sin turno", `PAID_AFTER_CANCEL` "pagó después de cancelar", `DUPLICATE_PAYMENT` "pago duplicado" y `OWNER_DISCRETION` "a criterio del canchero" (DP-11). Los motivos distintos de `OWNER_DISCRETION` se presentan como "Reembolso obligatorio" (`refundDue` `REQUIRED`, PAG-023) y `OWNER_DISCRETION` como "Seña sin reembolsar" (`AT_DISCRETION`). El rótulo de reembolso de la reserva DEBE usar esos mismos textos según su `refundDue`: "Reembolso obligatorio" con `REQUIRED`, "Seña sin reembolsar" con `AT_DISCRETION` y ninguno si es nulo. DEBE ofrecer un botón "Reembolsar" por cada pago de la lista. Al pulsarlo DEBE pedir confirmación y, si se acepta, invocar el reembolso de ese pago (PAG-024) y quitarlo de la lista de pendientes cuando el servidor responde con éxito, sin afectar a los demás pagos de la reserva. Si falla, DEBE mostrar el aviso de error y mantener el pago en la lista. NO DEBE ofrecer el botón en pagos sin motivo de reembolso ni en pagos ya reembolsados.
+El panel DEBE mostrar, en "Todas las Reservas", para cada reserva con pagos pendientes de reembolso, la lista de esos pagos (los que tienen motivo de reembolso y no tienen `refundedAt`, PAG-026) con su monto y la etiqueta de su motivo: `AMOUNT_MISMATCH` "monto no coincide", `SLOT_TAKEN` "pago sin turno", `PAID_AFTER_CANCEL` "pagó después de cancelar", `DUPLICATE_PAYMENT` "pago duplicado" y `OWNER_DISCRETION` "a criterio del canchero" (DP-11). Los motivos distintos de `OWNER_DISCRETION` se presentan como "Reembolso obligatorio" (`refundDue` `REQUIRED`, PAG-023) y `OWNER_DISCRETION` como "Seña sin reembolsar" (`AT_DISCRETION`). La reserva con `refundDue` no nulo DEBE mostrar en su primera línea la etiqueta "Devolución pendiente" (ADM-013), la misma con `REQUIRED` y con `AT_DISCRETION`, y ninguna si es nulo. La diferencia entre el reembolso obligatorio y el que queda a criterio del dueño DEBE leerse en la etiqueta de cada pago de la lista, en la misma tarjeta: "Reembolso obligatorio: <motivo>" o "Seña sin reembolsar: a criterio del canchero". DEBE ofrecer un botón "Reembolsar" por cada pago de la lista. Al pulsarlo DEBE pedir confirmación y, si se acepta, invocar el reembolso de ese pago (PAG-024) y quitarlo de la lista de pendientes cuando el servidor responde con éxito, sin afectar a los demás pagos de la reserva. Si falla, DEBE mostrar el aviso de error y mantener el pago en la lista. NO DEBE ofrecer el botón en pagos sin motivo de reembolso ni en pagos ya reembolsados.
 
-Motivo: el rótulo de la reserva usaba textos distintos de los definidos para el reembolso.
-(Previously: no se fijaba el texto del rótulo a nivel de reserva y el panel mostraba "Reembolso pendiente" y "Reembolso a criterio".)
+Motivo: la primera línea identifica la devolución con la misma etiqueta que su filtro, y el detalle de cada pago conserva si es obligatoria.
+(Previously: el rótulo de la reserva decía "Reembolso obligatorio" o "Seña sin reembolsar" según `refundDue`.)
 
-#### Escenario: Rótulo de reembolso obligatorio
+#### Escenario: Devolución obligatoria
 
 - Dada una reserva con `refundDue` `REQUIRED`
 - Cuando se muestra el historial
-- Entonces la reserva muestra el rótulo "Reembolso obligatorio"
+- Entonces la reserva muestra la etiqueta "Devolución pendiente" y su pago dice "Reembolso obligatorio" con su motivo
 
-#### Escenario: Rótulo de seña sin reembolsar
+#### Escenario: Devolución a criterio del dueño
 
 - Dada una reserva con `refundDue` `AT_DISCRETION`
 - Cuando se muestra el historial
-- Entonces la reserva muestra el rótulo "Seña sin reembolsar"
+- Entonces la reserva muestra la etiqueta "Devolución pendiente" y su pago dice "Seña sin reembolsar: a criterio del canchero"
 
 #### Escenario: Reembolso confirmado
 
@@ -1450,7 +1529,7 @@ En "Todas las Reservas" esos datos y esas operaciones se muestran en la fila de 
 El chip NO DEBE mostrar el medio de cobro ni la fecha del cobro: esos datos figuran solo en el detalle. Una reserva `COMPLETED` DEBE conservar el chip. El chip DEBE reflejar los datos que devuelve el servidor tras una operación de cobro, sin recargar la página. La tarjeta NO DEBE ofrecer un botón "Cobrar": cobrar, cambiar y borrar el cobro se hacen desde el detalle.
 
 Motivo: el dueño marca el cobro en la cancha y necesita ver con qué medio se pagó cada reserva; y la tarjeta compacta de la grilla (ADM-044) resume el cobro y lo opera desde el detalle para no cambiar de tamaño.
-(Previously: la grilla mostraba los datos de cobro completos y los botones de cobro dentro de cada celda; ahora la tarjeta muestra un chip resumido y el cobro se opera desde el detalle. "Todas las Reservas" no cambia.)
+(Previously: el escenario de la reserva jugada exigía que la tarjeta se viera atenuada; las reglas de cobro no cambian.)
 
 #### Escenario: Registrar el saldo
 - Dada una reserva `CONFIRMED` de 1000 con seña pagada de 300 en la grilla
@@ -1505,7 +1584,7 @@ Motivo: el dueño marca el cobro en la cancha y necesita ver con qué medio se p
 #### Escenario: Chip de una reserva jugada
 - Dada una reserva `COMPLETED` con saldo cobrado
 - Cuando se muestra en la grilla
-- Entonces la tarjeta se ve atenuada y el chip dice "Pagada"
+- Entonces la tarjeta muestra "Jugada" con los colores de jugada (ADM-063), sin atenuarse, y el chip dice "Pagada"
 
 #### Escenario: El chip no muestra el medio ni la fecha
 - Dada una reserva con cobro en el lugar registrado en efectivo el 15/12/2026
@@ -1913,17 +1992,17 @@ Motivo: el requisito exigía un aspecto oscuro, que contradice los temas claros.
 
 ### ADM-035: Estadísticas del período elegido
 
-El panel DEBE mostrar tarjetas de estadística de un único período: "Recaudación" (el `neto` del `total` de `GET /admin/recaudacion`, formateado `es-AR` con prefijo `$`, con su desglose "En línea", "En el lugar" y "Devuelto" debajo), "Reservas Confirmadas" (`confirmedCount`) y "Reservas Canceladas" (`cancelledCount`) de `GET /admin/metrics`, al mismo nivel (misma altura, y el ícono, la etiqueta y el valor en la misma posición vertical en las tres; el desglose queda debajo de esa fila sin desalinear las otras dos), con un título que indica el período. El panel NO DEBE mostrar `totalRevenueARS`. Mientras cargan DEBE mostrar "..." y, si no hay valor, 0. Las tarjetas son operativas y por eso se mantienen en "Grilla del Día" y en "Todas las Reservas"; no se muestran en "Estadísticas" (ADM-040):
+El panel DEBE mostrar tarjetas de estadística de un único período: "Recaudación" (el `neto` del `total` de `GET /admin/recaudacion`, formateado `es-AR` con prefijo `$`, con su desglose "En línea", "En el lugar" y "Devuelto" debajo), "Reservas Confirmadas" (`confirmedCount`) y "Reservas Canceladas" (`cancelledCount`) de `GET /admin/metrics`, al mismo nivel (misma altura, y el ícono, la etiqueta y el valor en la misma posición vertical en las tres; el desglose queda debajo de esa fila sin desalinear las otras dos), con un título que indica el período. El panel NO DEBE mostrar `totalRevenueARS`. Mientras cargan por primera vez DEBE mostrar "..." y, si no hay valor, 0. Las tarjetas son operativas y por eso se mantienen en "Grilla del Día" y en "Todas las Reservas"; no se muestran en "Estadísticas" (ADM-040):
 
 - En la pestaña "Grilla del Día", encima de la grilla, el período es la fecha elegida en el campo de fecha de la grilla (ADM-012, ADM-034): un solo día, con `startDate` igual a `endDate`, y el título "Resumen del día" seguido de esa fecha.
 - En la pestaña "Todas las Reservas", debajo del filtro, el período sigue el filtro (ADM-013): en el modo "Día", esa fecha; en el modo "Mes", ese mes (del día 1 al último día); y en el modo "Todas" NO DEBE mostrar tarjetas.
 
-Las tarjetas DEBEN pedir `GET /admin/metrics` y `GET /admin/recaudacion` (ADM-026) con el período mostrado y volver a pedirlos al cambiar la fecha, el modo o el mes. Mientras cargan un período nuevo DEBEN mostrar "..." solo en las tarjetas, sin ocultar la grilla ni el listado. Tras una acción del dueño (ADM-033) DEBEN volver a pedirse sin indicador de carga. Si falla alguno de los dos pedidos, DEBEN mostrar "No se pudo cargar el resumen." con un botón "Reintentar", registrar el error en la consola y conservar los valores mostrados antes; la grilla y el listado siguen disponibles. Los conteos son por fecha de creación de la reserva (ADM-004) y la recaudación por fecha de ingreso del dinero (ADM-026): ambos del período mostrado, no de la fecha del turno.
+Las tarjetas DEBEN pedir `GET /admin/metrics` y `GET /admin/recaudacion` (ADM-026) con el período mostrado y volver a pedirlos al cambiar la fecha, el modo o el mes. Mientras cargan un período nuevo DEBEN conservar el título y los valores del período anterior, atenuados y con `aria-busy`, hasta que lleguen los nuevos, sin ocultar la grilla ni el listado; "..." queda para la primera carga o cuando no hay valores anteriores. La atenuación DEBE ser una transición de opacidad con un retraso corto (unos 150 ms), de modo que una respuesta rápida no parpadee, y estas tarjetas NO DEBEN contar hasta el valor. Tras una acción del dueño (ADM-033) DEBEN volver a pedirse sin indicador de carga. Si falla alguno de los dos pedidos, DEBEN mostrar "No se pudo cargar el resumen." con un botón "Reintentar", registrar el error en la consola y conservar los valores mostrados antes; la grilla y el listado siguen disponibles. Los conteos son por fecha de creación de la reserva (ADM-004) y la recaudación por fecha de ingreso del dinero (ADM-026): ambos del período mostrado, no de la fecha del turno.
 
 Las tarjetas son siempre de todo el negocio: NO DEBEN filtrarse por la cancha elegida en el selector de "Todas las Reservas" (ADM-013), y sus pedidos NO DEBEN incluir `courtId`. Cuando hay una cancha elegida en ese selector, el título de las tarjetas DEBE agregar "(todas las canchas)" al título del período, para que el dueño no confunda su alcance; sin una cancha elegida ("Todas las canchas") y en la "Grilla del Día" el título no lo lleva.
 
 Motivo: el dueño veía el dinero solo por mes; necesita ver cuánto entró el día que mira en la grilla o el período que filtra en el historial; y con una cancha elegida en el historial las tarjetas podían confundirse con estadísticas de esa cancha.
-(Previously: las tarjetas no distinguían el alcance cuando el historial se filtraba por cancha, porque ese filtro no existía; el título solo indicaba el período.)
+(Previously: las tarjetas no distinguían el alcance cuando el historial se filtraba por cancha, porque ese filtro no existía; el título solo indicaba el período. Además, al cambiar de período las tarjetas pasaban por "...".)
 
 #### Escenario: Día de la grilla
 - Dado el dueño en la pestaña "Grilla del Día" con la fecha elegida 12 de diciembre de 2026
@@ -1933,7 +2012,7 @@ Motivo: el dueño veía el dinero solo por mes; necesita ver cuánto entró el d
 #### Escenario: Cambio de fecha de la grilla
 - Dada la grilla con tarjetas del día 12
 - Cuando el dueño elige el día 11 en el campo de fecha
-- Entonces las tarjetas muestran "..." hasta recibir los valores del día 11, y la grilla se actualiza según ADM-012
+- Entonces las tarjetas conservan el título y los valores del día 12, atenuados, hasta recibir los del día 11, sin pasar por "...", y la grilla se actualiza según ADM-012
 
 #### Escenario: Filtro Día
 - Dado el dueño en "Todas las Reservas" con el filtro "Día" y la fecha 15 de diciembre de 2026
@@ -1979,6 +2058,11 @@ Motivo: el dueño veía el dinero solo por mes; necesita ver cuánto entró el d
 - Dadas las tarjetas del día 15 en pantalla con "Todas las canchas"
 - Cuando el dueño elige la cancha 1
 - Entonces el listado se vuelve a pedir con `courtId`, las tarjetas conservan sus valores y su título pasa a incluir "(todas las canchas)"
+
+#### Escenario: Primera carga de las tarjetas
+- Dada la pestaña recién abierta, sin valores anteriores
+- Cuando los pedidos del período todavía no respondieron
+- Entonces las tarjetas muestran "..."
 
 ### ADM-036: Ocupación por período
 
@@ -2373,14 +2457,17 @@ La pestaña "Estadísticas" DEBE mostrar, del mes elegido, los siguientes gráfi
 
 1. "Ingresos por día" (por fecha de ingreso, `porDia` de ADM-026): una columna por día del mes con "En línea" y "En el lugar" apilados y las devoluciones como columna negativa bajo el eje. Con el modo "Día", el día elegido DEBE resaltarse con un borde y una etiqueta.
 2. "Composición de ingresos" (por fecha de ingreso, `total` de ADM-026): una barra al 100 % de "En línea" frente a "En el lugar", con "Devuelto" en texto.
-3. "Turnos por estado" (por fecha del turno, `total.estados`): una barra de composición de jugados, confirmados, pendientes y cancelados, con la cantidad de cada uno.
+3. "Turnos por estado" (por fecha del turno, `total.estados`): una barra de composición de jugados, confirmados, pendientes y cancelados, con la cantidad de cada uno. Cada parte DEBE usar el tono de su estado de reserva (ADM-013): jugados información, confirmados éxito, pendientes aviso y cancelados error, también en su leyenda.
 4. "Ocupación por cancha" (por fecha del turno): una barra horizontal por cada cancha de `porCancha`, ordenadas de mayor a menor ocupación (empates por nombre), con las horas y el porcentaje; las canchas sin capacidad (inactivas o con `minutosOfrecidos` 0) van al final, rotuladas "Inactiva" o con porcentaje "—", mostrando solo sus horas. La nota del horario de ADM-040 DEBE verse en el gráfico.
 5. "Horarios con más demanda" (por fecha del turno, `porHora`): una columna por hora desde la menor entre las 08:00 y la primera hora con turnos, hasta la mayor entre las 22:00 y la última hora con turnos.
 6. "Turnos por día de la semana" (por fecha del turno, `porDiaSemana`): siete columnas ordenadas de lunes a domingo.
 
-Cada gráfico DEBE mostrar el valor de cada barra o columna en un texto asociado (información emergente) y los montos con formato `es-AR` con prefijo `$`. Cada gráfico DEBE tener una tabla alternativa con los mismos datos (ADM-042). Con el eje de días en pantallas angostas, el gráfico 1 PUEDE rotular un día de cada cinco; la tabla trae todos.
+Cada gráfico DEBE mostrar el valor de cada barra o columna en un texto asociado (información emergente) y los montos con formato `es-AR` con prefijo `$`. Cada gráfico DEBE tener una tabla alternativa con los mismos datos (ADM-042). Con el eje de días en pantallas angostas, el gráfico 1 PUEDE rotular un día de cada cinco; los días de su tabla se rigen por ADM-042.
 
-Motivo: dar al dueño una lectura visual del ritmo de caja, la calidad de la demanda y las horas y canchas más usadas, que insumen decisiones de precios y horarios.
+En "Ingresos por día", cada elemento de la leyenda ("En línea", "En el lugar" y "Devuelto") DEBE ser un botón con `aria-pressed` (verdadero con la serie visible) que oculta y vuelve a mostrar esa serie en el dibujo. Las tres series empiezan visibles y vuelven a estarlo al cambiar de mes o de pestaña. Ocultar una serie NO DEBE cambiar el color de las demás, los totales de la leyenda, el resumen textual, la tabla alternativa, las tarjetas ni los demás gráficos, ni enviar pedidos. Con las tres ocultas, el dibujo no muestra columnas y la leyenda permite volver a mostrarlas. Las leyendas de los demás gráficos NO cambian de comportamiento.
+
+Motivo: dar al dueño una lectura visual del ritmo de caja, la calidad de la demanda y las horas y canchas más usadas, que insumen decisiones de precios y horarios; poder aislar una serie de ingresos; y que un color signifique siempre lo mismo para el estado de una reserva.
+(Previously: las series de "Ingresos por día" no se podían ocultar, "Turnos por estado" no fijaba tonos y la tabla del gráfico 1 traía siempre todos los días.)
 
 #### Escenario: Ingresos por día
 - Dado diciembre de 2026 con ingresos en línea el día 2, en el lugar el día 5 y una devolución el día 7
@@ -2430,16 +2517,43 @@ Motivo: dar al dueño una lectura visual del ritmo de caja, la calidad de la dem
 #### Escenario: Turnos por estado
 - Dado un mes con 10 jugados, 5 confirmados, 2 pendientes y 3 cancelados
 - Cuando se muestra "Turnos por estado"
-- Entonces la barra muestra las cuatro partes con sus cantidades en texto
+- Entonces la barra muestra las cuatro partes con sus cantidades en texto, con los tonos de información, éxito, aviso y error respectivamente, iguales en la leyenda
+
+#### Escenario: Ocultar una serie
+- Dado "Ingresos por día" con $30.000 en línea, $10.000 en el lugar y $4.000 devueltos
+- Cuando el dueño pulsa "En línea" en la leyenda
+- Entonces su botón queda con `aria-pressed` falso, el dibujo no muestra las partes "En línea", "En el lugar" y "Devuelto" conservan su color, la leyenda sigue diciendo $30.000, y la tabla y las tarjetas no cambian; al pulsarlo otra vez la serie vuelve
+
+#### Escenario: Todas las series ocultas
+- Dado "Ingresos por día" con movimientos
+- Cuando el dueño oculta las tres series
+- Entonces no hay columnas dibujadas, no aparece "Sin ingresos en <mes>.", los tres botones siguen disponibles con `aria-pressed` falso y la tabla conserva sus filas
+
+#### Escenario: Cambio de mes
+- Dada la serie "Devuelto" oculta en diciembre de 2026
+- Cuando el dueño elige noviembre de 2026
+- Entonces las tres series están visibles
+
+#### Escenario: Series desde el teclado
+- Dado el foco en el botón "En el lugar" de la leyenda
+- Cuando el dueño presiona `Enter` o `Espacio`
+- Entonces la serie se oculta, el foco sigue en el botón y su nombre accesible incluye "En el lugar"
+
+#### Escenario: Otros gráficos de columnas
+- Dados "Horarios con más demanda" y "Turnos por día de la semana"
+- Cuando se muestran sus leyendas
+- Entonces no ofrecen botones para ocultar series
 
 ### ADM-042: Accesibilidad de los gráficos
 
-Cada gráfico de ADM-041 DEBE ser una figura con su título y su criterio de fecha como leyenda. El dibujo DEBE tener rol de imagen y un nombre accesible que apunte a un resumen textual generado con los datos (por ejemplo, "Ingreso neto máximo: $25.000 el lunes 7 de diciembre. Total del mes: $120.000."), y cada barra o columna DEBE tener un texto con su valor. Cada gráfico DEBE ofrecer, accesible por teclado, un control "Ver datos en tabla" que despliega una tabla real (con título y encabezados de columna y fila asociados) con los mismos datos que el dibujo, incluidos todos los días del mes.
+Cada gráfico de ADM-041 DEBE ser una figura con su título y su criterio de fecha como leyenda. El dibujo DEBE tener rol de imagen y un nombre accesible que apunte a un resumen textual generado con los datos (por ejemplo, "Ingreso neto máximo: $25.000 el lunes 7 de diciembre. Total del mes: $120.000."), y cada barra o columna DEBE tener un texto con su valor. Cada gráfico DEBE ofrecer, accesible por teclado, un control "Ver datos en tabla" que despliega una tabla real (con título y encabezados de columna y fila asociados) con los mismos datos que el dibujo.
 
-La información NO DEBE transmitirse solo con el color: DEBE haber una leyenda con texto y valores, un orden fijo de apilado, las devoluciones bajo el eje y con signo, y el día elegido resaltado con borde y etiqueta. Los colores de los elementos gráficos DEBEN tener un contraste de al menos 3:1 contra el fondo del panel en los cinco temas (ADM-059). Las animaciones, si las hay, DEBEN respetar `prefers-reduced-motion`. La disposición DEBE ser adaptable: las tarjetas en 1, 2 y 4 columnas según el ancho, los gráficos en 1 columna y en 2 desde el ancho grande, y sin desplazamiento horizontal de la página, salvo dentro de la tabla alternativa.
+La tabla de "Ingresos por día" DEBE mostrar por defecto solo los días con movimientos, es decir, con "En línea", "En el lugar" o "Devuelto" distinto de 0, aunque su neto sea 0. DEBE ofrecer un control accesible por teclado, "Ver todos los días", que expone si está activado, muestra todos los días del mes en orden y permite volver a solo los días con movimientos; vuelve a desactivado al cambiar de mes o de pestaña. En un mes sin movimientos, con el control desactivado, DEBE mostrar "Sin ingresos en <mes>." en lugar de una tabla sin filas. Las tablas de los demás gráficos muestran todos sus datos.
 
-Motivo: un gráfico solo visual excluye a quienes usan lectores de pantalla o no distinguen colores; la tabla y el resumen garantizan que todos lean los mismos datos. El contraste pasa a ser obligatorio porque ahora se verifica con un script en cada tema.
-(Previously: el contraste de 3:1 era una recomendación (DEBERÍA) sobre un único tema.)
+La información NO DEBE transmitirse solo con el color: DEBE haber una leyenda con texto y valores, un orden fijo de apilado, las devoluciones bajo el eje y con signo, y el día elegido resaltado con borde y etiqueta. Los colores de los elementos gráficos DEBEN tener un contraste de al menos 3:1 contra el fondo del panel en los cinco temas (ADM-059). Las animaciones se rigen por ADM-065 y DEBEN respetar `prefers-reduced-motion`. La disposición DEBE ser adaptable: las tarjetas en 1, 2 y 4 columnas según el ancho, los gráficos en 1 columna y en 2 desde el ancho grande, y sin desplazamiento horizontal de la página, salvo dentro de la tabla alternativa.
+
+Motivo: un gráfico solo visual excluye a quienes usan lectores de pantalla o no distinguen colores; la tabla y el resumen garantizan que todos lean los mismos datos. El contraste pasa a ser obligatorio porque ahora se verifica con un script en cada tema. En "Ingresos por día", casi todas las filas valían $0.
+(Previously: las tablas alternativas incluían siempre todos los días del mes.)
 
 #### Escenario: Nombre accesible
 - Dado un gráfico mostrado
@@ -2447,9 +2561,29 @@ Motivo: un gráfico solo visual excluye a quienes usan lectores de pantalla o no
 - Entonces el dibujo tiene rol de imagen y su nombre incluye el resumen textual con el valor máximo y el total
 
 #### Escenario: Tabla alternativa
-- Dado el gráfico "Ingresos por día"
+- Dado el gráfico "Ingresos por día" de diciembre de 2026 con movimientos solo los días 2, 5 y 7
 - Cuando el dueño activa "Ver datos en tabla" con el teclado
-- Entonces se despliega una tabla con una fila por cada día del mes y las columnas "En línea", "En el lugar", "Devuelto" y "Neto"
+- Entonces se despliega una tabla con una fila para cada uno de esos tres días y las columnas "En línea", "En el lugar", "Devuelto" y "Neto"
+
+#### Escenario: Día con neto 0 y movimientos
+- Dado un día con $5.000 en línea y $5.000 devueltos
+- Cuando se muestra la tabla de "Ingresos por día"
+- Entonces ese día figura, con "Neto" $0
+
+#### Escenario: Ver todos los días
+- Dada la tabla de diciembre de 2026 con tres días con movimientos
+- Cuando el dueño activa "Ver todos los días" y luego lo desactiva
+- Entonces primero muestra 31 filas y el control figura activado, y después vuelve a las tres filas, sin cambios en el dibujo
+
+#### Escenario: Mes sin movimientos
+- Dado diciembre de 2026 con turnos y sin movimientos de dinero
+- Cuando el dueño despliega la tabla de "Ingresos por día"
+- Entonces muestra "Sin ingresos en diciembre de 2026." en lugar de filas, y con "Ver todos los días" muestra los 31 días en $0
+
+#### Escenario: Reinicio al cambiar de mes
+- Dado "Ver todos los días" activado
+- Cuando el dueño elige otro mes
+- Entonces el control está desactivado
 
 #### Escenario: Valor de cada barra
 - Dada una columna del gráfico "Horarios con más demanda"
@@ -2483,13 +2617,14 @@ Motivo: un gráfico solo visual excluye a quienes usan lectores de pantalla o no
 
 ### ADM-043: Carga, error y vacío del tablero
 
-La pestaña "Estadísticas" DEBE pedir en paralelo `GET /admin/recaudacion` y `GET /admin/ocupacion` del mes elegido (obligatorios) y los de la comparación (opcionales, ADM-040). Mientras llegan los datos del mes pedido, las tarjetas y los gráficos DEBEN mostrar un esqueleto de carga y NO DEBEN mostrar valores de otro período ni de una visita anterior bajo el título del período nuevo; el esqueleto solo se anima si el usuario no pidió movimiento reducido. La región DEBE marcarse como ocupada mientras carga y, al terminar, DEBE anunciar con un texto de cortesía "Estadísticas de <mes> actualizadas" (por ejemplo, "Estadísticas de diciembre de 2026 actualizadas"). Un refresco tras una acción del dueño con el mismo mes (ADM-033) DEBE conservar los valores mostrados y NO DEBE mostrar el esqueleto.
+La pestaña "Estadísticas" DEBE pedir en paralelo `GET /admin/recaudacion` y `GET /admin/ocupacion` del mes elegido (obligatorios) y los de la comparación (opcionales, ADM-040). Mientras llegan los datos de un mes nuevo, si hay un período en pantalla, DEBE conservarlo completo (sus títulos, tarjetas, comparación y gráficos, con su propio filtro, mes y período de comparación), atenuado y marcado como ocupado; el control de fecha DEBE mostrar enseguida lo elegido. La atenuación DEBE ser una transición de opacidad con un retraso corto (unos 150 ms), de modo que una respuesta rápida no parpadee. El esqueleto de carga queda para la primera carga o cuando no hay datos anteriores en pantalla (por ejemplo, tras un error), y solo se anima si el usuario no pidió movimiento reducido. NUNCA DEBE mostrar valores de un período bajo el título de otro, ni valores de una visita anterior. La región DEBE marcarse como ocupada mientras carga y, al terminar, DEBE anunciar con un texto de cortesía "Estadísticas de <mes> actualizadas" (por ejemplo, "Estadísticas de diciembre de 2026 actualizadas"). Un refresco tras una acción del dueño con el mismo mes (ADM-033) DEBE conservar los valores mostrados y NO DEBE mostrar el esqueleto.
 
 Si falla alguno de los dos pedidos obligatorios, DEBE mostrar "No se pudieron cargar las estadísticas." con un botón "Reintentar", registrar el error en la consola y NO DEBE mostrar valores de otro período; las tarjetas muestran "—". Al pulsar "Reintentar" y responder el servidor, DEBE mostrar los datos y el aviso desaparece. Un fallo de los pedidos de comparación NO DEBE mostrar aviso (ADM-040).
 
 Un mes sin turnos (ocupados ni cancelados) y sin movimientos de dinero DEBE mostrar las tarjetas en $0 y 0 y, en lugar de los gráficos, "No hubo turnos ni ingresos en <mes>." (por ejemplo, "No hubo turnos ni ingresos en diciembre de 2026."). Un mes con datos pero sin una serie propia DEBE mostrar en ese gráfico un mensaje en lugar de ejes vacíos: "Sin ingresos en <mes>." en "Ingresos por día" y "Composición de ingresos", y "Sin turnos en <mes>." en "Turnos por estado", "Ocupación por cancha", "Horarios con más demanda" y "Turnos por día de la semana".
 
-Motivo: un tablero que mezcla valores de períodos distintos engaña (hallazgo 1 de G8), y un gráfico vacío sin explicación parece roto.
+Motivo: un tablero que mezcla valores de períodos distintos engaña (hallazgo 1 de G8), y un gráfico vacío sin explicación parece roto; reemplazar todo por esqueletos durante unos milisegundos hacía saltar la página al cambiar de fecha.
+(Previously: todo cambio de mes reemplazaba tarjetas y gráficos por esqueletos.)
 
 #### Escenario: Carga inicial
 - Dado el dueño que abre "Estadísticas"
@@ -2499,7 +2634,17 @@ Motivo: un tablero que mezcla valores de períodos distintos engaña (hallazgo 1
 #### Escenario: Cambio de mes
 - Dado el mes de noviembre con sus datos en pantalla
 - Cuando el dueño elige diciembre y los datos aún no llegaron
-- Entonces las tarjetas de diciembre muestran el esqueleto y no los valores de noviembre; al llegar, muestran los de diciembre y se anuncia "Estadísticas de diciembre de 2026 actualizadas"
+- Entonces el control muestra diciembre, y las tarjetas y los gráficos de noviembre siguen en pantalla con sus títulos de noviembre, atenuados y con `aria-busy`, sin esqueletos; al llegar, se muestran los de diciembre y se anuncia "Estadísticas de diciembre de 2026 actualizadas"
+
+#### Escenario: Respuesta rápida
+- Dado el mes de noviembre con sus datos en pantalla
+- Cuando el dueño elige diciembre y la respuesta llega antes de que empiece la atenuación
+- Entonces se pasa de noviembre a diciembre sin parpadeo ni cambio de altura por esqueletos
+
+#### Escenario: Cambio de día dentro del mes
+- Dado diciembre en pantalla en el modo "Día"
+- Cuando el dueño elige otro día de diciembre
+- Entonces no se envían pedidos y las tarjetas del día cambian sin esqueleto ni atenuado
 
 #### Escenario: Error con reintento
 - Dado que `GET /admin/recaudacion` o `GET /admin/ocupacion` fallan para el mes elegido
@@ -2535,11 +2680,12 @@ Motivo: un tablero que mezcla valores de períodos distintos engaña (hallazgo 1
 
 La "Grilla del Día" (ADM-012) DEBE mantener todas sus filas con el mismo alto (unos 112 px de alto de contenido más el borde; el criterio es la igualdad entre filas, con una tolerancia de 1 px, y no un valor exacto), y todas sus columnas de canchas con el mismo ancho, con un mínimo de 200 px por cancha. El alto de una fila NO DEBE depender de su contenido: una celda ocupada, una celda "Libre" y una celda "No disponible" miden lo mismo, y una tarjeta NO DEBE cambiar el alto de su fila ni el ancho de su columna, cualquiera sea la reserva (de invitado, con cuenta, carga manual del dueño, `PENDING` vigente, `CONFIRMED` o `COMPLETED`), la longitud del nombre del titular o de la cancha, el monto o la cantidad de acciones disponibles.
 
-La tarjeta DEBE mostrar su contenido en bloques de una sola línea cada uno: el nombre del titular, el chip de estado de cobro (ADM-025), el precio y las acciones. Un texto más largo que su espacio NO DEBE partirse en una segunda línea ni hacer crecer la tarjeta: DEBE recortarse con puntos suspensivos y su texto completo DEBE estar disponible como `title` y en el detalle (ADM-045). Las acciones (ADM-012) DEBEN permanecer siempre visibles y no pueden quedar recortadas por un nombre o un chip largos. La reserva `COMPLETED` DEBE verse atenuada, sin cambiar sus dimensiones, y conserva el chip.
+La tarjeta DEBE medir 96 px de alto (tolerancia de 1 px) en cualquier estado y mostrar su contenido en bloques de una sola línea cada uno: el nombre del titular, la palabra de estado en las reservas `CONFIRMED` y `COMPLETED` (ADM-063), el chip de estado de cobro (ADM-025), el precio y las acciones. Ninguna línea ni acción DEBE quedar cortada. Un texto más largo que su espacio NO DEBE partirse en una segunda línea ni hacer crecer la tarjeta: DEBE recortarse con puntos suspensivos y su texto completo DEBE estar disponible como `title` y en el detalle (ADM-045). Las acciones (ADM-012) DEBEN permanecer siempre visibles y no pueden quedar recortadas por un nombre o un chip largos. La reserva `COMPLETED` NO DEBE verse atenuada: su estado se muestra según ADM-063, sin cambiar sus dimensiones, y conserva el chip.
 
 La grilla DEBE desplazarse en los dos ejes dentro de un único contenedor con alto máximo (nunca mayor que el alto de la ventana del navegador): cuando las filas o las columnas no caben, el contenedor se desplaza y la página no crece con él. Durante el desplazamiento, el encabezado de canchas DEBE quedar fijo arriba, la columna del horario DEBE quedar fija a la izquierda (ADM-012) y la esquina entre ambos DEBE quedar fija en los dos ejes. El encabezado, la columna del horario y la esquina DEBEN tener fondo opaco: las celdas que pasan por debajo no se ven a través de ellos. Ningún otro elemento dentro de la grilla DEBE tener su propio desplazamiento.
 
 Motivo: la celda ocupada no tenía alto propio (de ~70 px a ~285 px según la reserva), por lo que las filas quedaban de alturas muy distintas y las tarjetas vecinas, dispares; y el encabezado de canchas se perdía al desplazarse en vertical.
+(Previously: la tarjeta no tenía línea de estado, no fijaba su alto en píxeles y la reserva `COMPLETED` se veía atenuada.)
 
 #### Escenario: Todas las filas del mismo alto
 - Dado un negocio con 12 canchas (una inactiva con reservas ese día) y reservas de todas las variantes: invitado con seña y cobro en el lugar, con cuenta con saldo, `COMPLETED` con cobro, `PENDING` vigente y carga manual del dueño, en horas distintas
@@ -2555,6 +2701,11 @@ Motivo: la celda ocupada no tenía alto propio (de ~70 px a ~285 px según la re
 - Dada una fila de la grilla sin reservas, con su alto medido
 - Cuando se carga en ella una reserva de invitado `CONFIRMED` con seña pagada, teléfono y nombre largo
 - Entonces la fila sigue midiendo lo mismo (tolerancia de 1 px) y las filas vecinas no cambian de alto
+
+#### Escenario: Tarjeta con todos sus bloques
+- Dada una reserva de invitado `CONFIRMED` de nombre largo con seña pagada, saldo y teléfono
+- Cuando se muestra su tarjeta
+- Entonces mide 96 px y se ven completos en alto el nombre con "Invitado", "Confirmada", el chip, el precio y las acciones
 
 #### Escenario: Nombre del titular largo
 - Dada una reserva cuyo titular tiene un nombre y un apellido más largos que la tarjeta
@@ -2574,7 +2725,7 @@ Motivo: la celda ocupada no tenía alto propio (de ~70 px a ~285 px según la re
 #### Escenario: Reserva jugada
 - Dada una reserva `COMPLETED` con cobro
 - Cuando se muestra la grilla
-- Entonces la tarjeta se ve atenuada, conserva el chip, y mide lo mismo que las demás
+- Entonces la tarjeta muestra "Jugada" sin verse atenuada, conserva el chip, y mide lo mismo que las demás
 
 #### Escenario: Encabezado fijo al desplazar en vertical
 - Dada una grilla más alta que su contenedor
@@ -2738,17 +2889,44 @@ Motivo: el panel necesita el horario de cada cancha para dibujar la grilla del d
 
 La pestaña "Canchas" DEBE ofrecer "Horarios" en cada cancha de la lista, activa o inactiva, que abre un editor con los 7 días de la semana, de lunes a domingo. Cada día DEBE permitir dejarlo cerrado o elegir la apertura, el cierre y la duración del turno. Las horas DEBEN ofrecerse en pasos de 15 minutos (de 00:00 a 23:45) y la duración entre 15 minutos y 4 horas en pasos de 15 minutos, con los mismos límites del servidor (CAN-020). El editor DEBE partir de `schedules` de la cancha (ADM-046); un día sin fila DEBE mostrarse con el horario por defecto (08:00 a 23:00 con turnos de 60 minutos), abierto, y un día con `openTime` igual a `closeTime` DEBE mostrarse cerrado.
 
+En una pantalla ancha el editor DEBE abrirse en una ventana ancha y mostrar cada día en un renglón (día, "Cerrado", apertura, cierre y turno), con los rótulos de esas columnas una sola vez arriba. En una pantalla angosta cada día DEBE mostrarse en su propio bloque, uno debajo del otro, con el nombre del día, "Cerrado" y, debajo, apertura, cierre y turno con sus rótulos, sin desplazamiento horizontal. En ambas disposiciones cada control DEBE conservar su nombre accesible ("Cerrado", "Apertura", "Cierre" o "Turno") dentro de un grupo identificado con el nombre del día, y el orden de `Tab` DEBE seguir el de los días. Los avisos de error y la nota de cierre al día siguiente DEBEN mostrarse debajo del renglón de su día. Las demás ventanas de diálogo del panel NO DEBEN cambiar de ancho.
+
 Con un cierre menor que la apertura el editor DEBE aceptarlo y mostrar la nota "cierra al día siguiente a las HH:MM" (con la hora de cierre elegida, también si es 00:00), para que no parezca un error. El editor DEBE impedir el guardado y mostrar un aviso junto al día, sin enviar el pedido, en los dos casos de la semana que el servidor rechaza (CAN-020), que el servidor valida igual: cuando el cierre de un día que cruza la medianoche pasa de la apertura del día siguiente, con "El cierre no puede pasar de la apertura del día siguiente.", y cuando la ventana de un día abierto es más corta que su duración de turno, con "La ventana de apertura es más corta que la duración del turno.".
 
-Al guardar DEBE enviar `PUT /admin/courts/:id/horarios` con los 7 días (CAN-020), también si no se modificó ningún día. Tras una respuesta correcta DEBE reflejar los horarios devueltos por el servidor en la lista, en la grilla del día y en el turno manual, sin recargar la página, conservando el resto de los datos de la cancha (incluido `reservasFuturas`), y DEBE mostrar el aviso de CAN-021 con las cantidades devueltas. El aviso empieza siempre con "Horario guardado." y, a continuación, una frase por cada cantidad mayor que 0, en este orden: para las reservas (`reservasFueraDelHorario`), "1 reserva futura queda fuera del nuevo horario: se conserva sin cambios." si es 1, y "N reservas futuras quedan fuera del nuevo horario: se conservan sin cambios." si es mayor que 1; y para los bloqueos (`bloqueosFueraDelHorario`, que se informan aparte), "1 bloqueo futuro queda fuera del nuevo horario: se conserva sin cambios." si es 1, y "N bloqueos futuros quedan fuera del nuevo horario: se conservan sin cambios." si es mayor que 1. Con las dos cantidades en 0 el aviso es solo "Horario guardado.". Ante un error DEBE mostrar el `detail` o `message` del servidor seguido de los mensajes de `errors` cuando la respuesta los trae (un 400 de validación trae los mensajes de CAN-020 en `errors`), o un mensaje genérico si no hay ninguno, y conservar los horarios mostrados antes. Cerrar el editor sin guardar NO DEBE enviar ningún pedido ni cambiar ningún dato.
+Al guardar DEBE enviar `PUT /admin/courts/:id/horarios` con los 7 días (CAN-020), también si no se modificó ningún día. Tras una respuesta correcta DEBE reflejar los horarios devueltos por el servidor en la lista, en la grilla del día y en el turno manual, sin recargar la página, conservando el resto de los datos de la cancha (incluido `reservasFuturas`), y DEBE mostrar el aviso de CAN-021 con las cantidades devueltas. El aviso empieza siempre con "Horario guardado." y, a continuación, una frase por cada cantidad mayor que 0, en este orden: para las reservas (`reservasFueraDelHorario`), "1 reserva futura queda fuera del nuevo horario: se conserva sin cambios." si es 1, y "N reservas futuras quedan fuera del nuevo horario: se conservan sin cambios." si es mayor que 1; y para los bloqueos (`bloqueosFueraDelHorario`, que se informan aparte), "1 bloqueo futuro queda fuera del nuevo horario: se conserva sin cambios." si es 1, y "N bloqueos futuros quedan fuera del nuevo horario: se conservan sin cambios." si es mayor que 1. Cuando `bloqueosFueraDelHorario` es mayor que 0, el aviso termina además con "Un bloqueo que no coincide con los turnos del nuevo horario también cuenta como fuera de él.". Con las dos cantidades en 0 el aviso es solo "Horario guardado.". Ante un error DEBE mostrar el `detail` o `message` del servidor seguido de los mensajes de `errors` cuando la respuesta los trae (un 400 de validación trae los mensajes de CAN-020 en `errors`), o un mensaje genérico si no hay ninguno, y conservar los horarios mostrados antes. Cerrar el editor sin guardar NO DEBE enviar ningún pedido ni cambiar ningún dato.
 
-Motivo: el modelo de horarios existía, pero el dueño solo podía dejar a todas sus canchas con el mismo horario fijo; y los bloqueos que quedan fuera del nuevo horario deben informarse aparte de las reservas (P3).
-(Previously: el aviso mencionaba solo las reservas futuras fuera del nuevo horario.)
+Motivo: el modelo de horarios existía, pero el dueño solo podía dejar a todas sus canchas con el mismo horario fijo; los bloqueos que quedan fuera del nuevo horario deben informarse aparte de las reservas (P3); y con siete recuadros apilados en una ventana angosta la semana no se veía de una vez.
+(Previously: no se fijaba la disposición del editor y el texto del aviso omitía la frase sobre los bloqueos que no coinciden con los turnos, que la interfaz ya mostraba.)
 
 #### Escenario: Abrir el editor
 - Dada una cancha con horario de lunes a viernes de 18:00 a 23:00 con turnos de 60 minutos y sábado y domingo cerrados
 - Cuando el dueño pulsa "Horarios"
 - Entonces ve los 7 días de lunes a domingo con esos valores y el sábado y el domingo marcados cerrados
+
+#### Escenario: Un renglón por día en pantalla ancha
+- Dada una pantalla de 1280 px
+- Cuando el dueño abre el editor
+- Entonces ve siete renglones, cada uno con día, "Cerrado", apertura, cierre y turno en la misma línea, y los rótulos una sola vez arriba
+
+#### Escenario: Apilado en pantalla angosta
+- Dada una pantalla de 360 px
+- Cuando el dueño abre el editor
+- Entonces cada día se ve en su propio bloque, con sus rótulos y ni la ventana ni la página se desplazan en horizontal
+
+#### Escenario: Nombres accesibles
+- Dado el editor abierto en una pantalla ancha
+- Cuando se inspecciona el selector de apertura del viernes
+- Entonces su nombre accesible es "Apertura" y pertenece a un grupo llamado "Viernes"
+
+#### Escenario: Avisos debajo del renglón
+- Dado el editor en una pantalla ancha con el viernes de 18:00 a 01:00 y el martes de 10:00 a 10:45 con turnos de 60 minutos
+- Cuando el dueño intenta guardar
+- Entonces "cierra al día siguiente a las 01:00" figura debajo del renglón del viernes y el error de ventana corta debajo del renglón del martes
+
+#### Escenario: Otras ventanas sin cambios
+- Dada la ventana de detalle de una reserva en una pantalla de 1280 px
+- Cuando se abre
+- Entonces tiene el mismo ancho que antes
 
 #### Escenario: Cancha sin horario cargado
 - Dada una cancha sin filas de horario
@@ -2798,17 +2976,17 @@ Motivo: el modelo de horarios existía, pero el dueño solo podía dejar a todas
 #### Escenario: Bloqueos fuera del nuevo horario
 - Dado que el servidor responde `reservasFueraDelHorario` 0 y `bloqueosFueraDelHorario` 2
 - Cuando el dueño guarda
-- Entonces el aviso dice "Horario guardado. 2 bloqueos futuros quedan fuera del nuevo horario: se conservan sin cambios."
+- Entonces el aviso dice "Horario guardado. 2 bloqueos futuros quedan fuera del nuevo horario: se conservan sin cambios. Un bloqueo que no coincide con los turnos del nuevo horario también cuenta como fuera de él."
 
 #### Escenario: Un solo bloqueo fuera
 - Dado que el servidor responde `reservasFueraDelHorario` 0 y `bloqueosFueraDelHorario` 1
 - Cuando el dueño guarda
-- Entonces el aviso dice "Horario guardado. 1 bloqueo futuro queda fuera del nuevo horario: se conserva sin cambios."
+- Entonces el aviso dice "Horario guardado. 1 bloqueo futuro queda fuera del nuevo horario: se conserva sin cambios. Un bloqueo que no coincide con los turnos del nuevo horario también cuenta como fuera de él."
 
 #### Escenario: Reservas y bloqueos fuera, informados aparte
 - Dado que el servidor responde `reservasFueraDelHorario` 1 y `bloqueosFueraDelHorario` 3
 - Cuando el dueño guarda
-- Entonces el aviso dice "Horario guardado. 1 reserva futura queda fuera del nuevo horario: se conserva sin cambios. 3 bloqueos futuros quedan fuera del nuevo horario: se conservan sin cambios."
+- Entonces el aviso dice "Horario guardado. 1 reserva futura queda fuera del nuevo horario: se conserva sin cambios. 3 bloqueos futuros quedan fuera del nuevo horario: se conservan sin cambios. Un bloqueo que no coincide con los turnos del nuevo horario también cuenta como fuera de él."
 
 #### Escenario: Error del servidor
 - Dado que el servidor responde 400 o 500 con un `detail`
@@ -3572,21 +3750,23 @@ Motivo: la paleta única de azul noche y verde neón se veía genérica y con co
 
 La interfaz DEBE presentar los elementos existentes con un estilo sobrio, igual en los cinco temas:
 
-- El estado de la reserva en "Todas las Reservas" (ADM-013), en "Mis reservas" (RES-021) y en la página de la reserva de invitado, y el chip de cobro de la tarjeta de la grilla (ADM-025), DEBEN mostrarse como la palabra o el texto vigente con una línea fina del color de estado que corresponda, sin fondo lleno. El chip de cobro DEBE usar aviso para "Pendiente de pago", información para "Saldo" y "Seña y saldo", y éxito para "Pagada". "Chip" sigue designando el bloque de una línea con el texto del cobro (ADM-025 y ADM-044), no una píldora con fondo.
+- El estado de la reserva en "Todas las Reservas" (ADM-013), en "Mis reservas" (RES-021) y en la página de la reserva de invitado, y el chip de cobro de la tarjeta de la grilla (ADM-025), DEBEN mostrarse como la palabra o el texto vigente con una línea fina del color de estado que corresponda, sin fondo lleno propio; en la grilla, en "Todas las Reservas" y en "Mis reservas" se apoyan sobre el fondo de la tarjeta de su estado (ADM-013 y ADM-063). El chip de cobro DEBE usar aviso para "Pendiente de pago", información para "Saldo" y "Seña y saldo", y éxito para "Pagada". "Chip" sigue designando el bloque de una línea con el texto del cobro (ADM-025 y ADM-044), no una píldora con fondo.
+- Las etiquetas de pago del historial ("Pagada", "Con saldo" y "Devolución pendiente", ADM-013) son la excepción: van rellenas, con el fondo, el texto y el borde de su pago, y radio de 6 px.
 - Las demás insignias con fondo de color DEBEN pasar a la misma presentación de palabra con línea fina, sin fondo lleno y con el mismo texto: el estado de la seña del historial (aviso para "Seña pendiente", éxito para "Seña pagada" y "Cobrado en el lugar", devuelto para "Seña reembolsada"), el resumen de cobro de la ventana de detalle (ADM-045, con los mismos colores que el chip) y la insignia "Invitado" (neutro). El deporte de la cancha en la página de turnos no es un estado: se muestra como texto simple y tenue, sin fondo ni línea.
-- La línea de estado DEBE ser una marca vertical de 2 px junto a la palabra. Los demás bordes (tarjetas, tablas, separadores y controles) DEBEN ser de 1 px, salvo el borde propio del bloqueo. NO DEBE haber sombras marcadas ni degradados decorativos; el rayado de la celda "Fuera de horario" es un patrón y se conserva.
-- Los bordes que delimitan controles (campos, selectores y botones secundarios y destructivos) DEBEN usar el borde fuerte del tema, con el contraste de ADM-059; los bordes de tarjetas, tablas y separadores son decorativos y PUEDEN usar el borde suave.
+- La línea de estado DEBE ser una marca vertical de 2 px junto a la palabra. Los demás bordes (tarjetas, tablas, separadores y controles) DEBEN ser de 1 px, salvo el borde propio del bloqueo y el anillo interior de la opción de estado o de pago elegida (ADM-064 y RES-046). NO DEBE haber sombras marcadas ni degradados decorativos; el rayado de la celda "Fuera de horario" es un patrón y se conserva.
+- Los bordes que delimitan controles (campos, selectores y botones secundarios y destructivos) DEBEN usar el borde fuerte del tema, con el contraste de ADM-059; los bordes de tarjetas, tablas y separadores son decorativos y PUEDEN usar el borde suave. Las excepciones son las tarjetas de estado, que llevan el borde de su estado; sus botones secundarios, que usan el neutro del tema porque el borde fuerte no llega a 3:1 sobre esos fondos (también cuando el mismo botón aparece en el detalle de la reserva), los botones de filtro de un estado o de un pago, que usan el borde de su color, y las etiquetas de pago, que usan el suyo.
 - Botones, campos y chips DEBEN tener un radio de 6 px; tarjetas, paneles y ventanas, un radio de 8 px como máximo.
-- El botón primario DEBE tener fondo de acento plano; el secundario, superficie y borde; el destructivo, texto y borde de error (un fondo lleno PUEDE usarse solo en la confirmación de una acción destructiva). Una pestaña, un filtro o un modo seleccionado PUEDE usar fondo lleno como marca de selección.
+- El botón primario DEBE tener fondo de acento plano; el secundario, superficie y borde; el destructivo, texto y borde de error (un fondo lleno PUEDE usarse solo en la confirmación de una acción destructiva). Una pestaña, un filtro o un modo seleccionado PUEDE usar fondo lleno como marca de selección; un filtro de estado elegido usa el fondo de la tarjeta de su estado, y un filtro de pago elegido, el fondo y el borde de su etiqueta.
 - El bloqueo de turnos DEBE conservar un patrón o borde propio, distinto de la línea de estado, de modo que se distinga de una reserva y de una celda "Libre" sin depender del color (ADM-012).
-- El estilo cambia solo color, borde, radio, sombra y peso tipográfico. NO DEBE cambiar la disposición, el orden, la cantidad ni la ubicación de elementos, las dimensiones fijadas por otros requisitos (ADM-044 y ADM-056), los textos, los iconos, los flujos, el foco ni el teclado. La tarjeta de la grilla NO DEBE ganar una línea ni un color por el estado de la reserva.
+- El estilo cambia solo color, borde, radio, sombra y peso tipográfico. NO DEBE cambiar la disposición, el orden, la cantidad ni la ubicación de elementos, las dimensiones fijadas por otros requisitos (ADM-044 y ADM-056), los textos, los iconos, los flujos, el foco ni el teclado. Las excepciones por estado de la reserva son las tarjetas de la grilla (ADM-063), de "Todas las Reservas" (ADM-013) y de "Mis reservas" (RES-021), que llevan el fondo y el borde del estado, los botones de filtro de un estado o de un pago (ADM-064 y RES-046) y las etiquetas de pago del historial, que reemplazan al rótulo de reembolso (ADM-017). La página de la reserva de invitado y las tarjetas de estadísticas no cambian.
 
-Motivo: las cajas de color llenas y el redondeo marcado daban un aspecto genérico; una palabra con línea fina informa el estado con menos ruido.
+Motivo: las cajas de color llenas y el redondeo marcado daban un aspecto genérico; una palabra con línea fina informa el estado con menos ruido. El dueño y el jugador necesitan reconocer el estado de un vistazo, con el mismo color en la grilla, las listas y los filtros.
+(Previously: ninguna tarjeta ni filtro podía tomar un color por el estado de la reserva.)
 
 #### Escenario: Estado en el historial
 - Dadas reservas `PENDING`, `CONFIRMED`, `CANCELLED`, `COMPLETED` y `EXPIRED`
 - Cuando se muestra "Todas las Reservas"
-- Entonces cada estado es su etiqueta de ADM-013 con una línea fina de su color y sin fondo lleno
+- Entonces cada estado es su etiqueta de ADM-013 con una línea fina de su color, sin fondo lleno propio, sobre la tarjeta del color de su estado
 
 #### Escenario: Estado en la página del invitado
 - Dada una reserva de invitado `PENDING`
@@ -3602,6 +3782,11 @@ Motivo: las cajas de color llenas y el redondeo marcado daban un aspecto genéri
 - Dada una reserva de invitado con la seña pagada y un saldo pendiente
 - Cuando se muestran su fila en "Todas las Reservas" y su ventana de detalle
 - Entonces "Invitado", "Seña pagada" y el resumen de cobro conservan su texto, cada uno con una línea fina de su color (neutro, éxito e información) y sin fondo lleno
+
+#### Escenario: Etiquetas de pago rellenas
+- Dada una tarjeta del historial con "Pagada" y "Devolución pendiente"
+- Cuando se muestra
+- Entonces ambas van rellenas con el color de su pago, y el estado sigue siendo una palabra con línea fina
 
 #### Escenario: Controles sobrios
 - Dado un formulario con un botón primario, uno secundario, uno destructivo y un campo
@@ -3724,6 +3909,266 @@ Motivo: es el lugar donde el dueño ejerce ADM-061; sigue el patrón de "Políti
 - Cuando recorre la aplicación
 - Entonces no ve la sección "Tema" en ningún lugar
 
+### ADM-063: Estado de la reserva en la tarjeta de la grilla
+
+La tarjeta de reserva de la "Grilla del Día" (ADM-012) DEBE mostrar el estado de la reserva con un fondo y un borde propios de ese estado, del matiz de su tono (ADM-013): éxito para `CONFIRMED`, aviso para `PENDING` e información para `COMPLETED`. Cada tema (ADM-059) DEBE definir ambos colores como valores opacos para los tres estados: suaves y agradables a la vista, pero distinguibles entre sí de un vistazo. Una reserva `COMPLETED` NO DEBE verse atenuada. Las tarjetas `CONFIRMED` y `COMPLETED` DEBEN mostrar además, en una línea propia, la palabra "Confirmada" o "Jugada"; la tarjeta `PENDING` NO DEBE sumar esa línea, porque su chip ya dice "Pendiente de pago" (ADM-025). El nombre accesible del botón que abre el detalle (ADM-045) DEBE incluir el estado: "Confirmada", "Jugada" o, en una pendiente, "Pendiente de pago".
+
+El estado NO DEBE depender solo del color: DEBE poder leerse en la palabra o en el chip. En los cinco temas (ADM-059), todos los textos de la tarjeta (titular, "Invitado", palabra de estado, chip y precio) DEBEN tener un contraste de al menos 4,5:1 contra el fondo de la tarjeta; sus iconos, al menos 3:1 contra ese fondo, y el borde, al menos 3:1 contra la superficie que rodea a la tarjeta.
+
+El fondo, el borde y la palabra de estado son propios de la tarjeta de reserva: las celdas "Libre", "No disponible", "En curso", "Fuera de horario" y "Bloqueado" NO cambian. Una reserva `CANCELLED` o `EXPIRED` no tiene tarjeta en la grilla (ADM-012); sus colores de tarjeta rigen en las listas (ADM-013). La altura de la tarjeta y la visibilidad de sus acciones se rigen por ADM-044.
+
+Motivo: el dueño no distinguía el estado de las reservas de un vistazo; una jugada se diferenciaba de una confirmada solo por un atenuado y un icono.
+
+#### Escenario: Confirmada en verde
+- Dada una reserva `CONFIRMED` de "Ana Pérez" a las 18:00 con el total pagado
+- Cuando se muestra la grilla
+- Entonces su tarjeta tiene el fondo y el borde de confirmada (verdes), la palabra "Confirmada", el chip "Pagada", y el nombre accesible de su botón incluye "Ana Pérez", "18:00 hs" y "Confirmada"
+
+#### Escenario: Jugada en azul y sin atenuar
+- Dada una reserva `COMPLETED` con el total cobrado
+- Cuando se muestra la grilla
+- Entonces su tarjeta tiene el fondo y el borde de jugada (azules), la palabra "Jugada", sus textos no se ven atenuados y el nombre accesible incluye "Jugada"
+
+#### Escenario: Pendiente en naranja sin línea de estado
+- Dada una reserva `PENDING` vigente
+- Cuando se muestra la grilla
+- Entonces su tarjeta tiene el fondo y el borde de pendiente (naranjas), el chip "Pendiente de pago" y ninguna otra línea con la palabra "Pendiente", y el nombre accesible incluye "Pendiente de pago"
+
+#### Escenario: Cambio de estado desde la tarjeta
+- Dada una tarjeta `CONFIRMED`
+- Cuando el dueño pulsa "Marcar como jugado" y el servidor responde con éxito
+- Entonces la tarjeta pasa, sin recargar la página, de los colores de confirmada y "Confirmada" a los de jugada y "Jugada", y con "Desmarcar jugado" vuelve a "Confirmada"
+
+#### Escenario: Celdas sin color de estado
+- Dada una grilla con una reserva `CANCELLED` en un turno de una cancha activa y un bloqueo en otro
+- Cuando se muestra
+- Entonces la celda de la cancelada dice "Libre" sin color de estado y la celda "Bloqueado" conserva su patrón o borde propio y no muestra "Confirmada" ni "Jugada"
+
+#### Escenario: Escala de grises
+- Dada la grilla en escala de grises con una reserva `CONFIRMED`, una `PENDING` vigente y una `COMPLETED`
+- Cuando se muestra
+- Entonces las tres se distinguen por "Confirmada", "Pendiente de pago" y "Jugada"
+
+#### Escenario: Contraste de la tarjeta
+- Dado cada uno de los cinco temas
+- Cuando se miden los textos y los iconos de las tarjetas `CONFIRMED`, `PENDING` y `COMPLETED` contra su fondo, y cada borde contra la superficie que rodea a la tarjeta
+- Entonces los textos dan al menos 4,5:1, y los iconos y los bordes al menos 3:1
+
+### ADM-064: Filtros del historial por estado y por pago
+
+La pestaña "Todas las Reservas" DEBE ofrecer, además del modo de período y del selector de cancha (ADM-013), dos controles de selección única con botones que exponen su selección con `aria-pressed`, cada grupo con un nombre accesible propio ("Estado" y "Pago"):
+
+| Control | Opción | Reservas que muestra |
+|---|---|---|
+| Estado | "Todas" (inicial) | Todas |
+| Estado | "Pendientes" | `PENDING` |
+| Estado | "Confirmadas" | `CONFIRMED` (sin las jugadas) |
+| Estado | "Jugadas" | `COMPLETED` |
+| Estado | "Canceladas" | `CANCELLED` |
+| Estado | "Vencidas" | `EXPIRED` |
+| Pago | "Todos" (inicial) | Todas |
+| Pago | "Pagadas" | `CONFIRMED` o `COMPLETED` con `saldoPendiente` 0 |
+| Pago | "Con saldo" | `CONFIRMED` o `COMPLETED` con `saldoPendiente` mayor que 0 |
+| Pago | "Devolución pendiente" | `refundDue` no nulo, en cualquier estado |
+
+El estado es el que informa el servidor (ADM-008): una `PENDING` vencida llega como `EXPIRED` y figura en "Vencidas". Los dos filtros DEBEN combinarse entre sí y con el día, el mes y la cancha elegidos (deben cumplirse todos a la vez). Elegir una opción de estado o de pago NO DEBE enviar ningún pedido. Las opciones elegidas DEBEN conservarse al cambiar el modo, la fecha, el mes, la cancha y la pestaña, y vuelven a "Todas" y "Todos" al recargar la página. Las tarjetas de estadísticas (ADM-035) NO DEBEN cambiar de valores ni de título por estos filtros.
+
+Tras cancelar, registrar, cambiar o borrar un cobro, o reembolsar, los filtros DEBEN reaplicarse sobre la reserva que devuelve el servidor, de modo que la que deja de cumplirlos sale de la lista sin recargar la página. El aviso del resultado de un reembolso DEBE seguir visible aunque la lista filtrada quede vacía.
+
+Cada opción del grupo "Estado" que corresponde a un estado (todas menos "Todas") DEBE llevar el color de su estado (ADM-013). Sin elegir, el botón conserva el fondo de la página, con el borde del color del estado y un punto del mismo color antes del texto. Elegido, DEBE mostrar el fondo y el borde de la tarjeta de ese estado, el texto en el color de texto fuerte, una tilde en lugar del punto y un anillo interior del color del borde, de modo que la elección no dependa solo del color. El punto y la tilde son decorativos, ocupan el mismo espacio y el botón NO DEBE cambiar de ancho al elegirse. "Todas" y "Todos" no nombran un estado ni un pago y conservan el acento como marca de selección.
+
+"Pagadas", "Con saldo" y "Devolución pendiente" DEBEN llevar el color de su etiqueta de pago (ADM-013) con el mismo patrón. Sin elegir, el fondo de la página, con el borde del color y un punto del mismo color antes del texto. Elegido, el fondo y el borde de la etiqueta, el texto fuerte del tema, una tilde en lugar del punto y un anillo interior del color del borde, sin cambiar de ancho. En cada tema, las opciones de estado y de pago DEBEN compartir la misma tonalidad: fondo suave, borde de color y el mismo color de texto.
+
+Cada botón DEBE medir al menos 44 px de alto. El texto de cada botón DEBE contrastar al menos 4,5:1 contra su fondo, y el borde, el punto y la tilde al menos 3:1 contra la superficie sobre la que se apoyan.
+
+Cuando el servidor devuelve al menos una reserva y ninguna cumple los filtros, la lista DEBE mostrar "No hay reservas que coincidan con los filtros.". Cuando el servidor devuelve una lista vacía DEBE mostrar el mensaje de ADM-013 que corresponde al modo y a la cancha, también con filtros elegidos, y ante un pedido fallido, el aviso de ADM-013.
+
+Motivo: el historial solo se filtraba por período y cancha; el dueño necesita ver las reservas de un estado y las que tienen dinero pendiente de cobrar o de devolver.
+
+#### Escenario: Controles iniciales
+- Dado el dueño que abre "Todas las Reservas" tras cargar la página
+- Cuando se muestran los filtros
+- Entonces el grupo "Estado" ofrece "Todas", "Pendientes", "Confirmadas", "Jugadas", "Canceladas" y "Vencidas" con solo "Todas" con `aria-pressed` verdadero, y el grupo "Pago" ofrece "Todos", "Pagadas", "Con saldo" y "Devolución pendiente" con solo "Todos" marcado
+
+#### Escenario: Color de las opciones de estado
+- Dado el grupo "Estado" con "Todas" elegida
+- Cuando se muestran los filtros
+- Entonces "Pendientes", "Confirmadas", "Jugadas", "Canceladas" y "Vencidas" tienen el borde y un punto de color naranja, verde, azul, rojo y gris respectivamente, y "Todas" y "Todos" no tienen color ni punto
+
+#### Escenario: Opción de estado elegida
+- Dado el botón "Canceladas" sin elegir
+- Cuando el dueño lo elige
+- Entonces muestra el fondo y el borde de cancelada, una tilde en lugar del punto y un anillo interior, `aria-pressed` pasa a verdadero y su ancho no cambia
+
+#### Escenario: Color de las opciones de pago
+- Dado el grupo "Pago" con "Todos" elegida
+- Cuando se muestran los filtros
+- Entonces "Pagadas", "Con saldo" y "Devolución pendiente" tienen el borde y un punto de color turquesa, amarillo y violeta respectivamente
+
+#### Escenario: Opción de pago elegida
+- Dado el botón "Con saldo" sin elegir
+- Cuando el dueño lo elige
+- Entonces muestra el fondo amarillo suave y el borde de la etiqueta, el mismo color de texto que un filtro de estado elegido, una tilde en lugar del punto y un anillo interior, `aria-pressed` pasa a verdadero y su ancho no cambia
+
+#### Escenario: Etiqueta y filtro coinciden
+- Dadas reservas de los cinco estados, con y sin saldo y con y sin `refundDue`
+- Cuando el dueño elige "Pagadas", "Con saldo" y "Devolución pendiente"
+- Entonces cada opción muestra exactamente las reservas cuya tarjeta lleva "Pagada", "Con saldo" y "Devolución pendiente" respectivamente
+
+#### Escenario: Elección en escala de grises
+- Dada la pestaña en escala de grises con "Confirmadas" elegida
+- Cuando se muestran los filtros
+- Entonces la opción elegida se distingue de las demás por su tilde
+
+#### Escenario: Cada estado por separado
+- Dada una lista con una reserva de cada estado `PENDING`, `CONFIRMED`, `COMPLETED`, `CANCELLED` y `EXPIRED`
+- Cuando el dueño elige una a una "Pendientes", "Confirmadas", "Jugadas", "Canceladas" y "Vencidas"
+- Entonces cada opción muestra solo la reserva de su estado y "Confirmadas" no incluye la jugada
+
+#### Escenario: Pendiente vencida
+- Dada una reserva `PENDING` cuyo plazo de pago venció, informada por el servidor como `EXPIRED`
+- Cuando el dueño elige "Pendientes" y después "Vencidas"
+- Entonces no figura en "Pendientes" y sí en "Vencidas"
+
+#### Escenario: Pagadas y con saldo
+- Dadas una `CONFIRMED` con saldo 0, una `COMPLETED` con saldo $700, una `PENDING` y una `CANCELLED` sin ningún cobro
+- Cuando el dueño elige "Pagadas" y después "Con saldo"
+- Entonces "Pagadas" muestra solo la `CONFIRMED` y "Con saldo" solo la `COMPLETED`; la `PENDING` y la `CANCELLED` no figuran en ninguna de las dos
+
+#### Escenario: Cancelada con devolución pendiente
+- Dadas una reserva `CANCELLED` con `refundDue` `AT_DISCRETION`, una `EXPIRED` con `REQUIRED`, una `CONFIRMED` con `REQUIRED` y una `CANCELLED` con su pago ya reembolsado (`refundDue` nulo)
+- Cuando el dueño elige "Devolución pendiente"
+- Entonces figuran las tres primeras y no la reembolsada
+
+#### Escenario: Combinación de estado y pago
+- Dadas una `CONFIRMED` con saldo, una `COMPLETED` con saldo y una `CONFIRMED` pagada
+- Cuando el dueño elige "Confirmadas" y "Con saldo"
+- Entonces solo figura la `CONFIRMED` con saldo
+
+#### Escenario: Combinación con período y cancha
+- Dado el modo "Mes" con diciembre de 2026 y la cancha 1 elegida
+- Cuando el dueño elige "Canceladas" y "Devolución pendiente"
+- Entonces la lista muestra solo las canceladas con devolución pendiente de la cancha 1 en ese mes, sin ningún pedido nuevo
+
+#### Escenario: Filtros conservados
+- Dados "Jugadas" y "Pagadas" elegidas
+- Cuando el dueño cambia de "Todas" a "Día", cambia la fecha y la cancha, va a "Grilla del Día" y vuelve
+- Entonces siguen elegidas; y al recargar la página vuelven a "Todas" y "Todos"
+
+#### Escenario: Filtro sin resultados
+- Dada una lista con solo reservas `CONFIRMED`
+- Cuando el dueño elige "Canceladas"
+- Entonces se muestra "No hay reservas que coincidan con los filtros." y no "No hay reservas registradas en el sistema."
+
+#### Escenario: Lista vacía del servidor con filtros
+- Dado "Canceladas" elegida en el modo "Día" con "Todas las canchas"
+- Cuando el dueño elige una fecha para la que el servidor devuelve una lista vacía
+- Entonces se muestra "No hay reservas para este día." y no el mensaje de los filtros
+
+#### Escenario: Cancelar con un filtro activo
+- Dado "Confirmadas" elegida y una sola reserva `CONFIRMED` en la lista junto a otras de otros estados
+- Cuando el dueño la cancela y el servidor responde con éxito
+- Entonces sale de la lista, que muestra "No hay reservas que coincidan con los filtros.", y figura al elegir "Canceladas"
+
+#### Escenario: Registrar un cobro con un filtro activo
+- Dado "Con saldo" elegida y una reserva `CONFIRMED` con saldo
+- Cuando el dueño registra el cobro en el lugar y el servidor responde con éxito
+- Entonces la reserva sale de la lista sin recargar y figura al elegir "Pagadas"
+
+#### Escenario: Aviso de reembolso con la lista vacía
+- Dado "Devolución pendiente" elegida y una sola reserva con un pago por reembolsar
+- Cuando el dueño lo reembolsa con éxito
+- Entonces la lista muestra "No hay reservas que coincidan con los filtros." y el aviso del reembolso sigue visible
+
+#### Escenario: Las tarjetas no siguen los filtros
+- Dadas las tarjetas del mes en pantalla en "Todas las Reservas"
+- Cuando el dueño elige "Canceladas" y "Devolución pendiente"
+- Entonces las tarjetas conservan sus valores y su título, y no se vuelven a pedir
+
+#### Escenario: Teclado
+- Dado el foco en el botón "Jugadas"
+- Cuando el dueño presiona `Enter` o `Espacio`
+- Entonces "Jugadas" queda con `aria-pressed` verdadero, los demás botones del grupo con falso, y la lista se filtra
+
+### ADM-065: Animaciones de la pestaña "Estadísticas"
+
+En la pestaña "Estadísticas" (ADM-039), las tarjetas, los contadores y los gráficos DEBEN animarse con suavidad cuando entran en pantalla en cada entrada a la pestaña: salir y volver, o recargar la página, DEBE animarlos de nuevo. Los elementos que aparecen durante la visita (las tarjetas del día al pasar de "Mes" a "Día") también se animan al entrar en pantalla. Al llegar otro mes, las barras y columnas DEBEN volver a crecer desde la línea del cero, también las de devoluciones, que están bajo el eje; cambiar de día dentro del mes o refrescar los datos NO DEBE repetir la animación de tarjetas ni de gráficos.
+
+Cuando cambia el valor de una tarjeta ya en pantalla (otro día, otro mes o un refresco), su contador DEBE contar desde el número visible hasta el nuevo (unos 400 ms); si llega otro valor a mitad del conteo, sigue desde el número visible. Al entrar cuenta desde 0 (unos 700 ms).
+
+El día elegido de "Ingresos por día" DEBE marcarse con un único marco por gráfico que se desliza hasta el nuevo día (unos 300 ms), junto con su rótulo, que DEBE quedar legible dentro del dibujo también en el primer y el último día, y sin tapar los textos emergentes de las columnas.
+
+Las tablas alternativas (ADM-042) NO DEBEN animarse. Fuera de "Estadísticas", solo se suman el fundido de la grilla al llegar otra fecha (ADM-012) y la atenuación mientras se carga (ADM-012 y ADM-035).
+
+El contenido NO DEBE depender de la animación: con movimiento reducido, o si el navegador no puede observar la entrada en pantalla, se muestra directamente el estado final, sin estado oculto inicial ni conteo. El valor final de cada tarjeta y de cada gráfico DEBE estar disponible para los lectores de pantalla desde que hay datos, sin que se anuncien valores intermedios, y los nombres accesibles (ADM-042) NO DEBEN cambiar por la animación.
+
+Motivo: el dueño pidió que las estadísticas aparezcan con animaciones suaves cada vez que entra a la sección, y que el cambio de fecha no salte de golpe, sin perder accesibilidad.
+
+#### Escenario: Al entrar en pantalla
+- Dada la pestaña recién abierta tras cargar la página, con datos y con un gráfico debajo del borde visible
+- Cuando el dueño se desplaza hasta ese gráfico
+- Entonces el gráfico se anima en ese momento y termina mostrando sus valores finales
+
+#### Escenario: En cada entrada a la pestaña
+- Dados tarjetas, contadores y gráficos que ya se animaron
+- Cuando el dueño va a "Grilla del Día" y vuelve a "Estadísticas"
+- Entonces todos vuelven a animarse al entrar en pantalla
+
+#### Escenario: Otro mes en la misma visita
+- Dados los gráficos de diciembre ya animados
+- Cuando el dueño elige noviembre y llegan sus datos
+- Entonces las barras vuelven a crecer desde el cero y las tarjetas cuentan desde los valores de diciembre hasta los de noviembre, sin volver a aparecer
+
+#### Escenario: Otro día del mismo mes
+- Dado diciembre en el modo "Día"
+- Cuando el dueño elige otro día de diciembre
+- Entonces las barras no se animan, los contadores del día van del valor visible al nuevo y el marco "Día elegido" se desliza hasta el nuevo día
+
+#### Escenario: Refresco sin repetición
+- Dado un gráfico que ya se animó
+- Cuando los datos del mismo mes se vuelven a pedir sin salir de la pestaña
+- Entonces muestra los datos nuevos sin repetir la animación
+
+#### Escenario: Valor nuevo a mitad del conteo
+- Dado un contador que va de 10 hacia 40 y muestra 25
+- Cuando llega el valor 5
+- Entonces cuenta desde 25 hasta 5
+
+#### Escenario: Paso de "Mes" a "Día"
+- Dada la pestaña en el modo "Mes"
+- Cuando el dueño pasa a "Día"
+- Entonces las tarjetas del día se animan al aparecer y las del mes no se repiten
+
+#### Escenario: Marco en los extremos
+- Dado diciembre en el modo "Día"
+- Cuando el dueño elige el día 1 y después el 31
+- Entonces el rótulo "Día elegido" se ve completo dentro del dibujo en ambos, y los textos emergentes de las columnas siguen disponibles
+
+#### Escenario: Barras desde el cero
+- Dado un mes con ingresos y una devolución
+- Cuando "Ingresos por día" se anima
+- Entonces las columnas de ingresos crecen hacia arriba desde la línea del cero y la de "Devuelto" hacia abajo desde la misma línea
+
+#### Escenario: Movimiento reducido
+- Dado un navegador con movimiento reducido
+- Cuando se abre "Estadísticas"
+- Entonces tarjetas, contadores y gráficos aparecen en su estado final, sin crecimiento, desvanecimiento, desplazamiento ni conteo, y al cambiar de fecha los valores, el marco y la grilla cambian directamente
+
+#### Escenario: Sin observación de la entrada en pantalla
+- Dado un navegador que no puede detectar cuándo un elemento entra en pantalla
+- Cuando se abre "Estadísticas"
+- Entonces todas las tarjetas y los gráficos se ven completos con sus valores finales y sin error
+
+#### Escenario: Valor final accesible
+- Dada la tarjeta "Turnos" del mes con 40 turnos durante su conteo
+- Cuando se inspecciona su árbol de accesibilidad
+- Entonces expone 40 y ningún valor intermedio
+
+#### Escenario: Tabla sin animación
+- Dado un gráfico
+- Cuando el dueño activa "Ver datos en tabla"
+- Entonces la tabla aparece completa sin animación
+
 ## Fuera de alcance
 
 - Alta y modificación de canchas (`POST` y `PATCH /admin/courts`) y su pestaña en el panel: dominio `canchas` (CAN-009 a CAN-011 y CAN-014).
@@ -3773,13 +4218,13 @@ Motivo: es el lugar donde el dueño ejerce ADM-061; sigue el patrón de "Políti
 31. Un bloqueo que empieza un día y termina el siguiente (por ejemplo, 23:30 a 00:30) no se ve "En curso" en la grilla del día siguiente: igual limitación que la observación 26, porque la agenda trae solo las filas que empiezan en el día elegido.
 32. El bloqueo no cuenta como turno ni resta capacidad (ADM-037): una cancha totalmente bloqueada figura con ocupación 0 % y capacidad completa. Es la decisión 2 del cambio, no una omisión.
 33. Dentro del modo "Bloquear turnos" la grilla es solo de selección (ADM-048): las tarjetas y las demás celdas no abren detalles ni ejecutan acciones hasta salir del modo.
-34. El aviso del editor de horarios (ADM-047) agrega, después de las frases literales de reservas y bloqueos, la frase "Un bloqueo que no coincide con los turnos del nuevo horario también cuenta como fuera de él." cuando hay bloqueos fuera: un bloqueo de 90 minutos sobre una grilla de 60 cuenta como fuera aunque la ventana lo cubra (motivo `DESALINEADO` de `horarios.ts`). Se agregó en los arreglos finales de `bloqueo-de-turnos`; ADM-047 no la nombra y sus textos literales no cambian.
+34. El aviso del editor de horarios (ADM-047) agrega, después de las frases literales de reservas y bloqueos, la frase "Un bloqueo que no coincide con los turnos del nuevo horario también cuenta como fuera de él." cuando hay bloqueos fuera: un bloqueo de 90 minutos sobre una grilla de 60 cuenta como fuera aunque la ventana lo cubra (motivo `DESALINEADO` de `horarios.ts`). Se agregó en los arreglos finales de `bloqueo-de-turnos`; ADM-047 la incluye en sus escenarios del aviso desde `panel-estados-filtros-animaciones`.
 35. Si el dueño pierde el acceso a su cuenta, nadie puede corregir el nombre ni la dirección del negocio (NEG-008).
 36. `GET /admin/negocio` devuelve las direcciones anteriores solo para que la sección avise cuál se descartaría por el tope de 5; no hay operación para liberarlas a mano.
 37. El menú desplegable es un patrón de disclosure sin `role="menu"` y solo se verifica en el navegador (el frontend no tiene pruebas automáticas hasta `calidad-ci`).
 38. La caché del tema (ADM-059) se guarda completa desde el estado de cada pestaña del navegador: con dos pestañas abiertas, la última que escribe pisa las entradas de la otra, y la visita siguiente puede mostrar un instante "Oscuro".
 39. Si el dueño guarda el nombre o la dirección mientras el cambio de tema está en curso (ADM-062), la barra y la sección "Datos del negocio" muestran los datos anteriores hasta recargar; el servidor conserva los correctos.
-40. La verificación automática de contraste (`verificar:contraste`) no mide colores de fondo con opacidad; esos casos se midieron en el navegador (ADM-059).
+40. La verificación automática de contraste (`verificar:contraste`) mide, en los cinco temas, los fondos y bordes opacos de las tarjetas de reserva (la grilla y las listas, ADM-013 y ADM-063) y de las etiquetas de pago (ADM-013); los fondos de color con opacidad siguen sin medirse y esos casos se midieron en el navegador (ADM-059).
 
 ## Evidencia
 

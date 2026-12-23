@@ -234,6 +234,6 @@ Las delta specs se fusionan recién al archivar.
 8. [x] Cancelar, cobrar o reembolsar con un filtro activo actualiza la lista; el aviso de reembolso se ve aunque quede vacía.
 9. [x] La tabla de "Ingresos por día" muestra solo días con movimientos, incluido uno con neto 0, y permite ver todos; el gráfico conserva todos los días.
 10. [x] Ocultar cualquier serie no cambia totales, tabla, tarjetas ni el color de las demás; los otros gráficos de columnas no cambian.
-11. [ ] Las animaciones ocurren en cada entrada a la pestaña; con otro mes vuelven a crecer las barras y con otro día no; al cambiar de fecha en "Estadísticas" o en la grilla no hay esqueletos, "..." ni salto de altura, y la grilla anterior no admite acciones; con movimiento reducido no hay ninguna animación.
+11. [x] Las animaciones ocurren en cada entrada a la pestaña; con otro mes vuelven a crecer las barras y con otro día no; al cambiar de fecha en "Estadísticas" o en la grilla no hay esqueletos, "..." ni salto de altura, y la grilla anterior no admite acciones; con movimiento reducido no hay ninguna animación.
 12. [x] En los cinco temas y a 360, 768 y 1280 px, los guiones por tramo pasan en Chromium, también con teclado.
 13. [x] Lint, build, `verificar:paleta`, `verificar:contraste` y `verificar:temas` en verde por tramo; al final, `tsc`, `test:unit` y `npm test` del backend en verde y ningún archivo de `backend/` modificado.
