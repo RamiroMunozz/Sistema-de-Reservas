@@ -15,7 +15,7 @@ Prisma 5 (`@prisma/client` y `prisma` ^5.22.0), PostgreSQL. Todos los comandos s
 4. Revisar siempre el `migration.sql` generado antes de confirmar.
 5. Los cambios de esquema que alteren el comportamiento van acompañados de una prueba y de la actualización de la spec correspondiente.
 
-Migraciones existentes en `backend/prisma/migrations/`: `20260826202621_init_schema`, `20261031231330_nueva_migracion`, `20261104120000_reservas_sin_solapamiento`, `20261119120000_reserva_invitado`, `20261119120100_sin_solapamiento_excluye_vencidas`, `20261125120000_negocios`, `20261125120100_roles_negocio`, `20261130120000_conexion_mercadopago`, `20261203120000_sesiones_usuario`, `20261208163641_politica_cobro`, `20261217120000_estado_bloqueado`, `20261217120100_bloqueo_de_turnos` y `20261218120000_direcciones_anteriores`.
+Migraciones existentes en `backend/prisma/migrations/`: `20260826202621_init_schema`, `20261031231330_nueva_migracion`, `20261104120000_reservas_sin_solapamiento`, `20261119120000_reserva_invitado`, `20261119120100_sin_solapamiento_excluye_vencidas`, `20261125120000_negocios`, `20261125120100_roles_negocio`, `20261130120000_conexion_mercadopago`, `20261203120000_sesiones_usuario`, `20261208163641_politica_cobro`, `20261217120000_estado_bloqueado`, `20261217120100_bloqueo_de_turnos`, `20261218120000_direcciones_anteriores` y `20261222155720_tema_negocio`.
 
 ## Restricciones SQL manuales
 
@@ -69,6 +69,16 @@ Mismas precauciones: no borrarla al editar el modelo `Booking` y rechazar cualqu
 ## Direcciones anteriores del negocio
 
 La migración `20261218120000_direcciones_anteriores` es aditiva: crea la tabla `negocio_direcciones_anteriores` (índice único en `slug`, índice en `negocio_id, created_at` y clave foránea a `negocios` con borrado en cascada) sin crear filas ni tocar las tablas existentes. No tiene SQL que Prisma no modele. La unicidad entre esa tabla y `negocios.slug` **no la garantiza la base**: la garantiza la aplicación (`modules/negocios/direcciones.ts`), así que una semilla, un guion o SQL manual que escriba slugs tiene que comprobar las dos tablas. La reversa está en la cabecera del `migration.sql` y en `docs/operacion/despliegue.md`.
+
+## Tema del negocio: texto con `CHECK`, no enum
+
+Cuando los valores de una columna no son identificadores válidos de Prisma (caso `bosque-suave`), se usa una columna de texto con un `CHECK` en SQL manual en lugar de un enum. Un enum exigiría `BOSQUE_SUAVE @map("bosque-suave")` y traducir cada lectura y escritura, porque el cliente expone el nombre del esquema y no el valor mapeado; además, un valor de enum no se puede quitar.
+
+La migración `20261222155720_tema_negocio` agrega `negocios.tema` (`VARCHAR(20) NOT NULL DEFAULT 'oscuro'`) y, con SQL manual que Prisma no modela:
+
+- `negocios_tema_valido`: `CHECK ("tema" IN ('oscuro', 'claro', 'lino', 'bosque-suave', 'cacao'))`.
+
+Mismas precauciones: no borrarla al editar el modelo `Negocio` y rechazar cualquier SQL de Prisma que la elimine. Cambiar la lista exige una migración que reemplace el `CHECK` y actualizar sus copias (`npm run verificar:temas`, desde `frontend/`, las compara; busca la carpeta que termina en `_tema_negocio`). La reversa manual está en `docs/operacion/despliegue.md`.
 
 ## Detectar una violación de la exclusión
 

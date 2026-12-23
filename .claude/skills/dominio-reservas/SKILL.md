@@ -73,6 +73,19 @@ Se calcula en el navegador (`frontend/src/utils/filtroMisReservas.ts`) sobre la 
 - **"Con pago en línea"** (`tienePagoEnLinea`): `CONFIRMED` o `COMPLETED`, con `depositAmount` no nulo y `paymentMethod` `MERCADOPAGO` (el webhook lo fija al acreditar; una confirmación manual sin pago no cuenta). Es un criterio de presentación: no sirve para saber si una reserva se pagó por completo.
 - **Día:** los primeros 10 caracteres de `startTime` (hora del negocio), sin convertir de zona.
 
+## Temas por negocio
+
+Cambio `sistema-de-temas`: el dueño elige el tema de su negocio y rige en todas las pantallas de ese negocio; los clientes no lo cambian.
+
+- **Fuente.** `negocios.tema` (`VARCHAR(20)`, por defecto `oscuro`). Lista blanca: `oscuro`, `claro`, `lino`, `bosque-suave` y `cacao` (`negocios/tema.ts`), con el `CHECK` `negocios_tema_valido`. La lista está copiada además en `frontend/src/utils/tema.ts`, en el script de `frontend/index.html` y en los bloques de `frontend/src/index.css`.
+- **API.** `GET /negocios/:slug` y `GET /admin/negocio` devuelven `tema`. `PATCH /api/v1/admin/tema` (`soloDueno`; el negocio sale del token) recibe `{ tema }` y responde `{ tema }`: solo lo usa el `DUENO`, sobre su propio negocio. Se elige en la sección "Tema" de la pestaña "Canchas" (`SeccionTema.tsx`).
+- **Tokens.** Cada tema es un bloque `[data-theme="<id>"]` con las variables `--tema-*` y su `color-scheme`; `@theme inline` las expone como utilidades (`bg-fondo`, `text-texto-suave`, `border-borde-fuerte`, etc.). Los radios son `rounded-control` y `rounded-panel`.
+- **Sin clases de paleta.** En `frontend/src` no se usan colores de la paleta de Tailwind (`bg-slate-900`), blanco, negro ni colores literales: solo tokens. `--color-*: initial` hace que una clase de paleta no genere CSS.
+- **Estados.** `frontend/src/utils/estilosEstado.ts` define el tono de cada estado y las clases `clasesInsignia`, `clasesAviso` y `clasesIcono`. Un estado se muestra como una línea de 2 px y la palabra (`clasesInsignia`); quien la usa no agrega radio ni relleno horizontal. El deporte de la cancha es texto simple, sin línea de estado.
+- **Tema de cada pantalla.** `temaDePantalla` (`utils/tema.ts`) decide y `NegocioProvider` lo aplica en `<html data-theme>`. "Oscuro" es el tema por defecto, el de respaldo (error, 404 o valor desconocido) y el fijo de ingreso, registro, "Mis reservas" y la raíz. El último negocio visitado rige el nombre de la barra, no el tema.
+- **Caché.** `cacheTemas` (`localStorage`) solo acelera el primer pintado: el script del `<head>` la lee antes de que responda la API. La fuente es siempre `negocios.tema`. La reserva de invitado no se guarda por código y abre en "Oscuro" hasta conocer su negocio.
+- **Verificación** (desde `frontend/`): `npm run verificar:paleta` (clases de paleta y colores literales), `npm run verificar:contraste` (pares de color de los cinco temas) y `npm run verificar:temas` (copias de la lista, rutas fijas y script del `<head>`). `verificar:contraste` **no mide** los fondos de token con opacidad (`/10`, `/20`): su contraste se calcula aparte, sobre el fondo compuesto.
+
 ## Mercado Pago por negocio: orden de bloqueos
 
 - Claves de `pg_advisory_xact_lock`: por cancha `hashtext(idCancha)` (`bloqueoCancha.ts`), por titular de una reserva pública (`bloquearTitular`, mismo archivo) `(2, hashtext(negocio || ':' || telefono))` para el teléfono de invitado y `(4, hashtext(negocio || ':' || idUsuario))` para la cuenta, por conexión `(3, hashtext(idNegocio))` (serializa la renovación de tokens, el guardado de la conexión, que consume el `state` de OAuth, y la desconexión) y, para las escrituras de slugs, la clave global `(5, 0)` (`negocios/direcciones.ts`).
@@ -117,13 +130,14 @@ Un usuario tiene a lo sumo 10 sesiones activas (AUT-030; regla pura en `auth/lim
 | `backend/src/modules/mercadopago/` | Conexión del negocio: `conexionMercadoPago.service.ts` (tokens cifrados, renovación bajo bloqueo, revocación) y `oauthMercadoPago.service.ts` (flujo OAuth del dueño); rutas del dueño y callback. |
 | `backend/src/core/integraciones/mercadoPago.ts` | Único contacto con el SDK; recibe el cliente del negocio, sin cuenta global. |
 | `backend/src/modules/admin/` | Alta/edición de canchas y métricas. |
-| `backend/src/modules/negocios/` | Alta de negocio (plataforma), consulta por slug vigente o anterior, datos del negocio del dueño, `direcciones.ts` (bloqueo de slugs, tope y unicidad cruzada) y `pertenencia.ts`. |
+| `backend/src/modules/negocios/` | Alta de negocio (plataforma), consulta por slug vigente o anterior, datos del negocio del dueño, `tema.ts` (lista blanca del tema), `direcciones.ts` (bloqueo de slugs, tope y unicidad cruzada) y `pertenencia.ts`. |
 | `backend/src/core/` | Prisma, secretos, middlewares, errores y la hora del negocio (`tiempo/horaNegocio.ts`). |
 | `backend/prisma/` | Esquema, migraciones y seed. |
 | `backend/tests/` | Pruebas con Vitest. |
 | `frontend/src/pages/` | `BookingsPage`, `LoginPage`, `MyBookingsPage`, `AdminDashboard`. |
 | `frontend/src/api/` | `axios.ts` (cliente HTTP, renueva y reintenta ante un 401) y `sesion.ts` (único dueño de la sesión en `localStorage` y de su renovación). |
-| `frontend/src/context/` | Sesión de usuario y negocio mostrado (`NegocioContext`: nombre en la barra, destino de "Turnos Disponibles" y de `/`, y título de la pestaña). |
-| `frontend/src/utils/` | Reglas puras; entre ellas `negocioActual.ts`, `ultimoNegocio.ts`, `opcionesNavegacion.ts`, `datosNegocio.ts` y `filtroMisReservas.ts`. |
+| `frontend/src/context/` | Sesión de usuario y negocio mostrado (`NegocioContext`: nombre en la barra, destino de "Turnos Disponibles" y de `/`, título de la pestaña, tema vigente `temaVigente` y caché de temas). |
+| `frontend/src/utils/` | Reglas puras; entre ellas `negocioActual.ts`, `ultimoNegocio.ts`, `opcionesNavegacion.ts`, `datosNegocio.ts`, `filtroMisReservas.ts`, `tema.ts` (lista de temas, `cacheTemas` y `temaDePantalla`) y `estilosEstado.ts`. |
+| `frontend/scripts/` | Comprobaciones del sistema de temas: `clases-paleta.mjs`, `contraste.mjs` y `coherencia-temas.mjs`. |
 
 Cada módulo de backend usa `*.routes.ts`, `*.controller.ts`, `*.service.ts` y `*.dto.ts` (validación con Zod).
