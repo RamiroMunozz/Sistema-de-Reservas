@@ -518,3 +518,9 @@ Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas
 - **G5 con las dos secciones:** 24 combinaciones sin desplazamiento horizontal, controles de 44 px e identificadores sin repetir. Recorrido con Tab real a 360 px por todos los campos y botones; árbol de accesibilidad con sus etiquetas y dos regiones de estado.
 - Observación: Chrome sugiere en la consola (nivel detallado) un campo de usuario oculto en el formulario de contraseña, para los gestores de contraseñas. La spec no lo pide.
 - Sin verificar: Firefox, lector de pantalla, teléfono real y gestores de contraseñas.
+
+### Botón de perfil en la barra (pedido del usuario, 2026-12-23)
+
+El usuario eligió la opción B de tres muestras (D18). Chromium contra `reservas_prueba`: 26 mediciones sin desplazamiento horizontal (tres roles con nombre corto y largo a 768, 1024 y 1280 px en "Oscuro"; dueño con nombre largo a 360 y 768 px en los otros cuatro temas) y barra de 65 px en todas. A 768 px con rol dueño el nombre del negocio mide 91 px antes y después. Fondo al pasar el mouse comprobado en los dos botones, en "Claro". El cursor de mano de "Cerrar sesión" se agregó después de esa prueba.
+
+**Texto fijo "Mi Perfil" (pedido posterior del usuario, 2026-12-23).** Reemplaza al nombre en la barra y en el menú para los tres roles, sin ancho máximo. Se ajustaron ADM-057, AUT-027, AUT-031 (agregado a la delta) y AUT-037, el diseño y la propuesta. Chromium contra `reservas_prueba`, con nombre largo: 23 combinaciones (tres roles a 320, 360, 768, 1024 y 1280 px en "Oscuro"; dueño a 360 y 768 px en los otros cuatro temas) sin desplazamiento horizontal ni texto cortado, sin el nombre del usuario en la barra; el enlace mide 101x38 px en línea y 44 px de alto en el menú, abre `/perfil` y cierra el menú. A 768 px con rol dueño el nombre del negocio pasa de 91 a 102 px. Las mediciones anteriores con el nombre en la barra quedan como registro histórico.

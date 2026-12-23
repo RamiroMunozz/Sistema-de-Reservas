@@ -295,8 +295,8 @@ El frontend DEBE exponer la ruta protegida `/perfil` (AUT-014), para cualquier r
   - si no es válido, DEBE mostrar "El teléfono guardado (<valor>) no es válido. Es necesario escribir uno nuevo para guardar los datos."
 - **Validación antes de enviar:** si lo escrito no tiene 10 dígitos, o el campo está vacío y no hay un teléfono guardado válido que conservar, o se vació un campo que estaba precargado, DEBE mostrar "Ingresá el código de área sin 0 y el número sin 15: 10 dígitos en total (por ejemplo, 11 5555 1234)." y NO DEBE enviar el pedido.
 - **Envío en curso:** el botón DEBE quedar deshabilitado con el texto "Guardando..." y NO DEBE enviarse un segundo pedido.
-- **Éxito:** DEBE mostrar "Datos guardados.", reflejar en los campos los valores guardados y actualizar el nombre de la barra sin recargar (AUT-027), sin cambiar los tokens.
-- **Error al guardar:** DEBE mostrar el `detail` o `message` del servidor y los mensajes de `errors` (sin respuesta, "Ocurrió un error inesperado al conectar con el servidor."), anunciado como alerta, conservando lo escrito y sin cambiar el nombre de la barra.
+- **Éxito:** DEBE mostrar "Datos guardados.", reflejar en los campos los valores guardados y actualizar el `user` guardado (AUT-027), sin cambiar los tokens.
+- **Error al guardar:** DEBE mostrar el `detail` o `message` del servidor y los mensajes de `errors` (sin respuesta, "Ocurrió un error inesperado al conectar con el servidor."), anunciado como alerta, conservando lo escrito y sin cambiar el `user` guardado.
 - **Foco tras un error:** DEBE pasar al primer campo con error y, si el error no señala un campo, al aviso de error.
 
 Si el usuario de la sesión pasa a ser otro (por ejemplo, por un ingreso en otra pestaña), la página NO DEBE seguir mostrando ni enviar los datos del anterior: DEBE cargar los del usuario vigente. La página DEBE poder usarse solo con teclado, con cada campo asociado a su etiqueta, sin desplazamiento horizontal a 320, 360, 768 y 1280 px y con el tema que corresponda (ADM-059). Si el token de acceso venció, la carga y el guardado DEBEN completarse tras una sola renovación (AUT-013).
@@ -314,7 +314,7 @@ Si el usuario de la sesión pasa a ser otro (por ejemplo, por un ingreso en otra
 #### Escenario: Guardado correcto
 - Dado un usuario en `/perfil`
 - Cuando cambia el nombre y pulsa "Guardar cambios"
-- Entonces el botón muestra "Guardando..." y queda deshabilitado, después ve "Datos guardados." y la barra muestra el nombre nuevo sin recargar
+- Entonces el botón muestra "Guardando..." y queda deshabilitado, después ve "Datos guardados." y el `user` guardado tiene el nombre nuevo
 
 #### Escenario: Teléfono guardado en otro formato válido
 - Dada una cuenta con el teléfono guardado `12025550123`
@@ -496,7 +496,7 @@ Motivo: el cambio de contraseña cierra las demás sesiones del usuario.
 
 El frontend DEBE reflejar en las demás pestañas abiertas el cierre de sesión (voluntario o por rechazo de la renovación), la renovación de tokens y del `user` y la edición del perfil (AUT-037) ocurridos en una, sin recargar la página. Tras guardar el perfil, el `user` guardado DEBE tener el nombre y el apellido nuevos, sin cambiar los tokens, también si había una renovación en curso: al terminar ambas NO DEBE quedar el nombre anterior. Una edición del perfil que termina después de cerrada la sesión NO DEBE volver a guardar el `user` ni ningún token, y NO DEBE reemplazar el `user` de otra cuenta que haya ingresado mientras tanto.
 
-Motivo: la edición del perfil cambia el nombre que muestran todas las pestañas.
+Motivo: la edición del perfil cambia el `user` que comparten todas las pestañas.
 (Previously: solo se reflejaban el cierre de sesión y la renovación.)
 
 #### Escenario: Cierre en otra pestaña
@@ -512,7 +512,7 @@ Motivo: la edición del perfil cambia el nombre que muestran todas las pestañas
 #### Escenario: Nombre editado en otra pestaña
 - Dadas dos pestañas con la misma sesión
 - Cuando una guarda un nombre nuevo en `/perfil`
-- Entonces la barra de las dos lo muestra sin recargar y ambas conservan la sesión
+- Entonces las dos tienen el nombre nuevo en su `user`, sin recargar, y ambas conservan la sesión
 
 #### Escenario: Guardado durante una renovación
 - Dada una renovación en curso iniciada antes de editar el perfil
@@ -523,3 +523,74 @@ Motivo: la edición del perfil cambia el nombre que muestran todas las pestañas
 - Dado un guardado del perfil en curso
 - Cuando se cierra la sesión en otra pestaña antes de que llegue la respuesta
 - Entonces ninguna pestaña recupera la sesión y no quedan `user` ni tokens guardados
+
+### AUT-031: Página de registro (frontend)
+
+El frontend DEBE exponer, sin exigir sesión, la ruta `/registro` con un formulario de campos obligatorios: nombre, apellido, correo, teléfono, contraseña y "Confirmar contraseña". El teléfono DEBE pedirse con el prefijo fijo `+54 9` a la vista y 10 dígitos (código de área sin 0 y número sin 15), como en el formulario de invitado (RES-020), y DEBE enviarse en formato internacional (`549` seguido de esos dígitos). Bajo el campo del teléfono DEBE mostrarse el aviso "El negocio verá este número".
+
+Al enviar, si la contraseña y su confirmación no coinciden, o el teléfono no tiene 10 dígitos, la página DEBE mostrar un mensaje que indique el problema y NO DEBE enviar el pedido. En caso contrario DEBE enviar `POST /api/v1/auth/register` (AUT-001). Ante un 201 DEBE dejar al usuario con sesión, guardada como en el ingreso, y navegar según AUT-012. Ante un error DEBE mostrar el `detail` o `message` del servidor (en un 400, además los mensajes de cada campo de `errors`), o un mensaje genérico si no hay respuesta del servidor, conservando lo escrito en el formulario.
+
+La barra de navegación sin sesión DEBE ofrecer "Iniciar Sesión" y "Crear cuenta", que llevan a `/login` y a `/registro`; la página de ingreso DEBE ofrecer un enlace a `/registro` y la de registro un enlace a `/login`. La ubicación de origen que reciben esos accesos se rige por AUT-012. Con sesión, la barra NO DEBE ofrecer "Crear cuenta" y DEBE ofrecer "Mi Perfil" (ADM-057). La página de registro NO DEBE redirigir automáticamente a quien ya tiene sesión.
+
+Motivo: el registro solo era accesible por API.
+(Previously: con sesión, la barra mostraba el nombre y el apellido del usuario.)
+
+#### Escenario: Registro desde la página
+
+- Dado un visitante sin sesión en `/registro` con datos válidos, el teléfono "11 5555 1234" y las dos contraseñas iguales
+- Cuando envía el formulario
+- Entonces se envía el registro con `phone` "5491155551234", queda con sesión de rol `JUGADOR` y la barra muestra "Mi Perfil"
+
+#### Escenario: Aviso del teléfono
+
+- Dado un visitante en `/registro`
+- Cuando ve el formulario
+- Entonces bajo el campo del teléfono figura "El negocio verá este número" y el prefijo `+54 9` está a la vista
+
+#### Escenario: Las contraseñas no coinciden
+
+- Dado un formulario completo cuya confirmación difiere de la contraseña
+- Cuando se envía
+- Entonces se indica que las contraseñas no coinciden y no se envía ningún pedido
+
+#### Escenario: Teléfono incompleto
+
+- Dado un formulario con un teléfono de 8 dígitos
+- Cuando se envía
+- Entonces se indica cómo escribir el teléfono y no se envía ningún pedido
+
+#### Escenario: Correo ya registrado
+
+- Dado un correo que ya tiene cuenta
+- Cuando se envía el formulario y el servidor responde 409
+- Entonces se muestra "El correo electrónico ya se encuentra en uso", sin sesión y con los datos todavía en el formulario
+
+#### Escenario: Datos rechazados por el servidor
+
+- Dada una contraseña sin mayúsculas
+- Cuando el servidor responde 400 con la lista `errors`
+- Entonces se muestran el detalle y el mensaje de cada campo
+
+#### Escenario: Límite de intentos
+
+- Dado el límite de intentos fallidos agotado (AUT-010)
+- Cuando se envía el formulario
+- Entonces se muestra "Demasiados intentos. Probá de nuevo más tarde."
+
+#### Escenario: Barra sin sesión
+
+- Dado un visitante sin sesión
+- Cuando mira la barra de navegación
+- Entonces ve "Iniciar Sesión" y "Crear cuenta"
+
+#### Escenario: Barra con sesión
+
+- Dado un usuario con sesión, también después de recargar la página
+- Cuando mira la barra de navegación
+- Entonces ve "Mi Perfil" y no ve "Crear cuenta"
+
+#### Escenario: Usuario que ya tiene sesión
+
+- Dado un usuario con sesión
+- Cuando abre `/registro`
+- Entonces la página se muestra sin redirigirlo

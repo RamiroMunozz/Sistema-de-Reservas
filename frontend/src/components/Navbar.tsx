@@ -5,7 +5,7 @@ import { useNegocio } from "../context/useNegocio";
 import { estadoHaciaIngreso } from "../utils/ingreso";
 import { MARCA } from "../utils/negocioActual";
 import { opcionesDeNavegacion, type OpcionNavegacion } from "../utils/opcionesNavegacion";
-import { Calendar, Shield, LogOut, LogIn, Menu, X } from "lucide-react";
+import { Calendar, Shield, LogOut, LogIn, Menu, User, X } from "lucide-react";
 
 const ID_DEL_MENU = "menu-navegacion";
 // Punto de corte `md` de Tailwind: desde este ancho los enlaces van en línea.
@@ -26,7 +26,6 @@ export const Navbar: React.FC = () => {
   const rutaDeTurnos = destinoTurnos ?? "/";
   const nombreMostrado = negocioMostrado?.nombre ?? MARCA;
   const opciones = opcionesDeNavegacion(isAuthenticated && user ? user.role : null);
-  const nombreDeUsuario = `${user?.firstName} ${user?.lastName}`;
 
   // El menú está abierto solo en la ubicación en la que se abrió: cualquier navegación lo cierra.
   const [abiertoEn, setAbiertoEn] = useState<string | null>(null);
@@ -116,19 +115,19 @@ export const Navbar: React.FC = () => {
           <Link
             to="/perfil"
             onClick={cerrarMenu}
-            className={`${CLASE_ENLACE_DEL_MENU} py-2 rounded-t-none border-t border-borde`}
+            className={`${CLASE_ENLACE_DEL_MENU} rounded-t-none border-t border-borde`}
           >
-            <span className="min-w-0 break-words">{nombreDeUsuario}</span>
+            <User className="w-4 h-4" />
+            <span>Mi Perfil</span>
           </Link>
         ) : (
-          // En línea se recorta: `title` conserva el nombre completo.
           <Link
             to="/perfil"
             onClick={cerrarMenu}
-            title={nombreDeUsuario}
-            className="block max-w-20 lg:max-w-40 truncate py-2 pl-4 border-l border-borde text-sm font-medium text-texto hover:text-texto-fuerte motion-safe:transition-colors"
+            className="flex items-center gap-1.5 whitespace-nowrap px-3 py-2 rounded-control bg-superficie border border-borde-fuerte text-sm font-semibold text-texto hover:text-texto-fuerte hover:bg-superficie-alta motion-safe:transition-colors"
           >
-            {nombreDeUsuario}
+            <User className="w-4 h-4" />
+            <span>Mi Perfil</span>
           </Link>
         );
       case "cerrarSesion":
@@ -146,7 +145,7 @@ export const Navbar: React.FC = () => {
             type="button"
             onClick={handleLogout}
             title="Cerrar sesión"
-            className="text-texto-suave hover:text-error p-1.5 rounded-control border border-borde-fuerte hover:border-error/30 transition"
+            className="cursor-pointer text-texto-suave hover:text-error hover:bg-superficie-alta p-1.5 rounded-control border border-borde-fuerte hover:border-error/30 transition"
           >
             <LogOut className="w-4 h-4" />
           </button>
@@ -197,7 +196,7 @@ export const Navbar: React.FC = () => {
           </Link>
 
           {/* Enlaces en línea, desde `md` */}
-          <div className="hidden md:flex min-w-0 items-center gap-4">
+          <div className="hidden md:flex min-w-0 items-center gap-2 lg:gap-4">
             {opciones.map((opcion) => (
               <React.Fragment key={opcion}>{renderizarOpcion(opcion, false)}</React.Fragment>
             ))}

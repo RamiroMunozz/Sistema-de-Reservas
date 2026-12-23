@@ -397,8 +397,10 @@ interface AvisoDeError<Campo extends string> { texto: string; campos: readonly C
 ### D18. Barra y menú
 
 - `opcionesDeNavegacion`: `SUPER_ADMIN` pasa a `["turnos", "usuario", "cerrarSesion"]`.
-- En línea, el `span` (`Navbar.tsx:115-123`) pasa a `Link` con **las mismas clases de caja** (`block max-w-20 lg:max-w-40 truncate pl-4 border-l`), más `py-2` y `hover:text-texto-fuerte`. El ancho no cambia para el jugador ni el dueño; el `SUPER_ADMIN` suma como máximo 80 px a 768 px y tiene menos opciones que ellos. `title` lleva el nombre completo, porque se recorta.
-- En el menú usa `CLASE_ENLACE_DEL_MENU` (44 px como mínimo) con el borde superior actual, y el texto en un `span` con `min-w-0 break-words`. Llama a `cerrarMenu`, como los demás enlaces.
+- El texto es "Mi Perfil", fijo para los tres roles, en línea y en el menú (pedido del usuario, 2026-12-23). Reemplaza al nombre y el apellido, que se recortaban y no decían adónde llevaba el enlace.
+- En línea, el `span` pasa a `Link` con aspecto de botón (pedido del usuario, 2026-12-23, sobre muestras): borde, icono de persona y fondo `superficie-alta` al pasar el mouse, como "Panel Canchero". A 768 px la separación entre opciones baja a 8 px (`gap-2 lg:gap-4`) para no quitarle ancho al nombre del negocio. El botón "Cerrar sesión" en línea usa el mismo fondo y el cursor de mano.
+- En el menú usa `CLASE_ENLACE_DEL_MENU` (44 px como mínimo) con el borde superior actual y el mismo icono. Llama a `cerrarMenu`, como los demás enlaces.
+- La actualización del `user` guardado (D13) se conserva: la barra ya no muestra el nombre, pero la sesión no debe quedar con datos viejos (AUT-027).
 
 ### D19. Rutas fijas y `verificar:temas`
 
@@ -511,6 +513,7 @@ Quedan para el usuario: Firefox, lector de pantalla y teléfono real.
 | AUT-014 | D15, D19 | G1 |
 | AUT-016 | D7, D8 | `cambioContrasena` |
 | AUT-027 | D13 | G4 |
+| AUT-031 | D18 | G1 |
 | AUT-032 | D1, D2, D4 | `rutasPerfil`; `rutasSesion` ya fija la forma del `user` |
 | AUT-033 | D2, D3, D4 | `rutasPerfil`, `edicionPerfil` |
 | AUT-034 | D3, D7, D8 | `guardaIngreso`, `cambioContrasena`, `rutasCambioContrasena` |

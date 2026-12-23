@@ -20,7 +20,7 @@ Además, confirmó los cinco supuestos de la exploración, con un cambio en el 3
 | 2 | Los tres roles tienen perfil, incluido `SUPER_ADMIN` | El `SUPER_ADMIN` gana una opción en la barra; sin perfil, no tendría forma de cambiar su contraseña desde el sistema |
 | 3 | El teléfono es obligatorio para `JUGADOR`, `DUENO` y `SUPER_ADMIN`, y no se puede vaciar | Los datos personales no se guardan sin un teléfono válido, ni siquiera para cambiar solo el nombre (ver "Teléfono y cuentas antiguas") |
 | 4 | Las reservas anteriores muestran los datos actuales del usuario, como hoy, sin guardar una copia | Al editar el nombre o el teléfono, el dueño los ve cambiados también en turnos ya jugados |
-| 5 | Página `/perfil`, enlazada desde el nombre de la barra; `perfil` pasa a ser slug reservado | Ningún negocio puede usar esa dirección, y si alguno ya la usa hay que resolverlo antes (ver "Slug `perfil`") |
+| 5 | Página `/perfil`, enlazada desde "Mi Perfil" en la barra; `perfil` pasa a ser slug reservado | Ningún negocio puede usar esa dirección, y si alguno ya la usa hay que resolverlo antes (ver "Slug `perfil`") |
 
 ## Criterios técnicos fijados
 
@@ -38,7 +38,7 @@ Además, confirmó los cinco supuestos de la exploración, con un cambio en el 3
 
 - Consulta y edición del perfil propio, y cambio de contraseña con cierre de las demás sesiones.
 - Página `/perfil` con dos formularios independientes y acceso desde la barra, en línea y en el menú.
-- Actualización inmediata del nombre en la barra y en las demás pestañas.
+- Actualización inmediata del nombre en la sesión guardada y en las demás pestañas.
 - Reserva del slug `perfil`.
 - Delta specs de `autenticacion`, `administracion` y `negocios`.
 - Al cerrar: hoja de ruta, glosario, `docs/arquitectura/vision-general.md` (rutas) y skill `dominio-reservas`.
@@ -104,7 +104,7 @@ SELECT 'anterior', id::text, slug FROM negocio_direcciones_anteriores WHERE slug
 ### Frontend
 
 - `PerfilPage.tsx`, protegida para cualquier rol: "Datos personales", con el correo de solo lectura, y "Contraseña" (actual, nueva y confirmación).
-- El nombre de la barra pasa a ser un enlace a `/perfil`, sin sumar ancho a 768 px; en el menú, una fila de 44 px o más. El `SUPER_ADMIN` gana esa opción.
+- "Mi Perfil" reemplaza al nombre en la barra y enlaza a `/perfil`; en el menú, una fila de 44 px o más. El `SUPER_ADMIN` gana esa opción.
 - Tras guardar, una función nueva de `api/sesion.ts` reemplaza solo el `user` guardado y avisa a las pestañas, sin tocar los tokens y sin reponer una sesión ya cerrada.
 - El teléfono usa el campo del registro (`+54 9` fijo y 10 dígitos). Si el guardado equivale a `549` más 10 dígitos, se precargan esos 10. Si es válido en otro formato, se muestra como texto y se envía tal cual, salvo que el usuario escriba uno nuevo. Si falta o no es válido, el formulario lo indica y pide completarlo.
 - La ruta fija se agrega en los tres lugares del frontend que la replican (`App.tsx`, `negocioActual.ts` e `index.html`). El tema sale de las reglas vigentes.
@@ -222,8 +222,8 @@ No se deshacen los nombres, teléfonos y contraseñas ya cambiados: son datos v�
 9. [ ] El intento posterior a 10 fallidos responde 429 para ese usuario, pero no para otro desde la misma IP, y no bloquea su ingreso.
 10. [ ] Con el token de acceso vencido, guardar el perfil y cambiar la contraseña funcionan tras una sola renovación; una contraseña actual incorrecta no provoca ninguna renovación.
 11. [ ] Crear o renombrar un negocio con el slug `perfil` responde 400, y la consulta previa no devuelve filas en la base de desarrollo.
-12. [ ] Desde el nombre de la barra, los tres roles llegan a `/perfil`; un visitante es redirigido a `/login` y vuelve a `/perfil` tras ingresar.
-13. [ ] Al guardar el nombre, la barra lo muestra sin recargar, también en otra pestaña abierta, y ambas conservan la sesión.
+12. [ ] Desde "Mi Perfil" en la barra, los tres roles llegan a `/perfil`; un visitante es redirigido a `/login` y vuelve a `/perfil` tras ingresar.
+13. [ ] Al guardar el nombre, la sesión guardada lo tiene sin recargar, también en otra pestaña abierta, y ambas conservan la sesión.
 14. [ ] La página se usa solo con teclado, sin desborde horizontal a 320, 360, 768 y 1280 px, y se ve correctamente en los cinco temas, en Chromium.
 15. [ ] `tsc`, `test:unit` y `npm test` con base en verde, sin omitidas; en el frontend, lint, build, `verificar:paleta`, `verificar:contraste` y `verificar:temas` en verde.
 
