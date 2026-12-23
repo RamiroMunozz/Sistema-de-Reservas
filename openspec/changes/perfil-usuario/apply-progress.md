@@ -1,7 +1,7 @@
 # Progreso de aplicación: perfil-usuario (N.º 20)
 
 Modo: TDD estricto (Vitest). Entrega: un commit del usuario por tramo en `desarrollo`, sin PR.
-Alcance aplicado hasta ahora: fase 0 y tramos T1a (`b7c0a76`), T1b (`7a75a7e`), T2a (`d85ed34`), T2b1 (`572a6ce`), T2b2 (`a063048`), T2c (`f0a39cb`), T3a (`60a568f`) y T3b (`fa18164`), con sus guiones G1 a G5. T4 (fase 9): 9.1 a 9.5 y 9.8 aplicadas, sin commit. Pendientes: 9.6, 9.7, 9.9 y fases 10 a 12.
+Alcance aplicado hasta ahora: fase 0 y tramos T1a (`b7c0a76`), T1b (`7a75a7e`), T2a (`d85ed34`), T2b1 (`572a6ce`), T2b2 (`a063048`), T2c (`f0a39cb`), T3a (`60a568f`) y T3b (`fa18164`), con sus guiones G1 a G5. T4 (`fecbca2`) con G6 y G7, y el botón "Mi Perfil" (`cb514b0`). Hechas la fase 10 y 11.1 a 11.5. Pendientes: 11.6 (usuario) y la fase 12.
 
 ## Fase 0: línea de base (2026-12-23)
 
@@ -505,9 +505,8 @@ Nada en un navegador: foco real, anuncios, autocompletado y gestor de contraseñ
 
 ## Pendiente
 
-- 9.6 y 9.7 (orquestador): guiones G6 y G7.
-- 9.9 (usuario): commit `feat(frontend): cambiar la contraseña desde el perfil`.
-- Fases 10 a 12.
+- 9.6, 9.7 y 9.9: hechas (ver más abajo).
+- 11.6 (usuario) y fase 12.
 
 ### Navegador, T4 (9.6 y 9.7, orquestador)
 
@@ -524,3 +523,196 @@ Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas
 El usuario eligió la opción B de tres muestras (D18). Chromium contra `reservas_prueba`: 26 mediciones sin desplazamiento horizontal (tres roles con nombre corto y largo a 768, 1024 y 1280 px en "Oscuro"; dueño con nombre largo a 360 y 768 px en los otros cuatro temas) y barra de 65 px en todas. A 768 px con rol dueño el nombre del negocio mide 91 px antes y después. Fondo al pasar el mouse comprobado en los dos botones, en "Claro". El cursor de mano de "Cerrar sesión" se agregó después de esa prueba.
 
 **Texto fijo "Mi Perfil" (pedido posterior del usuario, 2026-12-23).** Reemplaza al nombre en la barra y en el menú para los tres roles, sin ancho máximo. Se ajustaron ADM-057, AUT-027, AUT-031 (agregado a la delta) y AUT-037, el diseño y la propuesta. Chromium contra `reservas_prueba`, con nombre largo: 23 combinaciones (tres roles a 320, 360, 768, 1024 y 1280 px en "Oscuro"; dueño a 360 y 768 px en los otros cuatro temas) sin desplazamiento horizontal ni texto cortado, sin el nombre del usuario en la barra; el enlace mide 101x38 px en línea y 44 px de alto en el menú, abre `/perfil` y cierra el menú. A 768 px con rol dueño el nombre del negocio pasa de 91 a 102 px. Las mediciones anteriores con el nombre en la barra quedan como registro histórico.
+
+## Cierre: repaso de criterios y escenarios (10.4)
+
+9.9 comprobada con git: commit del usuario `fecbca2` (`feat(frontend): cambiar la contraseña desde el perfil`). Después, `cb514b0` (botón "Mi Perfil", solo `Navbar.tsx` en el código).
+
+Las pruebas y el código citados se abrieron y leyeron para este repaso; **no se volvieron a ejecutar** (las corridas registradas son las de cada tramo y la final es 10.1). Abreviaturas, en `backend/tests/`: RP `rutasPerfil`, EP `edicionPerfil`, CC `cambioContrasena`, CX `concurrenciaCambioContrasena`, RC `rutasCambioContrasena`, GI `guardaIngreso`, RS `rutasSesion`, SP `sesionPersistente`, AR `authRoles` (todos `.test.ts`). G1 a G7 son los guiones registrados en las secciones "Navegador" de este archivo. "Archivo" es `openspec/changes/archive/`.
+
+**Barra anterior a `cb514b0`.** Para ADM-057 y AUT-031 solo vale como evidencia del texto el registro "Texto fijo Mi Perfil". En AUT-027 y AUT-037, los guiones de T3b observaron el nombre en la barra, que ya no lo muestra. La observación **sigue sirviendo para el `user` guardado**: en ese momento la barra leía el `user` de la sesión, así que ver el nombre nuevo (también en la otra pestaña) prueba que se escribió y se propagó, y `cb514b0` no tocó `api/sesion.ts`, el formulario ni el contexto. No sirve como evidencia de lo que muestra hoy la barra.
+
+Comando de opciones por rol (guion descartable fuera del repositorio que importa `frontend/src/utils/opcionesNavegacion.ts` con Node): visitante `["turnos","crearCuenta","iniciarSesion"]`; `JUGADOR` `["turnos","misReservas","usuario","cerrarSesion"]`; `DUENO` `["turnos","misReservas","panel","usuario","cerrarSesion"]`; `SUPER_ADMIN` `["turnos","usuario","cerrarSesion"]`.
+
+### Criterios de éxito de la propuesta (15 con evidencia)
+
+| N.º | Evidencia | Detalle |
+|---|---|---|
+| 1 | Sí | RP: "un %s obtiene sus datos..." y "%s responde 401 y no consulta la base" |
+| 2 | Sí | RP: "recorta el nombre, normaliza el teléfono..." y "%s con %j responde 400..."; EP: "guarda los datos normalizados..." |
+| 3 | Sí | RP: "ignora los campos ajenos..."; EP: "guarda los datos normalizados y deja otra cuenta intacta" |
+| 4 | Sí | RP: "un %s no puede guardar sin teléfono"; EP: tres casos de teléfono; CC: "sin teléfono: 204..." |
+| 5 | Sí | CC: "sin teléfono: 204, la contraseña anterior ya no ingresa y la nueva sí"; HTTP real 6.9 |
+| 6 | Sí | CC: "$caso: responde 400" y "trata como igual a los primeros 72 bytes..."; RC: "responde 400 con errors %s" |
+| 7 | Sí | CC: "la sesión actual renueva y las demás responden 401" y "guarda el hash nuevo..." (otro usuario intacto) |
+| 8 | Sí | CX: ingreso en los dos órdenes y "desde %s solo entra el primero" |
+| 9 | Sí | RC: "tras 10 rechazos...", "otro usuario desde la misma dirección..." y "agotado el límite, ingresar..."; HTTP real 6.9 |
+| 10 | Sí | G4 (guardar), G7 (contraseña) y G6 (actual incorrecta sin renovación) |
+| 11 | Sí | `slugNegocio.test.ts` (alta y edición), `altaNegocio.test.ts` (400) y tarea 0.6 (sin filas). El 400 por HTTP con `perfil` se infiere del esquema compartido |
+| 12 | Sí | G1 ("Navegador, T3a") (visitante incluido) y "Texto fijo Mi Perfil" (el enlace actual abre `/perfil`) |
+| 13 | Sí | G2, G4 y script 8.3. El `user` guardado es el mismo tras `cb514b0` (ver nota) |
+| 14 | Sí | G5 con las dos secciones ("Navegador, T4") y "Texto fijo Mi Perfil", solo en Chromium |
+| 15 | Sí | 10.1: 2483 de 2483 sin omitidas, `tsc`, lint, build y `verificar:*` correctos sobre `cb514b0`; CI en verde |
+
+### Escenarios de las delta specs (106: 104 con evidencia, 2 parciales)
+
+| Requisito | Escenario | Evidencia | Detalle |
+|---|---|---|---|
+| AUT-032 | Cada rol obtiene su perfil | Sí | RP: "un %s obtiene sus datos, con esa forma exacta y sin el hash" (tres roles) |
+| AUT-032 | Cuenta sin teléfono | Sí | RP: "una cuenta %s recibe el valor guardado tal cual" (sin teléfono) |
+| AUT-032 | Teléfono antiguo sin normalizar | Sí | RP: "una cuenta %s recibe el valor guardado tal cual" (`+5492604998877`) |
+| AUT-032 | Sin token | Sí | RP: "%s responde 401 y no consulta la base" (sin token) |
+| AUT-032 | Identificador de otro usuario | Sí | RP: "un identificador ajeno en la dirección no tiene efecto" |
+| AUT-032 | Usuario borrado con el token todavía vigente | Sí | RP: "con el usuario borrado y el token vigente responde 401" |
+| AUT-032 | La forma del usuario de la sesión no cambia | Sí | RS: "el inicio de sesión responde 200 con refreshToken" (cuenta con teléfono, `user` estricto de 5 campos); SP: "devuelve el usuario sin passwordHash, un JWT HS256..." (renovación) |
+| AUT-033 | Edición válida | Sí | RP: "recorta el nombre, normaliza el teléfono y responde el perfil actualizado"; EP: "guarda los datos normalizados y deja otra cuenta intacta" |
+| AUT-033 | Teléfono obligatorio en los tres roles | Sí | RP: "un %s no puede guardar sin teléfono" (tres roles, ausente, `null`, vacío y "abc") |
+| AUT-033 | Teléfono con pocos o demasiados dígitos | Sí | RP: "%s con %j responde 400 con su error y no escribe" (5 y 16 dígitos) |
+| AUT-033 | Nombre o apellido inválido | Sí | RP: la misma tabla (`null`, espacios, 1 y 101 caracteres) y "sin %s responde 400..." (ausente) |
+| AUT-033 | Campos ajenos ignorados | Sí | RP: "ignora los campos ajenos..."; EP: "guarda los datos normalizados y deja otra cuenta intacta" |
+| AUT-033 | Sin token | Sí | RP: "sin token responde 401 y no escribe" |
+| AUT-033 | Cuenta sin teléfono | Sí | EP: "una cuenta sin teléfono no guarda el nombre hasta enviar uno válido" (la prueba usa una cuenta `JUGADOR`; el dueño sin teléfono está en RP: "un %s no puede guardar sin teléfono") |
+| AUT-033 | Una cuenta sin teléfono usa el resto del sistema | Sí | CC: "sin teléfono: 204, la contraseña anterior ya no ingresa y la nueva sí" (ingreso y cambio); RP: consulta con `phone` nulo |
+| AUT-033 | Teléfono antiguo válido | Sí | EP: "un teléfono antiguo válido se guarda normalizado" |
+| AUT-033 | Teléfono antiguo inválido | Sí | EP: "un teléfono antiguo inválido se rechaza y no cambia nada" |
+| AUT-033 | Las reservas anteriores muestran los datos actuales | Sí | EP: "las reservas pasadas muestran los datos actuales y las de invitado no cambian" |
+| AUT-034 | Cambio correcto | Sí | CC: "sin teléfono: 204, la contraseña anterior ya no ingresa y la nueva sí"; HTTP real 6.9 |
+| AUT-034 | Los tres roles | Sí | CC: "vale para el rol %s con teléfono %s" (6 casos); RC: "responde 204 sin cuerpo para el rol %s" |
+| AUT-034 | Contraseña actual incorrecta | Sí | CC: "$caso: responde 400" (actual incorrecta; compara hashes y sesiones) |
+| AUT-034 | Contraseña nueva débil o demasiado larga | Sí | RC: "responde 400 con errors %s" (corta, sin mayúscula, sin número, 73 bytes; servicio sin llamar) |
+| AUT-034 | Campos ausentes | Sí | RC: "responde 400 con errors %s", "sin passwordNueva indica el campo" y "sin cuerpo..." |
+| AUT-034 | Nueva igual a la actual | Sí | CC: "$caso: responde 400" (nueva igual) |
+| AUT-034 | Contraseña antigua de más de 72 bytes | Sí | CC: "trata como igual a los primeros 72 bytes..." |
+| AUT-034 | Se sale de una contraseña antigua larga | Sí | CC: "permite salir de una contraseña antigua de más de 72 bytes" |
+| AUT-034 | Token de refresco ajeno o desconocido | Sí | CC: "$caso: responde 400" (token ajeno y desconocido; estado de A y B igual) |
+| AUT-034 | Token de una sesión cerrada o vencida | Sí | CC: "$caso: responde 400" (sesión cerrada y vencida) |
+| AUT-034 | Token ya rotado de la misma sesión | Sí | CC: "acepta un token %s y el más reciente sigue renovando" |
+| AUT-034 | Token rotado hace más de 60 segundos | Sí | El mismo caso, "rotado hace 5 minutos, con su reemplazo usado"; GI: "acepta un token %s sin consumirlo ni revocar su sesión" |
+| AUT-034 | Sin token de acceso | Sí | RC: "los pedidos sin token de acceso válido responden 401 y no cuentan" (401 antes del controlador); HTTP real 6.9 |
+| AUT-035 | Las demás sesiones se cierran | Sí | CC: "la sesión actual renueva y las demás responden 401" |
+| AUT-035 | Otros usuarios intactos | Sí | CC: "guarda el hash nuevo con 12 rondas, conserva la sesión actual y cierra las demás" (estado del otro usuario igual); GI: "conserva la del token..." |
+| AUT-035 | Acceso residual | Sí | CC: "el token de acceso de una sesión cerrada se acepta hasta vencer, pero no renueva" |
+| AUT-035 | Ingreso anterior que termina primero | Sí | CX: "si termina antes que el cambio, su sesión queda cerrada" |
+| AUT-035 | Ingreso anterior que termina después | Sí | CX: "si va detrás del cambio, se rechaza sin crear sesión ni tokens"; GI: "si la contraseña cambió mientras esperaba responde 401..." |
+| AUT-035 | Renovación de otra sesión a la vez | Sí | CX, "renovación de otra sesión": los dos órdenes |
+| AUT-035 | Renovación de la sesión actual a la vez | Sí | CX: "si va %s del cambio, las dos terminan bien y el token entregado renueva" |
+| AUT-035 | Dos cambios a la vez | Sí | CX: "desde %s solo entra el primero" |
+| AUT-035 | Cambio rechazado | Sí | CC: "$caso: responde 400" (sesiones sin cambios) y "una falla después de revocar deshace..." |
+| AUT-035 | Registro en el log | Sí | CC: "escribe una línea con el usuario y la cantidad de sesiones cerradas, sin secretos" |
+| AUT-036 | Límite superado | Sí | RC: "tras 10 rechazos de validación responde 429 también a un pedido correcto" |
+| AUT-036 | Otro usuario desde la misma dirección | Sí | RC: "otro usuario desde la misma dirección no queda limitado" |
+| AUT-036 | Otra sesión del mismo usuario | Sí | RC: "el mismo usuario desde otra dirección sigue limitado" |
+| AUT-036 | El ingreso no se bloquea | Sí | RC: "agotado el límite, ingresar, renovar, consultar y editar siguen respondiendo" (el ingreso responde 401 por el doble sin usuario, no 429) |
+| AUT-036 | Los intentos de ingreso no consumen el límite | Sí | RC: "el límite de ingreso agotado no consume el del cambio" |
+| AUT-036 | Los éxitos no cuentan | Sí | RC: "los éxitos no cuentan: con 9 fallos, un éxito y un fallo, el siguiente es 429" |
+| AUT-037 | Carga de la página | Sí | G3 ("Navegador, T3b": `5491155551234` precarga 10 dígitos); 8.5 (renderizado: carga y textos) |
+| AUT-037 | Error al cargar | Sí | G2 ("Carga sin conexión: aviso y ningún formulario"); G7 ("Contraseña" funciona con la carga fallida) |
+| AUT-037 | Guardado correcto | Sí | G2 ("Guardando...", un pedido, nombre actualizado y tokens iguales) |
+| AUT-037 | Teléfono guardado en otro formato válido | Sí | G3 (`12025550123` con el campo vacío se envía tal cual) |
+| AUT-037 | Teléfono ausente | Sí | G3 (aviso de ausente; vacío sin pedido y foco en "Teléfono") |
+| AUT-037 | Teléfono guardado inválido | Sí | G3 ("s/n" muestra su aviso) |
+| AUT-037 | Teléfono incompleto | Sí | G3 (8 dígitos: sin pedido y foco en "Teléfono") |
+| AUT-037 | Error del servidor en un campo | Sí | G2 (nombre de 1 carácter: detalle y mensaje, foco en "Nombre", lo escrito se conserva) |
+| AUT-037 | Token de acceso vencido | Sí | G4 (token vencido al guardar: 401, una renovación y 200) |
+| AUT-037 | Otro usuario en otra pestaña | Sí | G4 (ingreso de otra cuenta, durante el guardado o con la página quieta) |
+| AUT-037 | Teclado y anchos | Sí | G5 con las dos secciones ("Navegador, T4": 24 combinaciones y Tab real a 360 px) |
+| AUT-038 | Cambio correcto | Sí | G6 ("Cambiando...", campos vacíos, mismos tokens) |
+| AUT-038 | Confirmación distinta | Sí | G6 (sin pedido, foco en la confirmación) |
+| AUT-038 | Contraseña actual incorrecta | Sí | G6 (400, sin renovación, foco en la actual) |
+| AUT-038 | Contraseña nueva rechazada | Sí | G6 (débil e igual: foco en la nueva; lo escrito se conserva) |
+| AUT-038 | Límite de intentos | Sí | G6 (429 en el undécimo intento, tokens conservados) |
+| AUT-038 | Token de acceso vencido | Sí | G7 (401, una renovación y 204; la sesión sigue renovando) |
+| AUT-038 | Formularios independientes | Sí | G7 (el borrador de datos personales se conserva y no se marca) |
+| AUT-003 | Respuesta sin hash | Sí | RS: "el registro responde 201..." y "el inicio de sesión responde 200..." (`user` estricto, sin `passwordHash`) |
+| AUT-003 | Perfil sin hash | Sí | RP: "un %s obtiene sus datos..." y "pide a la base solo las columnas del perfil"; la edición usa la misma forma estricta |
+| AUT-014 | Sin sesión | Sí | Guion 3.6 de `registro-jugadores` (redirección desde "Mis Reservas" y vuelta); `ProtectedRoute.tsx` sin cambios |
+| AUT-014 | Rol insuficiente | Sí | "Navegador, cierre": jugador y `SUPER_ADMIN` que abren `/admin` terminan en `/principal`, con la sesión guardada |
+| AUT-014 | Dueño | Sí | T-2.10 de `multi-tenant-negocios` (el dueño entra a `/admin`); ruta sin cambios |
+| AUT-014 | Visitante en el perfil | Sí | G1 ("Navegador, T3a"): el visitante va a `/login` y vuelve a `/perfil` |
+| AUT-014 | Perfil para los tres roles | Sí | G1 ("Navegador, T3a"): los tres roles llegan a `/perfil`; 7.8 (recarga directa) |
+| AUT-016 | Solo se guarda el hash | Sí | SP: "guarda solo el hash del token, con vencimiento a 30 días" |
+| AUT-016 | Sesiones independientes | Sí | SP: "las sesiones de un mismo usuario son independientes" |
+| AUT-016 | Credenciales inválidas | Sí | AR: "login %s no crea ninguna sesión (AUT-016)" (contraseña incorrecta) |
+| AUT-016 | Usuario borrado | Sí | SP: "borrar el usuario borra sus sesiones y tokens" |
+| AUT-016 | El cambio de contraseña cierra las demás | Sí | CC: "la sesión actual renueva y las demás responden 401" |
+| AUT-027 | Cierre en otra pestaña | Sí | Observación 8.3 de `sesion-persistente` (cerrar en una lleva la otra al ingreso); G4; `sesion.ts` mantiene la suscripción |
+| AUT-027 | Renovación en otra pestaña | Sí | Observación 8.3 de `sesion-persistente` (la renovación se refleja en la otra); la renovación no cambió |
+| AUT-027 | Nombre editado en otra pestaña | Sí | G4 ("queda el nombre nuevo y la otra pestaña lo muestra"), ver la nota sobre la barra; script 8.3 (9 de 9) |
+| AUT-027 | Guardado durante una renovación | Parcial | G4 con la renovación **simulada** (candado retenido 900 ms y nombre anterior reescrito) y script 8.3 (renovación en curso, con y sin Web Locks); no se observó una renovación real simultánea |
+| AUT-027 | La sesión se cerró mientras se guardaba | Sí | G4 (cierre durante el guardado: va a `/login` y la sesión no se repone); script 8.3 |
+| AUT-031 | Registro desde la página | Sí | "Navegador, cierre": registro real, rol `JUGADOR`, teléfono `5491155551234` y "Mi Perfil" en la barra |
+| AUT-031 | Aviso del teléfono | Sí | "Navegador, cierre": aviso y prefijo a la vista |
+| AUT-031 | Las contraseñas no coinciden | Sí | guion 4.6 de `registro-jugadores` (archivo), código de registro sin cambios |
+| AUT-031 | Teléfono incompleto | Sí | guion 4.6 de `registro-jugadores` (archivo), código de registro sin cambios |
+| AUT-031 | Correo ya registrado | Sí | guion 4.6 de `registro-jugadores` (archivo), código de registro sin cambios (409) |
+| AUT-031 | Datos rechazados por el servidor | Sí | guion 4.6 de `registro-jugadores` (archivo), código de registro sin cambios (400 con mensajes por campo) |
+| AUT-031 | Límite de intentos | Sí | guion 4.6 de `registro-jugadores` (archivo), código de registro sin cambios (429) |
+| AUT-031 | Barra sin sesión | Sí | guion 4.6 de `registro-jugadores` (archivo), código de registro sin cambios (barra sin sesión); guion G2 de `pagina-publica-negocio` (archivo), previo al cambio (opciones del visitante); comando `opcionesDeNavegacion` (abajo) |
+| AUT-031 | Barra con sesión | Sí | "Navegador, cierre": "Mi Perfil" y sin "Crear cuenta", también tras recargar |
+| AUT-031 | Usuario que ya tiene sesión | Sí | guion 4.6 de `registro-jugadores` (archivo), código de registro sin cambios (usuario con sesión abre `/registro`) |
+| ADM-057 | Visitante | Sí | comando `opcionesDeNavegacion` (abajo); guion G2 de `pagina-publica-negocio` (archivo), previo al cambio |
+| ADM-057 | Jugador | Sí | comando `opcionesDeNavegacion` (abajo); "Texto fijo Mi Perfil" |
+| ADM-057 | Dueño | Sí | comando `opcionesDeNavegacion` (abajo); "Texto fijo Mi Perfil" |
+| ADM-057 | SUPER_ADMIN | Sí | comando `opcionesDeNavegacion` (abajo); "Texto fijo Mi Perfil"; la marca "ReservaCanchas": guion G2 de `pagina-publica-negocio` (archivo), previo al cambio |
+| ADM-057 | Cerrar sesión desde el menú | Sí | guion G2 de `pagina-publica-negocio` (archivo), previo al cambio ("Cerrar sesión" desde el menú lleva a `/login` con el panel cerrado); `handleLogout` sin cambios |
+| ADM-057 | Ir al perfil desde el menú | Sí | "Texto fijo Mi Perfil" (44 px, abre `/perfil` y cierra el menú) |
+| ADM-057 | Ir al perfil desde la barra en línea | Sí | "Texto fijo Mi Perfil" (con `click()`) y "Navegador, cierre": `Tab` y `Enter` reales abren `/perfil` |
+| ADM-057 | Nombre largo | Sí | "Texto fijo Mi Perfil" (nombre largo, 320 a 1280 px, sin desplazamiento ni texto cortado) |
+| NEG-003 | Slug reservado | Sí | `altaNegocio.test.ts`: "slug %j: 400 con el campo del slug y no crea negocio ni dueño" (`admin`) |
+| NEG-003 | Cada ruta del frontend está reservada | Sí | `slugNegocio.test.ts`: "incluye como mínimo las rutas propias...", "rechaza el reservado %s" y "el alta rechaza %s..." (`admin`, `perfil`) |
+| NEG-003 | Cambio de dirección a `perfil` | Sí | `slugNegocio.test.ts`: "rechaza una dirección %s" ("reservado del perfil", a nivel de esquema); `edicionNegocio.test.ts`: "rechaza una dirección %s con 400 en la dirección" (HTTP, con `admin`; la dirección no cambia) |
+| NEG-003 | `perfil` no resuelve como negocio | Sí | `resolutorNegocio.test.ts`: "un slug mal formado o reservado (%s) responde 404 sin consultar la base" (`perfil`) |
+| NEG-003 | Comprobación previa sin coincidencias | Sí | Tarea 0.6: consulta en la base de desarrollo el 2026-12-23, sin filas |
+| NEG-003 | Un negocio ya usa `perfil` | Parcial | Procedimiento de despliegue: la consulta documentada en `docs/operacion/despliegue.md` se ejecutó en `reservas_prueba` (sin filas con `perfil`; con `principal` encuentra el negocio). No se provocó un negocio con ese slug |
+
+### Huecos y observaciones
+
+No se corrigió código.
+
+- **Sin evidencia:** ninguno.
+- **Parciales:** AUT-027 "Guardado durante una renovación" (renovación simulada) y NEG-003 "Un negocio ya usa `perfil`" (procedimiento de despliegue).
+- **AUT-034, rechazo 1:** con `passwordNueva` ausente, el mensaje es el genérico de Zod en inglés y no uno de AUT-002 (`backend/src/modules/auth/auth.dto.ts:11-12`, `z.string()` sin mensaje). D3 lo acepta y la prueba "sin passwordNueva indica el campo" solo exige el campo.
+- **AUT-032, usuario borrado:** con un cuerpo inválido, `PATCH` y `PUT` responden 400 antes que 401 (interpretación 3 del diseño). Un cuerpo que no es JSON válido responde 500 como en toda la API (interpretación 1).
+- **AUT-037, envío en curso:** dos `click()` sintéticos en la misma tarea envían dos pedidos; con eventos reales no ocurre (G2). G6 observó un solo pedido con doble clic real.
+
+## Cierre: lo no verificado y riesgos residuales (10.5)
+
+No verificado, queda para el usuario:
+
+- Firefox (todo se probó en Chromium).
+- Lector de pantalla real (solo árbol de accesibilidad).
+- Teléfono real (solo anchos emulados).
+- Gestores de contraseñas y autocompletado real (Chrome sugiere un campo de usuario oculto en el formulario de contraseña; la spec no lo pide).
+- El procedimiento de reversa y la consulta del slug `perfil` en bases distintas de la de desarrollo.
+
+Riesgos residuales del diseño:
+
+- Hasta 15 minutos de acceso con un token de acceso ya emitido en una sesión cerrada (aceptado, AUT-035).
+- Sin Web Locks (HTTP fuera de `localhost`), una renovación de otra pestaña puede reponer el nombre anterior hasta la siguiente renovación.
+- No hay escritura atómica entre pestañas: un cierre justo entre leer y escribir podría dejar un `user` sin tokens; no restaura la sesión.
+- Varios cambios correctos simultáneos cuentan para el límite hasta que terminan.
+- **El límite de intentos vive en memoria:** se reinicia con el servidor y no se comparte entre procesos.
+- La normalización del teléfono está copiada en el frontend; un desvío da un 400 visible.
+- El alta de dueño sigue admitiendo cuentas sin teléfono (N.º 21).
+
+## Fase 11: documentación (11.1 a 11.5)
+
+| Tarea | Archivo | Qué se hizo |
+|---|---|---|
+| 11.1 | `docs/producto/hoja-de-ruta.md` | Decisión del correo resuelta y anotada en el N.º 22; desfase del teléfono anotado en el N.º 21; "AUT-033 en adelante" del N.º 22 corregido a AUT-039 |
+| 11.2 | `docs/producto/glosario.md` | Términos "Perfil propio", "Sesión conservada" y "Acceso residual"; "Sesión" suma la revocación por cambio de contraseña |
+| 11.3 | `docs/arquitectura/vision-general.md` | Módulo `perfil` con sus tres endpoints, el segundo limitador y la ruta `/perfil` |
+| 11.4 | `.claude/skills/dominio-reservas/SKILL.md` | Sección "Perfil y cambio de contraseña", tabla de bloqueos y mapa de módulos; frontmatter intacto |
+| 11.5 | `docs/operacion/despliegue.md` | Consulta previa del slug `perfil`, orden de reversa y límite en memoria |
+
+Ningún documento ni skill vivo decía que la barra muestra el nombre del usuario (búsqueda en `docs/`, `.claude/skills/` y `README.md`, sin `bitacora.md`). También 12.1: se corrigió el texto (reemplazos AUT-003, 014, 016, 027 y 031), sin ejecutarla; la AUT-031 de la delta conserva los 10 escenarios de la vigente.
+
+Verificación de las tareas de documentación: sin código ni pruebas nuevas (TDD no aplica) y sin frontera de ejecución. Reversa: los cinco archivos de la tabla.
+
+### Navegador, cierre (orquestador)
+
+Chromium contra `reservas_prueba`, con el código de `cb514b0`. Cubre los huecos que dejó el repaso de 10.4.
+
+- Registro real desde `/registro`: aviso "El negocio verá este número" y prefijo `+54 9` a la vista; sesión `JUGADOR`, teléfono guardado `5491155551234` y barra con "Mi Perfil", sin "Crear cuenta", también tras recargar.
+- `Tab` real por la barra (negocio, "Turnos Disponibles", "Mis Reservas", "Mi Perfil") y `Enter` real: abre `/perfil`.
+- `/admin` con jugador y con `SUPER_ADMIN`: terminan en `/principal`, sin ver el panel y con la sesión guardada.

@@ -31,4 +31,20 @@ Temas a resolver:
   7. Desde `backend/`, `npx prisma generate`, y arrancar el backend.
 
   Qué se ensayó: el script, en una base temporal descartable con PostgreSQL 16.15 (con una cancha `fútbol 8` se detiene sin cambios; sin deportes libres revierte), y sus sentencias en `backend/tests/migracionDeporteTexto.test.ts`. El procedimiento completo (respaldo, restauración, `git revert` y comandos de Docker tal como figuran) no se ensayó, ni se ejecutó en la base de desarrollo.
+- Slug reservado `perfil` (cambio `perfil-usuario`): antes de desplegar, en **cada** base, ejecutar esta consulta de solo lectura:
+
+  ```sql
+  SELECT 'vigente' AS origen, id::text, slug FROM negocios WHERE slug = 'perfil'
+  UNION ALL
+  SELECT 'anterior', negocio_id::text, slug FROM negocio_direcciones_anteriores WHERE slug = 'perfil';
+  ```
+
+  Sin filas, se continúa. Con filas, detener el despliegue y decidirlo con el usuario: un slug reservado deja de resolver, y ningún negocio se renombra sin avisar. En la base de desarrollo se ejecutó el 2026-12-23 la consulta de la propuesta, sin filas.
+- Reversa del perfil de usuario (cambio `perfil-usuario`, sin migración; estos pasos no se ejecutaron). Con `git revert`, en orden inverso al de los commits:
+  1. Frontend: `cb514b0`, `fecbca2`, `fa18164` y `60a568f`.
+  2. Backend del cambio de contraseña, en este orden: `f0a39cb` (la ruta), `a063048` (pruebas), `572a6ce` (el servicio) y `d85ed34` (la guarda del ingreso). La guarda no se quita con la ruta expuesta.
+  3. Datos del perfil y slug: `7a75a7e` y `b7c0a76`. Después de este último, `perfil` vuelve a estar libre como slug.
+
+  Los commits tocan también los documentos de `openspec/changes/perfil-usuario/`, así que el `git revert` puede pedir resolver conflictos en ellos. Los nombres, teléfonos y contraseñas ya cambiados siguen valiendo y las sesiones cerradas no se reabren. Si solo falla el cambio de contraseña, alcanza con revertir `fecbca2` y `f0a39cb`.
+- Límite de intentos en memoria: los límites (también el del cambio de contraseña) se reinician con el proceso y no se comparten entre instancias; revisarlo al definir el despliegue.
 - Política de seguridad de contenido (CSP): `frontend/index.html` tiene un script en línea en el `<head>` que aplica el tema antes del primer pintado. Una CSP futura para el frontend debe permitirlo (por ejemplo, con su hash); si lo bloquea, la aplicación sigue funcionando, pero cada negocio abre en "Oscuro" hasta que responde la API.

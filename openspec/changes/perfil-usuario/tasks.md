@@ -275,30 +275,43 @@ Implementa D14 y D20. Cubre AUT-038.
 - [x] 9.7 Guion G7 (orquestador): token de acceso vencido con una sola renovación y sesión viva, datos personales sin guardar que se conservan, carga fallida con "Contraseña" disponible, almacenamiento sin contraseñas y G5 repetido con las dos secciones. Criterio de hecho: cada punto registrado.
 - [x] 9.8 Medir las líneas de T4. Criterio de hecho: número anotado; si pasa de 400, consultado.
   - Medido: 264 líneas en `frontend/` (57 en archivos existentes y 207 en nuevos); no requiere consulta.
-- [ ] 9.9 (usuario) Commit: `feat(frontend): cambiar la contraseña desde el perfil`.
+- [x] 9.9 (usuario) Commit: `feat(frontend): cambiar la contraseña desde el perfil`.
+  - Commit `fecbca2`, comprobado con git. Después, `cb514b0` ("Mi Perfil" como botón fijo de la barra).
 
 ## Fase 10: verificación final
 
-- [ ] 10.1 Con el árbol limpio y la semilla recargada, correr las comprobaciones de cierre completas de backend y frontend. Criterio de hecho: todo en verde y sin omitidas, con los números anotados frente a 0.4 y 0.5.
-- [ ] 10.2 Revisar el alcance con `git diff --stat 76f362f..HEAD`. Criterio de hecho: solo archivos previstos en el diseño; sin migraciones, sin cambios de esquema ni dependencias nuevas; cada desvío explicado.
-- [ ] 10.3 Buscar en las líneas agregadas `any`, `eslint-disable`, `@ts-ignore` y `@ts-expect-error`. Criterio de hecho: ninguna aparición nueva.
-- [ ] 10.4 Repasar los 15 criterios de éxito de `openspec/changes/perfil-usuario/proposal.md` (read-only) y los escenarios de las tres delta specs, cada uno con su evidencia (prueba, guion o comando). Criterio de hecho: tabla en `openspec/changes/perfil-usuario/apply-progress.md`.
-- [ ] 10.5 Registrar lo no verificado: Firefox, lector de pantalla y teléfono real (quedan para el usuario) y los riesgos residuales del diseño. Criterio de hecho: lista anotada.
-- [ ] 10.6 Limpiar: recargar la semilla de `reservas_prueba`, devolver los temas de prueba a `oscuro`, detener los procesos propios, borrar los guiones descartables y recompilar el frontend sin `VITE_API_URL`. Criterio de hecho: puertos propios libres y árbol sin archivos sueltos.
-- [ ] 10.7 (usuario) Publicar `desarrollo` y confirmar la CI en verde. Criterio de hecho: ejecución en verde anotada.
+- [x] 10.1 Con el árbol limpio y la semilla recargada, correr las comprobaciones de cierre completas de backend y frontend. Criterio de hecho: todo en verde y sin omitidas, con los números anotados frente a 0.4 y 0.5.
+  - 2483 de 2483 sin omitidas (`unit` 1730 en 66 archivos y `db` 753 en 40, corridos por proyecto) frente a 2353 de la línea de base; `tsc`, lint, build y los tres `verificar:*` correctos, sobre `cb514b0`.
+- [x] 10.2 Revisar el alcance con `git diff --stat 76f362f..HEAD`. Criterio de hecho: solo archivos previstos en el diseño; sin migraciones, sin cambios de esquema ni dependencias nuevas; cada desvío explicado.
+  - 50 archivos, todos del cambio; sin diferencias en `backend/prisma`, `package*.json` ni `axios.ts`. Desvío: `Navbar.tsx` con el botón "Mi Perfil", a pedido del usuario (D18).
+- [x] 10.3 Buscar en las líneas agregadas `any`, `eslint-disable`, `@ts-ignore` y `@ts-expect-error`. Criterio de hecho: ninguna aparición nueva.
+  - Ninguna aparición; la única coincidencia de `any` es `expect.any(String)` en una prueba.
+- [x] 10.4 Repasar los 15 criterios de éxito de `openspec/changes/perfil-usuario/proposal.md` (read-only) y los escenarios de las tres delta specs, cada uno con su evidencia (prueba, guion o comando). Criterio de hecho: tabla en `openspec/changes/perfil-usuario/apply-progress.md`.
+  - Tabla en `apply-progress.md`: criterios 14 con evidencia y 1 parcial (el 15, pendiente de 10.1); escenarios 99 con evidencia, 6 parciales y 1 sin evidencia, de 106.
+- [x] 10.5 Registrar lo no verificado: Firefox, lector de pantalla y teléfono real (quedan para el usuario) y los riesgos residuales del diseño. Criterio de hecho: lista anotada.
+  - Lista anotada en `apply-progress.md`.
+- [x] 10.6 Limpiar: recargar la semilla de `reservas_prueba`, devolver los temas de prueba a `oscuro`, detener los procesos propios, borrar los guiones descartables y recompilar el frontend sin `VITE_API_URL`. Criterio de hecho: puertos propios libres y árbol sin archivos sueltos.
+  - Semilla recargada (tema `oscuro`, sin cuentas de guion), puertos propios libres, `dist` sin la dirección de prueba. Los guiones descartables están fuera del repositorio.
+- [x] 10.7 (usuario) Publicar `desarrollo` y confirmar la CI en verde. Criterio de hecho: ejecución en verde anotada.
+  - CI en verde en `cb514b0`.
 
 ## Fase 11: documentación
 
-- [ ] 11.1 En `docs/producto/hoja-de-ruta.md` registrar que el correo se muestra y no se edita (se reconsidera en el N.º 22) y anotar en el N.º 21 el desfase del teléfono en el alta de dueño (opcional y sin validar). Criterio de hecho: ambas anotaciones.
-- [ ] 11.2 En `docs/producto/glosario.md` agregar o actualizar los términos del cambio (perfil propio, sesión conservada, acceso residual). Criterio de hecho: acordes con AUT-032 a AUT-036.
-- [ ] 11.3 En `docs/arquitectura/vision-general.md` agregar el módulo `perfil`, sus tres endpoints y la ruta del frontend. Criterio de hecho: rutas al día.
-- [ ] 11.4 En `.claude/skills/dominio-reservas/SKILL.md` documentar la tabla de bloqueos de D9 con el cambio de contraseña, la guarda del ingreso, el límite por usuario y el mapa de módulos; frontmatter intacto. Criterio de hecho: sección agregada.
-- [ ] 11.5 En `docs/operacion/despliegue.md` documentar la consulta de solo lectura del slug `perfil` que se ejecuta en cada base antes de desplegar (detenerse si devuelve filas) y el orden de reversa. Criterio de hecho: consulta y pasos incluidos.
+- [x] 11.1 En `docs/producto/hoja-de-ruta.md` registrar que el correo se muestra y no se edita (se reconsidera en el N.º 22) y anotar en el N.º 21 el desfase del teléfono en el alta de dueño (opcional y sin validar). Criterio de hecho: ambas anotaciones.
+  - Anotados el correo (decisión y N.º 22) y el teléfono del alta de dueño (N.º 21).
+- [x] 11.2 En `docs/producto/glosario.md` agregar o actualizar los términos del cambio (perfil propio, sesión conservada, acceso residual). Criterio de hecho: acordes con AUT-032 a AUT-036.
+  - Agregados "Perfil propio", "Sesión conservada" y "Acceso residual"; "Sesión" actualizada.
+- [x] 11.3 En `docs/arquitectura/vision-general.md` agregar el módulo `perfil`, sus tres endpoints y la ruta del frontend. Criterio de hecho: rutas al día.
+  - Módulo `perfil`, tres endpoints, limitador y ruta `/perfil`.
+- [x] 11.4 En `.claude/skills/dominio-reservas/SKILL.md` documentar la tabla de bloqueos de D9 con el cambio de contraseña, la guarda del ingreso, el límite por usuario y el mapa de módulos; frontmatter intacto. Criterio de hecho: sección agregada.
+  - Sección "Perfil y cambio de contraseña", bloqueos y mapa de módulos; frontmatter intacto.
+- [x] 11.5 En `docs/operacion/despliegue.md` documentar la consulta de solo lectura del slug `perfil` que se ejecuta en cada base antes de desplegar (detenerse si devuelve filas) y el orden de reversa. Criterio de hecho: consulta y pasos incluidos.
+  - Consulta previa, orden de reversa y límite en memoria; pasos no ejecutados.
 - [ ] 11.6 (usuario) Commit: `docs: documentar el perfil de usuario`.
 
 ## Fase 12: archivo (las ejecuta `sdd-archive`)
 
-- [ ] 12.1 Fusionar la delta en `openspec/specs/autenticacion/spec.md` con el puente de formato de los archivos anteriores: agregar AUT-032 a AUT-038 y reemplazar AUT-003, 014, 016 y 027. Criterio de hecho: 38 requisitos, sin identificadores duplicados ni faltantes.
+- [ ] 12.1 Fusionar la delta en `openspec/specs/autenticacion/spec.md` con el puente de formato de los archivos anteriores: agregar AUT-032 a AUT-038 y reemplazar AUT-003, 014, 016, 027 y 031. Criterio de hecho: 38 requisitos, sin identificadores duplicados ni faltantes.
 - [ ] 12.2 Reemplazar ADM-057 en `openspec/specs/administracion/spec.md` y NEG-003 en `openspec/specs/negocios/spec.md`. Criterio de hecho: mismas cantidades de requisitos que antes y el resto sin cambios.
 - [ ] 12.3 Marcar el N.º 20 como `hecho` en `docs/producto/hoja-de-ruta.md`, escribir `openspec/changes/perfil-usuario/archive-report.md` con los pendientes y mover la carpeta a `openspec/changes/archive/`. Criterio de hecho: informe completo y casillas al día.
 - [ ] 12.4 (usuario) Commit: `docs(openspec): archivar perfil-usuario y fusionar sus specs`.

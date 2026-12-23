@@ -123,13 +123,26 @@ Un usuario tiene a lo sumo 10 sesiones activas (AUT-030; regla pura en `auth/lim
 | Operación | Qué bloquea, en orden |
 |---|---|
 | Ingreso y registro (`crearSesion`) | fila de `users` (`FOR NO KEY UPDATE`) → filas de `sesiones_usuario` del usuario |
+| Cambio de contraseña (`CambioContrasenaService.cambiar`) | fila de `users` (`FOR NO KEY UPDATE`) → filas de `sesiones_usuario` del usuario (`cerrarDemas`) |
+| Edición del perfil (`PATCH /perfil`) | fila de `users` (el `UPDATE`) |
 | Renovación (`rotar`) | una fila de `sesiones_usuario` (`FOR UPDATE`) |
 | Cierre (`cerrar`) | una fila de `sesiones_usuario` (el `UPDATE`) |
 | Borrar un usuario | fila de `users` → sus sesiones (cascada) |
 | Reserva con cuenta | `KEY SHARE` sobre `users` al insertar (compatible con `NO KEY UPDATE`) |
 
-- Ninguna operación toma una sesión y después el usuario. Dos operaciones toman varias sesiones: el ingreso (las del usuario, con `FOR UPDATE`) y el borrado de un usuario (todas las suyas, por la cascada); las dos bloquean antes la fila del usuario.
+- Ninguna operación toma una sesión y después el usuario. Tres operaciones toman varias sesiones: el ingreso y el cambio de contraseña (las del usuario, con `FOR UPDATE`) y el borrado de un usuario (todas las suyas, por la cascada); las tres bloquean antes la fila del usuario.
 - Las transacciones que crean o rotan sesiones usan `lock_timeout` de 5 s y `OPCIONES_DE_TRANSACCION` (`sesion.service.ts`).
+
+## Perfil y cambio de contraseña
+
+Cambio `perfil-usuario`: cada usuario, de cualquier rol, consulta y edita su perfil y cambia su contraseña (`modules/perfil`, rutas `/api/v1/perfil`, fuera de `/auth/` para que el cliente renueve el token vencido). El usuario sale siempre del token.
+
+- **Datos.** `PATCH /perfil` exige `firstName`, `lastName` y `phone` con las reglas del registro; el teléfono es obligatorio para los tres roles y el correo no se edita. No toca sesiones.
+- **Cambio de contraseña.** `PUT /perfil/contrasena` recibe las dos contraseñas y el token de refresco de la sesión conservada, y cierra las demás en la misma transacción. Los rechazos son 400, nunca 401 ni 403: un 401 haría que el cliente renovara o cerrara la sesión. bcrypt corre fuera de la transacción.
+- **Guarda del ingreso.** `bloquearUsuario` (`auth/bloqueoUsuario.ts`) bloquea la fila del usuario y devuelve su hash vigente. El ingreso lo compara con el que verificó: si cambió, responde 401 sin sesión ni tokens. Lo usan `crearSesion`, el ingreso y el cambio de contraseña; va siempre antes que cualquier bloqueo de sesiones.
+- **Límite.** `limitadorCambioContrasena`: 10 intentos fallidos cada 15 minutos por usuario (no por IP), con contador propio en memoria. Va después de `authenticate`.
+- **Frontend.** `/perfil` ("Mi Perfil", texto fijo en la barra). Tras guardar, `actualizarNombreGuardado` (`api/sesion.ts`) reemplaza solo el `user` guardado, bajo el candado de la renovación.
+- `perfil` es un slug reservado.
 
 ## Reglas inmutables
 
@@ -147,6 +160,7 @@ Un usuario tiene a lo sumo 10 sesiones activas (AUT-030; regla pura en `auth/lim
 |---|---|
 | `backend/src/app.ts` | Middlewares globales y rutas `/api/v1`. |
 | `backend/src/modules/auth/` | Registro, inicio de sesión y sesión persistente: `sesion.service.ts` (alta bajo bloqueo del usuario, renovación bajo bloqueo de la sesión y cierre), `reglaRotacion.ts` (rotación, reúso, cupo y purga del token de refresco) y `limiteSesiones.ts` (máximo de sesiones activas). |
+| `backend/src/modules/perfil/` | Perfil propio (`perfil.service.ts`) y cambio de contraseña (`cambioContrasena.service.ts`). |
 | `backend/src/modules/courts/` | Canchas y disponibilidad; `deporte.ts` normaliza y valida el deporte. |
 | `backend/src/modules/bookings/` | Reservas; `bloqueoCancha.ts` serializa por cancha, `anticipacion.ts` aplica la anticipación de la reserva (`validarAnticipacion`), `filtrosReserva.ts` reúne los filtros compartidos (`filtroReservaReal`) y `bloqueo*.ts` y `bloqueos.ts` implementan el bloqueo de turnos. |
 | `backend/src/modules/payments/` | Preferencia de Mercado Pago y webhook (por negocio: `?negocio=` y verificación del `collector_id`). |
@@ -157,7 +171,7 @@ Un usuario tiene a lo sumo 10 sesiones activas (AUT-030; regla pura en `auth/lim
 | `backend/src/core/` | Prisma, secretos, middlewares, errores y la hora del negocio (`tiempo/horaNegocio.ts`). |
 | `backend/prisma/` | Esquema, migraciones y seed. |
 | `backend/tests/` | Pruebas con Vitest. |
-| `frontend/src/pages/` | `BookingsPage`, `LoginPage`, `MyBookingsPage`, `AdminDashboard`. |
+| `frontend/src/pages/` | `BookingsPage`, `LoginPage`, `MyBookingsPage`, `AdminDashboard`, `PerfilPage`. |
 | `frontend/src/api/` | `axios.ts` (cliente HTTP, renueva y reintenta ante un 401) y `sesion.ts` (único dueño de la sesión en `localStorage` y de su renovación). |
 | `frontend/src/context/` | Sesión de usuario y negocio mostrado (`NegocioContext`: nombre en la barra, destino de "Turnos Disponibles" y de `/`, título de la pestaña, tema vigente `temaVigente` y caché de temas). |
 | `frontend/src/utils/` | Reglas puras; entre ellas `negocioActual.ts`, `ultimoNegocio.ts`, `opcionesNavegacion.ts`, `datosNegocio.ts`, `filtroMisReservas.ts`, `deporte.ts`, `rotuloDeporte.ts`, `tema.ts` (lista de temas, `cacheTemas` y `temaDePantalla`) y `estilosEstado.ts`. |

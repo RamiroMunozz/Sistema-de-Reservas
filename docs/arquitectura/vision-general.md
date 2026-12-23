@@ -21,6 +21,7 @@ Describe el **estado actual** (multi-tenant desde el cambio `multi-tenant-negoci
 | `/admin` | `modules/admin` | Alta y edición de canchas, métricas y datos del negocio (`/admin/negocio`). |
 | `/negocios/:slug` | `modules/negocios` | Rutas públicas del negocio, por slug vigente o anterior (tabla `negocio_direcciones_anteriores`). |
 | `/payments` | `modules/payments` | Creación de preferencia de pago y webhook. |
+| `/perfil` | `modules/perfil` | Perfil propio, de cualquier rol: `GET /perfil`, `PATCH /perfil` (nombre, apellido y teléfono) y `PUT /perfil/contrasena` (cambia la contraseña y cierra las demás sesiones, con límite de intentos por usuario). |
 
 Además existe `GET /health`.
 
@@ -34,12 +35,12 @@ Cada módulo sigue la separación `routes` → `controller` → `service`, más 
 `backend/src/core` agrupa lo transversal:
 
 - `config/`: cliente de Prisma (`prisma.ts`) y secretos JWT (`security.ts`).
-- `middlewares/`: autenticación (`auth.ts`), restricción por rol (`role.middleware.ts`), limitador de autenticación y manejador global de errores.
+- `middlewares/`: autenticación (`auth.ts`), restricción por rol (`role.middleware.ts`), limitadores de autenticación y del cambio de contraseña, y manejador global de errores.
 - `errors/`: `AppError` y la conversión de la violación de solapamiento en un conflicto 409 (`reservaSolapada.ts`).
 
 ## Frontend
 
-`frontend/src/App.tsx` define las rutas `/` (lleva al negocio que corresponde), `/:slug` (reserva), `/login`, `/registro`, `/reserva/:codigo`, `/mis-reservas` y `/admin`. Las páginas están en `frontend/src/pages`, el cliente HTTP con Axios en `frontend/src/api/axios.ts` y la sesión en `frontend/src/context`. Los horarios se muestran con métodos UTC.
+`frontend/src/App.tsx` define las rutas `/` (lleva al negocio que corresponde), `/:slug` (reserva), `/login`, `/registro`, `/reserva/:codigo`, `/mis-reservas`, `/perfil` y `/admin`. Las páginas están en `frontend/src/pages`, el cliente HTTP con Axios en `frontend/src/api/axios.ts` y la sesión en `frontend/src/context`. Los horarios se muestran con métodos UTC.
 
 ## Flujo de reserva y pago
 
