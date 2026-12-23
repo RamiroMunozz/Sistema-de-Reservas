@@ -551,7 +551,7 @@ La propuesta sí queda superada en tres puntos: el orden de los tramos (D9); la 
 |---|---|
 | Prisma 5.22 envía `migration.sql` en una transacción implícita | G2; Context7 no indexa 5.22 según la bitácora |
 | Zod 4: `.superRefine` tras `.transform` y dentro de `.partial()` | Comprobado por el orquestador el 2026-12-23 con Zod 4.6.7 en un guion fuera del repositorio; lo fijan las pruebas de T1 y T2 |
-| Configuración regional de cada base (`SHOW lc_ctype`) | Se registra en G2; D5 funciona con cualquiera |
+| Configuración regional de cada base (`datctype` de `pg_database`) | Se registra en G2; D5 funciona con cualquiera |
 | `SET LOCAL search_path` dentro de una transacción de Prisma | Primera ejecución de D8 |
 | `preventDefault` de Escape evita el cierre de un `<dialog>` | Al pasar la ventana a `VentanaDialogo`; hoy no hace falta |
 | Navegadores que enfocan con Tab una zona desplazable | G5; `tabIndex={-1}` lo evita en cualquier caso |

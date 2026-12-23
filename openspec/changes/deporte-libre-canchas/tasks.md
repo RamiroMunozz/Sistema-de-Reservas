@@ -75,25 +75,25 @@ No hay PR: cada unidad es un commit. La reversa es `git revert` del commit, salv
 
 ## Fase 0: preparación
 
-- [ ] 0.1 (usuario) Commitear la carpeta `openspec/changes/deporte-libre-canchas/`, hoy sin seguimiento. Mensaje sugerido: `docs(openspec): planificar deporte-libre-canchas con propuesta, specs, diseño y tareas`. Criterio de hecho: árbol limpio.
-- [ ] 0.2 Confirmar la rama `desarrollo` y la base `2c549db` más el commit de 0.1; anotar la línea de base en `openspec/changes/deporte-libre-canchas/apply-progress.md`. Criterio de hecho: rama y commit registrados.
-- [ ] 0.3 Comprobar el estado de `reservas_prueba`: contenedor encendido, `npx prisma migrate deploy` sin pendientes y semilla recargada; anotar la cantidad de migraciones (14 según la bitácora). Criterio de hecho: estado registrado.
-- [ ] 0.4 Registrar `SHOW lc_ctype` de `reservas_prueba` (D5, CAN-012). El de la base de desarrollo se consulta en 3.23, con consentimiento. Criterio de hecho: valor anotado.
-- [ ] 0.5 Línea de base de pruebas del backend: `tsc`, `test:unit` y `npm test` con las dos variables y sin omitidas (última registrada: 1.537 unitarias y 2.208 en total). Criterio de hecho: números anotados; todo fallo previo identificado por nombre.
-- [ ] 0.6 Línea de base del frontend: lint, build y los tres scripts `verificar`. Criterio de hecho: resultados anotados.
+- [x] 0.1 (usuario) Commitear la carpeta `openspec/changes/deporte-libre-canchas/`, hoy sin seguimiento. Mensaje sugerido: `docs(openspec): planificar deporte-libre-canchas con propuesta, specs, diseño y tareas`. Criterio de hecho: árbol limpio.
+- [x] 0.2 Confirmar la rama `desarrollo` y la base `2c549db` más el commit de 0.1; anotar la línea de base en `openspec/changes/deporte-libre-canchas/apply-progress.md`. Criterio de hecho: rama y commit registrados.
+- [x] 0.3 Comprobar el estado de `reservas_prueba`: contenedor encendido, `npx prisma migrate deploy` sin pendientes y semilla recargada; anotar la cantidad de migraciones (14 según la bitácora). Criterio de hecho: estado registrado.
+- [x] 0.4 Registrar `SHOW lc_ctype` de `reservas_prueba` (D5, CAN-012). El de la base de desarrollo se consulta en 3.23, con consentimiento. Criterio de hecho: valor anotado.
+- [x] 0.5 Línea de base de pruebas del backend: `tsc`, `test:unit` y `npm test` con las dos variables y sin omitidas (última registrada: 1.537 unitarias y 2.208 en total). Criterio de hecho: números anotados; todo fallo previo identificado por nombre.
+- [x] 0.6 Línea de base del frontend: lint, build y los tres scripts `verificar`. Criterio de hecho: resultados anotados.
 
 ## Fase 1: T1, normalización (190-280 líneas)
 
 Implementa D1 a D3. Cubre CAN-023, CAN-003 y CAN-009.
 
-- [ ] 1.1 RED: crear `backend/tests/deporte.test.ts` con los escenarios de normalización de CAN-023 (variantes, valores anteriores, NFC descompuesto, diccionario, solo palabras completas, fuera del diccionario, `3x3` y `f8`, sinónimos, idempotencia sobre cada salida y `constructor`). Criterio de hecho: falla porque el módulo no existe, y el fallo queda registrado.
-- [ ] 1.2 GREEN: crear `backend/src/modules/courts/deporte.ts` con `normalizarDeporte`, el diccionario como `Map` y las constantes de largo (D1; CAN-023). Criterio de hecho: 1.1 en verde.
-- [ ] 1.3 RED: en `backend/tests/deporte.test.ts` agregar `errorDeDeporte`: largos 1, 2, 40 y 41 medidos tras normalizar (45 que queda en 40 y 40 que queda en 41), letra fuera del plano básico, vacío, sin letras y caracteres no permitidos, con el texto exacto de cada mensaje. Criterio de hecho: falla porque la función no existe.
-- [ ] 1.4 GREEN: en `backend/src/modules/courts/deporte.ts` agregar `errorDeDeporte`, con el largo en caracteres (D1; CAN-023). Criterio de hecho: 1.3 en verde.
-- [ ] 1.5 RED: en `backend/tests/deporte.test.ts` probar `deporteSchema`: ausente, `null`, número, arreglo y vacío; un solo error por valor, texto exacto y salida normalizada (D2; CAN-003, CAN-009). Criterio de hecho: falla porque `deporteSchema` no existe.
-- [ ] 1.6 GREEN: en `backend/src/modules/courts/court.dto.ts` agregar `deporteSchema` sin conectarlo (D2). Criterio de hecho: 1.5 en verde y el comportamiento de la API sin cambios.
-- [ ] 1.7 REFACTOR y cierre: limpiar con las pruebas en verde; `tsc`, `test:unit` (también con una `DATABASE_URL` inalcanzable) y `npm test` sin regresiones respecto de 0.5. Criterio de hecho: todo en verde.
-- [ ] 1.8 Control de tamaño: medir altas más bajas de T1 (estimado 190-280) y registrar. Criterio de hecho: número anotado; si pasa de 400, consultado.
+- [x] 1.1 RED: crear `backend/tests/deporte.test.ts` con los escenarios de normalización de CAN-023 (variantes, valores anteriores, NFC descompuesto, diccionario, solo palabras completas, fuera del diccionario, `3x3` y `f8`, sinónimos, idempotencia sobre cada salida y `constructor`). Criterio de hecho: falla porque el módulo no existe, y el fallo queda registrado.
+- [x] 1.2 GREEN: crear `backend/src/modules/courts/deporte.ts` con `normalizarDeporte`, el diccionario como `Map` y las constantes de largo (D1; CAN-023). Criterio de hecho: 1.1 en verde.
+- [x] 1.3 RED: en `backend/tests/deporte.test.ts` agregar `errorDeDeporte`: largos 1, 2, 40 y 41 medidos tras normalizar (45 que queda en 40 y 40 que queda en 41), letra fuera del plano básico, vacío, sin letras y caracteres no permitidos, con el texto exacto de cada mensaje. Criterio de hecho: falla porque la función no existe.
+- [x] 1.4 GREEN: en `backend/src/modules/courts/deporte.ts` agregar `errorDeDeporte`, con el largo en caracteres (D1; CAN-023). Criterio de hecho: 1.3 en verde.
+- [x] 1.5 RED: en `backend/tests/deporte.test.ts` probar `deporteSchema`: ausente, `null`, número, arreglo y vacío; un solo error por valor, texto exacto y salida normalizada (D2; CAN-003, CAN-009). Criterio de hecho: falla porque `deporteSchema` no existe.
+- [x] 1.6 GREEN: en `backend/src/modules/courts/court.dto.ts` agregar `deporteSchema` sin conectarlo (D2). Criterio de hecho: 1.5 en verde y el comportamiento de la API sin cambios.
+- [x] 1.7 REFACTOR y cierre: limpiar con las pruebas en verde; `tsc`, `test:unit` (también con una `DATABASE_URL` inalcanzable) y `npm test` sin regresiones respecto de 0.5. Criterio de hecho: todo en verde.
+- [x] 1.8 Control de tamaño: medir altas más bajas de T1 (estimado 190-280) y registrar. Criterio de hecho: número anotado; si pasa de 400, consultado.
 - [ ] 1.9 (usuario) Commit: `feat(canchas): normalizar el deporte de una cancha`. Criterio de hecho: commit registrado.
 
 ## Fase 2: T3, rótulos y botones (170-250 líneas)
@@ -143,7 +143,7 @@ Implementa D2 y D4 a D8. Cubre CAN-002, CAN-003, CAN-009, CAN-010, CAN-012 y CAN
 ### Base de desarrollo (solo después de verificar en `reservas_prueba`)
 
 - [ ] 3.22 (usuario) Dar consentimiento explícito para respaldar y migrar la base de desarrollo, con 3.8, 3.15, 3.16 y 3.18 en verde (CAN-012). Criterio de hecho: respuesta registrada; sin ella no se ejecutan 3.23 ni 3.24.
-- [ ] 3.23 Con el backend de desarrollo detenido, registrar su `SHOW lc_ctype` y respaldarla con `pg_dump` fuera del repositorio. Criterio de hecho: archivo de respaldo con tamaño mayor que cero y legible con `pg_restore --list`; sin respaldo no se continúa.
+- [ ] 3.23 Con el backend de desarrollo detenido, registrar su configuración regional (`datctype` de `pg_database`; PostgreSQL 16 no tiene `SHOW lc_ctype`) y respaldarla con `pg_dump` fuera del repositorio. Criterio de hecho: archivo de respaldo con tamaño mayor que cero y legible con `pg_restore --list`; sin respaldo no se continúa.
 - [ ] 3.24 Aplicar la migración en la base de desarrollo con `prisma migrate deploy`, ejecutar `prisma generate` y arrancar el backend (CAN-012). Criterio de hecho: `migrate diff` sin diferencias, canchas con los deportes convertidos y la consulta pública de canchas en 200.
 
 ## Fase 4: T4, combobox (270-390 líneas)
