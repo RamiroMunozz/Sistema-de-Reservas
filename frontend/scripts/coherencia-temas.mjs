@@ -80,6 +80,16 @@ comprobar(
   [app.includes('path="/reserva/:codigo"'), actual.includes('primero === "reserva"')],
   [true, true],
 );
+// Sin la reserva en el backend, un negocio con ese slug quedaría inalcanzable (NEG-003).
+const slugs = leer(repositorio, "backend", "src", "modules", "negocios", "slug.ts").replace(/\/\/.*$/gm, "");
+const reservados = cadenas(
+  extraer(slugs, /SLUGS_RESERVADOS[^=]*=\s*\[([^\]]*)\]/, "SLUGS_RESERVADOS del backend"),
+);
+comprobar(
+  "Rutas fijas sin reservar en SLUGS_RESERVADOS del backend",
+  [...rutasDeApp, "reserva"].filter((ruta) => !reservados.includes(ruta)),
+  [],
+);
 
 // Claves de `localStorage` que el script comparte con la aplicación.
 const ultimoNegocio = leer(frontend, "src", "utils", "ultimoNegocio.ts");
@@ -123,6 +133,7 @@ const cache = JSON.stringify({
     ["admin", "claro"],
     ["reserva", "claro"],
     ["raro", "rosa"],
+    ["perfil", "claro"],
   ],
   panel: { usuario: "dueno-1", slug: "principal" },
 });
@@ -153,6 +164,10 @@ const CASOS = [
   ["dueño en la raíz sin negocio visitado", { ruta: "/", almacen: conSesion("dueno-1") }, "lino"],
   ["dueño sin su negocio en la caché", { ruta: "/login", almacen: recordando("sur", conSesion("dueno-2")) }, "oscuro"],
   ["súper admin", { ruta: "/mis-reservas", almacen: recordando("principal", conSesion("admin-1", "SUPER_ADMIN")) }, "oscuro"],
+  ["perfil de un jugador", { ruta: "/perfil", almacen: recordando("principal", conSesion("jugador-1", "JUGADOR")) }, "lino"],
+  ["perfil de un dueño con otro negocio visitado", { ruta: "/perfil", almacen: recordando("sur", conSesion("dueno-1")) }, "lino"],
+  ["perfil de un súper admin", { ruta: "/perfil", almacen: recordando("principal", conSesion("admin-1", "SUPER_ADMIN")) }, "oscuro"],
+  ["perfil en mayúsculas", { ruta: "/PERFIL/", almacen: recordando("principal") }, "lino"],
   ["sin negocio visitado", { ruta: "/login", almacen: conCache }, "oscuro"],
   ["negocio visitado sin caché", { ruta: "/login", almacen: recordando("norte") }, "oscuro"],
   ["negocio visitado ilegible", { ruta: "/login", almacen: recordando("{no es un slug") }, "oscuro"],

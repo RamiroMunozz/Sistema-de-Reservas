@@ -1,7 +1,7 @@
 # Progreso de aplicación: perfil-usuario (N.º 20)
 
 Modo: TDD estricto (Vitest). Entrega: un commit del usuario por tramo en `desarrollo`, sin PR.
-Alcance aplicado hasta ahora: fase 0, fase 1 (T1a, commit `b7c0a76`), fase 2 (T1b, commit `7a75a7e`) fase 3 (T2a, commit `d85ed34`) y fase 4 (T2b1, commit `572a6ce`) fase 5 (T2b2, commit `a063048`) y fase 6 (T2c, 6.1 a 6.10, sin commit). La fase 7 en adelante está pendiente.
+Alcance aplicado hasta ahora: fase 0, fase 1 (T1a, commit `b7c0a76`), fase 2 (T1b, commit `7a75a7e`) fase 3 (T2a, commit `d85ed34`) y fase 4 (T2b1, commit `572a6ce`) fase 5 (T2b2, commit `a063048`) y fase 6 (T2c, commit `f0a39cb`) y fase 7 (T3a, 7.1 a 7.6 y 7.11, sin commit; 7.7 a 7.10 pendientes). La fase 8 en adelante está pendiente.
 
 ## Fase 0: línea de base (2026-12-23)
 
@@ -340,7 +340,60 @@ Altas más bajas, sin `openspec/`: 445 líneas. En archivos existentes, 97 (`git
 
 Ninguno. El mensaje del 429 se repite en el middleware nuevo, como ya ocurre en `limitadorRenovacion.ts`.
 
+## Fase 7: T3a, ruta, barra, copias y página de solo lectura (7.1 a 7.6 y 7.11)
+
+6.11 comprobada con git: commit del usuario `f0a39cb` (`feat(perfil): exponer el cambio de contraseña con límite por usuario`), árbol limpio antes de editar. El frontend no tiene corredor de pruebas: el RED es `verificar:temas`.
+
+### RED y GREEN
+
+| Paso | Resultado observado |
+|---|---|
+| RED (7.1, antes de 7.3) | `verificar:temas` termina con código 1 y 4 incoherencias: perfil de un jugador ("claro" en lugar de "lino"), de un dueño con otro negocio visitado ("claro" en lugar de "lino"), de un súper admin ("claro" en lugar de "oscuro") y en mayúsculas ("oscuro" en lugar de "lino") |
+| GREEN (7.2, 7.3) | Código 0: 5 temas en 5 copias, 5 rutas fijas y 39 casos |
+| Detección de la comprobación nueva | Sin `perfil` en `SLUGS_RESERVADOS` (temporal): código 1, `Rutas fijas sin reservar en SLUGS_RESERVADOS del backend: se obtuvo ["perfil"]`. Restaurado; `git diff -- backend` vacío y código 0 |
+
+### Cierre (7.6)
+
+| Comando | Resultado |
+|---|---|
+| `npm run lint` | Código 0 |
+| `npm run build` | Código 0 (1945 módulos) |
+| `npm run verificar:paleta` | Total: 0 |
+| `npm run verificar:contraste` | Todos los pares cumplen en 5 temas |
+| `npm run verificar:temas` | Correcto, 39 casos |
+| `tsc --noEmit` (backend) | Sin errores |
+| `vitest run --project unit` con `DATABASE_URL` inalcanzable | 1730 de 1730 (66 archivos) |
+
+Sin apariciones nuevas de `any`, `eslint-disable` ni `@ts-`. Archivos en LF.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm run verificar:temas`: correcto |
+| Comprobación en ejecución | Pendiente: guiones G1 y G5 (barra), tareas 7.7 a 7.10, a cargo del orquestador |
+| Límite de reversa | `pages/PerfilPage.tsx`, `api/perfil.ts` y los cambios de `App.tsx`, `Navbar.tsx`, `opcionesNavegacion.ts`, `negocioActual.ts`, `types/index.ts`, `index.html` y `coherencia-temas.mjs` |
+
+### Medición (7.11)
+
+157 líneas en `frontend/` (62 en archivos existentes según `git diff --numstat` y 95 en archivos nuevos). Dentro de 400 y por debajo del estimado de 180 a 260.
+
+### Desvíos del diseño
+
+Menores, solo de estilo en el enlace del nombre: en el menú suma `py-2` (nombres de varias líneas) y `rounded-t-none` (para que el borde superior siga recto); en línea suma `motion-safe:transition-colors`. En línea el enlace mide unos 36 px de alto, igual que los demás enlaces de la barra (D18). La vista de solo lectura muestra "Sin teléfono" cuando no hay, texto transitorio que T3b reemplaza.
+
 ## Pendiente
 
-- 6.11 (usuario): commit `feat(perfil): exponer el cambio de contraseña con límite por usuario`, después de aceptar las 445 líneas.
-- Fases 7 a 12.
+- 7.7 a 7.10 (orquestador): servidores propios, recarga directa y guiones G1 y G5.
+- 7.12 (usuario): commit `feat(frontend): acceder a Mi perfil desde la barra`.
+- Fases 8 a 12.
+
+### Navegador, T3a (7.7 a 7.10, orquestador)
+
+Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas_prueba`, con las tres cuentas de la semilla.
+
+- **7.8:** en la recarga directa, el tema queda aplicado antes de que exista la barra (`cacao` para el dueño, `oscuro` para el súper admin). El nombre de la barra pasa unos 30 ms por "ReservaCanchas" antes de "Negocio principal"; ocurre igual en `/mis-reservas`, así que es anterior a este cambio.
+- **7.9, G1:** los tres roles llegan a `/perfil` a 1280, 768 y 360 px con clic por script; el menú queda cerrado. Con teclado real: foco visible en el enlace a 768 px (dueño) y menú a 360 px con apertura, Tab y Enter (súper admin). El visitante va a `/login` y vuelve a `/perfil`. Tras cerrar sesión en `/perfil`, el ingreso siguiente va a `/principal`.
+- **7.10, G5 (barra):** nombre de 69 caracteres para dueño y súper admin, a 320, 360, 768 y 1280 px y con los cinco temas elegidos por el dueño (el súper admin siempre ve "Oscuro"): 40 combinaciones sin desplazamiento horizontal. Enlace de 80x36 a 768 px, 160x36 a 1280 px y 57 px de alto en el menú; barra de 65 px, en una línea, a 768 px.
+- Sin conexión con el servidor muestra "No se pudo cargar tu perfil." como alerta.
+- Sin verificar: Firefox, lector de pantalla y teléfono real.

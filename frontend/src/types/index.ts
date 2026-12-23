@@ -335,6 +335,11 @@ export interface User {
   role: Rol;
 }
 
+/** Perfil propio (`GET /perfil`): el `user` de la sesión más el teléfono, tal como está guardado. */
+export interface PerfilPropio extends User {
+  phone: string | null;
+}
+
 // Conexión de Mercado Pago del negocio (ADM-020): refleja la respuesta de GET /negocio/mercadopago.
 export type EstadoConexion = "CONECTADA" | "REVOCADA" | "DESCONECTADA";
 

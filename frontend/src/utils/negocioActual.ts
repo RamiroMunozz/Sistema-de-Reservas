@@ -29,7 +29,7 @@ export const pantallaDeRuta = (pathname: string): Pantalla => {
   if (primero === "reserva" && segmentos.length === 2) return { tipo: "reserva" };
   if (primero === undefined || segmentos.length > 1) return { tipo: "otra" };
   if (primero === "admin") return { tipo: "panel" };
-  if (["login", "registro", "mis-reservas"].includes(primero)) {
+  if (["login", "registro", "mis-reservas", "perfil"].includes(primero)) {
     return { tipo: "otra" };
   }
   return { tipo: "negocio", slug: segmentos[0] };

@@ -26,6 +26,7 @@ export const Navbar: React.FC = () => {
   const rutaDeTurnos = destinoTurnos ?? "/";
   const nombreMostrado = negocioMostrado?.nombre ?? MARCA;
   const opciones = opcionesDeNavegacion(isAuthenticated && user ? user.role : null);
+  const nombreDeUsuario = `${user?.firstName} ${user?.lastName}`;
 
   // El menú está abierto solo en la ubicación en la que se abrió: cualquier navegación lo cierra.
   const [abiertoEn, setAbiertoEn] = useState<string | null>(null);
@@ -111,16 +112,24 @@ export const Navbar: React.FC = () => {
           </Link>
         );
       case "usuario":
-        return (
-          <span
-            className={
-              enMenu
-                ? "block px-3 py-2 text-sm font-medium text-texto-suave break-words border-t border-borde"
-                : "block max-w-20 lg:max-w-40 truncate pl-4 border-l border-borde text-sm font-medium text-texto"
-            }
+        return enMenu ? (
+          <Link
+            to="/perfil"
+            onClick={cerrarMenu}
+            className={`${CLASE_ENLACE_DEL_MENU} py-2 rounded-t-none border-t border-borde`}
           >
-            {user?.firstName} {user?.lastName}
-          </span>
+            <span className="min-w-0 break-words">{nombreDeUsuario}</span>
+          </Link>
+        ) : (
+          // En línea se recorta: `title` conserva el nombre completo.
+          <Link
+            to="/perfil"
+            onClick={cerrarMenu}
+            title={nombreDeUsuario}
+            className="block max-w-20 lg:max-w-40 truncate py-2 pl-4 border-l border-borde text-sm font-medium text-texto hover:text-texto-fuerte motion-safe:transition-colors"
+          >
+            {nombreDeUsuario}
+          </Link>
         );
       case "cerrarSesion":
         return enMenu ? (

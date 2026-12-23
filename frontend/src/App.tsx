@@ -10,6 +10,7 @@ import { BookingsPage } from "./pages/BookingsPage";
 import { ReservaInvitadoPage } from "./pages/ReservaInvitadoPage";
 import { MyBookingsPage } from "./pages/MyBookingsPage";
 import { AdminDashboard } from "./pages/AdminDashboard";
+import { PerfilPage } from "./pages/PerfilPage";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
 export const App: React.FC = () => {
@@ -34,6 +35,14 @@ export const App: React.FC = () => {
                   element={
                     <ProtectedRoute>
                       <MyBookingsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/perfil"
+                  element={
+                    <ProtectedRoute>
+                      <PerfilPage />
                     </ProtectedRoute>
                   }
                 />

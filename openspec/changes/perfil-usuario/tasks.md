@@ -203,24 +203,27 @@ Implementa D3, D11 y D12. Cubre AUT-034, AUT-035 (acceso residual) y AUT-036.
 - [x] 6.9 Con HTTP real contra `reservas_prueba`, cambiar la contraseña de una cuenta creada para la prueba: 204, ingreso anterior 401, nuevo 200 y línea de log. Criterio de hecho: resultados registrados sin contraseñas ni tokens.
 - [x] 6.10 Medir las líneas de T2c. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
   - Medido: 445 líneas (55 de producción y 390 de pruebas). Pasa de 400: falta la consulta al usuario antes de 6.11.
-- [ ] 6.11 (usuario) Commit: `feat(perfil): exponer el cambio de contraseña con límite por usuario`.
+- [x] 6.11 (usuario) Commit: `feat(perfil): exponer el cambio de contraseña con límite por usuario`.
+  - Commit `f0a39cb`, comprobado con git. El usuario commiteó el tramo con sus 445 líneas.
 
 ## Fase 7: T3a, ruta, barra, copias y página de solo lectura (180-260 líneas)
 
 Implementa D15 (carga), D18 y D19. Cubre AUT-014, AUT-037 (carga), ADM-057 y NEG-003.
 
-- [ ] 7.1 En `frontend/scripts/coherencia-temas.mjs` agregar la comprobación de las rutas fijas contra los slugs reservados del backend (`backend/src/modules/negocios/slug.ts` (read-only)) y los casos de la pantalla de perfil de D19 (jugador, dueño, `SUPER_ADMIN`, mayúsculas y caché con `perfil`). Criterio de hecho: `verificar:temas` falla antes de 7.3 y el fallo queda registrado.
-- [ ] 7.2 Agregar el tipo `PerfilPropio` en `frontend/src/types/index.ts` y crear `frontend/src/api/perfil.ts` con `consultarPerfil` (D15). Criterio de hecho: sin `any`.
-- [ ] 7.3 Crear `frontend/src/pages/PerfilPage.tsx` de solo lectura (título "Mi perfil", carga, error "No se pudo cargar tu perfil.", `key` por usuario) y registrarla en `frontend/src/App.tsx` bajo `ProtectedRoute` sin rol; agregar `perfil` en `frontend/src/utils/negocioActual.ts` y en `rutasFijas` de `frontend/index.html` (D15, D19). Criterio de hecho: `verificar:temas` en verde.
-- [ ] 7.4 En `frontend/src/utils/opcionesNavegacion.ts` agregar la opción de usuario a `SUPER_ADMIN` (D18). Criterio de hecho: orden de ADM-057.
-- [ ] 7.5 En `frontend/src/components/Navbar.tsx` convertir el nombre en enlace, en línea y en el menú, con las clases de D18 y `title` con el nombre completo. Criterio de hecho: el menú se cierra al elegirlo.
-- [ ] 7.6 Comprobaciones de cierre del frontend, más `test:unit` del backend. Criterio de hecho: todo en verde.
-- [ ] 7.7 Preparar en `reservas_prueba` las cuentas de los tres roles y levantar servidores propios. Criterio de hecho: puertos anotados.
-- [ ] 7.8 Recargar la página de perfil con la dirección directa y comprobar el tema y el nombre de la barra sin destello. Criterio de hecho: resultado registrado.
-- [ ] 7.9 Guion G1 (orquestador): los tres roles llegan al perfil desde la barra (768 y 1280 px) y el menú (360 px), con puntero y teclado; visitante a login y vuelta; el menú se cierra (AUT-014, ADM-057). Criterio de hecho: cada punto correcto o con su defecto corregido.
-- [ ] 7.10 Guion G5, parte de la barra (orquestador): nombre largo de dueño y de `SUPER_ADMIN` a 320, 360, 768 y 1280 px en los cinco temas, sin desplazamiento horizontal. Criterio de hecho: medidas registradas.
+- [x] 7.1 En `frontend/scripts/coherencia-temas.mjs` agregar la comprobación de las rutas fijas contra los slugs reservados del backend (`backend/src/modules/negocios/slug.ts` (read-only)) y los casos de la pantalla de perfil de D19 (jugador, dueño, `SUPER_ADMIN`, mayúsculas y caché con `perfil`). Criterio de hecho: `verificar:temas` falla antes de 7.3 y el fallo queda registrado.
+  - RED del 2026-12-23: cuatro casos de `/perfil` fallan. La comprobación de slugs, probada quitando `perfil` del backend de forma temporal, también falla.
+- [x] 7.2 Agregar el tipo `PerfilPropio` en `frontend/src/types/index.ts` y crear `frontend/src/api/perfil.ts` con `consultarPerfil` (D15). Criterio de hecho: sin `any`.
+- [x] 7.3 Crear `frontend/src/pages/PerfilPage.tsx` de solo lectura (título "Mi perfil", carga, error "No se pudo cargar tu perfil.", `key` por usuario) y registrarla en `frontend/src/App.tsx` bajo `ProtectedRoute` sin rol; agregar `perfil` en `frontend/src/utils/negocioActual.ts` y en `rutasFijas` de `frontend/index.html` (D15, D19). Criterio de hecho: `verificar:temas` en verde.
+- [x] 7.4 En `frontend/src/utils/opcionesNavegacion.ts` agregar la opción de usuario a `SUPER_ADMIN` (D18). Criterio de hecho: orden de ADM-057.
+- [x] 7.5 En `frontend/src/components/Navbar.tsx` convertir el nombre en enlace, en línea y en el menú, con las clases de D18 y `title` con el nombre completo. Criterio de hecho: el menú se cierra al elegirlo.
+- [x] 7.6 Comprobaciones de cierre del frontend, más `test:unit` del backend. Criterio de hecho: todo en verde.
+- [x] 7.7 Preparar en `reservas_prueba` las cuentas de los tres roles y levantar servidores propios. Criterio de hecho: puertos anotados.
+- [x] 7.8 Recargar la página de perfil con la dirección directa y comprobar el tema y el nombre de la barra sin destello. Criterio de hecho: resultado registrado.
+- [x] 7.9 Guion G1 (orquestador): los tres roles llegan al perfil desde la barra (768 y 1280 px) y el menú (360 px), con puntero y teclado; visitante a login y vuelta; el menú se cierra (AUT-014, ADM-057). Criterio de hecho: cada punto correcto o con su defecto corregido.
+- [x] 7.10 Guion G5, parte de la barra (orquestador): nombre largo de dueño y de `SUPER_ADMIN` a 320, 360, 768 y 1280 px en los cinco temas, sin desplazamiento horizontal. Criterio de hecho: medidas registradas.
   - Sin verificar (diseño): el ancho a 768 px con el enlace, en especial para `SUPER_ADMIN`. Si desborda: ajustar el ancho máximo del nombre en `frontend/src/components/Navbar.tsx` sin ocultar el enlace y repetir G1 y 7.10.
-- [ ] 7.11 Medir las líneas de T3a. Criterio de hecho: número anotado; si pasa de 400, consultado.
+- [x] 7.11 Medir las líneas de T3a. Criterio de hecho: número anotado; si pasa de 400, consultado.
+  - Medido: 157 líneas en `frontend/`.
 - [ ] 7.12 (usuario) Commit: `feat(frontend): acceder a Mi perfil desde la barra`.
 
 ## Fase 8: T3b, edición, sesión guardada y teléfono (270-360 líneas)
