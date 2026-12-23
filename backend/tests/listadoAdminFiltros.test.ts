@@ -50,7 +50,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("GET /bookings/admin/all con filtros (ADM-0
       data: {
         complexId: complejo.id,
         name: "Cancha de prueba",
-        sport: "PADEL",
+        sport: "pádel",
         surface: "CEMENTO",
         pricePerSlot: 1000,
         isActive: activa,

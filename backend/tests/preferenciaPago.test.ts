@@ -120,7 +120,7 @@ const reserva = (
   expiresAt: null,
   medioCobroLugar: null,
   payments: [],
-  court: { name: "Cancha 1", sport: "PADEL" },
+  court: { name: "Cancha 1", sport: "pádel" },
   user: { email: "dueno@example.com" },
 });
 

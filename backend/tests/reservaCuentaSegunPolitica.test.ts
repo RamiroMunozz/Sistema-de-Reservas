@@ -87,7 +87,7 @@ const turnoValido = () => ({
 const canchaConPolitica = (politicaCobro: PoliticaCobro, depositPercent = 30) => ({
   id: ID_CANCHA,
   name: "Cancha 1",
-  sport: "PADEL",
+  sport: "pádel",
   isActive: true,
   pricePerSlot: new Prisma.Decimal(1000),
   complex: { negocioId: ID_NEGOCIO, depositPercent, negocio: { politicaCobro } },

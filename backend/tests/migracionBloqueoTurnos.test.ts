@@ -74,7 +74,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones del bloqueo de turnos (base de
       VALUES (${idComplejo}::uuid, 'Complejo de bloqueos', 'Calle 1', ${idNegocio}::uuid)`;
     await prisma.$executeRaw`
       INSERT INTO "courts" ("id", "complex_id", "name", "sport", "surface", "price_per_slot")
-      VALUES (${idCancha}::uuid, ${idComplejo}::uuid, 'Cancha de bloqueos', 'PADEL', 'CEMENTO', 1000)`;
+      VALUES (${idCancha}::uuid, ${idComplejo}::uuid, 'Cancha de bloqueos', 'pádel', 'CEMENTO', 1000)`;
     await prisma.$executeRaw`
       INSERT INTO "users"
         ("id", "email", "password_hash", "first_name", "last_name", "role", "negocio_id", "updated_at")

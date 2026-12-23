@@ -64,7 +64,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
       data: {
         complexId,
         name,
-        sport: "PADEL",
+        sport: "pádel",
         surface: "CEMENTO",
         pricePerSlot: 1000,
         isActive,
@@ -159,7 +159,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
     const cuerpoDe = (complexId: string) => ({
       complexId,
       name: "Cancha nueva",
-      sport: "PADEL",
+      sport: "pádel",
       surface: "CEMENTO",
       pricePerSlot: 1500,
     });
@@ -263,7 +263,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
         const modificada = await request(app)
           .patch(`/api/v1/admin/courts/${idCancha}`)
           .set(tokenDuenoA)
-          .send({ pricePerSlot: 30000, sport: "TENIS", surface: "POLVO_LADRILLO" });
+          .send({ pricePerSlot: 30000, sport: "tenis", surface: "POLVO_LADRILLO" });
         const desactivada = await request(app)
           .patch(`/api/v1/admin/courts/${idCancha}`)
           .set(tokenDuenoA)
@@ -273,7 +273,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
         expect(desactivada.status).toBe(200);
         expect(desactivada.body).toMatchObject({
           pricePerSlot: "30000",
-          sport: "TENIS",
+          sport: "tenis",
           surface: "POLVO_LADRILLO",
           isActive: false,
         });

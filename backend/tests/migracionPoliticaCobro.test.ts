@@ -66,7 +66,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migración de política de cobro (base des
       VALUES (${idComplejo}::uuid, 'Complejo de cobro', 'Calle 1', ${idNegocio}::uuid)`;
     await prisma.$executeRaw`
       INSERT INTO "courts" ("id", "complex_id", "name", "sport", "surface", "price_per_slot")
-      VALUES (${idCancha}::uuid, ${idComplejo}::uuid, 'Cancha de cobro', 'PADEL', 'CEMENTO', 1000)`;
+      VALUES (${idCancha}::uuid, ${idComplejo}::uuid, 'Cancha de cobro', 'pádel', 'CEMENTO', 1000)`;
   });
 
   afterAll(async () => {

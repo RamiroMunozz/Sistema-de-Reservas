@@ -70,7 +70,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Horario de la cancha desde el panel del du
       data: {
         complexId: idComplejo,
         name: nombre,
-        sport: "PADEL",
+        sport: "pádel",
         surface: "CEMENTO",
         pricePerSlot: 1000,
         isActive,

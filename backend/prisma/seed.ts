@@ -76,7 +76,7 @@ async function main() {
     data: {
       complexId: complex.id,
       name: "Cancha 1 - Fútbol 5 Techada",
-      sport: "FUTBOL_5",
+      sport: "fútbol 5",
       surface: "SINTETICO",
       pricePerSlot: 28000.0,
       isIndoor: true,
@@ -88,7 +88,7 @@ async function main() {
     data: {
       complexId: complex.id,
       name: "Cancha 2 - Fútbol 7 Descubierta",
-      sport: "FUTBOL_7",
+      sport: "fútbol 7",
       surface: "SINTETICO",
       pricePerSlot: 38000.0,
       isIndoor: false,
@@ -100,7 +100,7 @@ async function main() {
     data: {
       complexId: complex.id,
       name: "Cancha 3 - Pádel Panorámica",
-      sport: "PADEL",
+      sport: "pádel",
       surface: "CEMENTO",
       pricePerSlot: 18000.0,
       isIndoor: true,

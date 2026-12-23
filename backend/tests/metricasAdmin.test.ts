@@ -148,7 +148,7 @@ describe("Métricas de administración", () => {
         medioCobroLugar: null,
         payments: [],
         startTime: inicio,
-        court: { name: "Cancha 1", sport: "PADEL" },
+        court: { name: "Cancha 1", sport: "pádel" },
       });
 
       buscarReservas.mockResolvedValue([
@@ -173,7 +173,7 @@ describe("Métricas de administración", () => {
       expect(respuesta.body.details).toHaveLength(4);
       expect(respuesta.body.details[0]).toMatchObject({
         court: "Cancha 1",
-        sport: "PADEL",
+        sport: "pádel",
         status: "CONFIRMED",
         price: 0.1,
       });
@@ -242,7 +242,7 @@ describe("Métricas de administración", () => {
         refundedAt: null,
       })),
       startTime: INICIO,
-      court: { name: "Cancha 1", sport: "PADEL" },
+      court: { name: "Cancha 1", sport: "pádel" },
     });
 
     it("consulta con filtroNoVencida, la fotografía, el cobro y solo los pagos válidos sin reembolso", async () => {

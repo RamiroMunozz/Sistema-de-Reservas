@@ -144,7 +144,7 @@ const reserva = (cambios: Record<string, unknown> = {}) => ({
   guestEmail: "ana@ejemplo.test",
   accessTokenHash: hashearToken(TOKEN),
   mpPreferenceId: "preferencia-vieja",
-  court: { name: "Cancha 1", sport: "PADEL" },
+  court: { name: "Cancha 1", sport: "pádel" },
   negocio: { slug: "principal" },
   payments: [] as unknown[],
   ...cambios,
@@ -229,7 +229,7 @@ describe("rutas públicas por token (RES-028, RES-029, PAG-021, PAG-023)", () =>
 
       expect(respuesta.status).toBe(200);
       expect(Object.keys(respuesta.body).sort()).toEqual(CAMPOS_PUBLICOS);
-      expect(respuesta.body.court).toEqual({ name: "Cancha 1", sport: "PADEL" });
+      expect(respuesta.body.court).toEqual({ name: "Cancha 1", sport: "pádel" });
       expect(respuesta.body.guestFirstName).toBe("Ana");
       expect(respuesta.body.totalPrice).toBe(1000);
       expect(respuesta.body.depositAmount).toBe(300);

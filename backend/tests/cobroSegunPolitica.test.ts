@@ -134,7 +134,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro de la reserva con cuenta según la p
       data: {
         complexId: idComplejo,
         name: "Cancha de prueba",
-        sport: "PADEL",
+        sport: "pádel",
         surface: "CEMENTO",
         pricePerSlot: 1000,
       },

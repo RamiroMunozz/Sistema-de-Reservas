@@ -50,7 +50,7 @@ export const filaDeReservaDePrueba = (
       id: courtId,
       complexId: randomUUID(),
       name: "Cancha 1",
-      sport: "FUTBOL_5",
+      sport: "fútbol 5",
       surface: "SINTETICO",
       pricePerSlot: new Prisma.Decimal(25000),
       isIndoor: false,

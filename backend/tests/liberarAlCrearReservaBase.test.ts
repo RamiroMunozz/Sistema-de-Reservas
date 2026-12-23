@@ -68,7 +68,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
         VALUES (${idComplejo}::uuid, 'Complejo liberar', 'Sin dirección', (SELECT "id" FROM "negocios" WHERE "slug" = 'principal'))`;
       await prisma.$executeRaw`
         INSERT INTO "courts" ("id", "complex_id", "name", "sport", "surface", "price_per_slot")
-        VALUES (${idCancha}::uuid, ${idComplejo}::uuid, 'Cancha liberar', 'PADEL', 'CEMENTO', 1000)`;
+        VALUES (${idCancha}::uuid, ${idComplejo}::uuid, 'Cancha liberar', 'pádel', 'CEMENTO', 1000)`;
     });
 
     afterEach(async () => {

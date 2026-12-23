@@ -48,7 +48,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Concurrencia de reservas", () => {
       data: {
         complexId: idComplejo,
         name: nombre,
-        sport: "PADEL",
+        sport: "pádel",
         surface: "CEMENTO",
         pricePerSlot: 1000,
       },

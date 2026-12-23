@@ -18,13 +18,6 @@ enum Role {
   SUPER_ADMIN
 }
 
-enum Sport {
-  FUTBOL_5
-  FUTBOL_7
-  PADEL
-  TENIS
-}
-
 enum Surface {
   SINTETICO
   CEMENTO
@@ -226,11 +219,13 @@ model Complex {
   @@map("complexes")
 }
 
+// Restricción que Prisma no representa (20261224120000_deporte_texto): courts_sport_normalizado
+// (sport normalizado, de 2 a 40 caracteres y sin mayúsculas; ver modules/courts/deporte.ts).
 model Court {
   id           String          @id @default(uuid()) @db.Uuid
   complexId    String          @map("complex_id") @db.Uuid
   name         String          @db.VarChar(100)
-  sport        Sport
+  sport        String          @db.VarChar(40)
   surface      Surface
   pricePerSlot Decimal         @map("price_per_slot") @db.Decimal(10, 2)
   isIndoor     Boolean         @default(false) @map("is_indoor")

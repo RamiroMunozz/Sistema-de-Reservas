@@ -288,6 +288,97 @@ describe("Validación de canchas", () => {
     });
   });
 
+  describe("CAN-009 y CAN-010: deporte normalizado", () => {
+    const idComplejo = randomUUID();
+
+    const crear = (campos: Record<string, unknown>) =>
+      request(app)
+        .post("/api/v1/admin/courts")
+        .set(conToken("DUENO"))
+        .send({
+          complexId: idComplejo,
+          name: "Cancha 1",
+          surface: "CEMENTO",
+          pricePerSlot: 1500,
+          ...campos,
+        });
+
+    const modificar = (campos: Record<string, unknown>) =>
+      request(app)
+        .patch(`/api/v1/admin/courts/${ID_CANCHA}`)
+        .set(conToken("DUENO"))
+        .send(campos);
+
+    beforeEach(() => {
+      buscarCancha.mockResolvedValue(canchaInactiva);
+      buscarComplejo.mockResolvedValue({ id: idComplejo });
+    });
+
+    const VARIANTES = [
+      { sport: "Futbol 8", guardado: "fútbol 8" },
+      { sport: "FÚTBOL  8", guardado: "fútbol 8" },
+      { sport: "futbol8", guardado: "fútbol 8" },
+      { sport: "fútbol 8", guardado: "fútbol 8" },
+      { sport: "FUTBOL_5", guardado: "fútbol 5" },
+      { sport: "Hockey", guardado: "hockey" },
+      { sport: "ab", guardado: "ab" },
+      { sport: "a".repeat(40), guardado: "a".repeat(40) },
+    ];
+
+    const INVALIDOS: unknown[] = ["", "   ", "a", "11", "fútbol/8", "a".repeat(41), null, 5];
+
+    const esperarRechazo = (respuesta: request.Response) => {
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body.errors).toEqual([expect.objectContaining({ field: "sport" })]);
+      expect(crearCancha).not.toHaveBeenCalled();
+      expect(actualizarCancha).not.toHaveBeenCalled();
+    };
+
+    it.each(VARIANTES)("el alta guarda '$sport' como '$guardado'", async ({ sport, guardado }) => {
+      const respuesta = await crear({ sport });
+
+      expect(respuesta.status).toBe(201);
+      expect(respuesta.body.sport).toBe(guardado);
+      expect(crearCancha).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ sport: guardado }) }),
+      );
+    });
+
+    it.each(VARIANTES)(
+      "la modificación guarda '$sport' como '$guardado'",
+      async ({ sport, guardado }) => {
+        const respuesta = await modificar({ sport });
+
+        expect(respuesta.status).toBe(200);
+        expect(respuesta.body.sport).toBe(guardado);
+        expect(actualizarCancha).toHaveBeenCalledWith(
+          expect.objectContaining({ data: { sport: guardado } }),
+        );
+      },
+    );
+
+    it.each([undefined, ...INVALIDOS])("el alta rechaza el deporte %j sin escribir", async (sport) => {
+      esperarRechazo(await crear({ sport }));
+    });
+
+    it.each(INVALIDOS)("la modificación rechaza el deporte %j sin escribir", async (sport) => {
+      esperarRechazo(await modificar({ sport }));
+    });
+
+    it("la modificación con un deporte inválido tampoco cambia el nombre", async () => {
+      esperarRechazo(await modificar({ name: "Otro nombre", sport: "11" }));
+    });
+
+    it("la modificación sin deporte no lo envía a la base", async () => {
+      const respuesta = await modificar({ name: "Cancha Central" });
+
+      expect(respuesta.status).toBe(200);
+      expect(actualizarCancha).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { name: "Cancha Central" } }),
+      );
+    });
+  });
+
   describe.each([
     { via: "alta (CAN-009)", esAlta: true, exito: 201 },
     { via: "modificación (CAN-010)", esAlta: false, exito: 200 },
@@ -296,7 +387,7 @@ describe("Validación de canchas", () => {
     const cuerpoDeAlta = {
       complexId: idComplejo,
       name: "Cancha 1",
-      sport: "PADEL",
+      sport: "pádel",
       surface: "CEMENTO",
       pricePerSlot: 1500,
     };

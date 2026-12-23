@@ -1,6 +1,7 @@
 import { PoliticaCobro } from "@prisma/client";
 import { z } from "zod";
 import { esFechaExistente, uuidSchema } from "../../core/validacion/esquemas.js";
+import { deporteSchema } from "../courts/court.dto.js";
 import {
   DURACION_MAXIMA_MINUTOS,
   DURACION_MINIMA_MINUTOS,
@@ -34,7 +35,7 @@ const canchaBaseSchema = z.object({
       LARGO_MAXIMO_NOMBRE_CANCHA,
       `El nombre no puede superar ${LARGO_MAXIMO_NOMBRE_CANCHA} caracteres`,
     ),
-  sport: z.enum(["FUTBOL_5", "FUTBOL_7", "PADEL", "TENIS"]),
+  sport: deporteSchema,
   surface: z.enum(["SINTETICO", "CEMENTO", "POLVO_LADRILLO", "PARQUET"]),
   pricePerSlot: z
     .number()

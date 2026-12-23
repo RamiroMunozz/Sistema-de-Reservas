@@ -83,7 +83,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de reservas y pagos entre nego
       data: {
         complexId: idComplejo,
         name: "Cancha de prueba",
-        sport: "PADEL",
+        sport: "pádel",
         surface: "CEMENTO",
         pricePerSlot: 1000,
       },

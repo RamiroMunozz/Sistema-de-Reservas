@@ -136,7 +136,7 @@ const cancha = (cambios: Record<string, unknown> = {}) => ({
   id: ID_CANCHA,
   complexId: randomUUID(),
   name: "Cancha 1",
-  sport: "PADEL",
+  sport: "pádel",
   isActive: true,
   pricePerSlot: new Prisma.Decimal("1000"),
   complex: complejo(),

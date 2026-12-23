@@ -111,7 +111,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones de reserva-invitado (base desc
       VALUES (${idComplejo}::uuid, 'Complejo de migración', 'Sin dirección', (SELECT "id" FROM "negocios" WHERE "slug" = 'principal'))`;
     await prisma.$executeRaw`
       INSERT INTO "courts" ("id", "complex_id", "name", "sport", "surface", "price_per_slot")
-      VALUES (${idCancha}::uuid, ${idComplejo}::uuid, 'Cancha de migración', 'PADEL', 'CEMENTO', 1000)`;
+      VALUES (${idCancha}::uuid, ${idComplejo}::uuid, 'Cancha de migración', 'pádel', 'CEMENTO', 1000)`;
   });
 
   afterAll(async () => {
@@ -284,7 +284,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones de reserva-invitado (base desc
       idsCanchas.push(id);
       await prisma.$executeRaw`
         INSERT INTO "courts" ("id", "complex_id", "name", "sport", "surface", "price_per_slot")
-        VALUES (${id}::uuid, ${idComplejo}::uuid, ${nombre}, 'PADEL', 'CEMENTO', 1000)`;
+        VALUES (${id}::uuid, ${idComplejo}::uuid, ${nombre}, 'pádel', 'CEMENTO', 1000)`;
       return id;
     };
 
@@ -451,7 +451,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones de reserva-invitado (base desc
       idsCanchas.push(idCanchaPropia);
       await prisma.$executeRaw`
         INSERT INTO "courts" ("id", "complex_id", "name", "sport", "surface", "price_per_slot")
-        VALUES (${idCanchaPropia}::uuid, ${idComplejo}::uuid, ${nombre}, 'PADEL', 'CEMENTO', 1000)`;
+        VALUES (${idCanchaPropia}::uuid, ${idComplejo}::uuid, ${nombre}, 'pádel', 'CEMENTO', 1000)`;
       const idReserva = randomUUID();
       const { inicio, fin } = horario(9);
       await prisma.$executeRaw`
@@ -523,7 +523,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones de reserva-invitado (base desc
       const { inicio, fin } = horario(10);
       await prisma.$executeRaw`
         INSERT INTO "courts" ("id", "complex_id", "name", "sport", "surface", "price_per_slot")
-        VALUES (${idCanchaPropia}::uuid, ${idComplejo}::uuid, 'Cancha cancelación por token', 'PADEL', 'CEMENTO', 1000)`;
+        VALUES (${idCanchaPropia}::uuid, ${idComplejo}::uuid, 'Cancha cancelación por token', 'pádel', 'CEMENTO', 1000)`;
       await prisma.$executeRaw`
         INSERT INTO "bookings"
           ("id", "court_id", "negocio_id", "start_time", "end_time", "total_price", "status",

@@ -3,7 +3,17 @@ import type { PoliticaCobro } from "@prisma/client";
 import request from "supertest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
-import { fijarPoliticaDeCobro } from "./ayudantes/negociosDePrueba.js";
+import {
+  borrarNegocioDePrueba,
+  crearNegocioDePrueba,
+  fijarPoliticaDeCobro,
+  type NegocioDePrueba,
+} from "./ayudantes/negociosDePrueba.js";
+
+interface CanchaListada {
+  name: string;
+  sport: string;
+}
 
 describe("Suite de Integración - API de Reservas", () => {
   let userToken: string;
@@ -40,10 +50,74 @@ describe("Suite de Integración - API de Reservas", () => {
       expect(res.body[0]).toHaveProperty("complex");
     });
 
-    it("debe filtrar correctamente por deporte", async () => {
-      const res = await request(app).get("/api/v1/negocios/principal/courts?sport=FUTBOL_5");
+    const listarPorDeporte = (consulta: string) =>
+      request(app).get(`/api/v1/negocios/principal/courts?${consulta}`);
+
+    it.each(["fútbol 5", "FUTBOL_5"])(
+      "filtra por deporte normalizado con '%s' (CAN-002)",
+      async (sport) => {
+        const res = await listarPorDeporte(`sport=${encodeURIComponent(sport)}`);
+
+        expect(res.status).toBe(200);
+        const deportes = (res.body as CanchaListada[]).map((cancha) => cancha.sport);
+        expect(deportes.length).toBeGreaterThan(0);
+        expect(deportes.every((deporte) => deporte === "fútbol 5")).toBe(true);
+      },
+    );
+
+    it("responde 200 y vacío ante un deporte sin canchas (CAN-003)", async () => {
+      const res = await listarPorDeporte("sport=golf");
+
       expect(res.status).toBe(200);
-      expect(res.body.every((c: any) => c.sport === "FUTBOL_5")).toBe(true);
+      expect(res.body).toEqual([]);
+    });
+
+    it.each([
+      { descripcion: "vacío", consulta: "sport=" },
+      { descripcion: "sin letras", consulta: "sport=11" },
+      { descripcion: "con un carácter no permitido", consulta: "sport=golf!" },
+      { descripcion: "de 41 caracteres", consulta: `sport=${"a".repeat(41)}` },
+      { descripcion: "repetido", consulta: "sport=golf&sport=tenis" },
+    ])("responde 400 ante un deporte $descripcion (CAN-003)", async ({ consulta }) => {
+      const res = await listarPorDeporte(consulta);
+
+      expect(res.status).toBe(400);
+      expect(res.body.errors).toEqual([expect.objectContaining({ field: "sport" })]);
+    });
+  });
+
+  describe("Filtro por deporte sobre canchas propias (CAN-002)", () => {
+    let negocio: NegocioDePrueba;
+
+    beforeAll(async () => {
+      negocio = await crearNegocioDePrueba();
+      const complejo = await prisma.complex.create({
+        data: { name: "Complejo de filtros", address: "Calle 1", negocioId: negocio.id },
+      });
+      await prisma.court.createMany({
+        data: [
+          { name: "F8", sport: "fútbol 8", pricePerSlot: 30000 },
+          { name: "F5", sport: "fútbol 5", pricePerSlot: 30000 },
+          { name: "F11", sport: "fútbol 11", pricePerSlot: 30000 },
+          { name: "Pádel barato", sport: "pádel", pricePerSlot: 20000 },
+          { name: "Pádel caro", sport: "pádel", pricePerSlot: 25000 },
+        ].map((cancha) => ({ ...cancha, complexId: complejo.id, surface: "CEMENTO" as const })),
+      });
+    });
+
+    afterAll(async () => {
+      await borrarNegocioDePrueba(negocio.id);
+    });
+
+    it.each([
+      { consulta: "sport=Futbol8", esperadas: ["F8"] },
+      { consulta: "sport=futbol", esperadas: [] },
+      { consulta: "sport=PADEL&maxPrice=20000", esperadas: ["Pádel barato"] },
+    ])("con $consulta devuelve $esperadas", async ({ consulta, esperadas }) => {
+      const res = await request(app).get(`/api/v1/negocios/${negocio.slug}/courts?${consulta}`);
+
+      expect(res.status).toBe(200);
+      expect((res.body as CanchaListada[]).map((cancha) => cancha.name)).toEqual(esperadas);
     });
   });
 

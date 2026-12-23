@@ -113,7 +113,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
       data: {
         complexId: complejo.id,
         name: "Cancha de prueba",
-        sport: "PADEL",
+        sport: "pádel",
         surface: "CEMENTO",
         pricePerSlot: PRECIO,
       },

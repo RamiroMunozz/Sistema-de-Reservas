@@ -2,7 +2,7 @@
 
 Modo: TDD estricto en el backend. Entrega: un commit del usuario por tramo en `desarrollo` (ask-on-risk, stacked-to-main, sin PR).
 
-Estado: fase 0, T1 y T3 aplicados (tareas 0.1 a 0.6, 1.1 a 1.9, 2.1 a 2.10 y 2.12; 3.1 aceptada por el usuario). Pendiente: 2.11 (guion G1, orquestador), 2.13 (commit del usuario) y las fases 3 a 7.
+Estado: fase 0, T1, T3 (con G1) y T2 aplicados (hechas 0.1 a 2.13, 3.1 a 3.18 y 3.20). Pendiente: 3.19 (guion G3, orquestador), 3.21 (commit del usuario), 3.22 a 3.24 (base de desarrollo) y las fases 4 a 7. 2.11 y 2.13 quedaron hechas (commit `6282d4c`).
 
 ## Fase 0: preparación y línea de base (2026-12-23)
 
@@ -103,15 +103,86 @@ Ninguno en el comportamiento. Ajustes de clases por el ancho con textos de 40 ca
 
 Sin medir en navegador: queda para G1 (2.11) y G6 (4.11).
 
+## T2: migración y API (2026-12-23)
+
+Base `6282d4c`. `size:exception` aceptada por el usuario (3.1). Puerta previa a 3.9: el usuario detuvo su backend y el puerto 3000 se comprobó libre antes de `prisma generate`. Solo se usaron bases del contenedor `reservas_prueba`.
+
+Red de seguridad antes de tocar nada: semilla y `npm test` 2296 de 2296 (99 archivos).
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | Red de seguridad | RED observado | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 3.2, 3.5, 3.6, 3.8 | `backend/tests/migracionDeporteTexto.test.ts` | Base | No aplica (nuevo) | 12 de 12 fallidas: `ENOENT ... migration.sql` y columna `USER-DEFINED` | 10 de 12 y, tras corregir dos aserciones, 12 de 12 | Los siete casos de D8, con seis rechazos del `CHECK` o del tipo | Comentario sobre el código 23502 |
+| 3.3, 3.11 | `backend/tests/validacionCanchas.test.ts` | Unidad (HTTP simulado) | 2296 de 2296 | 16 fallidas, 75 en verde (`expected 'FUTBOL_5' to be 'fútbol 5'`, 400 en lugar de 200 y 201) | 91 de 91 | 8 variantes en alta y edición, 8 o 9 inválidos, edición sin `sport` | Sin cambios |
+| 3.4, 3.11 | `backend/tests/integration.test.ts` | Base | 2296 de 2296 | 3 fallidas y el bloque de canchas propias fallado en su `beforeAll` (`Invalid value for argument sport. Expected Sport.`) | 16 de 16 | Valor anterior, sin tilde, exacto, combinado, vacío y cinco mal formados | Se quitó un `any` preexistente |
+| 3.7 a 3.10, 3.12, 3.13 | Suite completa | Base | 2296 de 2296 | No aplica: datos, esquema y reemplazos literales | Ver el cierre | Triangulación omitida: estructural | Sin cambios |
+
+Los cinco casos de 400 del filtro pasaban ya en RED (el enum también respondía 400): quedan como protección contra regresiones.
+
+### G2 (3.7, 3.8, 3.16 y 3.18)
+
+- 3.7 (columna todavía `Sport`): semilla más 5 canchas cargadas con SQL; 8 canchas (activas e inactivas, los cuatro deportes), 56 horarios y 8 reservas. Resúmenes fuera del repositorio (`scratchpad/g2/antes.txt` y `despues.txt`).
+- 3.8: `migrate deploy` aplicó `20261224120000_deporte_texto`. Conteos 8, 56 y 8 iguales; `md5` de canchas sin `sport` (`8f0aaa90...`), de horarios (`1453826c...`) y de reservas (`59176b40...`) idénticos; solo cambió `sport`. Columna `character varying(40)` NOT NULL, índice `courts_complex_id_sport_idx` conservado y `datctype` `en_US.utf8`.
+- 3.16: base `deporte_tmp`, 15 migraciones desde cero; `migrate diff --from-url ... --to-schema-datamodel prisma/schema.prisma --exit-code`: "No difference detected", salida 0.
+- 3.18 A (atomicidad): copia de la migración fuera del repositorio con el `CHECK` en `BETWEEN 100 AND 101`, aplicada con `prisma migrate deploy`: `P3018`, `23514`. La columna siguió como `Sport`, el tipo existe, sin `CHECK`, datos intactos y registro sin terminar. `migrate resolve --rolled-back` y `deploy` con el SQL real funcionaron. D6 queda comprobado.
+- 3.18 B (reversa con `fútbol 8`): `psql -1 -v ON_ERROR_STOP=1`, salida 3, `column "sport" of relation "courts" contains null values`; columna, `CHECK`, registro y datos sin cambios.
+- 3.18 C (reversa sin deportes libres): salida 0; columna `Sport` con los cuatro valores, sin `CHECK` y `DELETE 2` en `_prisma_migrations` (la fila revertida y la aplicada). `migrate status` la muestra pendiente. `deporte_tmp` eliminada.
+
+### HTTP real (3.17)
+
+Backend propio en el 3101 contra `reservas_prueba`, detenido por PID; semilla recargada después.
+
+| Pedido | Respuesta |
+|---|---|
+| `POST /admin/courts` con "Futbol  8" y "Hockey" | 201 con `fútbol 8` y `hockey` |
+| `POST /admin/courts` con "fútbol/8" | 400 en `sport` |
+| `?sport=FUTBOL_5` y `?sport=f%C3%BAtbol%205` | 200, las mismas canchas |
+| `?sport=futbol8` y `?sport=HOCKEY` | 200 con la cancha correspondiente |
+| `?sport=golf` | 200 `[]` |
+| `?sport=golf!` y `?sport=` | 400 en `sport` |
+
+### Cierre técnico (3.15)
+
+| Comando (desde `backend/`) | Resultado |
+|---|---|
+| `tsc --noEmit` (incluye `tests/` y `prisma/`) | Sin errores |
+| `npm run test:unit` con `DATABASE_URL` inalcanzable | 1660 de 1660 (64 archivos) |
+| Semilla y `npm test` contra `reservas_prueba` | 2353 de 2353 (100 archivos), sin omitidas ni fallos |
+
+3.13: `FUTBOL_`, `PADEL` y `TENIS` quedan solo en las pruebas de valores anteriores (`deporte.test.ts`, `migracionDeporteTexto.test.ts`, `validacionCanchas.test.ts` e `integration.test.ts`).
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `migracionDeporteTexto`, `validacionCanchas` e `integration`: 12, 91 y 16 en verde |
+| Ejecución real | 3.17 (HTTP) y G2 (tablas de arriba). G3 (3.19) pendiente |
+| Límite de reversa | Respaldo, script de `prisma/reversas/`, `git revert` y `prisma generate` (D7) |
+
+### Tamaño (3.20)
+
+572 líneas (altas más bajas, sin `openspec/`): código 22 (`schema.prisma` 11, `seed.ts` 6, DTO 5), SQL 45 (27 y 18) y pruebas 505 (237 del archivo nuevo y 268 en 34 archivos modificados). Estimado 380 a 550; excedido en 22, con `size:exception` aceptada.
+
+### Desvíos del diseño
+
+Ninguno en el código ni en el SQL (D2 a D7 tal como figuran). En las pruebas:
+
+- Prisma 5.22 informa la violación de NOT NULL solo con el código `23502` (`Message: N/A`), así que esas dos aserciones buscan el código.
+- Los 41 caracteres los rechaza `VARCHAR(40)` ("value too long") antes que el `CHECK`.
+- El filtro sobre `fútbol 8`, coincidencia exacta y precio usa un negocio de prueba propio, para no alterar `principal`.
+
 ## No verificado
 
-- `lc_ctype` de la base de desarrollo (tarea 3.23, con consentimiento).
-- `deporteSchema.optional()` en el filtro y `.partial()` en la edición: se prueban al conectarlo en T2.
-- T3 en navegador (G1, 2.11): rótulos, botones, regreso a "Todos los Deportes", selector del formulario y anchos.
+- `datctype` de la base de desarrollo y la migración sobre ella (3.22 a 3.24, con consentimiento).
+- PostgreSQL 15 (el de la CI): todo se ejecutó en 16.15.
+- T2 en navegador (G3, 3.19).
 
-## Commit sugerido (tarea 2.13, usuario)
+## Commit sugerido (tarea 3.21, usuario)
 
-`feat(frontend): mostrar el rótulo del deporte y filtrar según las canchas`
+`feat(canchas): guardar el deporte como texto normalizado`
+
+El backend de desarrollo no debe arrancar con este código hasta migrar su base (3.23 y 3.24): el cliente generado ya espera `sport` como texto.
 
 ## G1 (tarea 2.11), 2026-12-23, orquestador
 
@@ -133,3 +204,19 @@ Chromium, frontend compilado aparte y backend propio (código anterior a T2) con
 **Defecto corregido**: en el historial del dueño la página medía 466 px a 360 px de ancho. Faltaba `min-w-0` en el contenedor del icono y el deporte. Se corrigió ahí y en "Mis reservas" (mismo marcado); repetido, ambas miden 360. Después del arreglo: lint, `tsc -b`, compilación y scripts `verificar` correctos.
 
 No comprobado en G1: la página del invitado con 40 letras (queda para G6).
+
+## G3 (tarea 3.19), 2026-12-23, orquestador
+
+Chromium, mismo frontend compilado en G1 y backend propio con el código de T2 contra `reservas_prueba` migrada. Además de los cuatro deportes, dos canchas creadas por la API con "Hockey" y "futbol11".
+
+| Punto | Resultado |
+|---|---|
+| Botones | "Fútbol 5", "Fútbol 7", "Fútbol 11", "Hockey", "Pádel", "Tenis", en orden natural y sin repetir |
+| Filtrar por "Pádel" | Dos canchas |
+| Rótulos | Correctos en turnos, reserva de invitado, "Mis reservas", grilla, historial, lista de canchas y turno manual |
+| Edición | El selector reconoce "fútbol 5"; sin cambios no envía el `PATCH`; pasar a Tenis envía solo `sport` y responde 200 |
+| Consola | Sin errores ni avisos |
+
+**Límite transitorio hasta T4**: al editar una cancha con un deporte fuera de los cuatro anteriores (solo se crea por la API), el selector muestra "Fútbol 5". Guardar otro campo no altera el deporte: cambiar el nombre de la cancha de hockey envió solo `name` y siguió como "Hockey".
+
+Repetido por el orquestador: `tsc --noEmit` sin errores, `test:unit` 1660 de 1660 y `migracionDeporteTexto` 12 de 12.

@@ -110,7 +110,7 @@ const reservaReembolsada = () => ({
   depositPaidAtCancel: true,
   createdAt: new Date("2031-03-10T16:00:00.000Z"),
   updatedAt: new Date("2031-03-10T17:30:00.000Z"),
-  court: { id: randomUUID(), name: "Cancha 1", sport: "PADEL" },
+  court: { id: randomUUID(), name: "Cancha 1", sport: "pádel" },
   user: null,
   payments: [pagoRegistrado({ refundedAt: new Date("2031-03-10T20:00:00.000Z") })],
 });

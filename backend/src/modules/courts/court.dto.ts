@@ -16,7 +16,7 @@ export const deporteSchema = z
   });
 
 export const getCourtsQuerySchema = z.object({
-  sport: z.enum(["FUTBOL_5", "FUTBOL_7", "PADEL", "TENIS"]).optional(),
+  sport: deporteSchema.optional(),
   surface: z
     .enum(["SINTETICO", "CEMENTO", "POLVO_LADRILLO", "PARQUET"])
     .optional(),

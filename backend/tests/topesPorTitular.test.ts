@@ -208,7 +208,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(TITULO, () => {
         data: {
           complexId: complejo.id,
           name: `Cancha ${indice + 1}`,
-          sport: "PADEL",
+          sport: "pádel",
           surface: "CEMENTO",
           pricePerSlot: 1000,
         },
@@ -224,7 +224,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(TITULO, () => {
       data: {
         complexId: otroComplejo.id,
         name: "Cancha ajena",
-        sport: "PADEL",
+        sport: "pádel",
         surface: "CEMENTO",
         pricePerSlot: 1000,
       },

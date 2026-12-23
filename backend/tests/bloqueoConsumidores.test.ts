@@ -103,7 +103,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Los bloqueos de turnos no son reservas (RE
 
   const crearCancha = async (idComplejo: string, nombre: string, isActive = true): Promise<string> => {
     const cancha = await prisma.court.create({
-      data: { complexId: idComplejo, name: nombre, sport: "PADEL", surface: "CEMENTO", pricePerSlot: 1000, isActive },
+      data: { complexId: idComplejo, name: nombre, sport: "pádel", surface: "CEMENTO", pricePerSlot: 1000, isActive },
     });
     return cancha.id;
   };

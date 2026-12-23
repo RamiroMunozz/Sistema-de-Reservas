@@ -196,7 +196,7 @@ const reservaCompleta = (cambios: Record<string, unknown> = {}) => ({
   createdAt: fecha("2031-03-01T10:00:00.000Z"),
   updatedAt: fecha("2031-03-01T10:00:00.000Z"),
   negocioId: ID_NEGOCIO,
-  court: { id: ID_CANCHA, name: "Cancha 1", sport: "FUTBOL_5" },
+  court: { id: ID_CANCHA, name: "Cancha 1", sport: "fútbol 5" },
   negocio: NEGOCIO,
   user: null,
   payments: [],
@@ -250,7 +250,7 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
 
       expect(respuesta.status).toBe(201);
       expect(claves(respuesta.body)).toEqual(CLAVES_VISTA_JUGADOR);
-      expect(respuesta.body.court).toEqual({ name: "Cancha 1", sport: "FUTBOL_5" });
+      expect(respuesta.body.court).toEqual({ name: "Cancha 1", sport: "fútbol 5" });
       expect(respuesta.body.negocio).toEqual(NEGOCIO);
       expect(respuesta.body.userId).toBe(ID_USUARIO);
       expect(JSON.stringify(respuesta.body)).not.toContain(HASH);
@@ -276,7 +276,7 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
       expect(respuesta.body).toHaveLength(2);
       expect(claves(respuesta.body[0])).toEqual(CLAVES_VISTA_JUGADOR);
       expect(claves(respuesta.body[1])).toEqual(CLAVES_VISTA_JUGADOR);
-      expect(respuesta.body[0].court).toEqual({ name: "Cancha 1", sport: "FUTBOL_5" });
+      expect(respuesta.body[0].court).toEqual({ name: "Cancha 1", sport: "fútbol 5" });
       expect(respuesta.body[0].negocio).toEqual(NEGOCIO);
       expect(respuesta.body[1].negocio).toEqual(otroNegocio);
       expect(JSON.stringify(respuesta.body)).not.toContain(HASH);
@@ -598,7 +598,7 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
 
       expect(respuesta.status).toBe(200);
       expect(claves(respuesta.body)).toEqual(CLAVES_VISTA_JUGADOR);
-      expect(respuesta.body.court).toEqual({ name: "Cancha 1", sport: "FUTBOL_5" });
+      expect(respuesta.body.court).toEqual({ name: "Cancha 1", sport: "fútbol 5" });
       expect(respuesta.body.negocio).toEqual(NEGOCIO);
       expect(JSON.stringify(respuesta.body)).not.toContain(HASH);
       expect(JSON.stringify(respuesta.body)).not.toContain(PREFERENCIA);

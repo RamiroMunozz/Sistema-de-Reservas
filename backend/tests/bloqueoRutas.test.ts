@@ -117,7 +117,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Vista previa y creación del bloqueo de tu
       data: {
         complexId: opciones.idDelComplejo ?? idComplejo,
         name: `Cancha ${randomUUID().slice(0, 6)}`,
-        sport: "PADEL",
+        sport: "pádel",
         surface: "CEMENTO",
         pricePerSlot: 1000,
         isActive: opciones.isActive ?? true,

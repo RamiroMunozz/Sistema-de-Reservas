@@ -94,7 +94,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Liberación de bloqueos de turnos (RES-044
       data: {
         complexId: opciones.idDelComplejo ?? idComplejo,
         name: `Cancha ${randomUUID().slice(0, 6)}`,
-        sport: "PADEL",
+        sport: "pádel",
         surface: "CEMENTO",
         pricePerSlot: 1000,
         isActive: opciones.isActive ?? true,

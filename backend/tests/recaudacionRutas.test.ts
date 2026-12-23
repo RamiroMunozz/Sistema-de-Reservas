@@ -85,7 +85,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("GET /admin/recaudacion (ADM-026 a ADM-030)
       data: {
         complexId: complejo.id,
         name: "Cancha de prueba",
-        sport: "PADEL",
+        sport: "pádel",
         surface: "CEMENTO",
         pricePerSlot: PRECIO,
       },

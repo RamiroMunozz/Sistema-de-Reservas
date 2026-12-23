@@ -17,7 +17,7 @@ const reserva = (cambios: Partial<ReservaParaVistaPublica> = {}): ReservaParaVis
   totalPrice: new Prisma.Decimal("1000"),
   depositAmount: new Prisma.Decimal("300"),
   guestFirstName: "Ana",
-  court: { name: "Cancha 1", sport: "PADEL" },
+  court: { name: "Cancha 1", sport: "pádel" },
   negocio: { slug: "canchas-norte" },
   payments: [],
   ...cambios,

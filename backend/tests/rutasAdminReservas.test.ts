@@ -313,7 +313,7 @@ describe.skipIf(!process.env.DATABASE_URL_PRUEBA)(
         VALUES (${idComplejo}::uuid, 'Complejo vista admin', 'Sin dirección', (SELECT "id" FROM "negocios" WHERE "slug" = 'principal'))`;
       await prisma.$executeRaw`
         INSERT INTO "courts" ("id", "complex_id", "name", "sport", "surface", "price_per_slot")
-        VALUES (${idCancha}::uuid, ${idComplejo}::uuid, 'Cancha vista admin', 'PADEL', 'CEMENTO', 1000)`;
+        VALUES (${idCancha}::uuid, ${idComplejo}::uuid, 'Cancha vista admin', 'pádel', 'CEMENTO', 1000)`;
 
       await insertarReserva({ id: idInvitadoPagado, hora: 10, estado: "CONFIRMED", invitado: true, sena: 300 });
       await insertarPago({ idReserva: idInvitadoPagado, importe: 300, esValido: true, motivo: null });

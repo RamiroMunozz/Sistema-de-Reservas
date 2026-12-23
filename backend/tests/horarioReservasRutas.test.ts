@@ -68,7 +68,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Turno dentro del horario de la cancha, por
       data: {
         complexId: complejo.id,
         name: nombre,
-        sport: "PADEL",
+        sport: "pádel",
         surface: "CEMENTO",
         pricePerSlot: 1000,
       },

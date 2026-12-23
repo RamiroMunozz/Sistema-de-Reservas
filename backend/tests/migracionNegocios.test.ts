@@ -68,7 +68,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones M1 y M2 de negocios y roles (b
     await prisma.$executeRaw`
       INSERT INTO "courts" ("id", "complex_id", "name", "sport", "surface", "price_per_slot")
       VALUES (${idCancha}::uuid, ${idComplejo}::uuid, 'Cancha de prueba',
-              'PADEL'::"Sport", 'CEMENTO'::"Surface", 1000)`;
+              'pádel', 'CEMENTO'::"Surface", 1000)`;
     return idCancha;
   };
 
@@ -270,7 +270,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Coherencia del negocio en las rutas de cre
       data: {
         complexId: complejo.id,
         name: "Cancha coherencia",
-        sport: "PADEL",
+        sport: "pádel",
         surface: "CEMENTO",
         pricePerSlot: 1000,
       },

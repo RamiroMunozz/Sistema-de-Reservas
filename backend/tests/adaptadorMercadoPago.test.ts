@@ -85,7 +85,7 @@ const ID_NEGOCIO = "0c9f6f5e-1b1c-4a53-9c1d-6a1f2f5d9a10";
 const datosBase = {
   idReserva: "reserva-1",
   titulo: "Reserva - Cancha 1",
-  descripcion: "Turno para deporte: PADEL",
+  descripcion: "Turno para deporte: pádel",
   monto: 1000,
   urlRetorno: "https://reservas.ejemplo.test/mis-reservas",
 };
@@ -178,7 +178,7 @@ describe("Adaptador de Mercado Pago", () => {
         {
           id: "reserva-1",
           title: "Reserva - Cancha 1",
-          description: "Turno para deporte: PADEL",
+          description: "Turno para deporte: pádel",
           quantity: 1,
           unit_price: 1000,
           currency_id: "ARS",
