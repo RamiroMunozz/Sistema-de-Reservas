@@ -318,24 +318,25 @@ El anillo usa `inset-ring` y no `ring-inset`: así el anillo de foco (`focus-vis
 
 **Colores**: turquesa para "Pagada", amarillo para "Con saldo" y violeta para "Devolución pendiente". Azul, naranja y rojo ya significan jugada, pendiente y cancelada, y una etiqueta roja no se distinguiría sobre la tarjeta roja.
 
-**Tokens** `--tema-pago-{pagada,saldo,devolucion}`, con `-texto` y `-borde`, y su puente `@theme inline`:
+**Tokens** `--tema-pago-{pagada,saldo,devolucion}`, con `-borde`, y su puente `@theme inline` (fondo / borde). El texto es `texto-fuerte`:
 
-| Temas | Pago | Fondo | Texto | Borde |
-|---|---|---|---|---|
-| Claro, Lino | Pagada | `#0f7285` | `#ffffff` | `#0f7285` |
-| Claro, Lino | Con saldo | `#f4cf4a` | `#3a2c00` | `#8a6700` |
-| Claro, Lino | Devolución | `#6f43b5` | `#ffffff` | `#6f43b5` |
-| Oscuro, Bosque suave, Cacao | Pagada | `#7fc0cc` | `#0d272d` | `#7fc0cc` |
-| Oscuro, Bosque suave, Cacao | Con saldo | `#dcc36c` | `#2c2405` | `#dcc36c` |
-| Oscuro, Bosque suave, Cacao | Devolución | `#b9a4e2` | `#221938` | `#b9a4e2` |
+| Tema | Pagada | Con saldo | Devolución |
+|---|---|---|---|
+| Oscuro | `#1b3e4a` / `#57a4b8` | `#3f3d1c` / `#b8a748` | `#38304f` / `#9d89cc` |
+| Claro | `#cdeef2` / `#0f7f92` | `#fbf0a0` / `#8f7600` | `#e6dcfa` / `#7a4fc0` |
+| Lino | `#c9e8e5` / `#1f7d86` | `#f8ec9c` / `#877000` | `#e6d9f0` / `#7d57b0` |
+| Bosque suave | `#23494f` / `#72b0bb` | `#4c4b22` / `#c6b85c` | `#443c5e` / `#ae9bd8` |
+| Cacao | `#2c494d` / `#80b5bd` | `#544d20` / `#d0be5e` | `#4b3e5c` / `#b8a3da` |
 
-Mínimos con `contraste.mjs`: texto sobre etiqueta 5,58; borde 4,21 sobre `fondo` y 3,96 sobre las cinco tarjetas.
+**Ajuste (2026-12-23)**: la primera versión usaba rellenos plenos con texto propio, y el filtro de pago elegido resaltaba más que el de estado. El usuario pidió la misma tonalidad: ahora sigue la receta de las tarjetas, con fondo suave y borde de color, y valores propios en cada tema.
+
+`contraste.mjs` exige 4,5 al texto y 3 al borde contra `fondo` y contra las cinco tarjetas.
 
 **Una sola regla**: `etiquetasDePago(reserva)` en `filtroEstadoPago.ts` devuelve las situaciones de pago, y `filtrarPorEstadoYPago` la reutiliza. La tarjeta y el filtro no pueden contradecirse.
 
-**Etiqueta**: rellena, `text-[10px]`, `rounded-control`, sin cortes dentro de sí; la primera línea pasa a `flex-wrap`. Reemplaza al aviso de `refundDue`: los cinco motivos conservan en `ListaPagos` su rótulo ("Reembolso obligatorio: …" o "Seña sin reembolsar: …"), y `refundDue` se deriva de esos mismos pagos.
+**Etiqueta**: fondo suave y borde de color, `text-[10px]`, `rounded-control`, sin cortes dentro de sí; la primera línea pasa a `flex-wrap`. Reemplaza al aviso de `refundDue`: los cinco motivos conservan en `ListaPagos` su rótulo ("Reembolso obligatorio: …" o "Seña sin reembolsar: …"), y `refundDue` se deriva de esos mismos pagos.
 
-**Filtros**: `BotonDeFiltro` suma la propiedad `pago` junto a `estado`, y `clasesBotonDeFiltro` acepta ambos. El anillo interior de una opción de pago usa el color del texto, porque el borde coincide con el fondo en casi todos los temas.
+**Filtros**: `BotonDeFiltro` suma la propiedad `pago` junto a `estado`, y `clasesBotonDeFiltro` acepta ambos. El anillo interior usa el color del borde, igual que en los filtros de estado.
 
 **Sin cambios**: la grilla, el detalle, "Mis reservas", la página del invitado, la línea de la seña y las líneas de cobro.
 

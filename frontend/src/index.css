@@ -45,15 +45,12 @@
   --tema-tarjeta-cancelada-borde: #bd7672;
   --tema-tarjeta-vencida: #2b2d31;
   --tema-tarjeta-vencida-borde: #7d828a;
-  --tema-pago-pagada: #7fc0cc;
-  --tema-pago-pagada-texto: #0d272d;
-  --tema-pago-pagada-borde: #7fc0cc;
-  --tema-pago-saldo: #dcc36c;
-  --tema-pago-saldo-texto: #2c2405;
-  --tema-pago-saldo-borde: #dcc36c;
-  --tema-pago-devolucion: #b9a4e2;
-  --tema-pago-devolucion-texto: #221938;
-  --tema-pago-devolucion-borde: #b9a4e2;
+  --tema-pago-pagada: #1b3e4a;
+  --tema-pago-pagada-borde: #57a4b8;
+  --tema-pago-saldo: #3f3d1c;
+  --tema-pago-saldo-borde: #b8a748;
+  --tema-pago-devolucion: #38304f;
+  --tema-pago-devolucion-borde: #9d89cc;
   --tema-velo: rgb(0 0 0 / 0.6);
 }
 
@@ -91,15 +88,12 @@
   --tema-tarjeta-cancelada-borde: #c0403a;
   --tema-tarjeta-vencida: #e9ebee;
   --tema-tarjeta-vencida-borde: #747b85;
-  --tema-pago-pagada: #0f7285;
-  --tema-pago-pagada-texto: #ffffff;
-  --tema-pago-pagada-borde: #0f7285;
-  --tema-pago-saldo: #f4cf4a;
-  --tema-pago-saldo-texto: #3a2c00;
-  --tema-pago-saldo-borde: #8a6700;
-  --tema-pago-devolucion: #6f43b5;
-  --tema-pago-devolucion-texto: #ffffff;
-  --tema-pago-devolucion-borde: #6f43b5;
+  --tema-pago-pagada: #cdeef2;
+  --tema-pago-pagada-borde: #0f7f92;
+  --tema-pago-saldo: #fbf0a0;
+  --tema-pago-saldo-borde: #8f7600;
+  --tema-pago-devolucion: #e6dcfa;
+  --tema-pago-devolucion-borde: #7a4fc0;
   --tema-velo: rgb(17 20 24 / 0.4);
 }
 
@@ -137,15 +131,12 @@
   --tema-tarjeta-cancelada-borde: #b8503f;
   --tema-tarjeta-vencida: #ebe5d8;
   --tema-tarjeta-vencida-borde: #85796a;
-  --tema-pago-pagada: #0f7285;
-  --tema-pago-pagada-texto: #ffffff;
-  --tema-pago-pagada-borde: #0f7285;
-  --tema-pago-saldo: #f4cf4a;
-  --tema-pago-saldo-texto: #3a2c00;
-  --tema-pago-saldo-borde: #8a6700;
-  --tema-pago-devolucion: #6f43b5;
-  --tema-pago-devolucion-texto: #ffffff;
-  --tema-pago-devolucion-borde: #6f43b5;
+  --tema-pago-pagada: #c9e8e5;
+  --tema-pago-pagada-borde: #1f7d86;
+  --tema-pago-saldo: #f8ec9c;
+  --tema-pago-saldo-borde: #877000;
+  --tema-pago-devolucion: #e6d9f0;
+  --tema-pago-devolucion-borde: #7d57b0;
   --tema-velo: rgb(56 50 42 / 0.4);
 }
 
@@ -183,15 +174,12 @@
   --tema-tarjeta-cancelada-borde: #d08a80;
   --tema-tarjeta-vencida: #36423d;
   --tema-tarjeta-vencida-borde: #8b9a91;
-  --tema-pago-pagada: #7fc0cc;
-  --tema-pago-pagada-texto: #0d272d;
-  --tema-pago-pagada-borde: #7fc0cc;
-  --tema-pago-saldo: #dcc36c;
-  --tema-pago-saldo-texto: #2c2405;
-  --tema-pago-saldo-borde: #dcc36c;
-  --tema-pago-devolucion: #b9a4e2;
-  --tema-pago-devolucion-texto: #221938;
-  --tema-pago-devolucion-borde: #b9a4e2;
+  --tema-pago-pagada: #23494f;
+  --tema-pago-pagada-borde: #72b0bb;
+  --tema-pago-saldo: #4c4b22;
+  --tema-pago-saldo-borde: #c6b85c;
+  --tema-pago-devolucion: #443c5e;
+  --tema-pago-devolucion-borde: #ae9bd8;
   --tema-velo: rgb(0 0 0 / 0.55);
 }
 
@@ -229,15 +217,12 @@
   --tema-tarjeta-cancelada-borde: #d38c7e;
   --tema-tarjeta-vencida: #463f39;
   --tema-tarjeta-vencida-borde: #a09385;
-  --tema-pago-pagada: #7fc0cc;
-  --tema-pago-pagada-texto: #0d272d;
-  --tema-pago-pagada-borde: #7fc0cc;
-  --tema-pago-saldo: #dcc36c;
-  --tema-pago-saldo-texto: #2c2405;
-  --tema-pago-saldo-borde: #dcc36c;
-  --tema-pago-devolucion: #b9a4e2;
-  --tema-pago-devolucion-texto: #221938;
-  --tema-pago-devolucion-borde: #b9a4e2;
+  --tema-pago-pagada: #2c494d;
+  --tema-pago-pagada-borde: #80b5bd;
+  --tema-pago-saldo: #544d20;
+  --tema-pago-saldo-borde: #d0be5e;
+  --tema-pago-devolucion: #4b3e5c;
+  --tema-pago-devolucion-borde: #b8a3da;
   --tema-velo: rgb(0 0 0 / 0.55);
 }
 
@@ -285,13 +270,10 @@
   --color-tarjeta-vencida: var(--tema-tarjeta-vencida);
   --color-tarjeta-vencida-borde: var(--tema-tarjeta-vencida-borde);
   --color-pago-pagada: var(--tema-pago-pagada);
-  --color-pago-pagada-texto: var(--tema-pago-pagada-texto);
   --color-pago-pagada-borde: var(--tema-pago-pagada-borde);
   --color-pago-saldo: var(--tema-pago-saldo);
-  --color-pago-saldo-texto: var(--tema-pago-saldo-texto);
   --color-pago-saldo-borde: var(--tema-pago-saldo-borde);
   --color-pago-devolucion: var(--tema-pago-devolucion);
-  --color-pago-devolucion-texto: var(--tema-pago-devolucion-texto);
   --color-pago-devolucion-borde: var(--tema-pago-devolucion-borde);
   /* Valor de respaldo: un velo oscuro neutro por si el `::backdrop` no heredara la variable. */
   --color-velo: var(--tema-velo, rgb(0 0 0 / 0.6));

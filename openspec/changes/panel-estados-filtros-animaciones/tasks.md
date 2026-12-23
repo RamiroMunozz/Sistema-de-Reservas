@@ -161,7 +161,9 @@ Implementa D19. Requisitos ADM-013, ADM-017, ADM-060 y ADM-064. Pedido del usuar
 - [x] 3.24 Cierre técnico del tramo: lint, `tsc -b`, build, `verificar:paleta`, `verificar:contraste`, `verificar:temas`, clases en el CSS compilado y comprobación temporal de la equivalencia entre etiqueta y filtro.
 - [x] 3.25 Medir las líneas del tramo y registrar en `apply-progress.md`.
 - [x] 3.26 (orquestador) Guion G12: en los cinco temas, las tres etiquetas sobre las cinco tarjetas y las opciones de pago sin elegir y elegidas; ancho sin cambios, foco, teclado, escala de grises, 360 px, etiqueta contra filtro y motivos de reembolso en la lista de pagos. Mostrar capturas al usuario antes del commit; si pide otros tonos, cambiarlos en `frontend/src/index.css` y repetir 3.24 (D19; ADM-013, ADM-017, ADM-064).
-- [ ] 3.27 (usuario) Commit: `feat(panel): identificar el pago por color en filtros y tarjetas`.
+- [x] 3.27 (usuario) Commit: `feat(panel): identificar el pago por color en filtros y tarjetas`. Hecho: `34834d1`.
+- [x] 3.28 (orquestador) Igualar la tonalidad de los colores de pago con la de los estados en los cinco temas, medir el contraste y verlo en el navegador.
+- [ ] 3.29 (usuario) Commit: `style(panel): igualar la tonalidad de los colores de pago con la de los estados`.
 
 ## Fase 4: T3, "Ingresos por día" y tonos (~190-260 líneas)
 

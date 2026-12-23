@@ -39,7 +39,6 @@ const TOKENS_COLOR = [
   ]),
   ...["pagada", "saldo", "devolucion"].flatMap((p) => [
     `pago-${p}`,
-    `pago-${p}-texto`,
     `pago-${p}-borde`,
   ]),
 ];
@@ -78,7 +77,7 @@ const ELEMENTOS_DE_TARJETA = [
 // Etiquetas de pago del historial y sus botones de filtro: el texto contra su relleno, y el borde
 // (también el punto del filtro) contra la página y contra las cinco tarjetas.
 const PARES_DE_PAGO = ["pagada", "saldo", "devolucion"].flatMap((p) => [
-  [`pago-${p}-texto`, `pago-${p}`, 4.5],
+  ["texto-fuerte", `pago-${p}`, 4.5],
   ...["fondo", ...Object.keys(TEXTOS_DE_TARJETA).map((e) => `tarjeta-${e}`)].map((f) => [
     `pago-${p}-borde`,
     f,

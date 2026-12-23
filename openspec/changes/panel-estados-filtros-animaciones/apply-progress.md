@@ -286,3 +286,9 @@ Total del código: 260 líneas (194 altas y 66 bajas), dentro del presupuesto de
 - **360 px:** la primera línea se parte y la página no desborda.
 - **Arreglo durante G12:** el punto de "Con saldo" pasa a amarillo con contorno, porque en Claro el color del borde se confundía con el de "Pendientes"; los puntos miden 10 px.
 - **Sin comprobar:** Firefox y lector de pantalla real.
+
+## Ajuste de tonalidad de los pagos (orquestador, 2026-12-23)
+
+- Fondos suaves con borde de color y `texto-fuerte`, con valores propios por tema; se quitan los tokens `-texto`.
+- Vistos en Chromium los ocho filtros elegidos, los tres de pago sin elegir y las etiquetas sobre tarjetas confirmada, jugada y cancelada, en los cinco temas. El ancho de los botones no cambia al elegirse.
+- `contraste.mjs` cumple en los cinco temas.

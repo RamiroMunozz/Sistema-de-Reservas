@@ -91,26 +91,25 @@ const TARJETA: Partial<Record<EstadoAgenda, string>> = {
 export const clasesTarjetaReserva = (estado: EstadoAgenda): string =>
   TARJETA[estado] ?? "border-borde bg-superficie";
 
-// Etiqueta de pago rellena (ADM-013). El anillo de la opción elegida usa el color del texto: el borde
-// coincide con el fondo en casi todos los temas y no se vería.
+// Etiqueta de pago (ADM-013): misma receta que la tarjeta de estado, con fondo suave y borde de color.
 const PAGO: Record<EtiquetaDePago, { etiqueta: string; borde: string; punto: string; anillo: string }> = {
   PAGADAS: {
-    etiqueta: "border-pago-pagada-borde bg-pago-pagada text-pago-pagada-texto",
+    etiqueta: "border-pago-pagada-borde bg-pago-pagada text-texto-fuerte",
     borde: "border-pago-pagada-borde",
     punto: "bg-pago-pagada-borde",
-    anillo: "inset-ring inset-ring-pago-pagada-texto",
+    anillo: "inset-ring inset-ring-pago-pagada-borde",
   },
   CON_SALDO: {
-    etiqueta: "border-pago-saldo-borde bg-pago-saldo text-pago-saldo-texto",
+    etiqueta: "border-pago-saldo-borde bg-pago-saldo text-texto-fuerte",
     borde: "border-pago-saldo-borde",
-    punto: "border border-pago-saldo-borde bg-pago-saldo",
-    anillo: "inset-ring inset-ring-pago-saldo-texto",
+    punto: "bg-pago-saldo-borde",
+    anillo: "inset-ring inset-ring-pago-saldo-borde",
   },
   DEVOLUCION_PENDIENTE: {
-    etiqueta: "border-pago-devolucion-borde bg-pago-devolucion text-pago-devolucion-texto",
+    etiqueta: "border-pago-devolucion-borde bg-pago-devolucion text-texto-fuerte",
     borde: "border-pago-devolucion-borde",
     punto: "bg-pago-devolucion-borde",
-    anillo: "inset-ring inset-ring-pago-devolucion-texto",
+    anillo: "inset-ring inset-ring-pago-devolucion-borde",
   },
 };
 
