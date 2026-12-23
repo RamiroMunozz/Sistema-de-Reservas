@@ -1,10 +1,11 @@
-import React, { useId } from "react";
+import React, { useId, useState } from "react";
 import {
   COLORES_DE_GRAFICO,
   calcularEje,
   dibujarColumnas,
   esRotuloPrincipal,
   posicionY,
+  tieneMovimientos,
   type ColorDeGrafico,
   type DatosDeColumna,
   type GeometriaDelGrafico,
@@ -38,6 +39,10 @@ interface GraficoColumnasProps {
   rotularTodos?: boolean;
   /** Mensaje en lugar del dibujo cuando no hay datos propios. */
   mensajeVacio?: string;
+  /** La leyenda oculta y muestra series en el dibujo (ADM-041). */
+  seriesOcultables?: boolean;
+  /** Rótulo del control; con él, la tabla parte solo de las filas con movimientos (ADM-042). */
+  rotuloVerTodas?: string;
 }
 
 const GEOMETRIA: GeometriaDelGrafico = {
@@ -66,28 +71,49 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
   etiquetaResaltada,
   rotularTodos = false,
   mensajeVacio,
+  seriesOcultables = false,
+  rotuloVerTodas,
 }) => {
   const idResumen = useId();
-  const sinDatos = columnas.every(
-    (columna) => sumar(columna.partes) === 0 && columna.negativo === 0,
-  );
-  const todosEnteros = columnas.every(
+  // Índices de las series ocultas; -1 es el negativo, como en `TramoDeColumna`.
+  const [ocultas, setOcultas] = useState<readonly number[]>([]);
+  const estaVisible = (indice: number): boolean => !ocultas.includes(indice);
+  const alternarSerie = (indice: number) =>
+    setOcultas((previas) =>
+      previas.includes(indice)
+        ? previas.filter((otra) => otra !== indice)
+        : [...previas, indice],
+    );
+
+  const sinDatos = !columnas.some(tieneMovimientos);
+  // Las series ocultas valen 0 solo para el dibujo: no se quitan, porque el color depende del índice.
+  const columnasDelDibujo = columnas.map((columna) => ({
+    ...columna,
+    partes: columna.partes.map((parte, i) => (estaVisible(i) ? parte : 0)),
+    negativo: estaVisible(-1) ? columna.negativo : 0,
+  }));
+  // Sin nada visible se conserva el eje de los datos completos, para no dibujar uno de 0 a 1.
+  const columnasDelEje = columnasDelDibujo.some(tieneMovimientos)
+    ? columnasDelDibujo
+    : columnas;
+  const todosEnteros = columnasDelEje.every(
     (columna) =>
       Number.isInteger(columna.negativo) && columna.partes.every(Number.isInteger),
   );
   const eje = calcularEje(
-    Math.max(0, ...columnas.map((columna) => sumar(columna.partes))),
-    -Math.max(0, ...columnas.map((columna) => columna.negativo)),
+    Math.max(0, ...columnasDelEje.map((columna) => sumar(columna.partes))),
+    -Math.max(0, ...columnasDelEje.map((columna) => columna.negativo)),
     todosEnteros,
   );
-  const dibujadas = dibujarColumnas(columnas, eje, GEOMETRIA);
+  const dibujadas = dibujarColumnas(columnasDelDibujo, eje, GEOMETRIA);
   const yCero = posicionY(0, eje, GEOMETRIA);
 
   const columnasDeLaTabla = [
     ...series.map((serie) => serie.nombre),
     ...(nombreDelNegativo ? [nombreDelNegativo, "Neto"] : []),
   ];
-  const filasDeLaTabla = columnas.map((columna) => ({
+  const filaDeLaTabla = (columna: DatosDeColumna) => ({
+    clave: columna.rotulo,
     rotulo: columna.rotulo,
     celdas: [
       ...columna.partes.map(formatear),
@@ -98,7 +124,25 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
           ]
         : []),
     ],
-  }));
+  });
+
+  // Los totales de la leyenda salen siempre de los datos completos.
+  const leyenda: { indice: number; color: ColorDeGrafico; texto: string }[] = [
+    ...series.map((serie, i) => ({
+      indice: i,
+      color: serie.color,
+      texto: `${serie.nombre}: ${formatear(sumar(columnas.map((c) => c.partes[i])))}`,
+    })),
+    ...(nombreDelNegativo
+      ? [
+          {
+            indice: -1,
+            color: "devuelto" as const,
+            texto: `${nombreDelNegativo} (bajo el eje): ${formatear(sumar(columnas.map((c) => c.negativo)))}`,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <figure className="bg-superficie border border-borde p-6 rounded-panel">
@@ -145,11 +189,14 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
             })}
             {dibujadas.map((dibujada, indice) => {
               const columna = columnas[indice];
+              // Describe lo dibujado: solo las series visibles.
               const valorEmergente = [
-                ...series.map(
-                  (serie, i) => `${serie.nombre} ${formatear(columna.partes[i])}`,
+                ...series.flatMap((serie, i) =>
+                  estaVisible(i)
+                    ? [`${serie.nombre} ${formatear(columna.partes[i])}`]
+                    : [],
                 ),
-                ...(nombreDelNegativo
+                ...(nombreDelNegativo && estaVisible(-1)
                   ? [`${nombreDelNegativo} ${formatear(columna.negativo)}`]
                   : []),
               ].join(", ");
@@ -158,7 +205,11 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
               const anchoDeBanda = banda / columnas.length;
               return (
                 <g key={columna.rotulo}>
-                  <title>{`${columna.rotulo}: ${valorEmergente}`}</title>
+                  <title>
+                    {valorEmergente
+                      ? `${columna.rotulo}: ${valorEmergente}`
+                      : columna.rotulo}
+                  </title>
                   {dibujada.tramos.map((tramo) => (
                     <rect
                       key={tramo.indiceDeParte}
@@ -226,32 +277,51 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
       )}
 
       <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-texto">
-        {series.map((serie, i) => (
-          <li key={serie.nombre} className="flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className={`inline-block w-3 h-3 rounded-sm ${COLORES_DE_GRAFICO[serie.color].fondo}`}
-            />
-            {serie.nombre}: {formatear(sumar(columnas.map((c) => c.partes[i])))}
-          </li>
-        ))}
-        {nombreDelNegativo && (
-          <li className="flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className={`inline-block w-3 h-3 rounded-sm ${COLORES_DE_GRAFICO.devuelto.fondo}`}
-            />
-            {nombreDelNegativo} (bajo el eje):{" "}
-            {formatear(sumar(columnas.map((c) => c.negativo)))}
-          </li>
-        )}
+        {leyenda.map(({ indice, color, texto }) => {
+          const visible = estaVisible(indice);
+          const { fondo, borde } = COLORES_DE_GRAFICO[color];
+          const contenido = (
+            <>
+              <span
+                aria-hidden="true"
+                className={`inline-block w-3 h-3 rounded-sm ${visible ? fondo : `border-2 ${borde}`}`}
+              />
+              <span className={visible ? undefined : "line-through"}>{texto}</span>
+            </>
+          );
+          return seriesOcultables ? (
+            <li key={indice}>
+              <button
+                type="button"
+                aria-pressed={visible}
+                onClick={() => alternarSerie(indice)}
+                className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-control border border-borde-fuerte px-2 focus-visible:outline-2 focus-visible:outline-acento"
+              >
+                {contenido}
+              </button>
+            </li>
+          ) : (
+            <li key={indice} className="flex items-center gap-1.5">
+              {contenido}
+            </li>
+          );
+        })}
       </ul>
 
       <TablaDelGrafico
         titulo={titulo}
         rotuloDeFilas={rotuloDeFilas}
         columnas={columnasDeLaTabla}
-        filas={filasDeLaTabla}
+        filas={columnas.map(filaDeLaTabla)}
+        resumida={
+          rotuloVerTodas && mensajeVacio
+            ? {
+                filas: columnas.filter(tieneMovimientos).map(filaDeLaTabla),
+                rotuloVerTodas,
+                mensajeVacio,
+              }
+            : undefined
+        }
       />
     </figure>
   );

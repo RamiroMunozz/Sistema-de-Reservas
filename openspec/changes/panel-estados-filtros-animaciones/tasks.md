@@ -163,22 +163,22 @@ Implementa D19. Requisitos ADM-013, ADM-017, ADM-060 y ADM-064. Pedido del usuar
 - [x] 3.26 (orquestador) Guion G12: en los cinco temas, las tres etiquetas sobre las cinco tarjetas y las opciones de pago sin elegir y elegidas; ancho sin cambios, foco, teclado, escala de grises, 360 px, etiqueta contra filtro y motivos de reembolso en la lista de pagos. Mostrar capturas al usuario antes del commit; si pide otros tonos, cambiarlos en `frontend/src/index.css` y repetir 3.24 (D19; ADM-013, ADM-017, ADM-064).
 - [x] 3.27 (usuario) Commit: `feat(panel): identificar el pago por color en filtros y tarjetas`. Hecho: `34834d1`.
 - [x] 3.28 (orquestador) Igualar la tonalidad de los colores de pago con la de los estados en los cinco temas, medir el contraste y verlo en el navegador.
-- [ ] 3.29 (usuario) Commit: `style(panel): igualar la tonalidad de los colores de pago con la de los estados`.
+- [x] 3.29 (usuario) Commit: `style(panel): igualar la tonalidad de los colores de pago con la de los estados`. Hecho: `869d742`.
 
 ## Fase 4: T3, "Ingresos por día" y tonos (~190-260 líneas)
 
 Implementa D11 a D14. Requisitos ADM-041, ADM-042 y ADM-013.
 
-- [ ] 4.1 En `frontend/src/utils/graficos.ts` reemplazar el color `neutro` por `error` en `ColorDeGrafico` y `COLORES_DE_GRAFICO`, y agregar la función pura `tieneMovimientos(columna)` (alguna parte o el negativo distintos de 0; no usa el neto) (D12, D14; ADM-041, ADM-042).
-- [ ] 4.2 En `frontend/src/components/GraficosDelTablero.tsx` dar a "Turnos por estado" los tonos jugados `info`, confirmados `exito`, pendientes `aviso` y cancelados `error`, sin cambiar el orden (D14; ADM-041, ADM-013).
-- [ ] 4.3 En `frontend/src/components/TablaDelGrafico.tsx` agregar la propiedad opcional `resumida` (filas reducidas, rótulo y mensaje vacío) con el botón `aria-pressed` "Ver todos los días" dentro del `details`, encima de la tabla (D12; ADM-042).
-- [ ] 4.4 En `frontend/src/components/GraficoColumnas.tsx` agregar `seriesOcultables`: estado de series ocultas, copia de columnas con 0 para el dibujo, eje según lo visible (o el completo si lo visible suma 0), texto emergente solo con lo visible y leyenda como botones `aria-pressed` de al menos 32 px; resumen, tabla y totales con los datos completos (D11; ADM-041).
-- [ ] 4.5 En `frontend/src/components/GraficoColumnas.tsx` agregar `rotuloVerTodas`: filas reducidas con `tieneMovimientos`, `clave` por rótulo, mensaje "Sin ingresos en <mes>." y `sinDatos` con la misma función (D12; ADM-042).
-- [ ] 4.6 En `frontend/src/components/GraficosDelTablero.tsx` activar en "Ingresos por día" las series ocultables y la tabla reducida, con `key={mes}` para reiniciar ambas al cambiar de mes (D13; ADM-041, ADM-042).
-- [ ] 4.7 Cierre técnico del tramo: lint, build, `verificar:paleta`, `verificar:contraste` y `verificar:temas`.
-- [ ] 4.8 (orquestador) Guion G7: ocultar cada serie y las tres; eje, texto emergente, totales, tabla y tarjetas; cambio de mes y de pestaña; teclado; los otros gráficos de columnas sin botones (D11, D13; ADM-041).
-- [ ] 4.9 (orquestador) Guion G8: tabla reducida, día con neto 0, "Ver todos los días" activado y desactivado, mes sin movimientos, reinicio y tonos de "Turnos por estado" en los cinco temas y en escala de grises (D12 a D14; ADM-041, ADM-042).
-- [ ] 4.10 Medir las líneas del tramo y registrar en `apply-progress.md`; si pasa de 400, consultar.
+- [x] 4.1 En `frontend/src/utils/graficos.ts` reemplazar el color `neutro` por `error` en `ColorDeGrafico` y `COLORES_DE_GRAFICO`, y agregar la función pura `tieneMovimientos(columna)` (alguna parte o el negativo distintos de 0; no usa el neto) (D12, D14; ADM-041, ADM-042).
+- [x] 4.2 En `frontend/src/components/GraficosDelTablero.tsx` dar a "Turnos por estado" los tonos jugados `info`, confirmados `exito`, pendientes `aviso` y cancelados `error`, sin cambiar el orden (D14; ADM-041, ADM-013).
+- [x] 4.3 En `frontend/src/components/TablaDelGrafico.tsx` agregar la propiedad opcional `resumida` (filas reducidas, rótulo y mensaje vacío) con el botón `aria-pressed` "Ver todos los días" dentro del `details`, encima de la tabla (D12; ADM-042).
+- [x] 4.4 En `frontend/src/components/GraficoColumnas.tsx` agregar `seriesOcultables`: estado de series ocultas, copia de columnas con 0 para el dibujo, eje según lo visible (o el completo si lo visible suma 0), texto emergente solo con lo visible y leyenda como botones `aria-pressed` de al menos 32 px; resumen, tabla y totales con los datos completos (D11; ADM-041).
+- [x] 4.5 En `frontend/src/components/GraficoColumnas.tsx` agregar `rotuloVerTodas`: filas reducidas con `tieneMovimientos`, `clave` por rótulo, mensaje "Sin ingresos en <mes>." y `sinDatos` con la misma función (D12; ADM-042).
+- [x] 4.6 En `frontend/src/components/GraficosDelTablero.tsx` activar en "Ingresos por día" las series ocultables y la tabla reducida, con `key={mes}` para reiniciar ambas al cambiar de mes (D13; ADM-041, ADM-042).
+- [x] 4.7 Cierre técnico del tramo: lint, build, `verificar:paleta`, `verificar:contraste` y `verificar:temas`.
+- [x] 4.8 (orquestador) Guion G7: ocultar cada serie y las tres; eje, texto emergente, totales, tabla y tarjetas; cambio de mes y de pestaña; teclado; los otros gráficos de columnas sin botones (D11, D13; ADM-041).
+- [x] 4.9 (orquestador) Guion G8: tabla reducida, día con neto 0, "Ver todos los días" activado y desactivado, mes sin movimientos, reinicio y tonos de "Turnos por estado" en los cinco temas y en escala de grises (D12 a D14; ADM-041, ADM-042).
+- [x] 4.10 Medir las líneas del tramo y registrar en `apply-progress.md`; si pasa de 400, consultar.
 - [ ] 4.11 (usuario) Commit: `feat(panel): reducir la tabla de ingresos y ocultar series desde la leyenda`.
 
 ## Fase 5: T4, animaciones de "Estadísticas" (~275-360 líneas)

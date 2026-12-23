@@ -292,3 +292,52 @@ Total del código: 260 líneas (194 altas y 66 bajas), dentro del presupuesto de
 - Fondos suaves con borde de color y `texto-fuerte`, con valores propios por tema; se quitan los tokens `-texto`.
 - Vistos en Chromium los ocho filtros elegidos, los tres de pago sin elegir y las etiquetas sobre tarjetas confirmada, jugada y cancelada, en los cinco temas. El ancho de los botones no cambia al elegirse.
 - `contraste.mjs` cumple en los cinco temas.
+
+## T3: "Ingresos por día" y tonos
+
+La 3.29 ya está hecha (`869d742`). Hechas: 4.1 a 4.7 y 4.10. Pendientes: 4.8 y 4.9 (orquestador, guiones G7 y G8) y 4.11 (commit del usuario).
+
+| Archivo | Líneas (+/-) | Contenido |
+|---|---|---|
+| `frontend/src/utils/graficos.ts` | 11 / 7 | `error` en lugar de `neutro`, clase de borde por color y `tieneMovimientos` |
+| `frontend/src/components/GraficoColumnas.tsx` | 104 / 34 | Series ocultables, copia de columnas para el dibujo, eje, texto emergente, leyenda con botones y filas reducidas |
+| `frontend/src/components/TablaDelGrafico.tsx` | 68 / 42 | Propiedad `resumida` y "Ver todos los días" (buena parte es resangrado de la tabla) |
+| `frontend/src/components/GraficosDelTablero.tsx` | 7 / 3 | Opciones y `key={mes}` en "Ingresos por día"; tonos de "Turnos por estado" |
+
+Total del código: 276 líneas (190 altas y 86 bajas), dentro del presupuesto de 400.
+
+### Verificación (desde `frontend/`, binarios de `node_modules/.bin`)
+
+| Comprobación | Resultado |
+|---|---|
+| `eslint .` | Código 0 |
+| `tsc -b` | Código 0 |
+| `vite build` sin `VITE_API_URL` | Correcto (CSS 45,11 kB, JS 465,97 kB) |
+| `node scripts/clases-paleta.mjs` | Total 0 |
+| `node scripts/contraste.mjs` | Todos los pares cumplen en 5 temas |
+| `node scripts/coherencia-temas.mjs` | Temas coherentes (5 temas, 4 rutas fijas, 22 casos) |
+| CSS compilado | Se emiten `fill-error`, `bg-error`, `border-exito`, `border-info`, `border-devuelto`, `line-through` y `min-h-8` |
+| `git diff --check` | Sin avisos |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | Script temporal fuera del repositorio (borrado): `tieneMovimientos` y el `GraficoColumnas` real renderizado en el servidor con el estado fijado (neto 0 con movimientos, solo devolución, todo en 0, una serie y las tres ocultas, solo "Devuelto" sin devoluciones, tabla reducida y completa, mes sin movimientos): 20 casos, 0 fallos |
+| Verificación en ejecución | Pendiente: guiones G7 y G8 (orquestador) |
+| Reversa | `git revert` del commit del tramo (los cuatro archivos de la tabla); revertir antes T4 cuando exista |
+
+### Desvíos y sin verificar
+
+- Sin desvíos de D11 a D14. "Ver todos los días" reutiliza `BotonDeFiltro` (44 px y acento al activarse).
+- Sin verificar en el navegador: clics y teclado en la leyenda, foco, reinicio al cambiar de mes y de pestaña, texto emergente y tonos en los cinco temas (G7 y G8).
+
+## Guiones G7 y G8 de T3 (orquestador, 2026-12-23, Chromium contra `reservas_prueba`)
+
+- **Leyenda:** cada serie se oculta y vuelve; el eje y el texto emergente siguen a lo visible, y los totales y la tabla no cambian. Con las tres ocultas queda el eje completo. Los demás gráficos no tienen botones. Funciona con teclado (Tab y Espacio), con foco visible.
+- **Tabla:** 4 días con movimientos, incluidos uno con neto $0 y otro con solo una devolución; "Ver todos los días" muestra los 31. Octubre, con turnos y sin ingresos, muestra "Sin ingresos en octubre de 2026.".
+- **Reinicio:** al cambiar de mes o de pestaña vuelven las tres series; al cambiar de día dentro del mes se conserva lo elegido.
+- **"Turnos por estado":** azul, verde, naranja y rojo; contraste sobre la tarjeta de 5,38 o más en los cinco temas. Vistos en pantalla Claro y Oscuro.
+- **Escala de grises:** los cuatro tonos tienen luminancias parecidas (calculado); se distinguen por el orden, la separación y la leyenda con valores.
+- **360 px:** la página no desborda; la tabla se desplaza dentro de su contenedor, como antes.
+- **Sin comprobar:** Firefox y lector de pantalla real.

@@ -64,6 +64,8 @@ export const GraficosDelTablero: React.FC<GraficosDelTableroProps> = ({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <GraficoColumnas
+        // Otro mes vuelve a las tres series visibles y a la tabla reducida (ADM-041, ADM-042).
+        key={mes}
         titulo="Ingresos por día"
         criterio={POR_INGRESO}
         series={[
@@ -92,6 +94,8 @@ export const GraficosDelTablero: React.FC<GraficosDelTableroProps> = ({
         indiceResaltado={indiceResaltado}
         etiquetaResaltada="Día elegido"
         mensajeVacio={sinIngresos}
+        seriesOcultables
+        rotuloVerTodas="Ver todos los días"
       />
 
       <BarraComposicion
@@ -110,10 +114,10 @@ export const GraficosDelTablero: React.FC<GraficosDelTableroProps> = ({
         titulo="Turnos por estado"
         criterio={POR_TURNO}
         partes={[
-          { nombre: "Jugados", valor: estados.jugados, color: "exito" },
-          { nombre: "Confirmados", valor: estados.confirmados, color: "info" },
+          { nombre: "Jugados", valor: estados.jugados, color: "info" },
+          { nombre: "Confirmados", valor: estados.confirmados, color: "exito" },
           { nombre: "Pendientes", valor: estados.pendientes, color: "aviso" },
-          { nombre: "Cancelados", valor: estados.cancelados, color: "neutro" },
+          { nombre: "Cancelados", valor: estados.cancelados, color: "error" },
         ]}
         formatear={cantidad}
         mensajeVacio={sinTurnos}

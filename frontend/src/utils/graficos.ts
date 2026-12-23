@@ -1,17 +1,17 @@
 import { etiquetaDelDia } from "./meses";
 
 /** Colores fijos de los gráficos, con contraste de 3:1 o más sobre `superficie` (ADM-042); cada serie toma el color de estado de su nombre. Clases completas para que Tailwind las detecte. */
-export type ColorDeGrafico = "exito" | "info" | "devuelto" | "aviso" | "neutro";
+export type ColorDeGrafico = "exito" | "info" | "devuelto" | "aviso" | "error";
 
 export const COLORES_DE_GRAFICO: Record<
   ColorDeGrafico,
-  { relleno: string; fondo: string }
+  { relleno: string; fondo: string; borde: string }
 > = {
-  exito: { relleno: "fill-exito", fondo: "bg-exito" },
-  info: { relleno: "fill-info", fondo: "bg-info" },
-  devuelto: { relleno: "fill-devuelto", fondo: "bg-devuelto" },
-  aviso: { relleno: "fill-aviso", fondo: "bg-aviso" },
-  neutro: { relleno: "fill-neutro", fondo: "bg-neutro" },
+  exito: { relleno: "fill-exito", fondo: "bg-exito", borde: "border-exito" },
+  info: { relleno: "fill-info", fondo: "bg-info", borde: "border-info" },
+  devuelto: { relleno: "fill-devuelto", fondo: "bg-devuelto", borde: "border-devuelto" },
+  aviso: { relleno: "fill-aviso", fondo: "bg-aviso", borde: "border-aviso" },
+  error: { relleno: "fill-error", fondo: "bg-error", borde: "border-error" },
 };
 
 /** Interpolación lineal de `valor` del dominio al rango (por ejemplo, de un monto a una coordenada Y). */
@@ -98,6 +98,10 @@ export interface DatosDeColumna {
   /** Magnitud (positiva) de la columna bajo el eje; 0 si no hay. */
   negativo: number;
 }
+
+/** Con alguna parte o el negativo distintos de 0, aunque el neto sea 0 (ADM-042). */
+export const tieneMovimientos = (columna: DatosDeColumna): boolean =>
+  columna.partes.some((parte) => parte !== 0) || columna.negativo !== 0;
 
 /** Tramo rectangular de una columna; `indiceDeParte` -1 es el tramo negativo. */
 export interface TramoDeColumna {
