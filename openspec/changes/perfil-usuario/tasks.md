@@ -157,18 +157,20 @@ Implementa D5 a D7 y D21. Cubre AUT-035, AUT-034 (token de la sesión) y AUT-016
 - [x] 3.10 Con HTTP real contra `reservas_prueba`, comprobar registro, ingreso y renovación. Criterio de hecho: códigos 201, 200 y 200 registrados.
 - [x] 3.11 Medir las líneas de T2a. Criterio de hecho: número anotado; si pasa de 400, informado y consultado antes del commit.
   - Medido: 518 líneas (71 de producción y 447 de pruebas, ayudante y clasificación). Pasa de 400: falta la consulta al usuario antes de 3.12.
-- [ ] 3.12 (usuario) Commit: `fix(auth): impedir el ingreso con una contraseña ya cambiada`.
+- [x] 3.12 (usuario) Commit: `fix(auth): impedir el ingreso con una contraseña ya cambiada`.
+  - Commit `d85ed34`, comprobado con git. El usuario aceptó que T2a mida 518 líneas.
 
 ## Fase 4: T2b1, servicio de cambio de contraseña (230-330 líneas)
 
 Implementa D8 y D10, sin ruta. Cubre AUT-034 y AUT-035.
 
-- [ ] 4.1 RED: crear `backend/tests/cambioContrasena.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`; contra el servicio: cambio correcto, orden de los rechazos de D8 (pasos 2 a 8), 400 y nunca 401 ni 403, igualdad también con una contraseña antigua de más de 72 bytes, salida de una contraseña larga, tres roles con y sin teléfono, token ya rotado, demás sesiones cerradas y la actual viva, otros usuarios intactos, falla provocada tras revocar que deshace todo, usuario borrado y línea de log sin secretos. Criterio de hecho: falla porque el servicio no existe. Hashes preparados con 4 rondas; el escrito por el servicio se comprueba con 12.
-- [ ] 4.2 GREEN: crear `backend/src/modules/perfil/cambioContrasena.service.ts` con `CambioContrasenaService.cambiar` según la secuencia de D8 (bcrypt fuera de la transacción, errores lanzados dentro) y el orden de bloqueos de D9; recibe una interfaz con `passwordActual`, `passwordNueva` y `refreshToken`, compatible con el DTO de T2c. Criterio de hecho: casos de rechazo y de éxito de 4.1 en verde.
-- [ ] 4.3 GREEN: agregar en el mismo archivo la línea `[PERFIL]` con `console.info`, después de confirmar la transacción (D10). Criterio de hecho: 4.1 completa en verde; ninguna línea ante un rechazo.
-- [ ] 4.4 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any`.
-- [ ] 4.5 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
-- [ ] 4.6 Medir las líneas de T2b1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 4.1 RED: crear `backend/tests/cambioContrasena.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`; contra el servicio: cambio correcto, orden de los rechazos de D8 (pasos 2 a 8), 400 y nunca 401 ni 403, igualdad también con una contraseña antigua de más de 72 bytes, salida de una contraseña larga, tres roles con y sin teléfono, token ya rotado, demás sesiones cerradas y la actual viva, otros usuarios intactos, falla provocada tras revocar que deshace todo, usuario borrado y línea de log sin secretos. Criterio de hecho: falla porque el servicio no existe. Hashes preparados con 4 rondas; el escrito por el servicio se comprueba con 12.
+- [x] 4.2 GREEN: crear `backend/src/modules/perfil/cambioContrasena.service.ts` con `CambioContrasenaService.cambiar` según la secuencia de D8 (bcrypt fuera de la transacción, errores lanzados dentro) y el orden de bloqueos de D9; recibe una interfaz con `passwordActual`, `passwordNueva` y `refreshToken`, compatible con el DTO de T2c. Criterio de hecho: casos de rechazo y de éxito de 4.1 en verde.
+- [x] 4.3 GREEN: agregar en el mismo archivo la línea `[PERFIL]` con `console.info`, después de confirmar la transacción (D10). Criterio de hecho: 4.1 completa en verde; ninguna línea ante un rechazo.
+- [x] 4.4 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any`.
+- [x] 4.5 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
+- [x] 4.6 Medir las líneas de T2b1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+  - Medido: 425 líneas (67 de producción y 358 de pruebas y su clasificación). Pasa de 400: falta la consulta al usuario antes de 4.7.
 - [ ] 4.7 (usuario) Commit: `feat(perfil): cambiar la contraseña y cerrar las demás sesiones`.
 
 ## Fase 5: T2b2, pruebas de concurrencia (100-170 líneas)

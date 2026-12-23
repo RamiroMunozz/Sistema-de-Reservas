@@ -1,7 +1,7 @@
 # Progreso de aplicación: perfil-usuario (N.º 20)
 
 Modo: TDD estricto (Vitest). Entrega: un commit del usuario por tramo en `desarrollo`, sin PR.
-Alcance aplicado hasta ahora: fase 0, fase 1 (T1a, commit `b7c0a76`), fase 2 (T1b, commit `7a75a7e`) y fase 3 (T2a, 3.1 a 3.11, sin commit). La fase 4 en adelante está pendiente.
+Alcance aplicado hasta ahora: fase 0, fase 1 (T1a, commit `b7c0a76`), fase 2 (T1b, commit `7a75a7e`) fase 3 (T2a, commit `d85ed34`) y fase 4 (T2b1, 4.1 a 4.6, sin commit). La fase 5 en adelante está pendiente.
 
 ## Fase 0: línea de base (2026-12-23)
 
@@ -163,7 +163,53 @@ Altas más bajas, sin `openspec/`: 518 líneas. En archivos existentes, 109 (`gi
 
 Ninguno de comportamiento. En `auth.service.ts` el texto "Credenciales inválidas", sin cambios, pasó a la constante `MENSAJE_CREDENCIALES_INVALIDAS`.
 
+## Fase 4: T2b1, servicio de cambio de contraseña (sin ruta)
+
+3.12 comprobada con git: commit del usuario `d85ed34` (`fix(auth): impedir el ingreso con una contraseña ya cambiada`), árbol limpio antes de editar. El usuario aceptó que T2a mida 518 líneas.
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|
+| 4.1, 4.2 | `tests/cambioContrasena.test.ts` | db | El archivo no carga: `Cannot find module '../src/modules/perfil/cambioContrasena.service.js'` (0 pruebas) | Con el servicio todavía sin la línea de log: 24 de 24 de rechazos y éxitos | Tabla de nueve rechazos con su precedencia; seis combinaciones de rol y teléfono; token recién rotado y rotado hace 5 minutos; más de 72 bytes en los dos sentidos; usuario inexistente y borrado bajo el bloqueo | Parámetros de la tabla desestructurados en una sola línea; 25 de 25 |
+| 4.3 | el mismo | db | 1 falla y 24 pasan: `expected [] to strictly equal [ Array(1) ]` en la línea `[PERFIL]` | 25 de 25, tres veces seguidas | Línea con 2 sesiones cerradas; ninguna línea en los nueve rechazos ni ante la falla provocada | Sin cambios necesarios |
+
+Red de seguridad: el único archivo existente modificado es `archivosConBase.ts` (una línea), cubierto por `controlClasificacion` en el proyecto `unit`. Pruebas nuevas: 25. Pruebas de aprobación: ninguna. Funciones puras nuevas: ninguna.
+
+La falla "tras revocar" se provoca con una subclase de `SesionService` inyectada en el constructor, que revoca y después lanza: no hay modo de prueba en producción.
+
+El paso 7 de D8 (hash cambiado bajo el bloqueo) y el 401 por usuario borrado mientras espera se prueban reteniendo la fila con `enOrden`, como en T2a. Son parte del orden de rechazos de 4.1; las carreras de D21 entre operaciones de la aplicación y las mutaciones de 5.2 quedan para T2b2.
+
+### Cierre (4.4 y 4.5)
+
+| Comando (desde `backend/`) | Resultado |
+|---|---|
+| `tsc --noEmit` | Sin errores |
+| `vitest run --project unit` con `DATABASE_URL` inalcanzable | 1705 de 1705 (65 archivos), sin omitidas |
+| `prisma migrate deploy` sobre `reservas_prueba` | 15 migraciones, sin pendientes |
+| `tsx prisma/seed.ts` y `vitest run` con `DATABASE_URL` y `DATABASE_URL_PRUEBA` en `reservas_prueba` | 2444 de 2444 (104 archivos), sin omitidas |
+
+Sin apariciones nuevas de `any`, `eslint-disable`, `@ts-ignore` ni `@ts-expect-error`.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `vitest run --project db tests/cambioContrasena.test.ts`: 25 de 25 |
+| Comprobación en ejecución | N/A: el servicio no tiene ruta expuesta hasta T2c |
+| Límite de reversa | `perfil/cambioContrasena.service.ts`, `cambioContrasena.test.ts` y su línea en `archivosConBase.ts`. Después de revertir T2c |
+
+### Medición (4.6)
+
+Altas más bajas, sin `openspec/`: 425 líneas. En archivos existentes, 1 (`git diff --numstat`); en archivos nuevos, 424 (`cambioContrasena.test.ts` 357 y `cambioContrasena.service.ts` 67). Producción: 67; pruebas y clasificación: 358.
+
+**Pasa del presupuesto de 400** y del estimado de 230 a 330. No se recortaron pruebas. Falta la consulta al usuario antes del commit 4.7 (`ask-on-risk`).
+
+### Desvíos del diseño
+
+Ninguno. La interfaz que recibe el servicio se llama `DatosDeCambio`.
+
 ## Pendiente
 
-- 3.12 (usuario): commit `fix(auth): impedir el ingreso con una contraseña ya cambiada`, previa consulta por las 518 líneas.
-- Fases 4 a 12.
+- 4.7 (usuario): commit `feat(perfil): cambiar la contraseña y cerrar las demás sesiones`, previa consulta por las 425 líneas.
+- Fases 5 a 12.
