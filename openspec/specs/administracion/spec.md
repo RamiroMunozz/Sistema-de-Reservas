@@ -3644,8 +3644,12 @@ Motivo: ya existe un `Esc` global del modo "Bloquear turnos" y las dos acciones 
 La aplicación DEBE ofrecer exactamente cinco temas, "Oscuro", "Claro", "Lino", "Bosque suave" y "Cacao", y el tema vigente de cada pantalla DEBE aplicarse a todos sus elementos (barra, página, diálogos, menús, gráficos y controles nativos), sin restos de otro tema. Reglas:
 
 - En las páginas de un negocio, el tema vigente DEBE ser el tema de ese negocio (NEG-034), para cualquier persona: visitante, jugador, invitado, dueño o `SUPER_ADMIN`. El tema sigue a la página y no a la persona: un dueño que abre la página pública de otro negocio ve el tema de ese negocio. Una dirección anterior (NEG-005) muestra el tema del negocio vigente. En el panel `/admin`, el tema vigente DEBE ser el del negocio del dueño.
-- En las pantallas sin negocio el tema vigente DEBE ser siempre "Oscuro", aunque el último negocio visitado (NEG-030) tenga otro tema. El último negocio visitado solo rige el nombre de la barra.
-- "Oscuro" DEBE ser además el tema de respaldo: se aplica mientras no responde la API y no hay caché del tema, ante un negocio inexistente o inactivo (404), ante un error de red o del servidor, con un valor de tema fuera de los cinco identificadores (en la respuesta o en la caché) y cuando el almacenamiento del navegador no se puede leer. Ninguno de esos casos DEBE mostrar un error.
+- En las pantallas sin negocio propio (inicio de sesión, registro, "Mis reservas", la raíz mientras redirige y cualquier otra) el tema vigente DEBE seguir al negocio que muestra la barra (NEG-029):
+  - para un visitante o un `JUGADOR`, el tema del último negocio visitado (NEG-030) y, sin ninguno o si ya no existe (404), "Oscuro";
+  - para un `DUENO`, el tema de su negocio, con la misma regla que en el panel;
+  - para un `SUPER_ADMIN`, "Oscuro".
+- En las pantallas sin negocio propio, al volver a consultar el último negocio visitado (NEG-030), la caché de su tema DEBE actualizarse con la respuesta (con la dirección vigente, si se recordaba una anterior) y, con un 404, DEBE quitarse. Con un error de red o del servidor DEBE conservarse el tema en caché, sin pasar a "Oscuro".
+- "Oscuro" DEBE ser además el tema de respaldo: se aplica mientras no responde la API y no hay caché del tema, ante un negocio inexistente o inactivo (404), ante un error de red o del servidor (salvo el caso del último negocio visitado con caché, descrito antes), con un valor de tema fuera de los cinco identificadores (en la respuesta o en la caché) y cuando el almacenamiento del navegador no se puede leer. Ninguno de esos casos DEBE mostrar un error.
 - Ninguna persona que no sea el dueño del negocio DEBE poder cambiar el tema ni ver un control para hacerlo (ADM-061). La barra y el menú no ofrecen selector de tema.
 - Cuando el dueño guarda un tema nuevo (ADM-061), las páginas de su negocio DEBEN mostrarlo a todos desde su siguiente carga; las páginas ya abiertas NO necesitan actualizarse en vivo.
 - La aplicación NO DEBE elegir ni cambiar el tema según `prefers-color-scheme`.
@@ -3654,7 +3658,8 @@ La aplicación DEBE ofrecer exactamente cinco temas, "Oscuro", "Claro", "Lino", 
 - Cada tema DEBE declarar su esquema de color (claro u oscuro) para que los controles nativos (campo de fecha, `select` y barras de desplazamiento) coincidan.
 - En los cinco temas, el texto normal DEBE tener un contraste de al menos 4,5:1 contra su fondo; el texto grande (24 px o más, o 18,66 px o más en negrita), los bordes que delimitan controles y los elementos gráficos (incluidos los de ADM-042 y las líneas de estado de ADM-060), al menos 3:1. Los controles deshabilitados quedan exceptuados.
 
-Motivo: la paleta única de azul noche y verde neón se veía genérica y con contrastes que hoy fallan; el tema es parte de la imagen de cada negocio, así que lo elige su dueño y lo ven todos sus clientes.
+Motivo: con las pantallas sin negocio fijas en "Oscuro", pasar de un negocio en "Claro" a "Mis reservas" cambiaba toda la pantalla mientras la barra seguía mostrando ese negocio. El tema acompaña ahora al nombre de la barra (decisión del 2026-12-23).
+(Previously: en las pantallas sin negocio el tema era siempre "Oscuro" y el último negocio visitado solo regía el nombre de la barra.)
 
 #### Escenario: Negocio sin tema elegido
 - Dado un negocio cuyo dueño nunca eligió un tema
@@ -3692,9 +3697,49 @@ Motivo: la paleta única de azul noche y verde neón se veía genérica y con co
 - Entonces la página se muestra en "Claro"
 
 #### Escenario: Pantallas sin negocio
-- Dado un navegador que visitó antes un negocio con el tema "Cacao"
-- Cuando se abren el ingreso, el registro y "Mis reservas", y la raíz mientras redirige
-- Entonces todas se muestran en "Oscuro" aunque la barra muestre el nombre del último negocio visitado
+- Dado un visitante que visitó antes un negocio con el tema "Cacao"
+- Cuando abre el ingreso, el registro o la raíz mientras redirige
+- Entonces se muestran en "Cacao", el mismo negocio cuyo nombre muestra la barra
+
+#### Escenario: Jugador en "Mis reservas"
+- Dado un jugador que visitó antes un negocio con el tema "Claro"
+- Cuando abre `/mis-reservas` desde la página de ese negocio
+- Entonces se muestra "Claro", sin ningún cambio a "Oscuro" al navegar entre la página del negocio, el ingreso y "Mis reservas"
+
+#### Escenario: Dueño fuera de las páginas de un negocio
+- Dado un dueño cuyo negocio tiene el tema "Lino" y que visitó después un negocio con el tema "Cacao"
+- Cuando abre `/mis-reservas`
+- Entonces se muestra "Lino"
+
+#### Escenario: SUPER_ADMIN fuera de las páginas de un negocio
+- Dado un `SUPER_ADMIN` en un navegador que recuerda un negocio con el tema "Claro"
+- Cuando abre `/mis-reservas` o el ingreso
+- Entonces se muestra "Oscuro"
+
+#### Escenario: Sin negocio visitado
+- Dado un visitante que nunca abrió la página de un negocio
+- Cuando abre el ingreso
+- Entonces se muestra "Oscuro"
+
+#### Escenario: El negocio visitado ya no existe
+- Dado un navegador que recuerda un negocio con caché "Claro" cuyo `GET /negocios/:slug` responde 404
+- Cuando se abre el ingreso
+- Entonces puede verse "Claro" hasta la respuesta; luego pasa a "Oscuro", se quita ese negocio de la caché y no aparece ningún error
+
+#### Escenario: El tema del negocio visitado cambió
+- Dada la caché "Claro" del último negocio visitado, que su dueño cambió a "Lino"
+- Cuando se abre el ingreso
+- Entonces puede verse "Claro" hasta la respuesta; luego pasa a "Lino" y la caché queda en "Lino"
+
+#### Escenario: Sin red en una pantalla sin negocio
+- Dada la caché "Claro" del último negocio visitado y una API que no responde
+- Cuando un visitante abre el ingreso
+- Entonces se mantiene "Claro" y no aparece ningún error de tema
+
+#### Escenario: Recarga sin destello en una pantalla sin negocio
+- Dado un jugador con la caché "Claro" del último negocio visitado
+- Cuando fuerza la recarga de `/mis-reservas`
+- Entonces desde el primer pintado la página usa "Claro"
 
 #### Escenario: Cliente sin selector
 - Dados un visitante, un jugador, un invitado y un `SUPER_ADMIN`
@@ -4225,6 +4270,7 @@ Motivo: el dueño pidió que las estadísticas aparezcan con animaciones suaves 
 38. La caché del tema (ADM-059) se guarda completa desde el estado de cada pestaña del navegador: con dos pestañas abiertas, la última que escribe pisa las entradas de la otra, y la visita siguiente puede mostrar un instante "Oscuro".
 39. Si el dueño guarda el nombre o la dirección mientras el cambio de tema está en curso (ADM-062), la barra y la sección "Datos del negocio" muestran los datos anteriores hasta recargar; el servidor conserva los correctos.
 40. La verificación automática de contraste (`verificar:contraste`) mide, en los cinco temas, los fondos y bordes opacos de las tarjetas de reserva (la grilla y las listas, ADM-013 y ADM-063) y de las etiquetas de pago (ADM-013); los fondos de color con opacidad siguen sin medirse y esos casos se midieron en el navegador (ADM-059).
+41. La primera vez que un dueño ingresa en un navegador sin la caché de su negocio puede verse "Oscuro" un instante, hasta que responde `GET /admin/negocio` (ADM-059).
 
 ## Evidencia
 

@@ -2,7 +2,7 @@
 
 ## Propósito
 
-Describe el comportamiento vigente (multi-tenant) del dominio de reservas: creación por el jugador y por el administrador, consulta, cancelación, cambio de estado, disponibilidad diaria y garantía de no solapamiento de turnos. El dueño también puede bloquear turnos de sus canchas, en lote y con repetición, y liberarlos (RES-041 a RES-045); un bloqueo ocupa el turno pero no es una reserva. Las rutas `/api/v1/bookings/admin/*` se documentan aquí; el dominio `administracion` solo referencia el rol `DUENO`. El jugador filtra "Mis reservas" por estado, por pago en línea y por día (RES-046 a RES-048). "Mis reservas" se muestra siempre en el tema "Oscuro" (RES-021; ADM-059 y ADM-060 del dominio `administracion`).
+Describe el comportamiento vigente (multi-tenant) del dominio de reservas: creación por el jugador y por el administrador, consulta, cancelación, cambio de estado, disponibilidad diaria y garantía de no solapamiento de turnos. El dueño también puede bloquear turnos de sus canchas, en lote y con repetición, y liberarlos (RES-041 a RES-045); un bloqueo ocupa el turno pero no es una reserva. Las rutas `/api/v1/bookings/admin/*` se documentan aquí; el dominio `administracion` solo referencia el rol `DUENO`. El jugador filtra "Mis reservas" por estado, por pago en línea y por día (RES-046 a RES-048). "Mis reservas" se muestra en el tema del negocio de la barra (RES-021; ADM-059 y ADM-060 del dominio `administracion`).
 
 ## Requisitos
 
@@ -1042,10 +1042,10 @@ Motivo: la página ofrecía siempre pagar en el club o con Mercado Pago, sin rel
 
 ### RES-021: Mis reservas (frontend)
 
-La página `MyBookingsPage` DEBE listar las reservas de `GET /bookings/my-bookings` de todos los negocios, mostrar para cada una el nombre del negocio, mostrar la hora de inicio con `getUTCHours()`, y permitir cancelar con confirmación mediante `PATCH /bookings/:id/cancel`, actualizando el estado en pantalla. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED` cuyo `startTime` sea posterior al ahora del negocio (RES-004), y DEBE ocultarlo en las demás. La anticipación de 60 minutos NO se aplica a la cancelación. Una reserva `EXPIRED` DEBE mostrarse como "Vencida". Una reserva `PENDING` con monto en línea DEBE mostrar ese monto, la hora límite para pagar (`expiresAt`, un instante real, expresado en la hora del negocio) y un botón de pago (PAG-019). Las demás reservas NO DEBEN ofrecer pago. La página DEBE ofrecer además los filtros de estado, de pago en línea y de día de RES-046 a RES-048, calculados en el navegador sobre la misma lista; cancelar una reserva con un filtro activo DEBE actualizar su estado en pantalla y reaplicar los filtros sobre el estado nuevo (la reserva cancelada sale de "Pendientes" y de "Confirmadas" y entra en "Canceladas"). La página DEBE mostrarse siempre en el tema "Oscuro" (ADM-059), sin importar el tema de los negocios de las reservas ni el del último negocio visitado, y presentar el estado de cada reserva según ADM-060, con el color de estado que corresponde a cada estado (ADM-013). Cada tarjeta DEBE tener además el fondo y el borde del estado de su reserva (ADM-013), con los colores de "Oscuro", sin cambiar su disposición, sus textos ni sus acciones. Todos sus textos DEBEN contrastar al menos 4,5:1 contra ese fondo en reposo (el texto de un botón con fondo propio, contra ese fondo).
+La página `MyBookingsPage` DEBE listar las reservas de `GET /bookings/my-bookings` de todos los negocios, mostrar para cada una el nombre del negocio, mostrar la hora de inicio con `getUTCHours()`, y permitir cancelar con confirmación mediante `PATCH /bookings/:id/cancel`, actualizando el estado en pantalla. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED` cuyo `startTime` sea posterior al ahora del negocio (RES-004), y DEBE ocultarlo en las demás. La anticipación de 60 minutos NO se aplica a la cancelación. Una reserva `EXPIRED` DEBE mostrarse como "Vencida". Una reserva `PENDING` con monto en línea DEBE mostrar ese monto, la hora límite para pagar (`expiresAt`, un instante real, expresado en la hora del negocio) y un botón de pago (PAG-019). Las demás reservas NO DEBEN ofrecer pago. La página DEBE ofrecer además los filtros de estado, de pago en línea y de día de RES-046 a RES-048, calculados en el navegador sobre la misma lista; cancelar una reserva con un filtro activo DEBE actualizar su estado en pantalla y reaplicar los filtros sobre el estado nuevo (la reserva cancelada sale de "Pendientes" y de "Confirmadas" y entra en "Canceladas"). La página DEBE mostrarse en el tema de las pantallas sin negocio propio (ADM-059), que sigue al negocio de la barra y no a los negocios de las reservas, y presentar el estado de cada reserva según ADM-060, con el color de estado que corresponde a cada estado (ADM-013). Cada tarjeta DEBE tener además el fondo y el borde del estado de su reserva (ADM-013), con los colores del tema vigente, sin cambiar su disposición, sus textos ni sus acciones. Todos sus textos DEBEN contrastar al menos 4,5:1 contra ese fondo en reposo (el texto de un botón con fondo propio, contra ese fondo).
 
-Motivo: el jugador necesita reconocer el estado de cada reserva de un vistazo, con los mismos colores que usa el panel del dueño.
-(Previously: las tarjetas tenían el mismo fondo en todos los estados.)
+Motivo: "Mis reservas" cambiaba a "Oscuro" aunque la barra siguiera mostrando un negocio con otro tema (decisión del 2026-12-23).
+(Previously: la página se mostraba siempre en "Oscuro".)
 
 #### Escenario: Pendiente de pago
 
@@ -1101,17 +1101,23 @@ Motivo: el jugador necesita reconocer el estado de cada reserva de un vistazo, c
 - Cuando el jugador la cancela
 - Entonces la reserva se muestra "Cancelada" y deja de verse en "Pendientes" (con el mensaje de RES-048 si era la única), y aparece al elegir "Canceladas"
 
-#### Escenario: Estado en el tema fijo
+#### Escenario: Estado en el tema vigente
 
-- Dadas reservas `PENDING`, `CONFIRMED` y `CANCELLED`
+- Dadas reservas `PENDING`, `CONFIRMED` y `CANCELLED` y un tema vigente
 - Cuando el jugador abre `/mis-reservas`
-- Entonces cada estado es su palabra con una línea fina del color de aviso, éxito y error de "Oscuro", sin fondo lleno propio, y cada tarjeta tiene el fondo y el borde de pendiente, confirmada y cancelada de "Oscuro"
+- Entonces cada estado es su palabra con una línea fina del color de aviso, éxito y error de ese tema, sin fondo lleno propio, y cada tarjeta tiene el fondo y el borde de pendiente, confirmada y cancelada de ese tema
 
-#### Escenario: Tema fijo aunque los negocios tengan otro
+#### Escenario: Tema del último negocio visitado
 
-- Dado un jugador con reservas en un negocio con el tema "Lino" y en otro con "Cacao", que visitó antes el de "Lino"
+- Dado un jugador con reservas en un negocio con el tema "Lino" y en otro con "Cacao", que visitó por última vez el de "Lino"
 - Cuando abre `/mis-reservas`
-- Entonces la página se muestra en "Oscuro" y no ofrece ningún selector de tema
+- Entonces toda la página se muestra en "Lino", también las tarjetas del negocio en "Cacao", y no ofrece ningún selector de tema
+
+#### Escenario: Jugador sin negocio visitado
+
+- Dado un jugador en un navegador sin negocio recordado
+- Cuando abre `/mis-reservas`
+- Entonces la página se muestra en "Oscuro"
 
 #### Escenario: Color de cada tarjeta
 

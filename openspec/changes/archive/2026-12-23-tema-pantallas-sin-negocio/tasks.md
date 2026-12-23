@@ -33,5 +33,5 @@ Chained PRs recommended: No
 ## 4. Cierre
 
 - [x] 4.1 Guion en el navegador (orquestador): visitante, jugador, dueño y súper admin; ingreso, registro, "Mis reservas" y raíz; recarga sin destello; ingreso y cierre de sesión.
-- [ ] 4.2 Commit del usuario: `fix(frontend): mantener el tema del negocio en Mis reservas, ingreso y registro`.
-- [ ] 4.3 Archivo del cambio y fusión de las deltas.
+- [x] 4.2 Commit del usuario: `fix(frontend): mantener el tema del negocio en Mis reservas, ingreso y registro`.
+- [x] 4.3 Archivo del cambio y fusión de las deltas.
