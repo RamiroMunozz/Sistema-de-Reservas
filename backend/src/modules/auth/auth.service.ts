@@ -12,9 +12,11 @@ import {
 } from "../../core/errors/AppError.js";
 import { violaUnicidadDe } from "../../core/errors/unicidad.js";
 import { RegisterDTO, LoginDTO } from "./auth.dto.js";
+import { bloquearUsuario } from "./bloqueoUsuario.js";
 import { OPCIONES_DE_TRANSACCION, SesionService } from "./sesion.service.js";
 
 const MENSAJE_CORREO_EN_USO = "El correo electrónico ya se encuentra en uso";
+const MENSAJE_CREDENCIALES_INVALIDAS = "Credenciales inválidas";
 
 export class AuthService {
   constructor(private readonly sesionService = new SesionService()) {}
@@ -85,7 +87,7 @@ export class AuthService {
     });
 
     if (!user) {
-      throw new UnauthorizedError("Credenciales inválidas");
+      throw new UnauthorizedError(MENSAJE_CREDENCIALES_INVALIDAS);
     }
 
     const isValidPassword = await comparePassword(
@@ -94,14 +96,18 @@ export class AuthService {
     );
 
     if (!isValidPassword) {
-      throw new UnauthorizedError("Credenciales inválidas");
+      throw new UnauthorizedError(MENSAJE_CREDENCIALES_INVALIDAS);
     }
 
+    const refreshToken = await prisma.$transaction(async (transaccion) => {
+      const hashVigente = await bloquearUsuario(transaccion, user.id);
+      // La contraseña cambió después de verificarla: este ingreso ya no vale (AUT-035).
+      if (hashVigente !== user.passwordHash) {
+        throw new UnauthorizedError(MENSAJE_CREDENCIALES_INVALIDAS);
+      }
+      return this.sesionService.crearSesion(transaccion, user.id);
+    }, OPCIONES_DE_TRANSACCION);
     const accessToken = generateAccessToken(armarPayloadJwt(user));
-    const refreshToken = await prisma.$transaction(
-      (transaccion) => this.sesionService.crearSesion(transaccion, user.id),
-      OPCIONES_DE_TRANSACCION,
-    );
 
     return {
       user: {

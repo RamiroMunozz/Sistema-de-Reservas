@@ -136,24 +136,27 @@ Implementa D2, D3 y D4. Cubre AUT-033 y AUT-003.
 - [x] 2.8 Con HTTP real contra `reservas_prueba`, ingresar, consultar, editar y volver a consultar el perfil. Criterio de hecho: respuestas registradas sin tokens ni contraseñas.
 - [x] 2.9 Medir las líneas de T1b. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
   - Medido: 476 líneas (48 de producción y 428 de pruebas y su clasificación). Pasa de 400: falta la consulta al usuario antes de 2.10.
-- [ ] 2.10 (usuario) Commit: `feat(perfil): editar nombre, apellido y teléfono`.
+- [x] 2.10 (usuario) Commit: `feat(perfil): editar nombre, apellido y teléfono`.
+  - Commit `7a75a7e`, comprobado con git. El usuario aceptó que T1b mida 476 líneas.
 
 ## Fase 3: T2a, guarda del ingreso y revocación (300-400 líneas)
 
 Implementa D5 a D7 y D21. Cubre AUT-035, AUT-034 (token de la sesión) y AUT-016.
 
-- [ ] 3.1 Crear `backend/tests/ayudantes/retencionDeFilas.ts` con `retenerFila`, `esperarEnCola` y `enOrden` (D21). No mover el ayudante interno de `backend/tests/concurrenciaRenovacionSesion.test.ts` (read-only). Criterio de hecho: compila, sin esperas fijas y con vencimiento menor que los 5 s de `lock_timeout`.
-- [ ] 3.2 RED: crear `backend/tests/guardaIngreso.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: la transacción que retiene la fila de `users` escribe otro hash y el ingreso que esperaba debe responder 401 sin sesión ni token; usuario borrado entre lecturas, 401. Criterio de hecho: falla porque hoy el ingreso crea la sesión, con el fallo registrado.
+- [x] 3.1 Crear `backend/tests/ayudantes/retencionDeFilas.ts` con `retenerFila`, `esperarEnCola` y `enOrden` (D21). No mover el ayudante interno de `backend/tests/concurrenciaRenovacionSesion.test.ts` (read-only). Criterio de hecho: compila, sin esperas fijas y con vencimiento menor que los 5 s de `lock_timeout`.
+- [x] 3.2 RED: crear `backend/tests/guardaIngreso.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: la transacción que retiene la fila de `users` escribe otro hash y el ingreso que esperaba debe responder 401 sin sesión ni token; usuario borrado entre lecturas, 401. Criterio de hecho: falla porque hoy el ingreso crea la sesión, con el fallo registrado.
   - Sin verificar (diseño): que el `SELECT ... FOR NO KEY UPDATE` que esperó devuelva el hash nuevo con Prisma 5.22, y que `pg_blocking_pids` muestre la cola. Se comprueba aquí y en 3.4. Si el hash llega viejo: detenerse, leer el hash con una segunda sentencia dentro de `bloquearUsuario` después del bloqueo y registrar el desvío de D5. Si la cola no se ve: ajustar la consulta del ayudante (cadena de esperas por `pg_locks`) sin sustituirla por esperas fijas; si tampoco sirve, consultar.
-- [ ] 3.3 RED: en `backend/tests/authRoles.test.ts` hacer que el `$queryRaw` simulado devuelva el hash del usuario simulado; en `backend/tests/rutasSesion.test.ts` simular `bloqueoUsuario.js`; agregar el caso de hash cambiado (401, `crearSesion` sin llamar, sin token de acceso). Criterio de hecho: el caso nuevo falla.
-- [ ] 3.4 GREEN: crear `backend/src/modules/auth/bloqueoUsuario.ts` con `bloquearUsuario` (D5) y usarla en `crearSesion` de `backend/src/modules/auth/sesion.service.ts`, sin cambiar firma ni comportamiento. Criterio de hecho: registro y sesiones sin regresiones.
-- [ ] 3.5 GREEN: aplicar la guarda en `backend/src/modules/auth/auth.service.ts`: comparar los hashes bajo el bloqueo y generar el token de acceso después de la transacción (D6). Criterio de hecho: 3.2 y 3.3 en verde.
-- [ ] 3.6 RED: en `backend/tests/guardaIngreso.test.ts` agregar `cerrarDemas`: token actual, rotado, rotado hace 5 minutos, invalidado, ajeno, desconocido, de sesión cerrada y vencida (`null` sin escribir), conteo de cerradas, otros usuarios intactos y tokens sin modificar. Criterio de hecho: falla porque el método no existe.
-- [ ] 3.7 GREEN: agregar `cerrarDemas` en `backend/src/modules/auth/sesion.service.ts` (D7). Criterio de hecho: 3.6 en verde.
-- [ ] 3.8 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any` ni modos de prueba en producción.
-- [ ] 3.9 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, con `guardaIngreso` ejecutada y no omitida.
-- [ ] 3.10 Con HTTP real contra `reservas_prueba`, comprobar registro, ingreso y renovación. Criterio de hecho: códigos 201, 200 y 200 registrados.
-- [ ] 3.11 Medir las líneas de T2a. Criterio de hecho: número anotado; si pasa de 400, informado y consultado antes del commit.
+  - Comprobado el 2026-12-23: la sentencia que esperó devuelve el hash nuevo y `pg_blocking_pids` muestra la cola, también con dos esperas encadenadas. No hizo falta el desvío de D5.
+- [x] 3.3 RED: en `backend/tests/authRoles.test.ts` hacer que el `$queryRaw` simulado devuelva el hash del usuario simulado; en `backend/tests/rutasSesion.test.ts` simular `bloqueoUsuario.js`; agregar el caso de hash cambiado (401, `crearSesion` sin llamar, sin token de acceso). Criterio de hecho: el caso nuevo falla.
+- [x] 3.4 GREEN: crear `backend/src/modules/auth/bloqueoUsuario.ts` con `bloquearUsuario` (D5) y usarla en `crearSesion` de `backend/src/modules/auth/sesion.service.ts`, sin cambiar firma ni comportamiento. Criterio de hecho: registro y sesiones sin regresiones.
+- [x] 3.5 GREEN: aplicar la guarda en `backend/src/modules/auth/auth.service.ts`: comparar los hashes bajo el bloqueo y generar el token de acceso después de la transacción (D6). Criterio de hecho: 3.2 y 3.3 en verde.
+- [x] 3.6 RED: en `backend/tests/guardaIngreso.test.ts` agregar `cerrarDemas`: token actual, rotado, rotado hace 5 minutos, invalidado, ajeno, desconocido, de sesión cerrada y vencida (`null` sin escribir), conteo de cerradas, otros usuarios intactos y tokens sin modificar. Criterio de hecho: falla porque el método no existe.
+- [x] 3.7 GREEN: agregar `cerrarDemas` en `backend/src/modules/auth/sesion.service.ts` (D7). Criterio de hecho: 3.6 en verde.
+- [x] 3.8 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any` ni modos de prueba en producción.
+- [x] 3.9 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, con `guardaIngreso` ejecutada y no omitida.
+- [x] 3.10 Con HTTP real contra `reservas_prueba`, comprobar registro, ingreso y renovación. Criterio de hecho: códigos 201, 200 y 200 registrados.
+- [x] 3.11 Medir las líneas de T2a. Criterio de hecho: número anotado; si pasa de 400, informado y consultado antes del commit.
+  - Medido: 518 líneas (71 de producción y 447 de pruebas, ayudante y clasificación). Pasa de 400: falta la consulta al usuario antes de 3.12.
 - [ ] 3.12 (usuario) Commit: `fix(auth): impedir el ingreso con una contraseña ya cambiada`.
 
 ## Fase 4: T2b1, servicio de cambio de contraseña (230-330 líneas)

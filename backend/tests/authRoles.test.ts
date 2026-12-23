@@ -15,7 +15,11 @@ vi.mock("../src/core/config/prisma.js", () => {
   const cliente = {
     // El alta de la sesión bloquea al usuario y sus sesiones antes de contarlas (AUT-030).
     $executeRaw: async () => 0,
-    $queryRaw: async () => [],
+    // La guarda del ingreso compara el hash leído bajo el bloqueo: el del usuario simulado.
+    $queryRaw: async () => {
+      const usuario = await buscarUsuario.mock.results.at(-1)?.value;
+      return usuario ? [{ passwordHash: usuario.passwordHash }] : [];
+    },
     user: { findUnique: buscarUsuario, create: crearUsuario },
     sesionUsuario: {
       deleteMany: borrarSesiones,

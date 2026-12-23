@@ -1,7 +1,7 @@
 # Progreso de aplicación: perfil-usuario (N.º 20)
 
 Modo: TDD estricto (Vitest). Entrega: un commit del usuario por tramo en `desarrollo`, sin PR.
-Alcance aplicado hasta ahora: fase 0, fase 1 (T1a, commit `b7c0a76`) y fase 2 (T1b, 2.1 a 2.9, sin commit). La fase 3 en adelante está pendiente.
+Alcance aplicado hasta ahora: fase 0, fase 1 (T1a, commit `b7c0a76`), fase 2 (T1b, commit `7a75a7e`) y fase 3 (T2a, 3.1 a 3.11, sin commit). La fase 4 en adelante está pendiente.
 
 ## Fase 0: línea de base (2026-12-23)
 
@@ -107,7 +107,63 @@ Altas más bajas, sin `openspec/`: 476 líneas. En archivos existentes, 251 (`gi
 
 Ninguno. Con `firstName` o `lastName` ausentes o nulos, el mensaje es el genérico de Zod en inglés, como anticipa D3.
 
+## Fase 3: T2a, guarda del ingreso y revocación
+
+2.10 comprobada con git: commit del usuario `7a75a7e` (`feat(perfil): editar nombre, apellido y teléfono`), árbol limpio antes de editar. El usuario aceptó que T1b mida 476 líneas.
+
+### Evidencia del ciclo TDD
+
+Red de seguridad antes de editar: `authRoles`, `rutasSesion`, `registroJugador`, `concurrenciaRenovacionSesion`, `sesionPersistente` y `registroConcurrente`, 149 de 149.
+
+| Tarea | Archivo de prueba | Capa | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|
+| 3.1, 3.2, 3.5 | `tests/guardaIngreso.test.ts` | db | 2 fallan y 1 pasa: con otro hash el ingreso que esperaba respondía 200 y creaba la sesión; con el usuario borrado, 500 | Verde tras 3.5 | Fila cambiada sin tocar la contraseña: 200 | Mensaje de credenciales en una constante (aparece tres veces) |
+| 3.3, 3.5 | `tests/rutasSesion.test.ts`, `tests/authRoles.test.ts` | unit | El caso nuevo falla (200 en lugar de 401); 36 pasan | 37 de 37 | Ingreso sin cambios concurrentes: 200 | Doble del hash simplificado en el bloque del límite |
+| 3.4 | `tests/guardaIngreso.test.ts` (`bloquearUsuario`) | db | El archivo no carga: `bloqueoUsuario.js` no existía | Lectura tras la espera y usuario inexistente en verde; sesiones y registro sin regresiones (122 de 124, con las 2 del ingreso todavía en rojo) | Usuario inexistente: `null`. Dos esperas encadenadas (agregada después: pasó sin cambios de producción, comprueba el ayudante) | Sin cambios |
+| 3.6, 3.7 | `tests/guardaIngreso.test.ts` (`cerrarDemas`) | db | 9 fallan y 5 pasan: `servicio.cerrarDemas is not a function` | 14 de 14 | Conteo 2, 1 y 0; token actual, rotado, rotado hace 5 minutos e invalidado; ajeno, desconocido, cerrado y vencido (`null` sin escribir) | Sin cambios |
+
+Pruebas nuevas: 16 (15 en `guardaIngreso` y 1 en `rutasSesion`). Pruebas de aprobación: ninguna. Funciones puras nuevas: ninguna.
+
+### Puntos sin verificar del diseño
+
+| Punto | Resultado |
+|---|---|
+| El `SELECT ... FOR NO KEY UPDATE` que esperó devuelve el hash nuevo con Prisma 5.22 | Confirmado: la prueba directa de `bloquearUsuario` recibe el hash que confirmó la transacción que retenía la fila, y la carrera del ingreso responde 401. No hizo falta la segunda sentencia |
+| `pg_blocking_pids` muestra la cola | Confirmado con una espera y con dos encadenadas; la segunda ve lo que escribió la primera |
+
+### Mutación de la guarda
+
+Con la comparación de hashes de `login` quitada: `guardaIngreso` y `rutasSesion` dan 3 fallos y 42 aciertos (carrera del hash: 200 en lugar de 401; usuario borrado entre lecturas; caso unitario del hash cambiado). Restaurada desde una copia y comparada byte a byte con `cmp`.
+
+### Cierre (3.8 y 3.9)
+
+| Comando (desde `backend/`) | Resultado |
+|---|---|
+| `tsc --noEmit` | Sin errores |
+| `vitest run --project unit` con `DATABASE_URL` inalcanzable | 1705 de 1705 (65 archivos), sin omitidas |
+| `prisma migrate deploy` sobre `reservas_prueba` | 15 migraciones, sin pendientes |
+| `tsx prisma/seed.ts` y `vitest run` con `DATABASE_URL` y `DATABASE_URL_PRUEBA` en `reservas_prueba` | 2419 de 2419 (103 archivos), sin omitidas |
+| `vitest run tests/guardaIngreso.test.ts`, 5 veces seguidas | 15 de 15 en las 5 |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `vitest run tests/guardaIngreso.test.ts`: 15 de 15, `guardaIngreso` ejecutada y no omitida |
+| Comprobación en ejecución (3.10) | Backend propio en el puerto 3101 contra `reservas_prueba`, secreto ficticio, desde un directorio sin `.env`: registro 201, ingreso 200 y renovación 200 con token nuevo. Detenido al terminar, puerto libre y cuenta borrada |
+| Límite de reversa | `auth/bloqueoUsuario.ts`, los cambios de `auth/sesion.service.ts` y `auth/auth.service.ts`, `guardaIngreso.test.ts`, `ayudantes/retencionDeFilas.ts`, su línea en `archivosConBase.ts` y los cambios de `authRoles` y `rutasSesion`. Solo después de revertir T2c y T2b |
+
+### Medición (3.11)
+
+Altas más bajas, sin `openspec/`: 518 líneas. En archivos existentes, 109 (`git diff --numstat`); en archivos nuevos, 409 (`guardaIngreso.test.ts` 299, `retencionDeFilas.ts` 92 y `bloqueoUsuario.ts` 18). Producción: 71; pruebas, ayudante y clasificación: 447.
+
+**Pasa del presupuesto de 400** y del estimado de 300 a 400. No se recortaron pruebas. Falta la consulta al usuario antes del commit 3.12 (`ask-on-risk`): es una unidad cohesiva y casi todo son pruebas.
+
+### Desvíos del diseño
+
+Ninguno de comportamiento. En `auth.service.ts` el texto "Credenciales inválidas", sin cambios, pasó a la constante `MENSAJE_CREDENCIALES_INVALIDAS`.
+
 ## Pendiente
 
-- 2.10 (usuario): commit `feat(perfil): editar nombre, apellido y teléfono`, previa consulta por las 476 líneas.
-- Fases 3 a 12.
+- 3.12 (usuario): commit `fix(auth): impedir el ingreso con una contraseña ya cambiada`, previa consulta por las 518 líneas.
+- Fases 4 a 12.

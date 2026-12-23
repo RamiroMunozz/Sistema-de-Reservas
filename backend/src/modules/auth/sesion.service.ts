@@ -3,6 +3,7 @@ import { prisma } from "../../core/config/prisma.js";
 import { armarPayloadJwt, generateAccessToken, type Rol } from "../../core/config/security.js";
 import { AppError, UnauthorizedError } from "../../core/errors/AppError.js";
 import { generarToken, hashearToken } from "../public/tokenAcceso.js";
+import { bloquearUsuario } from "./bloqueoUsuario.js";
 import { MAXIMO_SESIONES_ACTIVAS, elegirSesionesACerrar } from "./limiteSesiones.js";
 import {
   VIGENCIA_SESION_MS,
@@ -52,10 +53,8 @@ export class SesionService {
    * abierta con `OPCIONES_DE_TRANSACCION`: puede esperar bloqueos.
    */
   async crearSesion(tx: Prisma.TransactionClient, usuarioId: string): Promise<string> {
-    await tx.$executeRaw`SET LOCAL lock_timeout = '5s'`;
-    // Ordena los ingresos del mismo usuario, también cuando todavía no tiene sesiones. `NO KEY` no
-    // hace esperar a las inserciones que apuntan al usuario, como una reserva con cuenta.
-    await tx.$queryRaw`SELECT id FROM users WHERE id = ${usuarioId}::uuid FOR NO KEY UPDATE`;
+    // Ordena los ingresos del mismo usuario, también cuando todavía no tiene sesiones.
+    await bloquearUsuario(tx, usuarioId);
 
     const ahora = this.reloj();
     await tx.sesionUsuario.deleteMany({
@@ -133,6 +132,34 @@ export class SesionService {
       where: { id: token.sesionId, revocadaEn: null },
       data: { revocadaEn: this.reloj() },
     });
+  }
+
+  /**
+   * Revoca las sesiones activas del usuario salvo la del token presentado y devuelve cuántas cerró, o
+   * `null`, sin escribir, si el token no es de una sesión activa suya. No lo consume ni aplica la
+   * detección de reúso. Exige la fila del usuario ya bloqueada (`bloquearUsuario`).
+   */
+  async cerrarDemas(
+    tx: Prisma.TransactionClient,
+    usuarioId: string,
+    refreshToken: string,
+  ): Promise<number | null> {
+    // Primero bloquear y después leer: se decide con lo que dejaron las renovaciones y cierres.
+    await tx.$queryRaw`SELECT id FROM sesiones_usuario WHERE usuario_id = ${usuarioId}::uuid FOR UPDATE`;
+    const ahora = this.reloj();
+    const activas = { usuarioId, revocadaEn: null, venceEn: { gt: ahora } };
+    const conservada = await tx.sesionUsuario.findFirst({
+      where: { ...activas, tokens: { some: { hashToken: hashearToken(refreshToken) } } },
+      select: { id: true },
+    });
+    if (!conservada) {
+      return null;
+    }
+    const { count } = await tx.sesionUsuario.updateMany({
+      where: { ...activas, id: { not: conservada.id } },
+      data: { revocadaEn: ahora },
+    });
+    return count;
   }
 
   private async rotar(

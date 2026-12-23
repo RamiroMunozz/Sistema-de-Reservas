@@ -3,13 +3,16 @@ import type { Express } from "express";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { renovar, cerrar, crearSesion, buscarUsuario, crearUsuario } = vi.hoisted(() => ({
-  renovar: vi.fn(),
-  cerrar: vi.fn(),
-  crearSesion: vi.fn(),
-  buscarUsuario: vi.fn(),
-  crearUsuario: vi.fn(),
-}));
+const { renovar, cerrar, crearSesion, buscarUsuario, crearUsuario, bloquearUsuario } = vi.hoisted(
+  () => ({
+    renovar: vi.fn(),
+    cerrar: vi.fn(),
+    crearSesion: vi.fn(),
+    buscarUsuario: vi.fn(),
+    crearUsuario: vi.fn(),
+    bloquearUsuario: vi.fn(),
+  }),
+);
 
 vi.mock("../src/core/config/prisma.js", () => {
   const cliente = { user: { findUnique: buscarUsuario, create: crearUsuario } };
@@ -20,6 +23,8 @@ vi.mock("../src/core/config/prisma.js", () => {
     },
   };
 });
+
+vi.mock("../src/modules/auth/bloqueoUsuario.js", () => ({ bloquearUsuario }));
 
 vi.mock("../src/modules/auth/sesion.service.js", () => ({
   OPCIONES_DE_TRANSACCION: { maxWait: 5000, timeout: 10000 },
@@ -213,6 +218,12 @@ describe("Rutas de renovación y cierre de la sesión", () => {
       crearUsuario.mockReset();
       crearSesion.mockReset();
       crearSesion.mockResolvedValue(emitida.refreshToken);
+      // Sin cambios concurrentes: bajo el bloqueo se lee el mismo hash que al verificar.
+      bloquearUsuario.mockReset();
+      bloquearUsuario.mockImplementation(async () => {
+        const hallado = await buscarUsuario.mock.results.at(-1)?.value;
+        return hallado?.passwordHash ?? null;
+      });
     });
 
     afterEach(() => {
@@ -259,6 +270,26 @@ describe("Rutas de renovación y cierre de la sesión", () => {
         refreshToken: emitida.refreshToken,
       });
       expect(crearSesion).toHaveBeenCalledExactlyOnceWith(expect.anything(), usuario.id);
+    });
+
+    it("si el hash cambió antes del bloqueo responde 401, sin sesión ni token (AUT-035)", async () => {
+      const { hashPassword } = await import("../src/core/config/security.js");
+      const { default: jwt } = await import("jsonwebtoken");
+      const firmar = vi.spyOn(jwt, "sign");
+      buscarUsuario.mockResolvedValue({ ...usuario, passwordHash: await hashPassword(CONTRASENA) });
+      bloquearUsuario.mockResolvedValue("hash-de-otra-contrasena");
+
+      const respuesta = await request(app)
+        .post(RUTA_INGRESO)
+        .send({ email: usuario.email, password: CONTRASENA });
+
+      expect(respuesta.status).toBe(401);
+      expect(respuesta.body.detail).toBe("Credenciales inválidas");
+      expect(respuesta.body).not.toHaveProperty("accessToken");
+      expect(bloquearUsuario).toHaveBeenCalledExactlyOnceWith(expect.anything(), usuario.id);
+      expect(crearSesion).not.toHaveBeenCalled();
+      expect(firmar).not.toHaveBeenCalled();
+      firmar.mockRestore();
     });
   });
 
@@ -319,7 +350,9 @@ describe("Rutas de renovación y cierre de la sesión", () => {
       const contrasena = "ClaveSegura123";
       const usuario = { ...emitida.user, negocioId: null };
       buscarUsuario.mockReset();
-      buscarUsuario.mockResolvedValue({ ...usuario, passwordHash: await hashPassword(contrasena) });
+      const passwordHash = await hashPassword(contrasena);
+      buscarUsuario.mockResolvedValue({ ...usuario, passwordHash });
+      bloquearUsuario.mockResolvedValue(passwordHash);
       crearSesion.mockReset();
       crearSesion.mockResolvedValue(emitida.refreshToken);
       await agotarLimite();
