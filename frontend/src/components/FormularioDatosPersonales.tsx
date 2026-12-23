@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { editarPerfil } from "../api/perfil";
 import { actualizarNombreGuardado, consultarSesion } from "../api/sesion";
-import type { PerfilPropio } from "../types/index";
-import { CLASES_CAMPO } from "../utils/clasesCampo";
+import type { AvisoDeError, PerfilPropio } from "../types/index";
+import { CLASES_ENTRADA_PERFIL, CLASES_ETIQUETA_PERFIL } from "../utils/clasesCampo";
 import { clasesAviso } from "../utils/estilosEstado";
 import { camposConError, mensajeDeError } from "../utils/mensajeDeError";
 import {
@@ -16,15 +16,8 @@ import {
 const CAMPOS = ["firstName", "lastName", "phone"] as const;
 type Campo = (typeof CAMPOS)[number];
 
-interface AvisoDeError {
-  texto: string;
-  campos: readonly Campo[];
-}
-
 const ID_AVISO = "perfil-datos-error";
 const ID_AVISO_TELEFONO = "perfil-telefono-aviso";
-const CLASES_ETIQUETA = "block text-xs font-semibold text-texto mb-1";
-const CLASES_ENTRADA = `${CLASES_CAMPO} min-h-11 read-only:text-texto-suave aria-invalid:border-error aria-invalid:focus:border-acento`;
 
 const avisoDelTelefono = (telefono: TelefonoGuardado): string | null => {
   switch (telefono.tipo) {
@@ -60,7 +53,7 @@ export const FormularioDatosPersonales: React.FC<FormularioDatosPersonalesProps>
 }) => {
   const [vigente, setVigente] = useState(perfil);
   const [campos, setCampos] = useState(() => camposDe(perfil));
-  const [aviso, setAviso] = useState<AvisoDeError | null>(null);
+  const [aviso, setAviso] = useState<AvisoDeError<Campo> | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [guardado, setGuardado] = useState(false);
   const refAviso = useRef<HTMLDivElement>(null);
@@ -146,7 +139,7 @@ export const FormularioDatosPersonales: React.FC<FormularioDatosPersonalesProps>
       "aria-required": true,
       "aria-invalid": conError || undefined,
       "aria-describedby": descripciones || undefined,
-      className: CLASES_ENTRADA,
+      className: CLASES_ENTRADA_PERFIL,
     };
   };
 
@@ -167,7 +160,7 @@ export const FormularioDatosPersonales: React.FC<FormularioDatosPersonalesProps>
         )}
 
         <div>
-          <label htmlFor="perfil-correo" className={CLASES_ETIQUETA}>
+          <label htmlFor="perfil-correo" className={CLASES_ETIQUETA_PERFIL}>
             Correo electrónico
           </label>
           <input
@@ -176,12 +169,12 @@ export const FormularioDatosPersonales: React.FC<FormularioDatosPersonalesProps>
             readOnly
             autoComplete="email"
             value={vigente.email}
-            className={CLASES_ENTRADA}
+            className={CLASES_ENTRADA_PERFIL}
           />
         </div>
 
         <div>
-          <label htmlFor="perfil-nombre" className={CLASES_ETIQUETA}>
+          <label htmlFor="perfil-nombre" className={CLASES_ETIQUETA_PERFIL}>
             Nombre
           </label>
           <input
@@ -194,7 +187,7 @@ export const FormularioDatosPersonales: React.FC<FormularioDatosPersonalesProps>
         </div>
 
         <div>
-          <label htmlFor="perfil-apellido" className={CLASES_ETIQUETA}>
+          <label htmlFor="perfil-apellido" className={CLASES_ETIQUETA_PERFIL}>
             Apellido
           </label>
           <input
@@ -207,7 +200,7 @@ export const FormularioDatosPersonales: React.FC<FormularioDatosPersonalesProps>
         </div>
 
         <div>
-          <label htmlFor="perfil-telefono" className={CLASES_ETIQUETA}>
+          <label htmlFor="perfil-telefono" className={CLASES_ETIQUETA_PERFIL}>
             Teléfono
           </label>
           <div className="flex items-stretch gap-2">
@@ -222,7 +215,7 @@ export const FormularioDatosPersonales: React.FC<FormularioDatosPersonalesProps>
               autoComplete="tel-national"
               placeholder="11 5555 1234 (sin 0 ni 15)"
               {...atributosDe("phone", notaDelTelefono ? ID_AVISO_TELEFONO : undefined)}
-              className={`${CLASES_ENTRADA} flex-1 min-w-0`}
+              className={`${CLASES_ENTRADA_PERFIL} flex-1 min-w-0`}
             />
           </div>
           {notaDelTelefono && (

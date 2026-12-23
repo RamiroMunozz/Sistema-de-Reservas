@@ -1,7 +1,7 @@
 # Progreso de aplicación: perfil-usuario (N.º 20)
 
 Modo: TDD estricto (Vitest). Entrega: un commit del usuario por tramo en `desarrollo`, sin PR.
-Alcance aplicado hasta ahora: fase 0, fase 1 (T1a, commit `b7c0a76`), fase 2 (T1b, commit `7a75a7e`) fase 3 (T2a, commit `d85ed34`) y fase 4 (T2b1, commit `572a6ce`) fase 5 (T2b2, commit `a063048`) y fase 6 (T2c, commit `f0a39cb`) y fase 7 (T3a, 7.1 a 7.6 y 7.11, sin commit; 7.7 a 7.10 pendientes). La fase 8 en adelante está pendiente.
+Alcance aplicado hasta ahora: fase 0 y tramos T1a (`b7c0a76`), T1b (`7a75a7e`), T2a (`d85ed34`), T2b1 (`572a6ce`), T2b2 (`a063048`), T2c (`f0a39cb`), T3a (`60a568f`) y T3b (`fa18164`), con sus guiones G1 a G5. T4 (fase 9): 9.1 a 9.5 y 9.8 aplicadas, sin commit. Pendientes: 9.6, 9.7, 9.9 y fases 10 a 12.
 
 ## Fase 0: línea de base (2026-12-23)
 
@@ -440,12 +440,6 @@ Ninguno de comportamiento. Precisiones que el diseño no fija: `aria-required` e
 
 Nada en un navegador: envío único, foco (incluido el del botón tras habilitarse, ver 8.9, y el que se repite con el mismo error, 8.6), anuncios, barra sin recargar, dos pestañas y anchos. 8.6 queda sin marcar.
 
-## Pendiente
-
-- 8.6 (marcar tras observar el foco) y 8.9 a 8.11 (orquestador): guiones G2 a G5.
-- 8.13 (usuario): commit `feat(frontend): editar los datos personales del perfil`.
-- Fases 9 a 12.
-
 ### Navegador, T3b (8.6 y 8.9 a 8.11, orquestador)
 
 Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas_prueba`. Los guiones corren por script salvo donde dice "real".
@@ -457,3 +451,70 @@ Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas
 - **G4:** token vencido al guardar y al cargar: 401, una renovación y 200. Con el candado retenido 900 ms y el nombre anterior reescrito, como haría una renovación en otra pestaña, queda el nombre nuevo y la otra pestaña lo muestra. Cierre durante el guardado: va a `/login` y la sesión no se repone. Ingreso de otra cuenta durante el guardado o con la página quieta: se ven solo los datos de la nueva y su sesión no cambia.
 - **G5:** 24 combinaciones (dueño en los cinco temas y súper admin en "Oscuro", a 320, 360, 768 y 1280 px) sin desplazamiento horizontal al cargar, con error y con éxito; nombre de 69 caracteres; controles de 44 px. Recorrido con Tab y Enter reales a 360 px, con el foco visible en cada paso; árbol de accesibilidad con etiquetas, descripción del teléfono y región de estado.
 - Sin verificar: Firefox, lector de pantalla y teléfono real.
+
+## Fase 9: T4, formulario de contraseña (9.1 a 9.5 y 9.8)
+
+8.13 comprobada con git: commit del usuario `fa18164` (`feat(frontend): editar los datos personales del perfil`), árbol limpio antes de editar.
+
+### RED y GREEN
+
+Guiones descartables fuera del repositorio, escritos antes del código. El del componente carga el `.tsx` real con Vite, reemplaza `react` por dobles mínimos de los hooks y usa el `api` real con un adaptador simulado.
+
+| Tarea | Comprobación | RED | GREEN |
+|---|---|---|---|
+| 9.3 | `campoDelCambio`: `errors` por campo y combinados, los dos `detail`, sesión no válida, 429, 500, sin respuesta y error ajeno a axios | El guion no carga: `ERR_MODULE_NOT_FOUND` de `utils/campoDelCambio.ts` | 12 de 12 |
+| 9.1 a 9.3 | Componente: atributos y textos, confirmación distinta (sin pedido, foco, repetición), cuerpo del `PUT`, "Cambiando...", segundo envío, éxito sin tocar el almacenamiento, foco por error y otra cuenta | El guion no carga: falta `components/FormularioContrasena.tsx` | 11 de 11 |
+| 9.4 | Carga del perfil fallida: aviso, sin formulario de datos y "Contraseña" presente con la clave del usuario | No aplica (escrito después) | 1 de 1 |
+
+El guion de T3b que afirmaba "sin formulario durante la carga" falla ahora de forma esperada (la sección "Contraseña" se ofrece durante la carga, D15). Ajustado a "sin el formulario de datos": 5 de 5; `camposConError`, 6 de 6.
+
+### Cierre (9.5)
+
+| Comando (desde `frontend/`) | Resultado |
+|---|---|
+| `eslint .` | Código 0 |
+| `tsc -b` y `vite build` | Código 0 |
+| `verificar:paleta` | Total: 0 |
+| `verificar:contraste` | Todos los pares cumplen en 5 temas |
+| `verificar:temas` | 5 temas, 5 rutas fijas y 39 casos |
+| `git diff -- backend frontend/src/api/axios.ts` | Vacío |
+
+Sin `any` ni supresiones nuevas; sin acceso a almacenamiento ni consola en el código nuevo; LF.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | Guiones descartables: 12 de 12, 11 de 11 y 1 de 1 |
+| Comprobación en ejecución | Pendiente: guiones G6 y G7 (9.6 y 9.7), a cargo del orquestador |
+| Límite de reversa | `components/FormularioContrasena.tsx`, `utils/campoDelCambio.ts` y los cambios de `PerfilPage.tsx`, `api/perfil.ts`, `types/index.ts`, `utils/clasesCampo.ts` y `FormularioDatosPersonales.tsx` |
+
+### Medición (9.8)
+
+264 líneas en `frontend/` (57 en archivos existentes según `git diff --numstat` y 207 en los dos nuevos). Dentro de 400 y apenas por encima del estimado de 170 a 250.
+
+### Desvíos del diseño
+
+- `campoDelCambio` está en `utils/campoDelCambio.ts` y no en el componente: exportarla desde el `.tsx` rompe la regla de Fast Refresh e impide probarla aparte.
+- Compartido con T3b, sin cambio de comportamiento: `CLASES_ETIQUETA_PERFIL` y `CLASES_ENTRADA_PERFIL` en `utils/clasesCampo.ts` y `AvisoDeError<Campo>` en `types/index.ts`.
+- Los tres campos usan `required` nativo, como indica D20: con un campo vacío actúa el aviso propio del navegador.
+
+### Sin verificar
+
+Nada en un navegador: foco real, anuncios, autocompletado y gestor de contraseñas, renovación con token vencido, anchos y temas.
+
+## Pendiente
+
+- 9.6 y 9.7 (orquestador): guiones G6 y G7.
+- 9.9 (usuario): commit `feat(frontend): cambiar la contraseña desde el perfil`.
+- Fases 10 a 12.
+
+### Navegador, T4 (9.6 y 9.7, orquestador)
+
+Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas_prueba`. Los guiones corren por script salvo donde dice "real". Sin defectos.
+
+- **G6:** confirmación distinta (sin pedido, foco en la confirmación); actual incorrecta (400, sin renovación, foco en la actual); nueva débil e igual (foco en la nueva); sin red y 429 en el undécimo intento (foco en el aviso). Repetir la confirmación distinta y la actual incorrecta vuelve a mover el foco. Lo escrito y los tokens se conservan. Cambio correcto: "Cambiando...", campos vacíos, foco en el botón, mismos tokens, la otra sesión recibe 401 al renovar, la contraseña anterior 401 y la nueva 200. Doble clic real con respuesta demorada: un pedido.
+- **G7:** token de acceso vencido: 401, una renovación y 204; la sesión sigue renovando. El borrador de datos personales se conserva y no se marca con errores; guardar datos no toca las contraseñas. Con la carga fallida, "Contraseña" funciona. Ninguna contraseña en `localStorage`, `sessionStorage`, cookies, URL ni registro del servidor.
+- **G5 con las dos secciones:** 24 combinaciones sin desplazamiento horizontal, controles de 44 px e identificadores sin repetir. Recorrido con Tab real a 360 px por todos los campos y botones; árbol de accesibilidad con sus etiquetas y dos regiones de estado.
+- Observación: Chrome sugiere en la consola (nivel detallado) un campo de usuario oculto en el formulario de contraseña, para los gestores de contraseñas. La spec no lo pide.
+- Sin verificar: Firefox, lector de pantalla, teléfono real y gestores de contraseñas.

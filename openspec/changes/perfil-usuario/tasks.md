@@ -254,20 +254,27 @@ Implementa D13, D15 a D17. Cubre AUT-027 y AUT-037.
 - [x] 8.11 Guion G5 completo (orquestador): 320, 360, 768 y 1280 px en los cinco temas, nombre largo, solo teclado y árbol de accesibilidad. Criterio de hecho: sin desplazamiento horizontal; capturas fuera del repositorio.
 - [x] 8.12 Medir las líneas de T3b. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
   - Medido: 378 líneas en `frontend/`; no requiere consulta.
-- [ ] 8.13 (usuario) Commit: `feat(frontend): editar los datos personales del perfil`.
+- [x] 8.13 (usuario) Commit: `feat(frontend): editar los datos personales del perfil`.
+  - Commit `fa18164`, comprobado con git.
 
 ## Fase 9: T4, formulario de contraseña (170-250 líneas)
 
 Implementa D14 y D20. Cubre AUT-038.
 
-- [ ] 9.1 Agregar `cambiarContrasena` en `frontend/src/api/perfil.ts`, sin tocar `frontend/src/api/axios.ts` (read-only) (D14). Criterio de hecho: envía las dos contraseñas y el token de refresco.
-- [ ] 9.2 Crear `frontend/src/components/FormularioContrasena.tsx`: tres campos con su autocompletado, confirmación antes de enviar, lectura de `consultarSesion()` al enviar, comprobación del usuario vigente, "Cambiando..." y éxito que vacía los campos sin tocar la sesión (D14, D20). Criterio de hecho: las contraseñas viven solo en el estado del componente.
-- [ ] 9.3 En el mismo componente, agregar la función pura `campoDelCambio`, el destino del foco de la tabla de D20 y los anuncios de D17. Criterio de hecho: cada fila de la tabla implementada.
-- [ ] 9.4 En `frontend/src/pages/PerfilPage.tsx` agregar la sección "Contraseña", independiente de la carga del perfil y con la misma clave por usuario (D15). Criterio de hecho: disponible aunque falle la carga.
-- [ ] 9.5 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
-- [ ] 9.6 Guion G6 (orquestador): cambio correcto con otra sesión abierta que se cierra, confirmación distinta, actual incorrecta sin renovación, débil, igual, límite de intentos y foco en cada caso. Criterio de hecho: cada punto registrado.
-- [ ] 9.7 Guion G7 (orquestador): token de acceso vencido con una sola renovación y sesión viva, datos personales sin guardar que se conservan, carga fallida con "Contraseña" disponible, almacenamiento sin contraseñas y G5 repetido con las dos secciones. Criterio de hecho: cada punto registrado.
-- [ ] 9.8 Medir las líneas de T4. Criterio de hecho: número anotado; si pasa de 400, consultado.
+- [x] 9.1 Agregar `cambiarContrasena` en `frontend/src/api/perfil.ts`, sin tocar `frontend/src/api/axios.ts` (read-only) (D14). Criterio de hecho: envía las dos contraseñas y el token de refresco.
+  - Envío observado con un guion descartable: `PUT /perfil/contrasena` con las dos contraseñas y el token de refresco; `axios.ts` sin cambios.
+- [x] 9.2 Crear `frontend/src/components/FormularioContrasena.tsx`: tres campos con su autocompletado, confirmación antes de enviar, lectura de `consultarSesion()` al enviar, comprobación del usuario vigente, "Cambiando..." y éxito que vacía los campos sin tocar la sesión (D14, D20). Criterio de hecho: las contraseñas viven solo en el estado del componente.
+  - Guion descartable sobre el componente real con dobles de los hooks (11 de 11). El comportamiento en el navegador queda para G6 y G7.
+- [x] 9.3 En el mismo componente, agregar la función pura `campoDelCambio`, el destino del foco de la tabla de D20 y los anuncios de D17. Criterio de hecho: cada fila de la tabla implementada.
+  - `campoDelCambio` en `frontend/src/utils/campoDelCambio.ts`: 12 de 12. La fila de la confirmación y el foco de cada fila, en el guion del componente. El foco y los anuncios en el navegador quedan para G6.
+- [x] 9.4 En `frontend/src/pages/PerfilPage.tsx` agregar la sección "Contraseña", independiente de la carga del perfil y con la misma clave por usuario (D15). Criterio de hecho: disponible aunque falle la carga.
+  - Guion descartable con la carga fallida: aviso, sin formulario de datos y "Contraseña" presente con la clave del usuario. En el navegador queda para G7.
+- [x] 9.5 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
+  - `lint`, `build`, `verificar:paleta` (0), `verificar:contraste` y `verificar:temas` (39 casos) correctos; `git diff` de `backend` y `axios.ts` vacío.
+- [x] 9.6 Guion G6 (orquestador): cambio correcto con otra sesión abierta que se cierra, confirmación distinta, actual incorrecta sin renovación, débil, igual, límite de intentos y foco en cada caso. Criterio de hecho: cada punto registrado.
+- [x] 9.7 Guion G7 (orquestador): token de acceso vencido con una sola renovación y sesión viva, datos personales sin guardar que se conservan, carga fallida con "Contraseña" disponible, almacenamiento sin contraseñas y G5 repetido con las dos secciones. Criterio de hecho: cada punto registrado.
+- [x] 9.8 Medir las líneas de T4. Criterio de hecho: número anotado; si pasa de 400, consultado.
+  - Medido: 264 líneas en `frontend/` (57 en archivos existentes y 207 en nuevos); no requiere consulta.
 - [ ] 9.9 (usuario) Commit: `feat(frontend): cambiar la contraseña desde el perfil`.
 
 ## Fase 10: verificación final

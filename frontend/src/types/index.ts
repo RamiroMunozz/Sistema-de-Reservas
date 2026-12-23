@@ -347,6 +347,19 @@ export interface CambiosDePerfil {
   phone: string;
 }
 
+export interface CambioDeContrasena {
+  passwordActual: string;
+  passwordNueva: string;
+  /** Identifica la sesión que se conserva. */
+  refreshToken: string;
+}
+
+/** Aviso de error de un formulario y los campos que señala. */
+export interface AvisoDeError<Campo extends string> {
+  texto: string;
+  campos: readonly Campo[];
+}
+
 // Conexión de Mercado Pago del negocio (ADM-020): refleja la respuesta de GET /negocio/mercadopago.
 export type EstadoConexion = "CONECTADA" | "REVOCADA" | "DESCONECTADA";
 

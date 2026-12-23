@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { consultarPerfil } from "../api/perfil";
+import { FormularioContrasena } from "../components/FormularioContrasena";
 import { FormularioDatosPersonales } from "../components/FormularioDatosPersonales";
 import { useAuth } from "../context/useAuth";
 import type { PerfilPropio } from "../types/index";
@@ -56,6 +57,11 @@ const ContenidoPerfil: React.FC<{ idUsuario: string }> = ({ idUsuario }) => {
       {carga.estado === "listo" && (
         <FormularioDatosPersonales idUsuario={idUsuario} perfil={carga.perfil} />
       )}
+
+      {/* Fuera de la carga: se puede cambiar la contraseña aunque el perfil no llegue. */}
+      <div className="mt-6">
+        <FormularioContrasena idUsuario={idUsuario} />
+      </div>
     </div>
   );
 };
