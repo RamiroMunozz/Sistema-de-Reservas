@@ -1,11 +1,20 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { useLocation } from "react-router-dom";
 import { isAxiosError } from "axios";
 import {
   consultarNegocioDelDueno,
   consultarNegocioPublico,
 } from "../api/negocios";
-import type { NegocioDelDueno, NegocioVisible } from "../types/index";
+import type {
+  NegocioDelDueno,
+  NegocioDeLaPantalla,
+  NegocioVisible,
+} from "../types/index";
 import {
   destinoDeTurnos,
   negocioAMostrar,
@@ -19,15 +28,28 @@ import {
   leerUltimoNegocio,
   olvidarUltimoNegocio,
 } from "../utils/ultimoNegocio";
+import {
+  aplicarTema,
+  conPanel,
+  conTemaDeNegocio,
+  guardarCacheTemas,
+  leerCacheTemas,
+  normalizarTema,
+  sinNegocio,
+  temaDePantalla,
+  type CacheTemas,
+  type IdTema,
+  type TemaInformado,
+} from "../utils/tema";
 import { NegocioContext } from "./negocioContextDef";
 import { useAuth } from "./useAuth";
 
 // Cada dato se guarda con su clave (ruta, slug o usuario): así lo vigente se deriva al
 // renderizar y ningún efecto tiene que reiniciar estado.
-interface NegocioDePantalla {
-  ruta: string;
-  negocio: NegocioVisible | null;
-}
+type NegocioDePantalla = { ruta: string } & (
+  | { resultado: "listo"; negocio: NegocioVisible; tema: IdTema }
+  | { resultado: "noEncontrado" | "error"; negocio: null; tema: null }
+);
 
 interface VerificacionDelRecordado {
   slug: string;
@@ -45,6 +67,44 @@ const esElMismoNegocio = (
   b: NegocioVisible | null,
 ): boolean => a?.slug === b?.slug && a?.nombre === b?.nombre;
 
+const aNegocioDePantalla = (
+  ruta: string,
+  informado: NegocioDeLaPantalla | null | "error",
+): NegocioDePantalla => {
+  if (informado === null || informado === "error") {
+    const resultado = informado === null ? "noEncontrado" : "error";
+    return { ruta, resultado, negocio: null, tema: null };
+  }
+  const { nombre, slug, tema } = informado;
+  return {
+    ruta,
+    resultado: "listo",
+    negocio: { nombre, slug },
+    tema: normalizarTema(tema),
+  };
+};
+
+const esElMismoEstado = (
+  a: NegocioDePantalla,
+  b: NegocioDePantalla,
+): boolean =>
+  a.ruta === b.ruta &&
+  a.resultado === b.resultado &&
+  a.tema === b.tema &&
+  esElMismoNegocio(a.negocio, b.negocio);
+
+/** El negocio del dueño actualiza su tema en la caché y queda como el del panel. */
+const conNegocioDelDueno = (
+  cache: CacheTemas,
+  idUsuario: string,
+  { slug, tema }: NegocioDelDueno,
+): CacheTemas =>
+  conPanel(
+    conTemaDeNegocio(cache, slug, normalizarTema(tema)),
+    idUsuario,
+    slug,
+  );
+
 export const NegocioProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
@@ -57,6 +117,7 @@ export const NegocioProvider: React.FC<{ children: React.ReactNode }> = ({
   const [consultaDelDueno, setConsultaDelDueno] =
     useState<ConsultaDelDueno | null>(null);
   const [version, setVersion] = useState(0);
+  const [cache, setCache] = useState(leerCacheTemas);
 
   const idUsuario = user?.id;
   const rol = user?.role ?? null;
@@ -96,7 +157,9 @@ export const NegocioProvider: React.FC<{ children: React.ReactNode }> = ({
 
     consultarNegocioDelDueno()
       .then((datos) => {
-        if (vivo) setConsultaDelDueno({ idUsuario, version, resultado: datos });
+        if (!vivo) return;
+        setConsultaDelDueno({ idUsuario, version, resultado: datos });
+        setCache((anterior) => conNegocioDelDueno(anterior, idUsuario, datos));
       })
       .catch(() => {
         if (vivo) {
@@ -118,6 +181,7 @@ export const NegocioProvider: React.FC<{ children: React.ReactNode }> = ({
     (datos: NegocioDelDueno) => {
       if (idUsuario === undefined) return;
       setConsultaDelDueno({ idUsuario, version, resultado: datos });
+      setCache((anterior) => conNegocioDelDueno(anterior, idUsuario, datos));
 
       // Si el recordado es este negocio, también se actualiza: al cerrar sesión la barra
       // no puede mostrar el nombre ni la dirección anteriores (NEG-029, NEG-030).
@@ -137,14 +201,21 @@ export const NegocioProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Estable: las páginas lo usan como dependencia de sus efectos de carga.
   const informarNegocioDeLaPantalla = useCallback(
-    (ruta: string, negocio: NegocioVisible | null) => {
+    (ruta: string, informado: NegocioDeLaPantalla | null | "error") => {
+      const nuevo = aNegocioDePantalla(ruta, informado);
       setDePantalla((anterior) =>
-        anterior?.ruta === ruta && esElMismoNegocio(anterior.negocio, negocio)
-          ? anterior
-          : { ruta, negocio },
+        anterior !== null && esElMismoEstado(anterior, nuevo) ? anterior : nuevo,
       );
-      if (negocio === null) return;
+      if (nuevo.resultado === "noEncontrado") {
+        const pantalla = pantallaDeRuta(ruta);
+        if (pantalla.tipo === "negocio") {
+          setCache((anterior) => sinNegocio(anterior, pantalla.slug));
+        }
+      }
+      if (nuevo.resultado !== "listo") return;
 
+      const { negocio, tema } = nuevo;
+      setCache((anterior) => conTemaDeNegocio(anterior, negocio.slug, tema));
       guardarUltimoNegocio(negocio.slug);
       setSlugRecordado(negocio.slug);
       // La página ya lo consultó: no hace falta verificarlo otra vez.
@@ -184,15 +255,48 @@ export const NegocioProvider: React.FC<{ children: React.ReactNode }> = ({
     recordado = { estado: "verificado", negocio: verificacion.resultado };
   }
 
+  const informadoEnEstaRuta =
+    dePantalla?.ruta === pathname ? dePantalla : undefined;
+
   const negocioMostrado = negocioAMostrar({
     pantalla: pantallaDeRuta(pathname),
     rol,
+    // Para la barra, una falla equivale a que la página todavía no informó.
     negocioDeLaPantalla:
-      dePantalla?.ruta === pathname ? dePantalla.negocio : undefined,
+      informadoEnEstaRuta?.resultado === "error"
+        ? undefined
+        : informadoEnEstaRuta?.negocio,
     negocioDelDueno:
       negocioDelDueno.estado === "listo" ? negocioDelDueno.datos : null,
     recordado: recordado.estado === "verificado" ? recordado.negocio : null,
   });
+
+  // El tema no usa `negocioMostrado`: el último negocio visitado solo rige el nombre.
+  let informado: TemaInformado;
+  if (informadoEnEstaRuta?.resultado === "listo") {
+    const { negocio, tema } = informadoEnEstaRuta;
+    informado = { slug: negocio.slug, tema };
+  } else if (informadoEnEstaRuta !== undefined) {
+    informado = informadoEnEstaRuta.resultado === "error" ? "error" : null;
+  }
+
+  const temaVigente = temaDePantalla({
+    pantalla: pantallaDeRuta(pathname),
+    rol,
+    idUsuario: idUsuario ?? null,
+    informado,
+    negocioDelDueno,
+    cache,
+  });
+
+  // Antes del pintado: al navegar no se ve un fotograma con el tema anterior.
+  useLayoutEffect(() => {
+    aplicarTema(temaVigente);
+  }, [temaVigente]);
+
+  useEffect(() => {
+    guardarCacheTemas(cache);
+  }, [cache]);
 
   const titulo = tituloDelDocumento(negocioMostrado);
 
@@ -209,6 +313,7 @@ export const NegocioProvider: React.FC<{ children: React.ReactNode }> = ({
         recargarNegocioDelDueno,
         actualizarNegocioDelDueno,
         informarNegocioDeLaPantalla,
+        temaVigente,
       }}
     >
       {children}

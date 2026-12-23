@@ -1,0 +1,160 @@
+// Comprueba las copias de la lista de temas y de las rutas fijas, y el comportamiento del
+// script del `<head>` (sistema-de-temas, D23). Termina con código 1 si algo no coincide.
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+const frontend = join(dirname(fileURLToPath(import.meta.url)), "..");
+const repositorio = join(frontend, "..");
+const leer = (...partes) => readFileSync(join(...partes), "utf8");
+
+const fallas = [];
+const comprobar = (nombre, obtenido, esperado) => {
+  const a = JSON.stringify(obtenido);
+  const b = JSON.stringify(esperado);
+  if (a !== b) fallas.push(`${nombre}: se obtuvo ${a} y se esperaba ${b}`);
+};
+/** Primer grupo de la expresión; si no aparece, el archivo cambió de forma. */
+const extraer = (texto, expresion, origen) => {
+  const encontrado = texto.match(expresion);
+  if (!encontrado) throw new Error(`No se pudo leer ${origen}`);
+  return encontrado[1];
+};
+const cadenas = (texto, expresion = /["']([^"']+)["']/g) =>
+  [...texto.matchAll(expresion)].map((m) => m[1]);
+const conjunto = (lista) => [...new Set(lista)].sort();
+
+const html = leer(frontend, "index.html").replace(/<!--[\s\S]*?-->/g, "");
+const script = extraer(html, /<script>([\s\S]*?)<\/script>/, "el script de index.html");
+
+// 1. Identificadores de los temas en sus cinco copias.
+const modulo = leer(frontend, "src", "utils", "tema.ts");
+const enModulo = cadenas(
+  extraer(modulo, /TEMAS: readonly Tema\[\] = \[([\s\S]*?)\];/, "TEMAS de utils/tema.ts"),
+  /id: "([^"]+)"/g,
+);
+const enScript = cadenas(extraer(script, /var temas = \[([^\]]*)\]/, "temas del script"));
+const enBackend = cadenas(
+  extraer(
+    leer(repositorio, "backend", "src", "modules", "negocios", "tema.ts"),
+    /TEMAS_NEGOCIO = \[([^\]]*)\]/,
+    "TEMAS_NEGOCIO del backend",
+  ),
+);
+const css = leer(frontend, "src", "index.css").replace(/\/\*[\s\S]*?\*\//g, "");
+const enCss = cadenas(css, /\[data-theme="([^"]+)"\]/g);
+
+const migraciones = join(repositorio, "backend", "prisma", "migrations");
+const carpeta = readdirSync(migraciones).find((nombre) => nombre.endsWith("_tema_negocio"));
+if (!carpeta) throw new Error("No existe la migración *_tema_negocio");
+const sql = leer(migraciones, carpeta, "migration.sql").replace(/--.*$/gm, "");
+const enCheck = cadenas(
+  extraer(sql, /CHECK\s*\(\s*"tema"\s+IN\s*\(([^)]*)\)/, "el CHECK de la migración"),
+);
+
+comprobar("Temas del script de index.html (orden de utils/tema.ts)", enScript, enModulo);
+comprobar("Temas del backend (orden de utils/tema.ts)", enBackend, enModulo);
+comprobar("Temas de index.css", conjunto(enCss), conjunto(enModulo));
+comprobar("Temas del CHECK de la migración", conjunto(enCheck), conjunto(enModulo));
+
+// 2. Rutas fijas de un segmento en el router, en pantallaDeRuta y en el script.
+const app = leer(frontend, "src", "App.tsx");
+const rutasDeApp = cadenas(app, /path="\/([a-z0-9-]+)"/g);
+const actual = leer(frontend, "src", "utils", "negocioActual.ts");
+const rutasDePantalla = [
+  extraer(actual, /primero === "(admin)"/, "la ruta del panel en pantallaDeRuta"),
+  ...cadenas(
+    extraer(actual, /\[([^\]]*)\]\.includes\(primero\)/, "las rutas fijas de pantallaDeRuta"),
+  ),
+];
+const rutasDelScript = [
+  extraer(script, /primero === "(admin)"/, "la ruta del panel en el script"),
+  ...cadenas(extraer(script, /var rutasFijas = \[([^\]]*)\]/, "rutasFijas del script")),
+];
+
+comprobar("Rutas fijas de pantallaDeRuta", conjunto(rutasDePantalla), conjunto(rutasDeApp));
+comprobar("Rutas fijas del script", conjunto(rutasDelScript), conjunto(rutasDeApp));
+comprobar(
+  "Ruta de la reserva de invitado en App.tsx y en pantallaDeRuta",
+  [app.includes('path="/reserva/:codigo"'), actual.includes('primero === "reserva"')],
+  [true, true],
+);
+
+// 3. Comportamiento del script, con el navegador simulado.
+const ejecutar = ({ ruta, almacen = {}, bloqueado = false }) => {
+  let tema = null;
+  vm.runInNewContext(script, {
+    location: { pathname: ruta },
+    localStorage: {
+      getItem: (clave) => {
+        if (bloqueado) throw new Error("Almacenamiento bloqueado");
+        return almacen[clave] ?? null;
+      },
+    },
+    document: {
+      documentElement: {
+        setAttribute: (nombre, valor) => {
+          if (nombre === "data-theme") tema = valor;
+        },
+      },
+    },
+  });
+  return tema;
+};
+
+const cache = JSON.stringify({
+  negocios: [
+    ["principal", "lino"],
+    ["login", "claro"],
+    ["admin", "claro"],
+    ["reserva", "claro"],
+    ["raro", "rosa"],
+  ],
+  panel: { usuario: "dueno-1", slug: "principal" },
+});
+const sesion = (id, role) => JSON.stringify({ id, role });
+const conCache = { cacheTemas: cache };
+const conSesion = (id, role = "DUENO") => ({ ...conCache, user: sesion(id, role) });
+
+const CASOS = [
+  ["negocio con caché", { ruta: "/principal", almacen: conCache }, "lino"],
+  ["negocio con barra final", { ruta: "/principal/", almacen: conCache }, "lino"],
+  ["negocio sin caché", { ruta: "/principal" }, "oscuro"],
+  ["negocio que no está en la caché", { ruta: "/norte", almacen: conCache }, "oscuro"],
+  ["slug con otras mayúsculas", { ruta: "/Principal", almacen: conCache }, "oscuro"],
+  ["reserva de invitado", { ruta: "/reserva/abc", almacen: conCache }, "oscuro"],
+  ["panel del mismo dueño", { ruta: "/admin", almacen: conSesion("dueno-1") }, "lino"],
+  ["panel en mayúsculas", { ruta: "/ADMIN", almacen: conSesion("dueno-1") }, "lino"],
+  ["panel con otro dueño", { ruta: "/admin", almacen: conSesion("dueno-2") }, "oscuro"],
+  ["panel con un jugador", { ruta: "/admin", almacen: conSesion("dueno-1", "JUGADOR") }, "oscuro"],
+  ["panel sin sesión", { ruta: "/admin", almacen: conCache }, "oscuro"],
+  ["ingreso", { ruta: "/login", almacen: conCache }, "oscuro"],
+  ["registro", { ruta: "/registro", almacen: conCache }, "oscuro"],
+  ["mis reservas", { ruta: "/mis-reservas", almacen: conSesion("dueno-1") }, "oscuro"],
+  ["raíz", { ruta: "/", almacen: conCache }, "oscuro"],
+  ["dos segmentos", { ruta: "/principal/otra", almacen: conCache }, "oscuro"],
+  ["caché ilegible", { ruta: "/principal", almacen: { cacheTemas: "{" } }, "oscuro"],
+  ["caché con otra forma", { ruta: "/principal", almacen: { cacheTemas: '{"negocios":"x"}' } }, "oscuro"],
+  ["entrada nula", { ruta: "/principal", almacen: { cacheTemas: '{"negocios":[null,["principal","cacao"]]}' } }, "cacao"],
+  ["tema desconocido", { ruta: "/raro", almacen: conCache }, "oscuro"],
+  ["almacenamiento que lanza", { ruta: "/principal", bloqueado: true }, "oscuro"],
+  ["almacenamiento que lanza en el panel", { ruta: "/admin", bloqueado: true }, "oscuro"],
+];
+
+for (const [nombre, entorno, esperado] of CASOS) {
+  try {
+    comprobar(`Script, ${nombre}`, ejecutar(entorno), esperado);
+  } catch (error) {
+    fallas.push(`Script, ${nombre}: lanzó ${error.message}`);
+  }
+}
+
+if (fallas.length > 0) {
+  console.error(fallas.join("\n"));
+  console.error(`\n${fallas.length} incoherencia(s) de temas.`);
+  process.exit(1);
+}
+console.log(
+  `Temas coherentes: ${enModulo.length} temas en 5 copias, ${rutasDeApp.length} rutas fijas y ${CASOS.length} casos del script.`,
+);

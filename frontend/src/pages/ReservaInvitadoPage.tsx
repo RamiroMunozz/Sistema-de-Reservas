@@ -200,16 +200,16 @@ export const ReservaInvitadoPage: React.FC = () => {
     let vivo = true;
 
     consultarNegocioPublico(slugDelNegocio)
-      .then(({ nombre, slug }) => {
+      .then(({ nombre, slug, tema }) => {
         if (vivo) {
-          informarNegocioDeLaPantalla(location.pathname, { nombre, slug });
+          informarNegocioDeLaPantalla(location.pathname, { nombre, slug, tema });
         }
       })
       .catch((err: unknown) => {
-        // Ante otro error la barra queda con la marca; la reserva se muestra igual.
-        if (vivo && isAxiosError(err) && err.response?.status === 404) {
-          informarNegocioDeLaPantalla(location.pathname, null);
-        }
+        // Ante un error la barra queda con la marca; la reserva se muestra igual.
+        if (!vivo) return;
+        const noExiste = isAxiosError(err) && err.response?.status === 404;
+        informarNegocioDeLaPantalla(location.pathname, noExiste ? null : "error");
       });
 
     return () => {

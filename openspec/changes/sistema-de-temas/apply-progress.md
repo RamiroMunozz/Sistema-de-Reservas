@@ -19,6 +19,8 @@ Modo: estándar (el frontend no tiene TDD). Almacén: hybrid.
 | 7.10 | parcial | Parte estática y medición hechas; falta la 7.9 (orquestador: base 5433 y HTTP real) |
 | 8.2 a 8.7 | hechas | Ver "TB2: resultados" |
 | 8.9 | parcial | Parte estática y medición hechas; falta la 8.8 (orquestador) |
+| 9.1 a 9.11 | hechas | Ver "T5b1: resultados" |
+| 9.12 | parcial | Lint, build, tres scripts y medición hechos; faltan G1 y G2 (orquestador) |
 
 ## T1: resultados
 
@@ -162,3 +164,27 @@ Modo: TDD estricto. Zod instalado: 4.6.7.
 ### TB2: verificación en ejecución (8.8, orquestador, 2026-12-22)
 
 Hecho el 2026-12-22: `migrate deploy` desde cero en una base temporal (creada y borrada) sin errores, y sin pendientes sobre `reservas_prueba`. Por HTTP real: 401 sin token, 403 a `JUGADOR` y `SUPER_ADMIN`, 400 con `"azul"` y cuerpo vacío, 200 con los cinco temas y con el mismo tema repetido; con el id y el slug de B en el cuerpo y en la consulta cambió solo A; los campos ajenos no modificaron nada; `PATCH /admin/negocio` cambió solo el nombre; la dirección anterior devolvió el slug y el tema vigentes. Migración aplicada también en la base de desarrollo (5433). Datos devueltos y backend propio detenido.
+
+## T5b1: resultados (2026-12-23)
+
+Modo: estándar (el frontend no tiene runner de pruebas). Base: a02dbfa.
+
+- Desde `frontend`: `npm.cmd run lint` sin errores; `npm.cmd run build` (sin `VITE_API_URL`) correcto, con el script en línea antes del módulo y de la hoja de estilos en `dist/index.html`; `verificar:paleta` total 0; `verificar:contraste` todos los pares cumplen en 5 temas; `verificar:temas` 5 temas en 5 copias, 4 rutas fijas y 22 casos del script.
+- Archivos: nuevos `src/utils/tema.ts` (187) y `scripts/coherencia-temas.mjs` (160); cambiados `index.html`, `package.json`, `context/NegocioContext.tsx`, `context/negocioContextDef.ts`, `pages/BookingsPage.tsx`, `pages/ReservaInvitadoPage.tsx` y `types/index.ts`. Sin cambios en el backend, en `Navbar.tsx` ni en `opcionesNavegacion.ts`.
+- Detección de incoherencias: con un identificador alterado en `tema.ts` o en `index.html`, una ruta fija quitada del script y la comparación del dueño reemplazada por `true`, `verificar:temas` terminó con código 1 en los cuatro casos; archivos restaurados y script en verde.
+- Comprobación temporal (fuera del repositorio): el script del `<head>` y `temaDePantalla` dieron el mismo tema en 1344 combinaciones de ruta, caché, sesión y almacenamiento bloqueado; las funciones de la caché (tope de 20, orden, misma referencia sin cambios, lectura y escritura) se comportaron como D19.
+- Tamaño: 561 líneas (189 altas y 25 bajas en archivos existentes, más 347 de archivos nuevos). Supera las 400 (estimado ~290). Partición posible sin tocar código: `coherencia-temas.mjs` y la línea de `package.json` en un commit aparte (~163), y el resto (~398) en otro; o `size:exception`.
+- Límite de reversa: `git revert` del tramo; vuelve `data-theme="oscuro"` fijo y la clave `cacheTemas` queda inocua.
+- Pendiente: G1 y G2 (orquestador), que cierran 9.12; 9.13 (usuario). Sin verificar en navegador: el fotograma intermedio al navegar (G2) y la sesión vencida que no pasó por `limpiarSesion`.
+
+## T5b1: desvíos del diseño y notas
+
+- `EstadoNegocioDelDueno` se importa de `utils/negocioActual.ts`, donde está definido, y no de `context/negocioContextDef.ts` (tarea 9.4).
+- Script del `<head>`: mismo criterio que D5, con guardas extra para coincidir con `leerCacheTemas` (`negocios` debe ser un arreglo, una entrada nula se saltea y `panel.usuario` debe ser texto) y toma la primera entrada del slug, como `temaEnCache`.
+- Tras una falla de red o del servidor, la ruta queda en "Oscuro" hasta que la página vuelve a informar (también si la falla ocurre al recargar la disponibilidad por cambio de fecha, como pide D21).
+- La caché se persiste completa desde el estado de cada pestaña: con dos pestañas abiertas, la última que escribe pisa las entradas de la otra (efecto: un destello de "Oscuro" en la siguiente visita).
+- `scripts/contraste.mjs` tiene su propia lista de temas, que `verificar:temas` no compara (D23 no la incluye).
+
+### T5b1: guiones G1 y G2 (9.12, orquestador, 2026-12-23)
+
+Hecho el 2026-12-23: lint, build, `verificar:paleta` (0), `verificar:contraste` y `verificar:temas` en verde; medido: 582 líneas (tamaño consultado al usuario). G1, nueve pasos correctos en Chromium; con la CPU 6 veces más lenta el primer pintado de la página ya es "Claro" (el lienzo vacío previo lo pone el navegador: negro o blanco según su preferencia de color). El paso 5 falló primero: `frontend/src/api/sesion.ts` leía `localStorage` sin protección (defecto previo) y la página quedaba en blanco; se corrigió la lectura y el borrado, y pasó. G2 correcto: ingreso, registro, "Mis reservas" y `/` en "Oscuro"; ida y vuelta por la barra dos veces sin fotogramas con el tema equivocado; sin selector de tema en la barra ni en el menú para visitante y jugador. Sin verificar: menú del dueño y del súper admin en ejecución (sin cambios de código), la sesión vencida que no pasó por `limpiarSesion`, el inicio de sesión con el almacenamiento bloqueado (`guardarSesion` sigue fallando) y Firefox.

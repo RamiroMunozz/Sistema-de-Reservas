@@ -51,6 +51,8 @@ export interface NegocioPublico {
   nombre: string;
   slug: string;
   politicaCobro: PoliticaCobro;
+  /** Identificador del tema del negocio (NEG-034); se normaliza al usarlo. */
+  tema: string;
 }
 
 /** Lo que la barra y el título necesitan de un negocio (NEG-029, NEG-033). */
@@ -60,7 +62,12 @@ export type NegocioVisible = Pick<NegocioPublico, "nombre" | "slug">;
 export interface NegocioDelDueno extends NegocioVisible {
   /** Direcciones anteriores, de la más antigua a la más reciente. */
   direccionesAnteriores: string[];
+  /** Identificador del tema del negocio (ADM-052); se normaliza al usarlo. */
+  tema: string;
 }
+
+/** Lo que una página informa de su negocio: el nombre para la barra y su tema (ADM-059). */
+export type NegocioDeLaPantalla = NegocioVisible & { tema: string };
 
 /** Cuerpo de `PATCH /admin/negocio`: solo los campos modificados (ADM-053). */
 export interface CambiosDeNegocio {

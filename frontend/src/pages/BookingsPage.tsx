@@ -192,13 +192,13 @@ export const BookingsPage: React.FC = () => {
 
         // Se abrió con una dirección anterior: se pasa a la vigente sin dejarla en el
         // historial (NEG-031).
-        const { nombre, slug: slugVigente } = negocioRes.data;
+        const { nombre, slug: slugVigente, tema } = negocioRes.data;
         if (slugVigente !== slug) {
           redirigiendo = true;
           navigate(`/${encodeURIComponent(slugVigente)}`, { replace: true });
           return;
         }
-        informarNegocioDeLaPantalla(`/${slug}`, { nombre, slug });
+        informarNegocioDeLaPantalla(`/${slug}`, { nombre, slug, tema });
 
         setNegocio(negocioRes.data);
         setCourts(loadedCourts);
@@ -234,6 +234,7 @@ export const BookingsPage: React.FC = () => {
           }
         } else {
           console.error("Error al cargar datos y disponibilidad:", err);
+          if (isMounted) informarNegocioDeLaPantalla(pathname, "error");
         }
       } finally {
         if (isMounted && !redirigiendo) {

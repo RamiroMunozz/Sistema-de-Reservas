@@ -42,11 +42,20 @@ const esUsuarioVigente = (valor: unknown): valor is User =>
   "role" in valor &&
   ROLES_VALIDOS.some((rol) => rol === valor.role);
 
+/** Con el almacenamiento bloqueado por el navegador no hay sesión guardada (ADM-059). */
+const leerClave = (clave: (typeof CLAVES)[number]): string | null => {
+  try {
+    return localStorage.getItem(clave);
+  } catch {
+    return null;
+  }
+};
+
 /** Lee la sesión guardada sin modificar nada; `null` si está incompleta o no es válida. */
 export function consultarSesion(): SesionGuardada | null {
-  const token = localStorage.getItem("token");
-  const refreshToken = localStorage.getItem("refreshToken");
-  const usuarioGuardado = localStorage.getItem("user");
+  const token = leerClave("token");
+  const refreshToken = leerClave("refreshToken");
+  const usuarioGuardado = leerClave("user");
 
   if (!token || !refreshToken || !usuarioGuardado) return null;
 
@@ -60,7 +69,11 @@ export function consultarSesion(): SesionGuardada | null {
 }
 
 const borrarClaves = (): void => {
-  CLAVES.forEach((clave) => localStorage.removeItem(clave));
+  try {
+    CLAVES.forEach((clave) => localStorage.removeItem(clave));
+  } catch {
+    // Sin almacenamiento no hay nada que borrar.
+  }
 };
 
 /**
