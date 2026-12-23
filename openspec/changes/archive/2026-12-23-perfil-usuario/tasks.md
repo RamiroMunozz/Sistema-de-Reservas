@@ -307,11 +307,15 @@ Implementa D14 y D20. Cubre AUT-038.
   - Sección "Perfil y cambio de contraseña", bloqueos y mapa de módulos; frontmatter intacto.
 - [x] 11.5 En `docs/operacion/despliegue.md` documentar la consulta de solo lectura del slug `perfil` que se ejecuta en cada base antes de desplegar (detenerse si devuelve filas) y el orden de reversa. Criterio de hecho: consulta y pasos incluidos.
   - Consulta previa, orden de reversa y límite en memoria; pasos no ejecutados.
-- [ ] 11.6 (usuario) Commit: `docs: documentar el perfil de usuario`.
+- [x] 11.6 (usuario) Commit: `docs: documentar el perfil de usuario`.
+  - Commit `1cfc625`, comprobado con git (igual a `origin/desarrollo`).
 
 ## Fase 12: archivo (las ejecuta `sdd-archive`)
 
-- [ ] 12.1 Fusionar la delta en `openspec/specs/autenticacion/spec.md` con el puente de formato de los archivos anteriores: agregar AUT-032 a AUT-038 y reemplazar AUT-003, 014, 016, 027 y 031. Criterio de hecho: 38 requisitos, sin identificadores duplicados ni faltantes.
-- [ ] 12.2 Reemplazar ADM-057 en `openspec/specs/administracion/spec.md` y NEG-003 en `openspec/specs/negocios/spec.md`. Criterio de hecho: mismas cantidades de requisitos que antes y el resto sin cambios.
-- [ ] 12.3 Marcar el N.º 20 como `hecho` en `docs/producto/hoja-de-ruta.md`, escribir `openspec/changes/perfil-usuario/archive-report.md` con los pendientes y mover la carpeta a `openspec/changes/archive/`. Criterio de hecho: informe completo y casillas al día.
+- [x] 12.1 Fusionar la delta en `openspec/specs/autenticacion/spec.md` con el puente de formato de los archivos anteriores: agregar AUT-032 a AUT-038 y reemplazar AUT-003, 014, 016, 027 y 031. Criterio de hecho: 38 requisitos, sin identificadores duplicados ni faltantes.
+  - `autenticacion`: de 31 a 38 requisitos, en orden y sin duplicados; los 26 no tocados, idénticos a `HEAD`.
+- [x] 12.2 Reemplazar ADM-057 en `openspec/specs/administracion/spec.md` y NEG-003 en `openspec/specs/negocios/spec.md`. Criterio de hecho: mismas cantidades de requisitos que antes y el resto sin cambios.
+  - `administracion` sigue en 65 requisitos y `negocios` en 34; solo cambian ADM-057 y NEG-003.
+- [x] 12.3 Marcar el N.º 20 como `hecho` en `docs/producto/hoja-de-ruta.md`, escribir `openspec/changes/perfil-usuario/archive-report.md` con los pendientes y mover la carpeta a `openspec/changes/archive/`. Criterio de hecho: informe completo y casillas al día.
+  - N.º 20 `hecho`, `archive-report.md` escrito y carpeta movida con `git mv`; `diff -r` contra la copia previa, vacío.
 - [ ] 12.4 (usuario) Commit: `docs(openspec): archivar perfil-usuario y fusionar sus specs`.
