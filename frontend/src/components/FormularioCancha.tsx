@@ -11,8 +11,8 @@ import {
   PRECIO_MINIMO_CANCHA,
   validarFormularioCancha,
 } from "../utils/canchasPanel";
-import { normalizarDeporte } from "../utils/deporte";
-import { rotuloDeporte } from "../utils/rotuloDeporte";
+import { CLASES_CAMPO } from "../utils/clasesCampo";
+import { ComboboxDeporte } from "./ComboboxDeporte";
 
 export interface ValoresFormularioCancha {
   complexId: string;
@@ -24,9 +24,6 @@ export interface ValoresFormularioCancha {
   isIndoor: boolean;
 }
 
-// Selector de transición: los valores que admite el servidor anterior al deporte libre.
-const DEPORTES_ANTERIORES = ["FUTBOL_5", "FUTBOL_7", "PADEL", "TENIS"];
-
 // Mapa completo: el tipo obliga a rotular cada valor del enumerado (CAN-014).
 const ETIQUETAS_SUPERFICIE: Record<Surface, string> = {
   SINTETICO: "Sintético",
@@ -37,8 +34,6 @@ const ETIQUETAS_SUPERFICIE: Record<Surface, string> = {
 
 const CLASES_ETIQUETA =
   "block text-xs font-semibold text-texto uppercase mb-2";
-const CLASES_CAMPO =
-  "w-full bg-campo border border-borde-fuerte rounded-control py-2.5 px-3 text-texto-fuerte text-sm focus:outline-none focus:border-acento transition";
 const CLASES_SELECTOR =
   "w-full bg-campo border border-borde-fuerte rounded-control py-2.5 px-2 text-texto-fuerte text-xs focus:outline-none focus:border-acento transition cursor-pointer";
 
@@ -75,12 +70,6 @@ export const FormularioCancha: React.FC<FormularioCanchaProps> = ({
   const id = useId();
   const errorVisible = errorValidacion ?? error;
   const esEdicion = modo === "edicion";
-  // Se compara normalizado para reconocer los dos formatos, "PADEL" y "pádel" (CAN-018).
-  const deporteNormalizado = normalizarDeporte(valores.sport);
-  const opcionDeDeporte =
-    DEPORTES_ANTERIORES.find(
-      (anterior) => normalizarDeporte(anterior) === deporteNormalizado,
-    ) ?? valores.sport;
 
   const cambiar = (cambios: Partial<ValoresFormularioCancha>) =>
     setValores((prev) => ({ ...prev, ...cambios }));
@@ -148,23 +137,16 @@ export const FormularioCancha: React.FC<FormularioCanchaProps> = ({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label htmlFor={`${id}-deporte`} className={CLASES_ETIQUETA}>
             Deporte
           </label>
-          <select
+          <ComboboxDeporte
             id={`${id}-deporte`}
-            value={opcionDeDeporte}
-            onChange={(e) => cambiar({ sport: e.target.value })}
-            className={CLASES_SELECTOR}
-          >
-            {DEPORTES_ANTERIORES.map((valor) => (
-              <option key={valor} value={valor}>
-                {rotuloDeporte(valor)}
-              </option>
-            ))}
-          </select>
+            valor={valores.sport}
+            onCambio={(sport) => cambiar({ sport })}
+          />
         </div>
 
         <div>

@@ -2,7 +2,7 @@
 
 Modo: TDD estricto en el backend. Entrega: un commit del usuario por tramo en `desarrollo` (ask-on-risk, stacked-to-main, sin PR).
 
-Estado: fase 0, T1, T3 (con G1) y T2 aplicados (hechas 0.1 a 2.13, 3.1 a 3.18 y 3.20). Pendiente: 3.19 (guion G3, orquestador), 3.21 (commit del usuario), 3.22 a 3.24 (base de desarrollo) y las fases 4 a 7. 2.11 y 2.13 quedaron hechas (commit `6282d4c`).
+Estado: fase 0, T1, T3 (con G1), T2 (con G3 y la base de desarrollo, commit `266bfb0`) y el código de T4 (4.1 a 4.8 y 4.12) aplicados. Pendiente: 4.9 a 4.11 (guiones G4 a G6, orquestador), 4.13 (commit del usuario) y las fases 5 a 7.
 
 ## Fase 0: preparación y línea de base (2026-12-23)
 
@@ -172,6 +172,51 @@ Ninguno en el código ni en el SQL (D2 a D7 tal como figuran). En las pruebas:
 - Los 41 caracteres los rechaza `VARCHAR(40)` ("value too long") antes que el `CHECK`.
 - El filtro sobre `fútbol 8`, coincidencia exacta y precio usa un negocio de prueba propio, para no alterar `principal`.
 
+## T4: combobox del deporte (2026-12-23)
+
+Base `266bfb0`. Solo frontend; el backend y las dos copias de `deporte.ts` no cambian.
+
+### Evidencia del ciclo TDD
+
+El frontend no tiene corredor de pruebas hasta `calidad-ci`: no hay RED ni GREEN de las tareas 4.1 a 4.7. Las funciones puras se comprobaron con un guion descartable fuera del repositorio (`scratchpad/t4.mts`, escrito después del código), que no queda como prueba del proyecto.
+
+### Cierre técnico (4.8)
+
+| Comando | Resultado observado |
+|---|---|
+| `npm run lint` (frontend) | Sin errores ni avisos |
+| `npm run build` | Correcto, 1943 módulos |
+| `verificar:paleta` | Total 0 |
+| `verificar:contraste` | Todos los pares en 5 temas; el más ajustado 4,56 |
+| `verificar:temas` | 5 temas en 5 copias, 4 rutas fijas y 35 casos |
+| `npm run test:unit` (backend, `DATABASE_URL` inalcanzable) | 1660 de 1660 (64 archivos) |
+
+`npm test` con base no se corrió (el servidor no cambia).
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `tsx scratchpad/t4.mts`: "futbol" da las cinco de fútbol; "futbol8" da "Fútbol 8"; vacío, espacios y `___` dan "Falta el deporte de la cancha."; `a`, `11`, `fútbol/8` y 41 caracteres dan el mensaje de `errorDeDeporte`; "PADEL" y "Pádel" sobre `pádel` no generan cambios y "Hockey" envía `hockey` |
+| Ejecución real | Pendiente: G4, G5 y G6 (4.9 a 4.11, orquestador). No se levantó ningún servidor |
+| Límite de reversa | `ComboboxDeporte.tsx`, `utils/clasesCampo.ts` y los cambios de `FormularioCancha.tsx`, `AdminDashboard.tsx`, `canchasPanel.ts` y `rotuloDeporte.ts` |
+
+### Tamaño (4.12)
+
+256 líneas (altas más bajas, sin `openspec/`): 69 en archivos modificados (`FormularioCancha.tsx` 32, `rotuloDeporte.ts` 21, `canchasPanel.ts` 12, `AdminDashboard.tsx` 4) y 187 en los nuevos (`ComboboxDeporte.tsx` 184, `clasesCampo.ts` 3). Bajo el estimado de 270 a 390 y el presupuesto de 400.
+
+### Desvíos del diseño
+
+Ninguno en el comportamiento. `CLASES_CAMPO` pasó de `FormularioCancha.tsx` a `utils/clasesCampo.ts` para que lo use también el combobox: importarlo desde el formulario crearía un ciclo y mezclaría exportaciones en un archivo de componente.
+
+### Sin comprobar hasta los guiones
+
+- Toda la interacción: apertura por clic (también al pulsar el rótulo "Deporte", que hace clic en el campo), flechas, Enter, Escape, Tab, cierre al perder el foco y toque.
+- `scrollIntoView`, posición y recorte de la lista dentro de "Editar Cancha", y alto de las opciones.
+- Arrastrar la barra de desplazamiento de la lista con el ratón: la lista cancela `mousedown` (D15) y hay que confirmar que la barra responde.
+- Aviso nativo de campo obligatorio, deporte conservado tras un alta y árbol de accesibilidad.
+- Alineación con "Superficie" desde 640 px: el campo usa `text-sm` y el selector vecino `text-xs`, así que sus altos difieren unos píxeles.
+
 ## No verificado
 
 - `datctype` de la base de desarrollo y la migración sobre ella (3.22 a 3.24, con consentimiento).
@@ -220,3 +265,38 @@ Chromium, mismo frontend compilado en G1 y backend propio con el código de T2 c
 **Límite transitorio hasta T4**: al editar una cancha con un deporte fuera de los cuatro anteriores (solo se crea por la API), el selector muestra "Fútbol 5". Guardar otro campo no altera el deporte: cambiar el nombre de la cancha de hockey envió solo `name` y siguió como "Hockey".
 
 Repetido por el orquestador: `tsc --noEmit` sin errores, `test:unit` 1660 de 1660 y `migracionDeporteTexto` 12 de 12.
+
+## Base de desarrollo (tareas 3.22 a 3.24), 2026-12-23, orquestador
+
+- Consentimiento explícito del usuario para respaldar y migrar.
+- `sports_booking_db` (puerto 5433): PostgreSQL 16.15, `datctype` `en_US.utf8`, UTF8. Backend de desarrollo detenido.
+- Respaldo `respaldo_antes_deporte_2026-12-23.dump` en la carpeta que contiene al repositorio: 86.681 bytes, `pg_restore --list` con 13 tablas de datos y la misma suma SHA-256 que el original.
+- `migrate deploy` aplicó solo `20261224120000_deporte_texto`; `migrate diff` sin diferencias; `prisma generate` correcto.
+- Antes y después: 3 canchas, 21 horarios, 35 reservas y 11 pagos; mismo `md5` de canchas sin `sport` y de reservas. Deportes: `fútbol 5`, `fútbol 7` y `pádel`.
+- Consulta pública de canchas de `principal` con un backend temporal en el 3101: 200 con los tres deportes convertidos. El backend del usuario en el 3000 lo arranca el usuario.
+
+## G4 a G6 (tareas 4.9 a 4.11), 2026-12-23, orquestador
+
+Chromium, frontend de T4 compilado aparte y backend propio contra `reservas_prueba`. Sin defectos.
+
+**G4, alta y edición**
+
+| Punto | Resultado |
+|---|---|
+| Alta inicial | Campo vacío y obligatorio; enviarlo muestra el aviso nativo, enfoca el campo, no abre la lista y no envía pedidos |
+| Solo espacios, `fútbol/8`, `8` | Mensaje propio de cada caso y 0 pedidos |
+| Sugerencia (Fútbol 7, 750.50) | 201 con `fútbol 7` y 750.5 |
+| Texto libre "  Mini   Tenis " | 201 con `mini tenis` |
+| Tras el alta | Se vacía el nombre y se conserva el deporte |
+| Error del servidor (404 provocado cambiando la URL en el navegador) | Mensaje y datos conservados, en alta y edición; el reintento de la edición guardó |
+| Edición de "Hockey" | Muestra "Hockey" y ofrece las siete sugerencias; sin cambios no hay pedido |
+| "PADEL" sobre "Pádel" | 0 pedidos |
+| Campo borrado | Lo frena el aviso nativo |
+| Cancha inactiva | Cambia el deporte y sigue inactiva |
+| Complejos | Con uno solo no hay selector; con dos, mover envía solo `complexId` |
+
+**G5, teclado (teclas reales)**: el foco no abre; las flechas abren y recorren en ciclo; Enter elige sin enviar; Tab cierra sin elegir y pasa a "Superficie"; en "Editar Cancha", Escape cierra la lista y no la ventana; Enter sin opción activa envía. En el árbol de accesibilidad: `combobox` obligatorio con autocompletado de lista, expandido o no, y `listbox` con siete opciones y la activa seleccionada.
+
+**G6, medidas**: a 360x640 con toque emulado, opciones de 40 px, campo de 42 px, botón de 40x42 px y las siete opciones alcanzables en los dos formularios. Cinco temas por 360 y 1280 px por seis pantallas más la lista abierta (70 combinaciones), con un deporte de 40 letras: ningún desborde horizontal. En la fila de deporte y superficie los altos difieren en 2 px.
+
+Sin comprobar: arrastrar con el ratón la barra de la lista, lector de pantalla real, Firefox y teléfono real. Al guardar en "Editar Cancha" el foco queda en `body`: ese modal no usa `VentanaDialogo` (pendiente ya registrado en la bitácora).

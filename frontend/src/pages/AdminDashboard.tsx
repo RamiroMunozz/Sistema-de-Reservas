@@ -234,7 +234,7 @@ const contactoDeReserva = (
 const VALORES_ALTA_CANCHA: ValoresFormularioCancha = {
   complexId: "",
   name: "",
-  sport: "FUTBOL_5",
+  sport: "",
   surface: "SINTETICO",
   precio: "",
   isIndoor: false,
@@ -2050,7 +2050,7 @@ export const AdminDashboard: React.FC = () => {
               valoresIniciales={{
                 complexId: canchaEditada.complexId,
                 name: canchaEditada.name,
-                sport: canchaEditada.sport,
+                sport: rotuloDeporte(canchaEditada.sport),
                 surface: canchaEditada.surface,
                 precio: String(Number(canchaEditada.pricePerSlot)),
                 isIndoor: canchaEditada.isIndoor,

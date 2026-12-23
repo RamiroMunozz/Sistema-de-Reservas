@@ -7,7 +7,7 @@ import type {
   VistaHorario,
 } from "../types/index.js";
 import type { ValoresFormularioCancha } from "../components/FormularioCancha";
-import { normalizarDeporte } from "./deporte";
+import { errorDeDeporte, normalizarDeporte } from "./deporte";
 
 interface ReservaConCancha {
   courtId?: string;
@@ -153,6 +153,14 @@ export const validarFormularioCancha = (
     };
   }
 
+  const sport = normalizarDeporte(valores.sport);
+  // El campo vacío lo frena antes el `required`; aquí llega, por ejemplo, con solo espacios.
+  const mensajeDeporte =
+    sport === "" ? "Falta el deporte de la cancha." : errorDeDeporte(sport);
+  if (mensajeDeporte !== null) {
+    return { ok: false, mensaje: mensajeDeporte };
+  }
+
   const pricePerSlot = Number(valores.precio);
   if (
     !PRECIO_CON_HASTA_DOS_DECIMALES.test(valores.precio) ||
@@ -170,7 +178,7 @@ export const validarFormularioCancha = (
     datos: {
       complexId: valores.complexId,
       name,
-      sport: valores.sport,
+      sport,
       surface: valores.surface,
       pricePerSlot,
       isIndoor: valores.isIndoor,

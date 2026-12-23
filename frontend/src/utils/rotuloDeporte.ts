@@ -11,3 +11,24 @@ export const deportesDeCanchas = (canchas: ReadonlyArray<{ sport: string }>): st
   [...new Set(canchas.map((cancha) => normalizarDeporte(cancha.sport)))].sort((a, b) =>
     a.localeCompare(b, "es", { numeric: true }),
   );
+
+/** Sugerencias del campo de deporte, en este orden (CAN-014). El texto libre también es válido. */
+export const SUGERENCIAS_DEPORTE: readonly string[] = [
+  "Fútbol 5",
+  "Fútbol 7",
+  "Fútbol 8",
+  "Fútbol 9",
+  "Fútbol 11",
+  "Pádel",
+  "Tenis",
+];
+
+/** Forma de búsqueda: normalizada y sin tildes. */
+const paraBuscar = (texto: string): string =>
+  normalizarDeporte(texto).normalize("NFD").replace(/\p{M}/gu, "");
+
+/** Sugerencias que contienen el texto, sin distinguir mayúsculas ni tildes (CAN-014). */
+export const filtrarSugerencias = (texto: string): readonly string[] => {
+  const buscado = paraBuscar(texto);
+  return SUGERENCIAS_DEPORTE.filter((sugerencia) => paraBuscar(sugerencia).includes(buscado));
+};
