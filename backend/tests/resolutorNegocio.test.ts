@@ -78,7 +78,7 @@ describe("resolutor de negocio por slug (NEG-005, NEG-006)", () => {
     expect(req.idNegocio).toBe(ID_NEGOCIO);
   });
 
-  it.each(["Mal_Formado", "ab", "-norte", "cancha--norte", "admin", "x".repeat(41)])(
+  it.each(["Mal_Formado", "ab", "-norte", "cancha--norte", "admin", "perfil", "x".repeat(41)])(
     "un slug mal formado o reservado (%s) responde 404 sin consultar la base",
     async (slug) => {
       const llamadas = await ejecutar(resolverNegocio, solicitud(slug));

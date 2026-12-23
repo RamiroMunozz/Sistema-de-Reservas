@@ -14,6 +14,7 @@ import {
   rutasCallbackMercadoPago,
   rutasDuenoMercadoPago,
 } from "./modules/mercadopago/mercadoPago.routes.js";
+import { perfilRoutes } from "./modules/perfil/perfil.routes.js";
 
 const app = express();
 
@@ -44,6 +45,7 @@ app.use("/api/v1/payments", paymentRoutes);
 app.use("/api/v1/public", publicRoutes);
 app.use("/api/v1/plataforma", plataformaRoutes);
 app.use("/api/v1/negocios", negocioRoutes);
+app.use("/api/v1/perfil", perfilRoutes);
 // Prefijo singular: negocio del dueño autenticado. El plural `/negocios/:slug` es el público.
 app.use("/api/v1/negocio/mercadopago", rutasDuenoMercadoPago);
 app.use("/api/v1/mercadopago", rutasCallbackMercadoPago);

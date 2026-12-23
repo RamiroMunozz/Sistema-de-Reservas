@@ -71,7 +71,7 @@ describe("formato del slug (NEG-002)", () => {
 
 describe("slugs reservados (NEG-003)", () => {
   it("incluye como mínimo las rutas propias de la aplicación", () => {
-    for (const slug of ["login", "reserva", "mis-reservas", "admin", "api"]) {
+    for (const slug of ["login", "reserva", "mis-reservas", "admin", "api", "perfil"]) {
       expect(SLUGS_RESERVADOS).toContain(slug);
     }
   });
@@ -87,8 +87,8 @@ describe("slugs reservados (NEG-003)", () => {
     expect(resultado.success).toBe(false);
   });
 
-  it("el alta rechaza un slug reservado indicando el campo slug", () => {
-    const resultado = altaNegocioSchema.safeParse(alta({ slug: "admin" }));
+  it.each(["admin", "perfil"])("el alta rechaza %s indicando el campo slug", (slug) => {
+    const resultado = altaNegocioSchema.safeParse(alta({ slug }));
     expect(resultado.success).toBe(false);
     if (!resultado.success) {
       expect(
@@ -230,6 +230,7 @@ describe("edicionNegocioSchema (ADM-053)", () => {
     ["de 41 caracteres", "a".repeat(41)],
     ["reservado", "admin"],
     ["reservado de ruta", "mis-reservas"],
+    ["reservado del perfil", "perfil"],
   ])("rechaza una dirección %s", (_titulo, slug) => {
     expect(erroresDeEdicion({ slug }).has("slug")).toBe(true);
   });

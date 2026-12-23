@@ -12,8 +12,8 @@ import {
   limitePurga,
   superaCupo,
 } from "./reglaRotacion.js";
+import { MENSAJE_SESION_INVALIDA } from "./mensajes.js";
 
-const MENSAJE_SESION_INVALIDA = "La sesión no es válida. Iniciá sesión de nuevo.";
 // El mismo texto que responde el limitador por IP.
 const MENSAJE_CUPO_AGOTADO = "Demasiados intentos. Probá de nuevo más tarde.";
 

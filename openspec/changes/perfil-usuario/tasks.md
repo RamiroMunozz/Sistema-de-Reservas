@@ -98,11 +98,11 @@ No hay PR: cada unidad es un commit. La reversa es `git revert` en orden inverso
 
 ## Fase 0: preparación
 
-- [ ] 0.1 (usuario) Commitear la carpeta `openspec/changes/perfil-usuario/` y el cambio pendiente de `docs/producto/hoja-de-ruta.md`. Mensaje sugerido: `docs(openspec): planificar perfil-usuario con propuesta, specs, diseño y tareas`. Criterio de hecho: árbol limpio.
-- [ ] 0.2 Confirmar la rama `desarrollo` y la base `76f362f` más el commit de 0.1; anotar la línea de base en `openspec/changes/perfil-usuario/apply-progress.md`. Criterio de hecho: rama y commit registrados.
-- [ ] 0.3 Comprobar `reservas_prueba`: contenedor encendido, `npx prisma migrate deploy` sin pendientes y semilla recargada; anotar la cantidad de migraciones. Criterio de hecho: estado registrado.
-- [ ] 0.4 Línea de base del backend: `tsc`, `test:unit` y `npm test` con las dos variables y sin omitidas. Criterio de hecho: números anotados; todo fallo previo identificado por nombre.
-- [ ] 0.5 Línea de base del frontend: lint, build y los tres scripts `verificar`. Criterio de hecho: resultados anotados.
+- [x] 0.1 (usuario) Commitear la carpeta `openspec/changes/perfil-usuario/` y el cambio pendiente de `docs/producto/hoja-de-ruta.md`. Mensaje sugerido: `docs(openspec): planificar perfil-usuario con propuesta, specs, diseño y tareas`. Criterio de hecho: árbol limpio.
+- [x] 0.2 Confirmar la rama `desarrollo` y la base `76f362f` más el commit de 0.1; anotar la línea de base en `openspec/changes/perfil-usuario/apply-progress.md`. Criterio de hecho: rama y commit registrados.
+- [x] 0.3 Comprobar `reservas_prueba`: contenedor encendido, `npx prisma migrate deploy` sin pendientes y semilla recargada; anotar la cantidad de migraciones. Criterio de hecho: estado registrado.
+- [x] 0.4 Línea de base del backend: `tsc`, `test:unit` y `npm test` con las dos variables y sin omitidas. Criterio de hecho: números anotados; todo fallo previo identificado por nombre.
+- [x] 0.5 Línea de base del frontend: lint, build y los tres scripts `verificar`. Criterio de hecho: resultados anotados.
 - [x] 0.6 Consulta previa del slug `perfil` (vigente y direcciones anteriores) en la base de desarrollo (propuesta, sección "Slug `perfil`"; NEG-003). Hecha el 2026-12-23: sin filas.
 - [x] 0.7 Confirmar con Context7 el comportamiento de `keyGenerator` en `express-rate-limit` 8 (D11). Hecha el 2026-12-23, en la fase de diseño.
 
@@ -110,16 +110,16 @@ No hay PR: cada unidad es un commit. La reversa es `git revert` en orden inverso
 
 Implementa D1, D2, D4 y la parte del backend de D19. Cubre AUT-032, AUT-003 y NEG-003.
 
-- [ ] 1.1 RED: crear `backend/tests/rutasPerfil.test.ts` (proyecto `unit`) para el `GET`: los tres roles, `phone` nulo y sin normalizar, 401 sin token, usuario borrado, identificador ajeno en la dirección, `select` sin `passwordHash` y forma exacta de la respuesta. Criterio de hecho: falla porque la ruta no existe (404) y el fallo queda registrado.
-- [ ] 1.2 RED: en `backend/tests/slugNegocio.test.ts` y `backend/tests/resolutorNegocio.test.ts` agregar `perfil` en el alta, en la edición del dueño y en el resolutor público (404 con el cuerpo de un slug inexistente). Criterio de hecho: fallan porque `perfil` todavía se acepta.
-- [ ] 1.3 Crear `backend/src/modules/auth/mensajes.ts` con `MENSAJE_SESION_INVALIDA` y usarlo en `backend/src/modules/auth/sesion.service.ts` en lugar de la constante privada (D4). Criterio de hecho: `rutasSesion` y `registroJugador` siguen en verde.
-- [ ] 1.4 GREEN: crear `backend/src/modules/perfil/perfil.service.ts` con `PerfilPropio`, `CAMPOS_DEL_PERFIL` y `obtener` (401 si no existe) (D2, D4). Criterio de hecho: sin desestructurar ni `omit`.
-- [ ] 1.5 GREEN: crear `backend/src/modules/perfil/perfil.controller.ts` (identificador desde el token) y `backend/src/modules/perfil/perfil.routes.ts` con `authenticate` en todo el router, sin `requireRole` (D1). Criterio de hecho: el controlador no lee parámetros ni consulta.
-- [ ] 1.6 GREEN: montar el router en `backend/src/app.ts` bajo api/v1/perfil (D1). Criterio de hecho: 1.1 en verde.
-- [ ] 1.7 GREEN: agregar `perfil` a los slugs reservados en `backend/src/modules/negocios/slug.ts` (D19). Criterio de hecho: 1.2 en verde.
-- [ ] 1.8 REFACTOR: limpiar código y pruebas con todo en verde. Criterio de hecho: sin duplicación nueva ni `any`.
-- [ ] 1.9 Comprobaciones de cierre del backend. Criterio de hecho: `tsc`, `test:unit` y `npm test` en verde, con números anotados frente a 0.4.
-- [ ] 1.10 Medir las líneas de T1a. Criterio de hecho: número anotado; si pasa de 400, consultado.
+- [x] 1.1 RED: crear `backend/tests/rutasPerfil.test.ts` (proyecto `unit`) para el `GET`: los tres roles, `phone` nulo y sin normalizar, 401 sin token, usuario borrado, identificador ajeno en la dirección, `select` sin `passwordHash` y forma exacta de la respuesta. Criterio de hecho: falla porque la ruta no existe (404) y el fallo queda registrado.
+- [x] 1.2 RED: en `backend/tests/slugNegocio.test.ts` y `backend/tests/resolutorNegocio.test.ts` agregar `perfil` en el alta, en la edición del dueño y en el resolutor público (404 con el cuerpo de un slug inexistente). Criterio de hecho: fallan porque `perfil` todavía se acepta.
+- [x] 1.3 Crear `backend/src/modules/auth/mensajes.ts` con `MENSAJE_SESION_INVALIDA` y usarlo en `backend/src/modules/auth/sesion.service.ts` en lugar de la constante privada (D4). Criterio de hecho: `rutasSesion` y `registroJugador` siguen en verde.
+- [x] 1.4 GREEN: crear `backend/src/modules/perfil/perfil.service.ts` con `PerfilPropio`, `CAMPOS_DEL_PERFIL` y `obtener` (401 si no existe) (D2, D4). Criterio de hecho: sin desestructurar ni `omit`.
+- [x] 1.5 GREEN: crear `backend/src/modules/perfil/perfil.controller.ts` (identificador desde el token) y `backend/src/modules/perfil/perfil.routes.ts` con `authenticate` en todo el router, sin `requireRole` (D1). Criterio de hecho: el controlador no lee parámetros ni consulta.
+- [x] 1.6 GREEN: montar el router en `backend/src/app.ts` bajo api/v1/perfil (D1). Criterio de hecho: 1.1 en verde.
+- [x] 1.7 GREEN: agregar `perfil` a los slugs reservados en `backend/src/modules/negocios/slug.ts` (D19). Criterio de hecho: 1.2 en verde.
+- [x] 1.8 REFACTOR: limpiar código y pruebas con todo en verde. Criterio de hecho: sin duplicación nueva ni `any`.
+- [x] 1.9 Comprobaciones de cierre del backend. Criterio de hecho: `tsc`, `test:unit` y `npm test` en verde, con números anotados frente a 0.4.
+- [x] 1.10 Medir las líneas de T1a. Criterio de hecho: número anotado; si pasa de 400, consultado.
 - [ ] 1.11 (usuario) Commit: `feat(perfil): consultar el perfil propio y reservar la dirección perfil`.
 
 ## Fase 2: T1b, `PATCH` (270-380 líneas)

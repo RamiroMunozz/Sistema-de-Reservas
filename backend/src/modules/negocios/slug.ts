@@ -17,6 +17,7 @@ export const SLUGS_RESERVADOS: readonly string[] = [
   "public",
   "health",
   "super-admin",
+  "perfil",
 ];
 
 export function tieneFormatoSlug(slug: unknown): slug is string {
