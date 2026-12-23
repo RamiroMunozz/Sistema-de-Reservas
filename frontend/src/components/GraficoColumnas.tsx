@@ -11,6 +11,10 @@ import {
   type GeometriaDelGrafico,
 } from "../utils/graficos";
 import { TablaDelGrafico } from "./TablaDelGrafico";
+import {
+  clasesDeEntrada,
+  useEntradaEnPantalla,
+} from "../hooks/useEntradaEnPantalla";
 
 export interface SerieDeColumnas {
   nombre: string;
@@ -75,6 +79,7 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
   rotuloVerTodas,
 }) => {
   const idResumen = useId();
+  const [referencia, fase] = useEntradaEnPantalla<SVGSVGElement>(`grafico:${titulo}`);
   // Índices de las series ocultas; -1 es el negativo, como en `TramoDeColumna`.
   const [ocultas, setOcultas] = useState<readonly number[]>([]);
   const estaVisible = (indice: number): boolean => !ocultas.includes(indice);
@@ -159,6 +164,7 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
             {resumen}
           </p>
           <svg
+            ref={referencia}
             viewBox={`0 0 ${GEOMETRIA.ancho} ${GEOMETRIA.alto}`}
             width="100%"
             role="img"
@@ -210,22 +216,28 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
                       ? `${columna.rotulo}: ${valorEmergente}`
                       : columna.rotulo}
                   </title>
-                  {dibujada.tramos.map((tramo) => (
-                    <rect
-                      key={tramo.indiceDeParte}
-                      x={dibujada.x}
-                      y={tramo.y}
-                      width={dibujada.ancho}
-                      height={Math.max(tramo.alto, 0)}
-                      className={
-                        COLORES_DE_GRAFICO[
-                          tramo.indiceDeParte === -1
-                            ? "devuelto"
-                            : series[tramo.indiceDeParte].color
-                        ].relleno
-                      }
-                    />
-                  ))}
+                  {/* Solo las barras crecen, desde el cero: hacia arriba y, las devoluciones, hacia abajo. */}
+                  <g
+                    className={clasesDeEntrada(fase, "vertical")}
+                    style={{ transformOrigin: `0px ${yCero}px` }}
+                  >
+                    {dibujada.tramos.map((tramo) => (
+                      <rect
+                        key={tramo.indiceDeParte}
+                        x={dibujada.x}
+                        y={tramo.y}
+                        width={dibujada.ancho}
+                        height={Math.max(tramo.alto, 0)}
+                        className={
+                          COLORES_DE_GRAFICO[
+                            tramo.indiceDeParte === -1
+                              ? "devuelto"
+                              : series[tramo.indiceDeParte].color
+                          ].relleno
+                        }
+                      />
+                    ))}
+                  </g>
                   {resaltada && (
                     <>
                       <rect

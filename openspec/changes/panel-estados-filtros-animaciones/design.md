@@ -433,6 +433,7 @@ export const useEntradaEnPantalla = <T extends Element>(
       if (!entradas.some((entrada) => entrada.isIntersecting)) return;
       observador.disconnect();
       yaAnimadas.add(clave);
+      elemento.addEventListener("animationend", () => setFase("final"), { once: true });
       setFase(puedeAnimar() ? "animando" : "final");
     }, { threshold: 0.2 });
     observador.observe(elemento);
@@ -442,6 +443,7 @@ export const useEntradaEnPantalla = <T extends Element>(
 };
 ```
 
+- **Fin de la animación**: con `animationend` la fase pasa a `final` y se quitan las clases. Sin eso, una barra nueva tras refrescar los datos (una cancha u hora que antes no estaba) heredaría la animación, y ADM-065 pide mostrarla directamente. Agregado en la implementación de T4.
 - **Una vez**: la clave se registra cuando empieza la animación. Un elemento que nunca se vio se anima la primera vez que aparece, aunque ya se haya cambiado de mes.
 - **StrictMode**: el inicializador solo lee. La segunda conexión de la referencia crea otro observador después de desconectar el primero, y el registro se escribe en la devolución de llamada, que es asíncrona. No se consume la animación en el montaje descartado.
 - **Referencia de función y no `useRef` con efecto**: un gráfico puede pasar de "Sin ingresos" a tener dibujo sin remontarse. Un efecto con `useRef` no se enteraría del elemento nuevo y las barras quedarían ocultas; la referencia de función corre cuando el elemento aparece.
@@ -514,11 +516,12 @@ interface ContadorProps { clave: string; valor: number; formatear: (valor: numbe
 ```
 
 - Usa `useEntradaEnPantalla` con su propia clave. `TarjetasDelTablero` lo pasa como `valor` en lugar del texto. Se monta cuando hay datos, porque antes está el esqueleto.
-- `animando`: un efecto arranca `requestAnimationFrame`; `setAvance` se llama solo dentro del cuadro, y la limpieza lo cancela. Dura 700 ms, con desaceleración. Se muestra `formatear(Math.round(valor * avance))`.
+- `animando`: un efecto arranca `requestAnimationFrame`; `setAvance` se llama solo dentro del cuadro, y la limpieza lo cancela. Dura 700 ms, con desaceleración. Se muestra la parte entera contada más los decimales del valor final (`Math.trunc(valor * avance) + (valor - Math.trunc(valor))`): un importe con centavos no cambia de cantidad de decimales y un neto negativo no pasa por "$-0".
 - `espera`: muestra el valor final con `motion-safe:opacity-0`. No se dibuja un "0" que parezca un dato real.
 - `final`, o con el conteo terminado: solo el texto `formatear(valor)`, exacto y sin duplicados. Si los datos se vuelven a pedir, el valor nuevo aparece directamente.
 - **Lectores de pantalla**: mientras no terminó, el valor final va en un `sr-only` y la copia animada en `aria-hidden="true"` con `tabular-nums`. No hay región viva.
 - Un porcentaje nulo ("—") se muestra sin contador.
+- Un valor 0 se muestra directamente; su clave se registra igual al entrar en pantalla, así no cuenta más tarde al cambiar de mes o de día.
 
 **Alternativa descartada**: animar el número con CSS (`@property`). No permite el formato `es-AR` ni el signo.
 

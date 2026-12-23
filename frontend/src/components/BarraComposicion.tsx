@@ -7,6 +7,10 @@ import {
   type ColorDeGrafico,
 } from "../utils/graficos";
 import { TablaDelGrafico } from "./TablaDelGrafico";
+import {
+  clasesDeEntrada,
+  useEntradaEnPantalla,
+} from "../hooks/useEntradaEnPantalla";
 
 export interface ParteDeComposicion {
   nombre: string;
@@ -38,6 +42,7 @@ export const BarraComposicion: React.FC<BarraComposicionProps> = ({
   mensajeVacio,
 }) => {
   const idResumen = useId();
+  const [referencia, fase] = useEntradaEnPantalla<HTMLDivElement>(`grafico:${titulo}`);
   const porcentajes = porcentajesQueSuman100(partes.map((parte) => parte.valor));
   const vacia = partes.every((parte) => parte.valor === 0);
   const resumen = vacia
@@ -59,20 +64,23 @@ export const BarraComposicion: React.FC<BarraComposicionProps> = ({
             {resumen}
           </p>
           <div
+            ref={referencia}
             role="img"
             aria-labelledby={idResumen}
-            className="flex h-4 w-full overflow-hidden rounded-full bg-superficie-alta"
+            className="h-4 w-full overflow-hidden rounded-full bg-superficie-alta"
           >
-            {partes.map((parte, i) =>
-              parte.valor > 0 ? (
-                <div
-                  key={parte.nombre}
-                  title={`${parte.nombre}: ${formatear(parte.valor)} (${formatearPorcentaje(porcentajes[i])})`}
-                  className={`h-full border-r border-superficie last:border-r-0 motion-safe:transition-[width] ${COLORES_DE_GRAFICO[parte.color].fondo}`}
-                  style={{ width: `${porcentajes[i]}%` }}
-                />
-              ) : null,
-            )}
+            <div className={`flex h-full w-full ${clasesDeEntrada(fase, "horizontal")}`}>
+              {partes.map((parte, i) =>
+                parte.valor > 0 ? (
+                  <div
+                    key={parte.nombre}
+                    title={`${parte.nombre}: ${formatear(parte.valor)} (${formatearPorcentaje(porcentajes[i])})`}
+                    className={`h-full border-r border-superficie last:border-r-0 ${COLORES_DE_GRAFICO[parte.color].fondo}`}
+                    style={{ width: `${porcentajes[i]}%` }}
+                  />
+                ) : null,
+              )}
+            </div>
           </div>
         </>
       )}

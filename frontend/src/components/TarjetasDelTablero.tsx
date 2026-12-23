@@ -22,6 +22,7 @@ import {
   type PeriodoDeComparacion,
   type Variacion,
 } from "../utils/tablero";
+import { Contador } from "./Contador";
 import { TarjetaEstadistica } from "./TarjetaEstadistica";
 
 export type EstadoDelTablero = "cargando" | "error" | "listo";
@@ -119,6 +120,13 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
     d ? f(d) : estado === "cargando" ? <Esqueleto /> : "—";
   const porcentaje = (p: number | null): string =>
     p === null ? "—" : formatearPorcentaje(p);
+  // Un porcentaje nulo ("—") no cuenta.
+  const porcentajeContado = (clave: string, p: number | null): React.ReactNode =>
+    p === null ? (
+      "—"
+    ) : (
+      <Contador clave={clave} valor={p} formatear={formatearPorcentaje} />
+    );
 
   const actual = d && cifrasDelPeriodo(d.recaudacion, d.ocupacion, periodo.diaActual);
   const anterior =
@@ -142,7 +150,14 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
             icono={<DollarSign className={ICONO} />}
             tono="exito"
             etiqueta="Recaudación del día"
-            valor={valor(() => formatearNeto(dineroDelDia?.neto ?? 0))}
+            claveDeEntrada="tarjeta:dia:recaudacion"
+            valor={valor(() => (
+              <Contador
+                clave="contador:dia:recaudacion"
+                valor={dineroDelDia?.neto ?? 0}
+                formatear={formatearNeto}
+              />
+            ))}
             desglose={
               d && (
                 <>
@@ -158,21 +173,38 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
             icono={<CalendarCheck className={ICONO} />}
             tono="info"
             etiqueta="Turnos del día"
-            valor={valor(() => turnosDelDia?.turnos ?? 0)}
+            claveDeEntrada="tarjeta:dia:turnos"
+            valor={valor(() => (
+              <Contador
+                clave="contador:dia:turnos"
+                valor={turnosDelDia?.turnos ?? 0}
+                formatear={String}
+              />
+            ))}
             desglose={d && `${formatearHoras(turnosDelDia?.minutosReservados ?? 0)} reservadas`}
           />
           <TarjetaEstadistica
             icono={<Percent className={ICONO} />}
             tono="aviso"
             etiqueta="Ocupación del día"
-            valor={valor(() => porcentaje(ocupacionDelDia ?? null))}
+            claveDeEntrada="tarjeta:dia:ocupacion"
+            valor={valor(() =>
+              porcentajeContado("contador:dia:ocupacion", ocupacionDelDia ?? null),
+            )}
             desglose={d && NOTA_DEL_HORARIO}
           />
           <TarjetaEstadistica
             icono={<Ban className={ICONO} />}
             tono="error"
             etiqueta="Cancelaciones del día"
-            valor={valor(() => turnosDelDia?.estados.cancelados ?? 0)}
+            claveDeEntrada="tarjeta:dia:cancelaciones"
+            valor={valor(() => (
+              <Contador
+                clave="contador:dia:cancelaciones"
+                valor={turnosDelDia?.estados.cancelados ?? 0}
+                formatear={String}
+              />
+            ))}
           />
         </Bloque>
       )}
@@ -184,7 +216,14 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
           icono={<DollarSign className={ICONO} />}
           tono="exito"
           etiqueta="Recaudación"
-          valor={valor(() => formatearNeto(actual?.neto ?? 0))}
+          claveDeEntrada="tarjeta:mes:recaudacion"
+          valor={valor(() => (
+            <Contador
+              clave="contador:mes:recaudacion"
+              valor={actual?.neto ?? 0}
+              formatear={formatearNeto}
+            />
+          ))}
           desglose={
             actual && (
               <>
@@ -207,7 +246,14 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
           icono={<CalendarCheck className={ICONO} />}
           tono="info"
           etiqueta="Turnos"
-          valor={valor(() => actual?.turnos ?? 0)}
+          claveDeEntrada="tarjeta:mes:turnos"
+          valor={valor(() => (
+            <Contador
+              clave="contador:mes:turnos"
+              valor={actual?.turnos ?? 0}
+              formatear={String}
+            />
+          ))}
           desglose={actual && `${formatearHoras(actual.minutosReservados)} reservadas`}
           comparacion={
             actual && anterior && (
@@ -223,7 +269,10 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
           icono={<Percent className={ICONO} />}
           tono="aviso"
           etiqueta="Ocupación"
-          valor={valor(() => porcentaje(ocupacionActual ?? null))}
+          claveDeEntrada="tarjeta:mes:ocupacion"
+          valor={valor(() =>
+            porcentajeContado("contador:mes:ocupacion", ocupacionActual ?? null),
+          )}
           desglose={actual && NOTA_DEL_HORARIO}
           comparacion={
             actual && anterior && (
@@ -244,7 +293,14 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
           icono={<Ban className={ICONO} />}
           tono="error"
           etiqueta="Cancelaciones"
-          valor={valor(() => actual?.cancelados ?? 0)}
+          claveDeEntrada="tarjeta:mes:cancelaciones"
+          valor={valor(() => (
+            <Contador
+              clave="contador:mes:cancelaciones"
+              valor={actual?.cancelados ?? 0}
+              formatear={String}
+            />
+          ))}
           desglose={
             actual &&
             `Tasa de cancelación ${porcentaje(tasaDeCancelacion(actual.cancelados, actual.turnos))}`

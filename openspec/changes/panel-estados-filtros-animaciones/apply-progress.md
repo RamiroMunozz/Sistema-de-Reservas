@@ -341,3 +341,58 @@ Total del código: 276 líneas (190 altas y 86 bajas), dentro del presupuesto de
 - **Escala de grises:** los cuatro tonos tienen luminancias parecidas (calculado); se distinguen por el orden, la separación y la leyenda con valores.
 - **360 px:** la página no desborda; la tabla se desplaza dentro de su contenedor, como antes.
 - **Sin comprobar:** Firefox y lector de pantalla real.
+
+## T4: animaciones de "Estadísticas"
+
+La 4.11 ya está hecha (`10bd99a`). Hechas: 5.1 a 5.9 y 5.12. Pendientes: 5.10 y 5.11 (orquestador, guiones G9 y G10) y 5.13 (commit del usuario). El conteo de los valores de las tarjetas fue confirmado por el usuario el 2026-12-23.
+
+| Archivo | Líneas (+/-) | Contenido |
+|---|---|---|
+| `frontend/src/hooks/useEntradaEnPantalla.ts` (nuevo) | 65 / 0 | Fases, registro por carga de página, `IntersectionObserver` y `clasesDeEntrada` |
+| `frontend/src/components/Contador.tsx` (nuevo) | 56 / 0 | Conteo de 700 ms con valor final accesible |
+| `frontend/src/index.css` | 42 / 0 | Tres `@keyframes` y cuatro clases de entrada |
+| `frontend/src/components/TarjetaEstadistica.tsx` | 33 / 17 | `claveDeEntrada` opcional |
+| `frontend/src/components/TarjetasDelTablero.tsx` | 64 / 8 | Claves y contadores de las ocho tarjetas |
+| `frontend/src/components/GraficoColumnas.tsx` | 28 / 16 | `g` por columna que crece desde el cero |
+| `frontend/src/components/BarraComposicion.tsx` | 19 / 11 | Contenedor interno que crece; sin transición de ancho |
+| `frontend/src/components/GraficoBarrasHorizontales.tsx` | 7 / 1 | Barras que crecen; sin transición de ancho |
+
+Total del código: 367 líneas (314 altas y 53 bajas), dentro del presupuesto de 400.
+
+### Verificación (desde `frontend/`, binarios de `node_modules/.bin`)
+
+| Comprobación | Resultado |
+|---|---|
+| `eslint .` | Código 0 |
+| `tsc -b` | Código 0 |
+| `vite build` sin `VITE_API_URL` | Correcto (CSS 45,42 kB, JS 468,45 kB) |
+| `node scripts/clases-paleta.mjs` | Total 0 |
+| `node scripts/contraste.mjs` | Todos los pares cumplen en 5 temas |
+| `node scripts/coherencia-temas.mjs` | Temas coherentes (5 temas, 4 rutas fijas, 22 casos) |
+| 5.8: CSS compilado | Tres `@keyframes` y, dentro de `@media screen and (prefers-reduced-motion:no-preference)`, las cuatro clases en orden; sin `transition-[width]` |
+| `git diff --check` | Sin avisos |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `eslint .`, `tsc -b` y `vite build`: código 0 (sin runner de pruebas en el frontend) |
+| Verificación en ejecución | Pendiente: guiones G9 y G10 (orquestador) |
+| Reversa | `git revert` del commit del tramo (los ocho archivos de la tabla) |
+
+### Desvíos, riesgos y sin verificar
+
+- Agregado a D15: con `animationend` la fase pasa a "final", para que las barras nuevas tras un refresco no se animen.
+- D17: el conteo suma a la parte entera los decimales del valor final, en lugar de redondear; los enteros se comportan igual.
+- Un valor 0 se muestra directamente y registra su clave. Un porcentaje nulo no registra clave: si después aparece un número, cuenta esa primera vez.
+- Sin verificar en el navegador: entrada al desplazarse, una vez por carga, devolución hacia abajo, umbral a 360 px, movimiento reducido, sin observador, árbol de accesibilidad durante el conteo y serie ocultada y vuelta a mostrar (G9 y G10).
+
+## Guiones G9 y G10 de T4 (orquestador, 2026-12-23, Chromium contra `reservas_prueba`)
+
+- **Conteo:** las ocho tarjetas cuentan a la vez en unos 0,7 s y terminan en el valor exacto (dinero, cantidades y porcentajes). El valor final está en el texto para lectores de pantalla desde el primer cuadro.
+- **Gráficos:** esperan en pausa y se animan al entrar en pantalla. Los ingresos crecen hacia arriba y las devoluciones hacia abajo, con la línea del cero fija.
+- **Una sola vez:** cambiar de mes, volver al anterior y volver a la pestaña no repiten conteos ni animaciones (solo late el esqueleto de carga, que ya existía). Ocultar y mostrar una serie tampoco. Al recargar vuelve a animarse.
+- **Movimiento reducido** y **sin `IntersectionObserver`:** valores finales directos, sin clases de entrada.
+- **360 px:** la tarjeta mide 149 px durante todo el conteo, la página no desborda y ningún elemento queda en espera tras recorrerla.
+- **Grilla e historial:** sin animaciones de entrada.
+- **Sin comprobar:** Firefox, lector de pantalla real, importes de siete cifras o más a 360 px y neto negativo durante el conteo.

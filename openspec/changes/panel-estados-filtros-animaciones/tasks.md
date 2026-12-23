@@ -179,24 +179,24 @@ Implementa D11 a D14. Requisitos ADM-041, ADM-042 y ADM-013.
 - [x] 4.8 (orquestador) Guion G7: ocultar cada serie y las tres; eje, texto emergente, totales, tabla y tarjetas; cambio de mes y de pestaña; teclado; los otros gráficos de columnas sin botones (D11, D13; ADM-041).
 - [x] 4.9 (orquestador) Guion G8: tabla reducida, día con neto 0, "Ver todos los días" activado y desactivado, mes sin movimientos, reinicio y tonos de "Turnos por estado" en los cinco temas y en escala de grises (D12 a D14; ADM-041, ADM-042).
 - [x] 4.10 Medir las líneas del tramo y registrar en `apply-progress.md`; si pasa de 400, consultar.
-- [ ] 4.11 (usuario) Commit: `feat(panel): reducir la tabla de ingresos y ocultar series desde la leyenda`.
+- [x] 4.11 (usuario) Commit: `feat(panel): reducir la tabla de ingresos y ocultar series desde la leyenda`. Hecho: `10bd99a`.
 
 ## Fase 5: T4, animaciones de "Estadísticas" (~275-360 líneas)
 
 Implementa D15 a D17. Requisitos ADM-065, ADM-040 y ADM-042. Depende de la fase 4.
 
-- [ ] 5.1 Crear `frontend/src/hooks/useEntradaEnPantalla.ts` con `FaseDeEntrada`, el registro por carga de página, la referencia de función con limpieza, `IntersectionObserver` (umbral 0,2), el respaldo en "final" y `clasesDeEntrada` con clases literales (D15, D16; ADM-065).
-- [ ] 5.2 En `frontend/src/index.css` agregar los `@keyframes` `aparecer`, `crecer-vertical` y `crecer-horizontal` y las clases de entrada dentro de la consulta `screen` y `prefers-reduced-motion: no-preference`, con `.entrada-en-espera` al final (D16; ADM-065).
-- [ ] 5.3 Crear `frontend/src/components/Contador.tsx`: 700 ms con `requestAnimationFrame` y `setAvance` solo dentro del cuadro, valor final en `sr-only` y copia animada con `aria-hidden`, sin región viva (D17; ADM-065 "Valor final accesible").
-- [ ] 5.4 En `frontend/src/components/TarjetaEstadistica.tsx` agregar la propiedad opcional `claveDeEntrada`; sin ella no se anima (grilla e historial quedan igual) (D16; ADM-065).
-- [ ] 5.5 En `frontend/src/components/TarjetasDelTablero.tsx` pasar las claves `tarjeta:dia|mes:<nombre>` y `contador:dia|mes:<nombre>` y usar `Contador` como valor; un porcentaje nulo se muestra sin contador (D15, D17; ADM-065, ADM-040).
-- [ ] 5.6 En `frontend/src/components/GraficoColumnas.tsx` envolver los rectángulos de cada columna en un `g` con crecimiento vertical desde `yCero`, observando el elemento `role="img"` con la clave `grafico:<título>`; ejes, rótulos y marco del día quedan fuera (D15, D16; ADM-065 "Barras desde el cero", ADM-042).
-- [ ] 5.7 En `frontend/src/components/BarraComposicion.tsx` y `frontend/src/components/GraficoBarrasHorizontales.tsx` aplicar el crecimiento horizontal con sus claves de gráfico y quitar `motion-safe:transition-[width]` (D15, D16; ADM-065).
-- [ ] 5.8 Compilar y comprobar en el CSS generado que las clases y los `@keyframes` escritos fuera de `@layer` se conservan, en el mismo orden y dentro de la consulta de medios (D16); anotar lo observado.
-- [ ] 5.9 Cierre técnico del tramo: lint (reglas de hooks), build, `verificar:paleta`, `verificar:contraste` y `verificar:temas`.
-- [ ] 5.10 (orquestador) Guion G9: entrada al desplazarse; una sola vez al volver a la pestaña, cambiar de mes y pasar de "Mes" a "Día"; devolución que crece hacia abajo (`transform-origin` en el `g`); umbral a 360 px; recarga que vuelve a animar (D15, D16; ADM-065).
-- [ ] 5.11 (orquestador) Guion G10: movimiento reducido (sin estado oculto ni conteo); `IntersectionObserver` borrado antes de cargar; valor final en el árbol de accesibilidad durante el conteo; tabla sin animación; grilla e historial sin animaciones (D15 a D17; ADM-065, ADM-042).
-- [ ] 5.12 Medir las líneas del tramo y registrar en `apply-progress.md`; si pasa de 400, consultar (corte sugerido: hook, tarjetas y contadores; luego gráficos).
+- [x] 5.1 Crear `frontend/src/hooks/useEntradaEnPantalla.ts` con `FaseDeEntrada`, el registro por carga de página, la referencia de función con limpieza, `IntersectionObserver` (umbral 0,2), el respaldo en "final" y `clasesDeEntrada` con clases literales (D15, D16; ADM-065).
+- [x] 5.2 En `frontend/src/index.css` agregar los `@keyframes` `aparecer`, `crecer-vertical` y `crecer-horizontal` y las clases de entrada dentro de la consulta `screen` y `prefers-reduced-motion: no-preference`, con `.entrada-en-espera` al final (D16; ADM-065).
+- [x] 5.3 Crear `frontend/src/components/Contador.tsx`: 700 ms con `requestAnimationFrame` y `setAvance` solo dentro del cuadro, valor final en `sr-only` y copia animada con `aria-hidden`, sin región viva (D17; ADM-065 "Valor final accesible").
+- [x] 5.4 En `frontend/src/components/TarjetaEstadistica.tsx` agregar la propiedad opcional `claveDeEntrada`; sin ella no se anima (grilla e historial quedan igual) (D16; ADM-065).
+- [x] 5.5 En `frontend/src/components/TarjetasDelTablero.tsx` pasar las claves `tarjeta:dia|mes:<nombre>` y `contador:dia|mes:<nombre>` y usar `Contador` como valor; un porcentaje nulo se muestra sin contador (D15, D17; ADM-065, ADM-040).
+- [x] 5.6 En `frontend/src/components/GraficoColumnas.tsx` envolver los rectángulos de cada columna en un `g` con crecimiento vertical desde `yCero`, observando el elemento `role="img"` con la clave `grafico:<título>`; ejes, rótulos y marco del día quedan fuera (D15, D16; ADM-065 "Barras desde el cero", ADM-042).
+- [x] 5.7 En `frontend/src/components/BarraComposicion.tsx` y `frontend/src/components/GraficoBarrasHorizontales.tsx` aplicar el crecimiento horizontal con sus claves de gráfico y quitar `motion-safe:transition-[width]` (D15, D16; ADM-065).
+- [x] 5.8 Compilar y comprobar en el CSS generado que las clases y los `@keyframes` escritos fuera de `@layer` se conservan, en el mismo orden y dentro de la consulta de medios (D16); anotar lo observado. Observado: los tres `@keyframes` se conservan antes de la consulta `screen` y `prefers-reduced-motion: no-preference`, con las cuatro clases en el orden escrito y `.entrada-en-espera` al final.
+- [x] 5.9 Cierre técnico del tramo: lint (reglas de hooks), build, `verificar:paleta`, `verificar:contraste` y `verificar:temas`.
+- [x] 5.10 (orquestador) Guion G9: entrada al desplazarse; una sola vez al volver a la pestaña, cambiar de mes y pasar de "Mes" a "Día"; devolución que crece hacia abajo (`transform-origin` en el `g`); umbral a 360 px; recarga que vuelve a animar (D15, D16; ADM-065).
+- [x] 5.11 (orquestador) Guion G10: movimiento reducido (sin estado oculto ni conteo); `IntersectionObserver` borrado antes de cargar; valor final en el árbol de accesibilidad durante el conteo; tabla sin animación; grilla e historial sin animaciones (D15 a D17; ADM-065, ADM-042).
+- [x] 5.12 Medir las líneas del tramo y registrar en `apply-progress.md`; si pasa de 400, consultar (corte sugerido: hook, tarjetas y contadores; luego gráficos).
 - [ ] 5.13 (usuario) Commit: `feat(panel): animar las estadísticas al entrar en pantalla`.
 
 ## Fase 6: verificación final

@@ -286,3 +286,45 @@
     color: var(--tema-texto);
   }
 }
+
+/*
+ * Entrada de "Estadísticas" (ADM-065). Van a mano y no como utilidades porque `.entrada-en-espera`
+ * debe quedar después de las que fijan `animation`. Pausada, cada animación muestra su `from`.
+ */
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@keyframes crecer-vertical {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes crecer-horizontal {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .entrada-aparecer {
+    animation: aparecer 400ms ease-out;
+  }
+
+  .entrada-vertical {
+    animation: crecer-vertical 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .entrada-horizontal {
+    animation: crecer-horizontal 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform-origin: left;
+  }
+
+  .entrada-en-espera {
+    animation-play-state: paused;
+  }
+}

@@ -4,6 +4,10 @@ import {
   ordenarPorOcupacion,
 } from "../utils/graficos";
 import { TablaDelGrafico } from "./TablaDelGrafico";
+import {
+  clasesDeEntrada,
+  useEntradaEnPantalla,
+} from "../hooks/useEntradaEnPantalla";
 
 export interface FilaDeBarra {
   /** Clave estable y única de la fila (el id de la cancha): las etiquetas pueden repetirse. */
@@ -37,6 +41,7 @@ export const GraficoBarrasHorizontales: React.FC<GraficoBarrasHorizontalesProps>
   mensajeVacio,
 }) => {
   const idResumen = useId();
+  const [referencia, fase] = useEntradaEnPantalla<HTMLDivElement>(`grafico:${titulo}`);
   const ordenadas = ordenarPorOcupacion(filas);
   const textoDelPorcentaje = (fila: FilaDeBarra): string =>
     fila.porcentaje === null
@@ -58,6 +63,7 @@ export const GraficoBarrasHorizontales: React.FC<GraficoBarrasHorizontalesProps>
             {resumen}
           </p>
           <div
+            ref={referencia}
             role="img"
             aria-labelledby={idResumen}
             className="flex flex-col gap-2.5"
@@ -71,7 +77,7 @@ export const GraficoBarrasHorizontales: React.FC<GraficoBarrasHorizontalesProps>
                 <span className="truncate text-texto">{fila.etiqueta}</span>
                 <span className="h-3 rounded-full bg-superficie-alta overflow-hidden">
                   <span
-                    className="block h-full rounded-full bg-exito motion-safe:transition-[width]"
+                    className={`block h-full rounded-full bg-exito ${clasesDeEntrada(fase, "horizontal")}`}
                     style={{
                       width: `${Math.min(Math.max(fila.porcentaje ?? 0, 0), 100)}%`,
                     }}
