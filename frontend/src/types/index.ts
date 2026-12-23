@@ -340,6 +340,13 @@ export interface PerfilPropio extends User {
   phone: string | null;
 }
 
+/** Cuerpo de `PATCH /perfil`: los tres campos son obligatorios (AUT-033). */
+export interface CambiosDePerfil {
+  firstName: string;
+  lastName: string;
+  phone: string;
+}
+
 // Conexión de Mercado Pago del negocio (ADM-020): refleja la respuesta de GET /negocio/mercadopago.
 export type EstadoConexion = "CONECTADA" | "REVOCADA" | "DESCONECTADA";
 

@@ -29,3 +29,9 @@ export const mensajeDeError = (error: unknown, porDefecto: string): string => {
 
   return campos.length > 0 ? `${principal} ${campos.join(". ")}.` : principal;
 };
+
+/** Campos que señala un error de validación del servidor; lista vacía en cualquier otro caso. */
+export const camposConError = (error: unknown): string[] =>
+  isAxiosError<ErrorDeApi>(error)
+    ? (error.response?.data?.errors?.map((e) => e.field) ?? [])
+    : [];

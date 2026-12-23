@@ -172,10 +172,10 @@ async function pedirRenovacion(
 // El candado ordena las renovaciones entre pestañas. Sin Web Locks (fuera de HTTPS y de
 // localhost), dos pestañas pueden renovar con el mismo token: el servidor lo tolera con la
 // gracia de 60 s y, tras una respuesta perdida, sin anular los reemplazos recientes (AUT-019).
-const conCandado = (
-  tarea: () => Promise<ResultadoRenovacion>,
-): Promise<ResultadoRenovacion> =>
-  navigator.locks ? navigator.locks.request(CANDADO_RENOVACION, tarea) : tarea();
+const conCandado = async <T>(tarea: () => Promise<T>): Promise<Awaited<T>> =>
+  navigator.locks
+    ? navigator.locks.request(CANDADO_RENOVACION, tarea)
+    : await tarea();
 
 let renovacionEnCurso: Promise<ResultadoRenovacion> | null = null;
 
@@ -189,6 +189,33 @@ export function renovarSesion(
     renovacionEnCurso = null;
   });
   return renovacionEnCurso;
+}
+
+/**
+ * Refleja un nombre editado en la sesión guardada, sin tocar los tokens (AUT-027). Espera a la
+ * renovación en curso, que puede traer el nombre anterior. No escribe si la sesión se cerró o es
+ * de otra cuenta. Nunca rechaza.
+ */
+export async function actualizarNombreGuardado(
+  idUsuario: string,
+  { firstName, lastName }: Pick<User, "firstName" | "lastName">,
+): Promise<void> {
+  try {
+    // Sin Web Locks solo se puede ordenar con la renovación de esta pestaña. Con candado no se
+    // espera: ella también lo pide y sería un bloqueo mutuo.
+    if (!navigator.locks) await renovacionEnCurso;
+    await conCandado(async () => {
+      const actual = consultarSesion();
+      if (actual?.user.id !== idUsuario) return;
+      localStorage.setItem(
+        "user",
+        JSON.stringify({ ...actual.user, firstName, lastName }),
+      );
+      avisarCambio();
+    });
+  } catch (error) {
+    console.warn("No se pudo actualizar el nombre guardado:", error);
+  }
 }
 
 /** Avisa los cambios de sesión de esta y de las otras pestañas (AUT-027). */

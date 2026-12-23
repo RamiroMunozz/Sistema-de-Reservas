@@ -382,12 +382,6 @@ Sin apariciones nuevas de `any`, `eslint-disable` ni `@ts-`. Archivos en LF.
 
 Menores, solo de estilo en el enlace del nombre: en el menú suma `py-2` (nombres de varias líneas) y `rounded-t-none` (para que el borde superior siga recto); en línea suma `motion-safe:transition-colors`. En línea el enlace mide unos 36 px de alto, igual que los demás enlaces de la barra (D18). La vista de solo lectura muestra "Sin teléfono" cuando no hay, texto transitorio que T3b reemplaza.
 
-## Pendiente
-
-- 7.7 a 7.10 (orquestador): servidores propios, recarga directa y guiones G1 y G5.
-- 7.12 (usuario): commit `feat(frontend): acceder a Mi perfil desde la barra`.
-- Fases 8 a 12.
-
 ### Navegador, T3a (7.7 a 7.10, orquestador)
 
 Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas_prueba`, con las tres cuentas de la semilla.
@@ -396,4 +390,70 @@ Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas
 - **7.9, G1:** los tres roles llegan a `/perfil` a 1280, 768 y 360 px con clic por script; el menú queda cerrado. Con teclado real: foco visible en el enlace a 768 px (dueño) y menú a 360 px con apertura, Tab y Enter (súper admin). El visitante va a `/login` y vuelve a `/perfil`. Tras cerrar sesión en `/perfil`, el ingreso siguiente va a `/principal`.
 - **7.10, G5 (barra):** nombre de 69 caracteres para dueño y súper admin, a 320, 360, 768 y 1280 px y con los cinco temas elegidos por el dueño (el súper admin siempre ve "Oscuro"): 40 combinaciones sin desplazamiento horizontal. Enlace de 80x36 a 768 px, 160x36 a 1280 px y 57 px de alto en el menú; barra de 65 px, en una línea, a 768 px.
 - Sin conexión con el servidor muestra "No se pudo cargar tu perfil." como alerta.
+- Sin verificar: Firefox, lector de pantalla y teléfono real.
+
+## Fase 8: T3b, edición, sesión guardada y teléfono (8.1 a 8.8 y 8.12)
+
+7.12 comprobada con git: commit del usuario `60a568f` (`feat(frontend): acceder a Mi perfil desde la barra`), árbol limpio antes de editar.
+
+### RED y GREEN
+
+El frontend no tiene corredor de pruebas. Se usaron guiones descartables fuera del repositorio, que importan las funciones reales con Node y se escribieron antes del código.
+
+| Tarea | Comprobación | RED | GREEN |
+|---|---|---|---|
+| 8.1 | Cuatro filas de D16, campo vaciado, escrito válido e inválido | 0 de 20 (`clasificarTelefono is not a function`) | 20 de 20 |
+| 8.2 | `camposConError` con y sin `errors`, sin respuesta y con un error ajeno a axios | 0 de 6 (`camposConError is not a function`) | 6 de 6 |
+| 8.3 | `localStorage`, candado y `window` simulados: solo escribe `user`, sin sesión, otra cuenta, tres fallos sin rechazo y renovación en curso con y sin Web Locks | 0 de 9 (`actualizarNombreGuardado is not a function`) | 9 de 9 |
+| 8.5 y 8.7 | Renderizado en el servidor de los componentes reales: textos, autocompletado, los cuatro estados del teléfono y carga sin formulario | No aplica (escrito después) | 5 de 5 |
+
+### Cierre (8.8)
+
+| Comando (desde `frontend/`) | Resultado |
+|---|---|
+| `npm run lint` | Código 0 |
+| `npm run build` | Código 0 (1946 módulos) |
+| `npm run verificar:paleta` | Total: 0 |
+| `npm run verificar:contraste` | Todos los pares cumplen en 5 temas |
+| `npm run verificar:temas` | Correcto, 39 casos |
+| `git diff --stat -- backend` | Vacío |
+
+En el CSS compilado, `aria-invalid:border-error` queda después de `focus:border-acento`; `aria-invalid:focus:border-acento` mantiene visible el foco en un campo señalado. Sin `any` ni supresiones nuevas; LF.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm run build`: código 0; guiones descartables: 20, 6, 9 y 5 correctos |
+| Comprobación en ejecución | Pendiente: guiones G2 a G5 (8.9 a 8.11), a cargo del orquestador |
+| Límite de reversa | `components/FormularioDatosPersonales.tsx` y los cambios de `pages/PerfilPage.tsx`, `api/perfil.ts`, `api/sesion.ts`, `types/index.ts`, `utils/telefono.ts` y `utils/mensajeDeError.ts` |
+
+### Medición (8.12)
+
+378 líneas en `frontend/` (123 en archivos existentes según `git diff --numstat` y 255 del componente nuevo). Dentro de 400 y apenas por encima del estimado de 270 a 360.
+
+### Desvíos del diseño
+
+Ninguno de comportamiento. Precisiones que el diseño no fija: `aria-required` en los tres campos editables (sin `required` nativo), para que un nombre vacío llegue al servidor y siga el foco de D17; el teléfono conserva el ejemplo del registro como texto de ayuda del campo; `editarPerfil` usa el tipo nuevo `CambiosDePerfil`.
+
+### Sin verificar
+
+Nada en un navegador: envío único, foco (incluido el del botón tras habilitarse, ver 8.9, y el que se repite con el mismo error, 8.6), anuncios, barra sin recargar, dos pestañas y anchos. 8.6 queda sin marcar.
+
+## Pendiente
+
+- 8.6 (marcar tras observar el foco) y 8.9 a 8.11 (orquestador): guiones G2 a G5.
+- 8.13 (usuario): commit `feat(frontend): editar los datos personales del perfil`.
+- Fases 9 a 12.
+
+### Navegador, T3b (8.6 y 8.9 a 8.11, orquestador)
+
+Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas_prueba`. Los guiones corren por script salvo donde dice "real".
+
+- **Defecto corregido (8.9, G2):** al guardar desde el botón, el foco quedaba en `body`. `FormularioDatosPersonales.tsx` lo devuelve al botón tras un guardado correcto, solo si no está en otro elemento. Repetido: el foco queda en el botón, o en el campo si se envió desde él. Medida final de T3b: 378 líneas.
+- **G2:** "Guardando...", botón deshabilitado y campos de solo lectura; un pedido con doble clic real y respuesta demorada 700 ms; nombre recortado, barra actualizada sin recargar y tokens iguales. Un nombre de 1 carácter: detalle y mensaje, foco en "Nombre", lo escrito se conserva. Sin red: aviso con foco. Repetir cada error vuelve a mover el foco (8.6). Carga sin conexión: aviso y ningún formulario.
+  - Dos `click()` sintéticos seguidos en la misma tarea envían dos pedidos, porque React no llega a renderizar entre ambos; con eventos reales no ocurre.
+- **G3:** `5491155551234` y `+5492604998877` precargan 10 dígitos; `12025550123`, ausente y "s/n" muestran su aviso. Con 8 dígitos o vacío no hay pedido y el foco va a "Teléfono"; `12025550123` con el campo vacío se envía tal cual; un número nuevo se envía con `549`.
+- **G4:** token vencido al guardar y al cargar: 401, una renovación y 200. Con el candado retenido 900 ms y el nombre anterior reescrito, como haría una renovación en otra pestaña, queda el nombre nuevo y la otra pestaña lo muestra. Cierre durante el guardado: va a `/login` y la sesión no se repone. Ingreso de otra cuenta durante el guardado o con la página quieta: se ven solo los datos de la nueva y su sesión no cambia.
+- **G5:** 24 combinaciones (dueño en los cinco temas y súper admin en "Oscuro", a 320, 360, 768 y 1280 px) sin desplazamiento horizontal al cargar, con error y con éxito; nombre de 69 caracteres; controles de 44 px. Recorrido con Tab y Enter reales a 360 px, con el foco visible en cada paso; árbol de accesibilidad con etiquetas, descripción del teléfono y región de estado.
 - Sin verificar: Firefox, lector de pantalla y teléfono real.

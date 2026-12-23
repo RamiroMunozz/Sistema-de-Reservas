@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { consultarPerfil } from "../api/perfil";
+import { FormularioDatosPersonales } from "../components/FormularioDatosPersonales";
 import { useAuth } from "../context/useAuth";
 import type { PerfilPropio } from "../types/index";
 import { clasesAviso } from "../utils/estilosEstado";
@@ -11,30 +12,7 @@ type CargaDelPerfil =
   | { estado: "listo"; perfil: PerfilPropio }
   | { estado: "error"; mensaje: string };
 
-const DatosPersonales: React.FC<{ perfil: PerfilPropio }> = ({ perfil }) => {
-  const datos = [
-    { rotulo: "Correo electrónico", valor: perfil.email },
-    { rotulo: "Nombre", valor: perfil.firstName },
-    { rotulo: "Apellido", valor: perfil.lastName },
-    { rotulo: "Teléfono", valor: perfil.phone || "Sin teléfono" },
-  ];
-
-  return (
-    <section className="bg-superficie border border-borde rounded-panel p-5">
-      <h2 className="text-lg font-bold text-texto-fuerte mb-4">Datos personales</h2>
-      <dl className="space-y-3">
-        {datos.map(({ rotulo, valor }) => (
-          <div key={rotulo}>
-            <dt className="text-xs text-texto-suave">{rotulo}</dt>
-            <dd className="text-sm text-texto break-words">{valor}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-};
-
-const ContenidoPerfil: React.FC = () => {
+const ContenidoPerfil: React.FC<{ idUsuario: string }> = ({ idUsuario }) => {
   const [carga, setCarga] = useState<CargaDelPerfil>({ estado: "cargando" });
 
   useEffect(() => {
@@ -75,7 +53,9 @@ const ContenidoPerfil: React.FC = () => {
         </div>
       )}
 
-      {carga.estado === "listo" && <DatosPersonales perfil={carga.perfil} />}
+      {carga.estado === "listo" && (
+        <FormularioDatosPersonales idUsuario={idUsuario} perfil={carga.perfil} />
+      )}
     </div>
   );
 };
@@ -83,5 +63,5 @@ const ContenidoPerfil: React.FC = () => {
 export const PerfilPage: React.FC = () => {
   const { user } = useAuth();
   // La clave descarta todo lo del usuario anterior si cambia la cuenta (AUT-037).
-  return user && <ContenidoPerfil key={user.id} />;
+  return user && <ContenidoPerfil key={user.id} idUsuario={user.id} />;
 };

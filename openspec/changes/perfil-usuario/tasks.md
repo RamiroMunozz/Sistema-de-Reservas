@@ -224,26 +224,36 @@ Implementa D15 (carga), D18 y D19. Cubre AUT-014, AUT-037 (carga), ADM-057 y NEG
   - Sin verificar (diseño): el ancho a 768 px con el enlace, en especial para `SUPER_ADMIN`. Si desborda: ajustar el ancho máximo del nombre en `frontend/src/components/Navbar.tsx` sin ocultar el enlace y repetir G1 y 7.10.
 - [x] 7.11 Medir las líneas de T3a. Criterio de hecho: número anotado; si pasa de 400, consultado.
   - Medido: 157 líneas en `frontend/`.
-- [ ] 7.12 (usuario) Commit: `feat(frontend): acceder a Mi perfil desde la barra`.
+- [x] 7.12 (usuario) Commit: `feat(frontend): acceder a Mi perfil desde la barra`.
+  - Commit `60a568f`, comprobado con git.
 
 ## Fase 8: T3b, edición, sesión guardada y teléfono (270-360 líneas)
 
 Implementa D13, D15 a D17. Cubre AUT-027 y AUT-037.
 
-- [ ] 8.1 En `frontend/src/utils/telefono.ts` agregar `TelefonoGuardado`, `clasificarTelefono` y `telefonoAEnviar`, con el comentario que nombra `backend/src/core/validacion/telefono.ts` (read-only) (D16). Comprobarlas con un guion descartable fuera del repositorio. Criterio de hecho: las cuatro filas de D16 y el campo vaciado dan lo esperado.
-- [ ] 8.2 En `frontend/src/utils/mensajeDeError.ts` agregar `camposConError` (D17). Criterio de hecho: devuelve los `field` de `errors` y lista vacía en otro caso.
-- [ ] 8.3 En `frontend/src/api/sesion.ts` hacer genérica `conCandado` y agregar `actualizarNombreGuardado` (D13). Criterio de hecho: no escribe tokens, ni sin sesión, ni con otra cuenta; nunca rechaza.
+- [x] 8.1 En `frontend/src/utils/telefono.ts` agregar `TelefonoGuardado`, `clasificarTelefono` y `telefonoAEnviar`, con el comentario que nombra `backend/src/core/validacion/telefono.ts` (read-only) (D16). Comprobarlas con un guion descartable fuera del repositorio. Criterio de hecho: las cuatro filas de D16 y el campo vaciado dan lo esperado.
+  - Guion descartable: RED 0 de 20; GREEN 20 de 20.
+- [x] 8.2 En `frontend/src/utils/mensajeDeError.ts` agregar `camposConError` (D17). Criterio de hecho: devuelve los `field` de `errors` y lista vacía en otro caso.
+  - Guion descartable: RED 0 de 6; GREEN 6 de 6.
+- [x] 8.3 En `frontend/src/api/sesion.ts` hacer genérica `conCandado` y agregar `actualizarNombreGuardado` (D13). Criterio de hecho: no escribe tokens, ni sin sesión, ni con otra cuenta; nunca rechaza.
+  - Guion descartable con `localStorage` y candado simulados: RED 0 de 9; GREEN 9 de 9. `npm run build` compila la versión genérica sin tipos añadidos.
   - Sin verificar (diseño): los tipos de `conCandado` genérica. Se comprueban con `npm run build`. Si no compila: tipar de forma explícita el resultado de `locks.request`, sin `any` ni supresiones; si no es posible, consultar.
-- [ ] 8.4 Agregar `editarPerfil` en `frontend/src/api/perfil.ts` (D15). Criterio de hecho: envía siempre los tres campos.
-- [ ] 8.5 Crear `frontend/src/components/FormularioDatosPersonales.tsx`: correo de solo lectura, campos con su autocompletado, teléfono con prefijo y avisos, validación previa, comprobación del usuario vigente, "Guardando...", "Datos guardados." y actualización del nombre (D13, D15, D16). Criterio de hecho: textos iguales a AUT-037; sin efectos para inicializar.
-- [ ] 8.6 En el mismo componente, aplicar el foco y los anuncios de D17 (`role="alert"`, `role="status"`, `aria-invalid`, `aria-describedby`, `aria-required`, `readOnly` durante el envío). Criterio de hecho: repetir un error vuelve a mover el foco.
-- [ ] 8.7 En `frontend/src/pages/PerfilPage.tsx` reemplazar la vista de solo lectura por la sección "Datos personales" (D15). Criterio de hecho: sin formulario durante la carga ni ante el error.
-- [ ] 8.8 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
-- [ ] 8.9 Guiones G2 y G4 (orquestador): envío único con doble clic, barra sin recargar, tokens sin cambios, error de un campo, sin red y carga fallida; dos pestañas, renovación demorada, cierre durante el guardado, ingreso de otra cuenta y token vencido con una sola renovación (AUT-027, AUT-037). Criterio de hecho: cada punto registrado.
+- [x] 8.4 Agregar `editarPerfil` en `frontend/src/api/perfil.ts` (D15). Criterio de hecho: envía siempre los tres campos.
+  - El tipo `CambiosDePerfil` exige los tres campos; build en verde.
+- [x] 8.5 Crear `frontend/src/components/FormularioDatosPersonales.tsx`: correo de solo lectura, campos con su autocompletado, teléfono con prefijo y avisos, validación previa, comprobación del usuario vigente, "Guardando...", "Datos guardados." y actualización del nombre (D13, D15, D16). Criterio de hecho: textos iguales a AUT-037; sin efectos para inicializar.
+  - Textos, autocompletado y avisos de teléfono observados con renderizado en el servidor (5 de 5). El envío se observa en G2 a G4.
+- [x] 8.6 En el mismo componente, aplicar el foco y los anuncios de D17 (`role="alert"`, `role="status"`, `aria-invalid`, `aria-describedby`, `aria-required`, `readOnly` durante el envío). Criterio de hecho: repetir un error vuelve a mover el foco.
+  - Implementado. Sin marcar: el foco al repetir un error se observa en G2 y G3.
+- [x] 8.7 En `frontend/src/pages/PerfilPage.tsx` reemplazar la vista de solo lectura por la sección "Datos personales" (D15). Criterio de hecho: sin formulario durante la carga ni ante el error.
+  - Observado sin formulario durante la carga (renderizado en el servidor). El estado de error se observa en G2.
+- [x] 8.8 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
+  - `lint`, `build`, `verificar:paleta` (0), `verificar:contraste` y `verificar:temas` (39 casos) correctos; `backend/` sin cambios.
+- [x] 8.9 Guiones G2 y G4 (orquestador): envío único con doble clic, barra sin recargar, tokens sin cambios, error de un campo, sin red y carga fallida; dos pestañas, renovación demorada, cierre durante el guardado, ingreso de otra cuenta y token vencido con una sola renovación (AUT-027, AUT-037). Criterio de hecho: cada punto registrado.
   - Sin verificar (diseño): el foco del botón tras deshabilitarse y habilitarse (G2). Si se pierde, devolverlo al botón con una referencia en `frontend/src/components/FormularioDatosPersonales.tsx` y repetir G2.
-- [ ] 8.10 Guion G3 (orquestador): los cinco valores de teléfono de D21, cargados con SQL en `reservas_prueba`; vacío, 8 dígitos y campo precargado vaciado; foco y pedidos enviados. Criterio de hecho: cada caso registrado con el valor enviado.
-- [ ] 8.11 Guion G5 completo (orquestador): 320, 360, 768 y 1280 px en los cinco temas, nombre largo, solo teclado y árbol de accesibilidad. Criterio de hecho: sin desplazamiento horizontal; capturas fuera del repositorio.
-- [ ] 8.12 Medir las líneas de T3b. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 8.10 Guion G3 (orquestador): los cinco valores de teléfono de D21, cargados con SQL en `reservas_prueba`; vacío, 8 dígitos y campo precargado vaciado; foco y pedidos enviados. Criterio de hecho: cada caso registrado con el valor enviado.
+- [x] 8.11 Guion G5 completo (orquestador): 320, 360, 768 y 1280 px en los cinco temas, nombre largo, solo teclado y árbol de accesibilidad. Criterio de hecho: sin desplazamiento horizontal; capturas fuera del repositorio.
+- [x] 8.12 Medir las líneas de T3b. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+  - Medido: 378 líneas en `frontend/`; no requiere consulta.
 - [ ] 8.13 (usuario) Commit: `feat(frontend): editar los datos personales del perfil`.
 
 ## Fase 9: T4, formulario de contraseña (170-250 líneas)

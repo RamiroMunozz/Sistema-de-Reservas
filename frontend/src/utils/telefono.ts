@@ -14,3 +14,38 @@ export const telefonoInternacional = (local: string): string | null => {
     ? `${PREFIJO_TELEFONO_INTERNACIONAL}${digitos}`
     : null;
 };
+
+// Copia de `normalizarTelefono` y de los dígitos admitidos en
+// `backend/src/core/validacion/telefono.ts`. El servidor es la autoridad.
+const SEPARADORES_DE_TELEFONO = /[\s\-()]/g;
+const TELEFONO_INTERNACIONAL = /^\d{8,15}$/;
+
+/** Teléfono guardado en la cuenta, según lo que el formulario puede hacer con él (AUT-037). */
+export type TelefonoGuardado =
+  | { tipo: "local"; digitos: string }
+  | { tipo: "otroFormato"; valor: string }
+  | { tipo: "falta" }
+  | { tipo: "invalido"; valor: string };
+
+export const clasificarTelefono = (guardado: string | null): TelefonoGuardado => {
+  if (!guardado?.trim()) return { tipo: "falta" };
+
+  const normalizado = guardado.replace(SEPARADORES_DE_TELEFONO, "").replace(/^\+/, "");
+  if (!TELEFONO_INTERNACIONAL.test(normalizado)) return { tipo: "invalido", valor: guardado };
+
+  const digitos = normalizado.slice(PREFIJO_TELEFONO_INTERNACIONAL.length);
+  return normalizado.startsWith(PREFIJO_TELEFONO_INTERNACIONAL) &&
+    digitos.length === DIGITOS_TELEFONO_LOCAL
+    ? { tipo: "local", digitos }
+    : { tipo: "otroFormato", valor: guardado };
+};
+
+/** Teléfono a enviar, o `null` si hay que pedir los 10 dígitos. */
+export const telefonoAEnviar = (
+  guardado: TelefonoGuardado,
+  escrito: string,
+): string | null => {
+  if (escrito.trim()) return telefonoInternacional(escrito);
+  // Solo un válido en otro formato se conserva con el campo vacío.
+  return guardado.tipo === "otroFormato" ? guardado.valor : null;
+};
