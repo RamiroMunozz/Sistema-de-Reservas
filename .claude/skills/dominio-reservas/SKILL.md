@@ -18,6 +18,17 @@ description: Glosario, reglas inmutables y mapa de módulos del sistema de reser
 
 Glosario completo: `docs/producto/glosario.md`.
 
+## Deporte de la cancha
+
+Cambio `deporte-libre-canchas`: `courts.sport` es texto libre normalizado (`VARCHAR(40)`), no un enum.
+
+- **Regla** (CAN-023, `backend/src/modules/courts/deporte.ts`, módulo puro). `normalizarDeporte`, en este orden: Unicode NFC, `_` por espacio, espacios recortados y reducidos, minúsculas, número separado de una palabra de dos o más letras (`futbol8` a `futbol 8`; `3x3` y `f8` no cambian) y tilde restaurada solo en palabras completas de la lista cerrada (`fútbol`, `pádel`, `básquet`, `básquetbol`, `vóley`). `errorDeDeporte` valida el resultado: de 2 a 40 caracteres; letras, dígitos, espacios y guiones; al menos una letra. Es idempotente y no unifica sinónimos.
+- **Uso en el servidor.** Alta, modificación y filtro `?sport=` comparten `deporteSchema` (`court.dto.ts`). La API devuelve siempre la forma normalizada. La restricción `courts_sport_normalizado` cubre solo una parte de la regla (ver skill `prisma-migraciones`): una escritura que no pase por el DTO (semilla, guion o SQL manual) debe normalizar por su cuenta.
+- **Copia en el frontend.** `frontend/src/utils/deporte.ts` es idéntica a la del backend: todo cambio va en los dos archivos, y lo exige `backend/tests/deporteCopiaFrontend.test.ts`.
+- **Rótulo.** Toda pantalla muestra `rotuloDeporte` (`utils/rotuloDeporte.ts`): normalizado y con mayúscula inicial.
+- **Botones de la página pública** (CAN-013). `deportesDeCanchas` los deriva de las canchas cargadas, sin repetir y en orden natural. El filtro se aplica en el navegador, sin pedidos nuevos; si ninguna cancha tiene el deporte elegido, vuelve a "Todos los Deportes".
+- **Combobox** (CAN-014, `components/ComboboxDeporte.tsx`), en el alta y la edición de cancha. Campo obligatorio con sugerencias (`SUGERENCIAS_DEPORTE`) y texto libre; escribir filtra sin distinguir mayúsculas ni tildes. El foco queda en el campo: las flechas abren y recorren, `Enter` elige solo con una opción activa (si no, envía), `Escape` cierra solo la lista y `Tab` cierra sin elegir.
+
 ## Estados de reserva y pagos
 
 Estado en `desarrollo` (cambio `politica-cobro` archivado: cada negocio tiene una política de cobro aplicada a las reservas, el dueño registra el cobro en el lugar (PAG-030 y PAG-031) y puede volver una reserva de `COMPLETED` a `CONFIRMED`).
@@ -136,7 +147,7 @@ Un usuario tiene a lo sumo 10 sesiones activas (AUT-030; regla pura en `auth/lim
 |---|---|
 | `backend/src/app.ts` | Middlewares globales y rutas `/api/v1`. |
 | `backend/src/modules/auth/` | Registro, inicio de sesión y sesión persistente: `sesion.service.ts` (alta bajo bloqueo del usuario, renovación bajo bloqueo de la sesión y cierre), `reglaRotacion.ts` (rotación, reúso, cupo y purga del token de refresco) y `limiteSesiones.ts` (máximo de sesiones activas). |
-| `backend/src/modules/courts/` | Canchas y disponibilidad. |
+| `backend/src/modules/courts/` | Canchas y disponibilidad; `deporte.ts` normaliza y valida el deporte. |
 | `backend/src/modules/bookings/` | Reservas; `bloqueoCancha.ts` serializa por cancha, `anticipacion.ts` aplica la anticipación de la reserva (`validarAnticipacion`), `filtrosReserva.ts` reúne los filtros compartidos (`filtroReservaReal`) y `bloqueo*.ts` y `bloqueos.ts` implementan el bloqueo de turnos. |
 | `backend/src/modules/payments/` | Preferencia de Mercado Pago y webhook (por negocio: `?negocio=` y verificación del `collector_id`). |
 | `backend/src/modules/mercadopago/` | Conexión del negocio: `conexionMercadoPago.service.ts` (tokens cifrados, renovación bajo bloqueo, revocación) y `oauthMercadoPago.service.ts` (flujo OAuth del dueño); rutas del dueño y callback. |
@@ -149,7 +160,7 @@ Un usuario tiene a lo sumo 10 sesiones activas (AUT-030; regla pura en `auth/lim
 | `frontend/src/pages/` | `BookingsPage`, `LoginPage`, `MyBookingsPage`, `AdminDashboard`. |
 | `frontend/src/api/` | `axios.ts` (cliente HTTP, renueva y reintenta ante un 401) y `sesion.ts` (único dueño de la sesión en `localStorage` y de su renovación). |
 | `frontend/src/context/` | Sesión de usuario y negocio mostrado (`NegocioContext`: nombre en la barra, destino de "Turnos Disponibles" y de `/`, título de la pestaña, tema vigente `temaVigente` y caché de temas). |
-| `frontend/src/utils/` | Reglas puras; entre ellas `negocioActual.ts`, `ultimoNegocio.ts`, `opcionesNavegacion.ts`, `datosNegocio.ts`, `filtroMisReservas.ts`, `tema.ts` (lista de temas, `cacheTemas` y `temaDePantalla`) y `estilosEstado.ts`. |
+| `frontend/src/utils/` | Reglas puras; entre ellas `negocioActual.ts`, `ultimoNegocio.ts`, `opcionesNavegacion.ts`, `datosNegocio.ts`, `filtroMisReservas.ts`, `deporte.ts`, `rotuloDeporte.ts`, `tema.ts` (lista de temas, `cacheTemas` y `temaDePantalla`) y `estilosEstado.ts`. |
 | `frontend/scripts/` | Comprobaciones del sistema de temas: `clases-paleta.mjs`, `contraste.mjs` y `coherencia-temas.mjs`. |
 
 Cada módulo de backend usa `*.routes.ts`, `*.controller.ts`, `*.service.ts` y `*.dto.ts` (validación con Zod).

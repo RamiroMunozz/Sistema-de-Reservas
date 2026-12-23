@@ -300,3 +300,47 @@ Chromium, frontend de T4 compilado aparte y backend propio contra `reservas_prue
 **G6, medidas**: a 360x640 con toque emulado, opciones de 40 px, campo de 42 px, botón de 40x42 px y las siete opciones alcanzables en los dos formularios. Cinco temas por 360 y 1280 px por seis pantallas más la lista abierta (70 combinaciones), con un deporte de 40 letras: ningún desborde horizontal. En la fila de deporte y superficie los altos difieren en 2 px.
 
 Sin comprobar: arrastrar con el ratón la barra de la lista, lector de pantalla real, Firefox y teléfono real. Al guardar en "Editar Cancha" el foco queda en `body`: ese modal no usa `VentanaDialogo` (pendiente ya registrado en la bitácora).
+
+## Verificación final (fase 5), 2026-12-23, orquestador, sobre `1448528`
+
+- Backend, contra `reservas_prueba` con la semilla recargada: `tsc --noEmit` sin errores; suite completa (proyectos `unit` y `db`) 2353 de 2353 en 100 archivos, sin omitidas; 15 migraciones, ninguna pendiente.
+- Frontend: lint, build y `verificar:paleta` (0), `verificar:contraste` y `verificar:temas` (35 casos) correctos. El build final se hizo sin `VITE_API_URL`.
+- Diff de `fc30de8` a `1448528` en `backend` y `frontend`: 55 archivos, +1133 y -137. Sin `any`, `eslint-disable` ni `@ts-` nuevos. Sin `FUTBOL_*`, `PADEL`, `TENIS` ni el tipo `Sport` en `backend/src`, `frontend/src`, el esquema y la semilla.
+- CI: `266bfb0` (T2) y `1448528` (T4) en verde con PostgreSQL 15.
+- Limpieza: semilla recargada (tema `oscuro`) y puertos propios libres.
+
+| Criterio de la propuesta | Evidencia |
+|---|---|
+| 1. Normalización e idempotencia | `deporte.test.ts`, `validacionCanchas.test.ts`, 3.17 |
+| 2. Deportes inválidos dan 400 en `sport` | `validacionCanchas.test.ts`, 3.17 |
+| 3. Migración conserva datos y `CHECK` | `migracionDeporteTexto.test.ts`, 3.7 y 3.8, base de desarrollo |
+| 4. Migraciones desde cero, sin diferencias | 3.16 y CI |
+| 5. Reversa ensayada | 3.18 |
+| 6. Filtro `?sport=` | `integration.test.ts`, 3.17 |
+| 7. Botones de la página pública | G1 y G3 |
+| 8. Sin valores anteriores a la vista | G1, G3 y búsqueda en el código |
+| 9. Alta y edición con ratón y teclado | G4 y G5 |
+| 10. Cinco temas a 360 y 1280 px | G6: alta en las 70 combinaciones y "Editar Cancha" en los cinco temas a 360 y 1280 px (siete opciones de 40 px o más, todas alcanzables, sin desborde) |
+| 11. Controles en verde | Esta sección |
+
+**No verificado (queda para el usuario)**: teléfono real con teclado virtual, Firefox, lector de pantalla y arrastrar con el ratón la barra de la lista.
+
+## Fase 6: documentación (tareas 6.1 a 6.5), 2026-12-23
+
+Documentación pura sobre `1448528`: sin ciclo RED/GREEN ni pruebas (N/A, no cambia código). Modo: estándar para este tramo.
+
+| Tarea | Archivo | Cambio |
+|---|---|---|
+| 6.1 | `docs/producto/glosario.md` | Fila "Cancha" sin el enum; "Deporte normalizado" y "Rótulo del deporte" |
+| 6.2 | `docs/producto/hoja-de-ruta.md` | Alta y edición en `canchas`; decisión del N.º 19 (texto normalizado, sin tabla). El estado del N.º 19 no se cambió |
+| 6.3 | `.claude/skills/dominio-reservas/SKILL.md` | Sección "Deporte de la cancha" y mapa de módulos |
+| 6.4 | `.claude/skills/prisma-migraciones/SKILL.md` | Migración, `courts_sport_normalizado` y carpeta de reversas |
+| 6.5 | `docs/operacion/despliegue.md` | Reversa en siete pasos, con lo ensayado y lo no ensayado |
+
+| Evidencia | Valor |
+|---|---|
+| Comprobación | Contraste contra el código, la migración y el script de reversa; sin CR ni BOM en los archivos editados; fuera de `openspec/`, 41 líneas agregadas y 8 quitadas |
+| Ejecución real | N/A: no hay frontera de ejecución; los comandos de la reversa no se ejecutaron |
+| Límite de reversa | Los cinco archivos de la tabla y las casillas 6.1 a 6.5 |
+
+Pendiente: 6.6 (commit del usuario) y fase 7 (`sdd-archive`).

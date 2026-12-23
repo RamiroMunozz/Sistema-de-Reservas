@@ -162,23 +162,23 @@ Implementa D14 a D18. Cubre CAN-014 y CAN-018.
 - [x] 4.10 Guion G5 (orquestador): solo teclado en el alta y en "Editar Cancha" (flechas, Enter sin enviar, Escape sin cerrar la ventana, Tab) y árbol de accesibilidad con la lista abierta y cerrada (CAN-014). Criterio de hecho: sin trampas de foco y opción activa anunciada. Hecho el 2026-12-23 (ver `apply-progress.md`).
 - [x] 4.11 Guion G6 (orquestador): cinco temas a 360 y 1280 px y ventana de 360x640; alto de las opciones, todas alcanzables en ambos formularios, sin desplazamiento horizontal, toque emulado y deporte de 40 caracteres en todas las pantallas (CAN-014, CAN-023). Criterio de hecho: medidas y capturas registradas fuera del repositorio. Hecho el 2026-12-23 (ver `apply-progress.md`).
 - [x] 4.12 Control de tamaño: medir T4 (estimado 270-390). Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit. Hecho: 256 líneas (ver `apply-progress.md`).
-- [ ] 4.13 (usuario) Commit: `feat(panel): elegir o escribir el deporte en un combobox`. Criterio de hecho: commit registrado.
+- [x] 4.13 (usuario) Commit: `feat(panel): elegir o escribir el deporte en un combobox`. Criterio de hecho: commit registrado. Hecho: `1448528`.
 
 ## Fase 5: verificación final
 
-- [ ] 5.1 Con el árbol limpio y la semilla recargada: `tsc`, `test:unit`, `npm test` sin omitidas, y en el frontend lint, build y los tres scripts `verificar`. Criterio de hecho: todo en verde, con los números anotados.
-- [ ] 5.2 Recorrer los 11 criterios de éxito de `openspec/changes/deporte-libre-canchas/proposal.md` (read-only) y los escenarios de las dos delta, con su evidencia; comprobar que el diff no agrega `any` y que ninguna pantalla muestra los valores anteriores. Criterio de hecho: cada criterio marcado en `apply-progress.md`.
-- [ ] 5.3 Registrar lo no verificado: teléfono real con teclado virtual, Firefox y lector de pantalla (quedan para el usuario). Criterio de hecho: lista anotada.
-- [ ] 5.4 Recargar la semilla de `reservas_prueba`, devolver los temas de prueba a `oscuro`, detener los procesos propios y recompilar el frontend sin `VITE_API_URL`. Criterio de hecho: puertos propios libres.
-- [ ] 5.5 (usuario) Publicar `desarrollo` y confirmar la CI en verde. Criterio de hecho: ejecución en verde anotada.
+- [x] 5.1 Con el árbol limpio y la semilla recargada: `tsc`, `test:unit`, `npm test` sin omitidas, y en el frontend lint, build y los tres scripts `verificar`. Criterio de hecho: todo en verde, con los números anotados. Hecho el 2026-12-23 (ver `apply-progress.md`).
+- [x] 5.2 Recorrer los 11 criterios de éxito de `openspec/changes/deporte-libre-canchas/proposal.md` (read-only) y los escenarios de las dos delta, con su evidencia; comprobar que el diff no agrega `any` y que ninguna pantalla muestra los valores anteriores. Criterio de hecho: cada criterio marcado en `apply-progress.md`. Hecho el 2026-12-23 (ver `apply-progress.md`).
+- [x] 5.3 Registrar lo no verificado: teléfono real con teclado virtual, Firefox y lector de pantalla (quedan para el usuario). Criterio de hecho: lista anotada. Hecho el 2026-12-23 (ver `apply-progress.md`).
+- [x] 5.4 Recargar la semilla de `reservas_prueba`, devolver los temas de prueba a `oscuro`, detener los procesos propios y recompilar el frontend sin `VITE_API_URL`. Criterio de hecho: puertos propios libres. Hecho el 2026-12-23 (ver `apply-progress.md`).
+- [x] 5.5 (usuario) Publicar `desarrollo` y confirmar la CI en verde. Criterio de hecho: ejecución en verde anotada. Hecho: CI en verde en `1448528`.
 
 ## Fase 6: documentación
 
-- [ ] 6.1 En `docs/producto/glosario.md` actualizar la fila "Cancha" (sin el enum `Sport`) y agregar "Deporte normalizado" y "Rótulo del deporte". Criterio de hecho: términos acordes con CAN-023.
-- [ ] 6.2 En `docs/producto/hoja-de-ruta.md` corregir que el alta y la edición de cancha están en el dominio `canchas` y no en `administracion`, y registrar la decisión abierta del N.º 19 (texto normalizado, sin tabla). Criterio de hecho: ambas correcciones hechas.
-- [ ] 6.3 En `.claude/skills/dominio-reservas/SKILL.md` documentar la regla de normalización, la copia del módulo y su prueba, los botones derivados y el combobox; frontmatter intacto. Criterio de hecho: sección agregada.
-- [ ] 6.4 En `.claude/skills/prisma-migraciones/SKILL.md` agregar la migración `20261224120000_deporte_texto`, la restricción `courts_sport_normalizado` y la carpeta de reversas. Criterio de hecho: lista de migraciones al día.
-- [ ] 6.5 En `docs/operacion/despliegue.md` documentar la reversa (D7 y sección "Migración y reversa" del diseño): respaldo, consulta de deportes libres, copiar el script antes del `git revert`, detener el backend, `psql -1` y `prisma generate`; indicar qué se ensayó en 3.18. Criterio de hecho: pasos en orden.
+- [x] 6.1 En `docs/producto/glosario.md` actualizar la fila "Cancha" (sin el enum `Sport`) y agregar "Deporte normalizado" y "Rótulo del deporte". Criterio de hecho: términos acordes con CAN-023.
+- [x] 6.2 En `docs/producto/hoja-de-ruta.md` corregir que el alta y la edición de cancha están en el dominio `canchas` y no en `administracion`, y registrar la decisión abierta del N.º 19 (texto normalizado, sin tabla). Criterio de hecho: ambas correcciones hechas.
+- [x] 6.3 En `.claude/skills/dominio-reservas/SKILL.md` documentar la regla de normalización, la copia del módulo y su prueba, los botones derivados y el combobox; frontmatter intacto. Criterio de hecho: sección agregada.
+- [x] 6.4 En `.claude/skills/prisma-migraciones/SKILL.md` agregar la migración `20261224120000_deporte_texto`, la restricción `courts_sport_normalizado` y la carpeta de reversas. Criterio de hecho: lista de migraciones al día.
+- [x] 6.5 En `docs/operacion/despliegue.md` documentar la reversa (D7 y sección "Migración y reversa" del diseño): respaldo, consulta de deportes libres, copiar el script antes del `git revert`, detener el backend, `psql -1` y `prisma generate`; indicar qué se ensayó en 3.18. Criterio de hecho: pasos en orden.
 - [ ] 6.6 (usuario) Commit: `docs: documentar el deporte libre de las canchas`. Criterio de hecho: commit registrado.
 
 ## Fase 7: archivo (las ejecuta `sdd-archive`)

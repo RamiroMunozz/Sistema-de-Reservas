@@ -15,7 +15,9 @@ Prisma 5 (`@prisma/client` y `prisma` ^5.22.0), PostgreSQL. Todos los comandos s
 4. Revisar siempre el `migration.sql` generado antes de confirmar.
 5. Los cambios de esquema que alteren el comportamiento van acompañados de una prueba y de la actualización de la spec correspondiente.
 
-Migraciones existentes en `backend/prisma/migrations/`: `20260826202621_init_schema`, `20261031231330_nueva_migracion`, `20261104120000_reservas_sin_solapamiento`, `20261119120000_reserva_invitado`, `20261119120100_sin_solapamiento_excluye_vencidas`, `20261125120000_negocios`, `20261125120100_roles_negocio`, `20261130120000_conexion_mercadopago`, `20261203120000_sesiones_usuario`, `20261208163641_politica_cobro`, `20261217120000_estado_bloqueado`, `20261217120100_bloqueo_de_turnos`, `20261218120000_direcciones_anteriores` y `20261222155720_tema_negocio`.
+Migraciones existentes en `backend/prisma/migrations/`: `20260826202621_init_schema`, `20261031231330_nueva_migracion`, `20261104120000_reservas_sin_solapamiento`, `20261119120000_reserva_invitado`, `20261119120100_sin_solapamiento_excluye_vencidas`, `20261125120000_negocios`, `20261125120100_roles_negocio`, `20261130120000_conexion_mercadopago`, `20261203120000_sesiones_usuario`, `20261208163641_politica_cobro`, `20261217120000_estado_bloqueado`, `20261217120100_bloqueo_de_turnos`, `20261218120000_direcciones_anteriores`, `20261222155720_tema_negocio` y `20261224120000_deporte_texto`.
+
+Los scripts de reversa ejecutables van en `backend/prisma/reversas/`, fuera de `migrations/` para que Prisma no los lea, con el mismo nombre que su migración. Hoy hay uno: `20261224120000_deporte_texto.sql`.
 
 ## Restricciones SQL manuales
 
@@ -79,6 +81,14 @@ La migración `20261222155720_tema_negocio` agrega `negocios.tema` (`VARCHAR(20)
 - `negocios_tema_valido`: `CHECK ("tema" IN ('oscuro', 'claro', 'lino', 'bosque-suave', 'cacao'))`.
 
 Mismas precauciones: no borrarla al editar el modelo `Negocio` y rechazar cualquier SQL de Prisma que la elimine. Cambiar la lista exige una migración que reemplace el `CHECK` y actualizar sus copias (`npm run verificar:temas`, desde `frontend/`, las compara; busca la carpeta que termina en `_tema_negocio`). La reversa manual está en `docs/operacion/despliegue.md`.
+
+## Deporte de la cancha: texto con `CHECK`
+
+La migración `20261224120000_deporte_texto` convierte `courts.sport` del enum `Sport` a `VARCHAR(40)` conservando los datos (`ALTER COLUMN ... USING`, sin `ELSE`: un valor no contemplado da nulo y `NOT NULL` detiene la migración), elimina el tipo `Sport` y agrega, con SQL manual que Prisma no modela:
+
+- `courts_sport_normalizado`: `CHECK` de largo de 2 a 40, sin espacios en los extremos ni dobles, en minúsculas y sin `ÁÉÍÓÚÜÑ` (lista explícita, para las bases donde `lower()` solo convierte letras sin tilde). Las tildes y los caracteres permitidos los garantiza `modules/courts/deporte.ts`, no la base.
+
+Mismas precauciones: no borrarla al editar el modelo `Court` y rechazar cualquier SQL de Prisma que la elimine. La reversa es `backend/prisma/reversas/20261224120000_deporte_texto.sql`; el procedimiento está en `docs/operacion/despliegue.md`.
 
 ## Detectar una violación de la exclusión
 
