@@ -1,6 +1,7 @@
 // Calcula el contraste de los pares de color de cada tema (sistema-de-temas, D4 y D13).
 // Lee `src/index.css`, extrae cada bloque `[data-theme="<id>"]` y evalúa los pares con la
-// fórmula de WCAG 2.x. Termina con código 1 si algún par falla o si a un tema le falta un token.
+// fórmula de WCAG 2.x. Incluye el fondo y el borde de la tarjeta de la grilla (ADM-063).
+// Termina con código 1 si algún par falla o si a un tema le falta un token.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,12 +32,22 @@ const TOKENS_COLOR = [
   "bloqueo",
   "devuelto",
   "neutro",
+  ...["confirmada", "pendiente", "jugada"].flatMap((e) => [`tarjeta-${e}`, `tarjeta-${e}-borde`]),
 ];
 // `velo` lleva alfa y está excluido del cálculo, pero debe estar declarado.
 const TOKENS_DECLARADOS = [...TOKENS_COLOR, "velo"];
 
 const ESTADOS = ["exito", "aviso", "error", "info", "bloqueo", "devuelto", "neutro"];
 const SUPERFICIES = ["fondo", "superficie", "superficie-alta"];
+
+// Textos posibles en la tarjeta de cada estado: palabra de estado y chips según su tono. Los
+// iconos (contacto, jugado, desmarcar y cancelar) se miden a 3, igual que el borde.
+const TEXTOS_DE_TARJETA = {
+  confirmada: ["texto", "neutro", "exito", "info"],
+  pendiente: ["texto", "neutro", "aviso"],
+  jugada: ["texto", "neutro", "info", "exito"],
+};
+const ICONOS_DE_TARJETA = ["acento-texto", "error", "texto"];
 
 // Cada par es [color del texto o del elemento, fondo, mínimo].
 const PARES = [
@@ -50,6 +61,11 @@ const PARES = [
   ...ESTADOS.flatMap((t) => SUPERFICIES.map((f) => [t, f, 4.5])),
   ...["superficie", "fondo", "campo", "superficie-alta"].map((f) => ["borde-fuerte", f, 3]),
   ...["superficie", "fondo", "campo"].map((f) => ["acento", f, 3]),
+  ...Object.entries(TEXTOS_DE_TARJETA).flatMap(([estado, textos]) => [
+    ...textos.map((t) => [t, `tarjeta-${estado}`, 4.5]),
+    ...ICONOS_DE_TARJETA.map((t) => [t, `tarjeta-${estado}`, 3]),
+    [`tarjeta-${estado}-borde`, "superficie", 3],
+  ]),
 ];
 
 const linealizar = (v) => {
@@ -105,7 +121,7 @@ for (const id of TEMAS) {
       masAjustado = { par: `${texto} / ${fondo}`, r, minimo, margen };
     }
     console.log(
-      `  ${`${texto} / ${fondo}`.padEnd(36)} ${dos(r).padStart(6)}  mín ${minimo === 3 ? "3,0" : "4,5"}  ${ok ? "ok" : "FALLA"}`,
+      `  ${`${texto} / ${fondo}`.padEnd(38)} ${dos(r).padStart(6)}  mín ${minimo === 3 ? "3,0" : "4,5"}  ${ok ? "ok" : "FALLA"}`,
     );
   }
   console.log(

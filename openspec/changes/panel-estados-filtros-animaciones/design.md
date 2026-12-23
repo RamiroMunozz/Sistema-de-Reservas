@@ -8,7 +8,7 @@ Fuente: `proposal.md`, `exploration.md` y `specs/administracion/spec.md` de esta
 
 ## Enfoque técnico
 
-1. **T1a.** La tarjeta recibe el estado, toma un tinte del 8 % sobre `superficie` con borde pleno del tono y suma una línea con la palabra. `contraste.mjs` lee la opacidad del propio código y mide el color compuesto.
+1. **T1a.** La tarjeta recibe el estado, toma el fondo y el borde propios de ese estado en cada tema y suma una línea con la palabra. `contraste.mjs` mide esos colores.
 2. **T1b.** Un solo marcado para las dos disposiciones del editor: una grilla CSS que cambia en `md`. Cada día es un `role="group"`.
 3. **T2.** Módulo puro, componente presentacional y dos estados en AD. La lista filtrada se deriva en cada render, así que toda acción la reaplica sola.
 4. **T3.** Dos propiedades opcionales en `GraficoColumnas`. Las series ocultas valen 0 solo para el dibujo.
@@ -18,81 +18,70 @@ Sin dependencias nuevas.
 
 ## T1a: colores por estado
 
-### D1. Tinte del 8 % sobre `superficie`, con borde pleno del tono
+### D1. Fondo y borde propios y opacos por tema y estado
 
 **Requisitos**: ADM-063, ADM-060, ADM-059.
 
-**Elección**: una tabla nueva en `src/utils/estilosEstado.ts`, con clases literales:
+**Decisión del usuario (2026-12-23)**: el tinte del 8 % de la primera versión se notaba poco. Se eligieron fondos más vivos en los temas claros y, en los oscuros, un punto intermedio, agradable a la vista pero identificable.
+
+**Elección**: seis tokens por tema en `src/index.css`, `--tema-tarjeta-{confirmada,pendiente,jugada}` y sus `-borde`, con su puente `--color-tarjeta-*` en `@theme inline`. La tabla de `src/utils/estilosEstado.ts` usa clases literales y sin opacidad:
 
 ```ts
-/** ADM-063: fondo y borde de la tarjeta de la grilla. El tinte se compone sobre el `superficie` del contenedor. */
 const TARJETA: Partial<Record<EstadoAgenda, string>> = {
-  PENDING: "border-aviso bg-aviso/8",
-  CONFIRMED: "border-exito bg-exito/8",
-  COMPLETED: "border-info bg-info/8",
+  PENDING: "border-tarjeta-pendiente-borde bg-tarjeta-pendiente",
+  CONFIRMED: "border-tarjeta-confirmada-borde bg-tarjeta-confirmada",
+  COMPLETED: "border-tarjeta-jugada-borde bg-tarjeta-jugada",
 };
 
 export const clasesTarjetaReserva = (estado: EstadoAgenda): string =>
   TARJETA[estado] ?? "border-borde bg-superficie";
 ```
 
-- La tarjeta deja de declarar `bg-superficie-alta`. Detrás de ella solo está `bg-superficie` del contenedor de la grilla (AD:1369): la celda no tiene fondo (AD:1441). Es el mismo mecanismo de `CeldaBloqueoGrilla.tsx:33` (`bg-bloqueo/10`).
-- El texto es siempre `text-texto`. Se quita la rama `completada` (`TarjetaReservaGrilla.tsx:58-62`).
-- `TONO_ESTADO_RESERVA.COMPLETED` pasa de `neutro` a `info` (`estilosEstado.ts:22`). Lo comparten el historial, "Mis reservas" y la página del invitado (ADM-013).
+Valores (fondo y borde):
+
+| Tema | Confirmada | Pendiente | Jugada |
+|---|---|---|---|
+| Oscuro | `#22372e`, `#5f9c80` | `#3d3324`, `#b8935a` | `#25344a`, `#6f93c0` |
+| Claro | `#d3efdd`, `#1f8a4c` | `#fde5c2`, `#c26a08` | `#d5e5fc`, `#2a6fc9` |
+| Lino | `#d6ebce`, `#4a8a3c` | `#fbdfb4`, `#c0700f` | `#d3e2f2`, `#3a74b0` |
+| Bosque suave | `#2a4a39`, `#74ab88` | `#4a4029`, `#c9a566` | `#2c4459`, `#7fa6cc` |
+| Cacao | `#36473a`, `#83ab88` | `#54422a`, `#cfa25e` | `#364556`, `#86a8cc` |
+
+- Los tokens `exito`, `aviso` e `info` no cambian: siguen rigiendo las líneas, los chips y los gráficos.
+- La tarjeta deja de declarar `bg-superficie-alta`. El texto es siempre `text-texto` y se quita la rama `completada`.
+- `TONO_ESTADO_RESERVA.COMPLETED` pasa de `neutro` a `info`. Lo comparten el historial, "Mis reservas" y la página del invitado (ADM-013).
 - El valor por defecto de `clasesTarjetaReserva` no se alcanza: la grilla no recibe `CANCELLED` ni `EXPIRED`, y `BLOCKED` tiene su celda.
 
-**Por qué 8 % y no 10 %**: con 10 %, "Invitado" (neutro) sobre el tinte de aviso da 4,46:1 en "Cacao" y no cumple. Con 9 % el mínimo es 4,55:1; con 8 %, 4,67:1. Se elige 8 % por el margen. **El tope es 9 %.** El borde pleno y la palabra llevan el peso de la distinción; el fondo la refuerza.
+Contrastes mínimos por tema, medidos con el script (textos 4,5; iconos y borde sobre `superficie`, 3):
 
-| Base y opacidad | Par más justo | Contraste | Resultado |
-|---|---|---|---|
-| `superficie-alta`, 10 % | Lino: aviso sobre tinte de aviso | 4,30 | No cumple |
-| `superficie-alta`, 8 % | Cacao: neutro sobre tinte de aviso | 4,09 | No cumple |
-| `superficie`, 10 % | Cacao: neutro sobre tinte de aviso | 4,46 | No cumple |
-| `superficie`, 9 % | Cacao: neutro sobre tinte de aviso | 4,55 | Cumple, justo |
-| **`superficie`, 8 %** | Cacao: neutro sobre tinte de aviso | **4,67** | **Cumple** |
+| Tema | Texto | Icono en reposo | Borde | Icono con el puntero encima |
+|---|---|---|---|---|
+| Oscuro | 4,87 (`neutro`, pendiente) | 4,98 (`error`, pendiente) | 4,98 (confirmada) | 3,25 |
+| Claro | 4,83 (`neutro`, jugada) | 5,56 (`error`, jugada) | 3,92 (pendiente) | 4,01 |
+| Lino | 4,55 (`neutro`, jugada) | 4,33 (`acento-texto`, jugada) | 3,38 (pendiente) | **2,98** (WhatsApp, jugada) |
+| Bosque suave | 4,67 (`neutro`, confirmada) | 4,81 (`error`, confirmada) | 4,47 (confirmada) | 3,35 |
+| Cacao | 4,56 (`neutro`, pendiente) | 4,59 (`error`, pendiente) | 4,53 (confirmada) | 3,15 |
 
-Contrastes de la opción elegida (mínimo 4,5 en textos y 3 en iconos):
-
-| Tema | "Invitado" sobre éxito / aviso / info | Éxito sobre éxito / info | Info sobre éxito / info | Aviso sobre aviso | Icono más justo, en reposo |
-|---|---|---|---|---|---|
-| Oscuro | 5,41 / 5,36 / 5,46 | 6,42 / 6,47 | 5,99 / 6,04 | 6,63 | error 5,48 |
-| Claro | 5,46 / 5,51 / 5,48 | 7,14 / 7,17 | 6,31 / 6,34 | 5,68 | error 6,28 |
-| Lino | 4,80 / 4,84 / 4,80 | 5,42 / 5,42 | 5,34 / 5,35 | 4,84 | acento 4,57 |
-| Bosque suave | 4,72 / 4,74 / 4,77 | 5,64 / 5,70 | 5,20 / 5,26 | 5,85 | error 4,85 |
-| Cacao | 4,68 / **4,67** / 4,72 | 5,45 / 5,49 | 5,21 / 5,24 | 5,72 | error 4,70 |
-
-- La palabra de estado y los chips "Pagada" y "Saldo" son los pares de éxito e información.
-- Titular y precio usan `texto`, siempre muy por encima (en "Lino", el tema más justo, unos 10:1).
-- Con el puntero encima, el icono de acento queda sobre `acento/30` compuesto con el tinte. El mínimo es 3,12:1 en "Lino": cumple 3:1.
+- El estado con el puntero encima (`acento/30`, `neutro/30` y `error/10` compuestos sobre el fondo) no entra en el script; el valor de "Lino" queda 0,02 por debajo de 3:1 y se revisa en G1.
 
 **Alternativas descartadas**:
 
-- Conservar `superficie-alta`: no cumple ni con 8 %.
-- Una opacidad por tema o por tono: más reglas para un beneficio que no se nota.
-- Aclarar el token `neutro` de "Cacao" y usar 10 %: cambia insignias de otras pantallas ya aprobadas.
-- Una variable `color-mix` propia por estado: Tailwind ya genera ese `color-mix` con la clase literal.
+- Tinte con opacidad sobre `superficie` (primera versión, 8 % con tope del 9 % por contraste): se notaba poco y no permitía ajustar cada tema.
+- Cambiar `exito`, `aviso` o `info`: alcanzaría a líneas, chips y gráficos ya aprobados.
 
-### D2. `contraste.mjs` mide el color compuesto y lee la opacidad del código
+### D2. `contraste.mjs` mide los colores de la tarjeta
 
-**Requisitos**: ADM-063 (escenario "Contraste sobre el tinte"), ADM-059.
+**Requisitos**: ADM-063 (escenario "Contraste de la tarjeta"), ADM-059.
 
-En el CSS ya generado, `bg-bloqueo/10` es `color-mix(in oklab, var(--tema-bloqueo) 10%, transparent)`. Mezclar con `transparent` conserva el color y solo cambia el alfa, y el navegador compone ese alfa en sRGB. La fórmula equivalente por canal es `round(base × (1 − a) + tono × a)`.
+**Elección**: los seis tokens entran en `TOKENS_COLOR`, así que el script falla si a un tema le falta alguno o si no es `#rrggbb`. No hay composición ni lectura de opacidad. Pares nuevos por tema:
 
-**Elección**:
-
-- El script lee `src/utils/estilosEstado.ts` y extrae tono y opacidad con `/border-(exito|aviso|info) bg-\1\/(\d+)/g`. Si no encuentra exactamente los tres tonos, suma una falla. Así la opacidad tiene una sola fuente.
-- Una función nueva `componer(tono, base, opacidad)` devuelve `#rrggbb`, que `relacion` ya sabe medir.
-- Pares nuevos por tema, con el mismo formato de salida (`neutro / aviso 8 % sobre superficie`):
-
-| Tinte | A 4,5:1 | A 3:1 |
+| Fondo | A 4,5:1 | A 3:1 |
 |---|---|---|
-| éxito | `texto`, `neutro`, `exito`, `info` | `acento-texto`, `error`, `texto` |
-| info | `texto`, `neutro`, `info`, `exito` | `acento-texto`, `error`, `texto` |
-| aviso | `texto`, `neutro`, `aviso` | `acento-texto`, `error`, `texto` |
+| `tarjeta-confirmada` | `texto`, `neutro`, `exito`, `info` | `acento-texto`, `error`, `texto` |
+| `tarjeta-jugada` | `texto`, `neutro`, `info`, `exito` | `acento-texto`, `error`, `texto` |
+| `tarjeta-pendiente` | `texto`, `neutro`, `aviso` | `acento-texto`, `error`, `texto` |
 
-El estado con el puntero encima no entra en el script: está calculado en D1 y se revisa en G1.
-
-**Alternativa descartada**: escribir la opacidad también en el script. Un cambio en la clase dejaría la verificación en verde midiendo otro color.
+Además, cada borde `tarjeta-*-borde` contra `superficie` a 3:1.
 
 ### D3. Línea de estado dentro de 96 px, con medidas verticales en píxeles
 
@@ -141,7 +130,7 @@ palabraEstado: string | null;
 
 **Alternativa descartada**: unificar las tres tablas de rótulos. No son iguales: la página del invitado dice "Pendiente de pago" para `PENDING` (`ReservaInvitadoPage.tsx:52`), y "Mis reservas" no incluye `BLOCKED`. Las otras dos ya dicen "Jugada" y no se tocan.
 
-**Anillo de foco, a comprobar**: el botón dibuja su anillo por fuera del pseudoelemento `after:inset-0` (`TarjetaReservaGrilla.tsx:68`), y la tarjeta tiene `overflow-hidden`. Es posible que hoy quede recortado. Si G1 lo confirma, se agrega `focus-visible:after:ring-inset` en T1a. Además, en "Oscuro" y "Claro" el acento es igual al borde de éxito: el anillo debe verse también en una confirmada.
+**Anillo de foco**: el botón dibuja su anillo sobre el pseudoelemento `after:inset-0` y la tarjeta tiene `overflow-hidden`, así que por fuera se recortaba. Se comprobó en el navegador y el orquestador agregó `focus-visible:after:ring-inset` en T1a.
 
 ## T1b: editor de horarios
 
@@ -484,9 +473,10 @@ Un commit del usuario por tramo, en `desarrollo`. Las líneas suman agregadas y 
 | Tramo | Archivo | Acción | Líneas |
 |---|---|---|---|
 | T1a | `src/utils/estilosEstado.ts` | Modificar: `TARJETA`, `clasesTarjetaReserva`, `COMPLETED` en info | 15 |
-| T1a | `src/components/TarjetaReservaGrilla.tsx` | Modificar: propiedades, tinte, línea y medidas | 45 |
+| T1a | `src/components/TarjetaReservaGrilla.tsx` | Modificar: propiedades, colores, línea, medidas y anillo interior | 45 |
+| T1a | `src/index.css` | Modificar: seis tokens de tarjeta por tema y su puente `@theme` | 37 |
 | T1a | `src/pages/AdminDashboard.tsx` | Modificar: "Jugada", propiedades y botón de 24 px | 10 |
-| T1a | `scripts/contraste.mjs` | Modificar: composición y pares nuevos | 50 |
+| T1a | `scripts/contraste.mjs` | Modificar: tokens y pares de la tarjeta | 17 |
 | T1b | `src/components/VentanaDialogo.tsx` | Modificar: `ancho` | 12 |
 | T1b | `src/components/EditorHorarios.tsx` | Modificar: `FilaDelDia` y encabezado | 110 |
 | T2 | `src/utils/filtroEstadoPago.ts` | Crear | 75 |
@@ -514,7 +504,7 @@ Total: unas 905 a 1.250 líneas. Si T4 supera 400, el corte natural es el hook c
 
 ## Verificación
 
-**Comandos por tramo**, desde `frontend/`: `npm run lint`, `npm run build`, `npm run verificar:paleta`, `npm run verificar:contraste` y `npm run verificar:temas`. En T1a, además, probar que el script falla al subir a mano una opacidad a 10 (se deshace).
+**Comandos por tramo**, desde `frontend/`: `npm run lint`, `npm run build`, `npm run verificar:paleta`, `npm run verificar:contraste` y `npm run verificar:temas`. En T1a, además, probar que el script falla al oscurecer a mano un color de tarjeta y al quitar un token (se deshace).
 
 **Al cierre**: `npx tsc --noEmit`, `npm run test:unit` y `npm test` en `backend/` contra la base descartable, y comprobar que el cambio no toca `backend/`. El frontend no tiene pruebas automáticas; `filtroEstadoPago.ts` y `tieneMovimientos` quedan listos para `calidad-ci`.
 
@@ -522,7 +512,7 @@ Total: unas 905 a 1.250 líneas. Si T4 supera 400, el corte natural es el hook c
 
 | Guion | Tramo | Contenido | Requisitos |
 |---|---|---|---|
-| G1 | T1a | Confirmada, pendiente y jugada en los cinco temas y en escala de grises; nombre accesible; marcar y desmarcar jugado; foco visible en los tres tintes; color real del fondo contra el del script | ADM-012, ADM-025, ADM-063 |
+| G1 | T1a | Confirmada, pendiente y jugada en los cinco temas y en escala de grises; nombre accesible; marcar y desmarcar jugado; foco visible en las tres tarjetas; color real del fondo contra el del tema; icono con el puntero encima en la jugada de "Lino" | ADM-012, ADM-025, ADM-063 |
 | G2 | T1a | Tarjeta de 96 px y filas de 113 px con nombre largo, "Invitado", seña y saldo; letra al 125 % y al 150 % comparada con la versión actual | ADM-044 |
 | G3 | T1a | Azul y "Jugada" en historial, detalle, "Mis reservas" y página del invitado; bloqueo y modo "Bloquear turnos" sin cambios | ADM-013, ADM-060, ADM-063 |
 | G4 | T1b | Editor a 1280x720, 768 y 360 px; árbol de accesibilidad; `Tab`; nota y errores bajo su día; cuerpo del `PUT` igual; ancho de las demás ventanas | ADM-047 |
@@ -547,7 +537,7 @@ No hay datos, migraciones ni API. Cada tramo se revierte con `git revert`, en or
 
 | Riesgo | Mitigación |
 |---|---|
-| El tinte del 8 % se ve muy suave, sobre todo en los temas oscuros | Borde pleno y palabra; captura al usuario en G1. Puede subir a 9 % sin cambiar el diseño; más que eso exige tocar el token `neutro` de "Cacao" |
+| Los fondos propios resultan fuertes o poco distinguibles en algún tema | Valores probados en el navegador y aprobados por el usuario; capturas en G1. Cambiarlos toca solo `index.css` y se vuelve a medir con el script |
 | Solo 2 px de margen en la tarjeta | Medidas en píxeles (D3) y G2 |
 | Un elemento queda en espera si el observador existe pero no avisa | Las cifras siguen en el árbol de accesibilidad; el observador siempre informa el estado inicial. G9 recorre todos los elementos |
 | Al salir una fila de la lista filtrada, el foco vuelve al documento | Ya ocurre con otras acciones; el aviso de reembolso se anuncia. No se agrega manejo de foco |
@@ -560,13 +550,13 @@ No se editaron.
 
 1. **ADM-047, "apilarse".** El texto pide que en pantalla angosta los controles de cada día se apilen; la propuesta dice "apilado como hoy", y hoy los tres selectores comparten una línea. Para que no se lea como uno debajo de otro, reemplazar "En una pantalla angosta los controles de cada día DEBEN apilarse, con sus rótulos en cada día, sin desplazamiento horizontal." por "En una pantalla angosta cada día DEBE mostrarse en su propio bloque, uno debajo del otro, con el nombre del día, "Cerrado" y, debajo, apertura, cierre y turno con sus rótulos, sin desplazamiento horizontal.". En el escenario "Apilado en pantalla angosta", reemplazar "los controles de cada día se ven apilados con sus rótulos" por "cada día se ve en su propio bloque, con sus rótulos".
 
-**Al archivar**, sin ser errores de la delta: la observación 40 de `administracion` y la sección "Temas por negocio" del skill `dominio-reservas` dicen que `verificar:contraste` no mide fondos con opacidad. Desde T1a mide los tintes de la tarjeta; los demás siguen sin medirse.
+**Al archivar**, sin ser errores de la delta: la observación 40 de `administracion` y la sección "Temas por negocio" del skill `dominio-reservas` dicen que `verificar:contraste` no mide fondos con opacidad. Desde T1a mide los fondos y bordes propios de la tarjeta; los fondos con opacidad siguen sin medirse.
 
 ## Consultas de Context7 pendientes
 
 | Tramo | Tema | Pregunta |
 |---|---|---|
-| T1a | Tailwind 4 | ¿Se acepta `/8` como modificador de opacidad sin corchetes, y también sobre colores de `@theme inline`? |
+| T1a | Tailwind 4 | Resuelta sin consulta: la tarjeta no usa modificadores de opacidad, y el CSS compilado genera las seis clases con las variables del tema. |
 | T1b | Tailwind 4 | ¿`md:sr-only` y `md:grid-cols-[7rem_5rem_repeat(3,minmax(0,1fr))]` son válidos tal cual? |
 | T4 | React 19 | ¿Una referencia de función puede devolver una limpieza, y cómo la ejecuta StrictMode en el doble montaje? |
 | T4 | Tailwind 4 | ¿Las clases y los `@keyframes` escritos fuera de `@layer` en `index.css` se conservan sin cambios en la compilación? |

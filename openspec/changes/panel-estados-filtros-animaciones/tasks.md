@@ -28,7 +28,7 @@ Cada tramo se mide antes de su commit (`git diff --numstat` más los archivos nu
 
 | Unidad | Objetivo | Commit sugerido | Prueba específica | Verificación en ejecución | Límite de reversa |
 |---|---|---|---|---|---|
-| T1a (~120-170) | Estado por color y palabra en la grilla; "Jugada" en azul | `feat(panel): distinguir por color y palabra el estado de las reservas en la grilla` | `verificar:contraste` (con fallo provocado al 10 %) y comandos del tramo | G1, G2 y G3 | Vuelven la tarjeta sin tinte, el gris y "Completada"; independiente |
+| T1a (~120-170) | Estado por color y palabra en la grilla; "Jugada" en azul | `feat(panel): distinguir por color y palabra el estado de las reservas en la grilla` | `verificar:contraste` (con fallo provocado en un color de tarjeta) y comandos del tramo | G1, G2 y G3 | Vuelven la tarjeta sin color de estado, el gris y "Completada"; independiente |
 | T1b (~120-180) | Editor de horarios con un renglón por día | `feat(panel): mostrar el editor de horarios con un renglón por día` | Comandos del tramo | G4 | Vuelve el editor apilado; independiente |
 | T2 (~200-280) | Filtros por estado y por pago | `feat(panel): filtrar el historial por estado y por pago` | Comandos del tramo | G5 y G6 | Quita el módulo, el componente y los estados del panel; independiente |
 | T3 (~190-260) | Series ocultables, tabla reducida y tonos | `feat(panel): reducir la tabla de ingresos y ocultar series desde la leyenda` | Comandos del tramo | G7 y G8 | Vuelven la tabla completa y la leyenda fija; requiere revertir antes T4 |
@@ -61,7 +61,7 @@ Chromium (chrome-devtools) sobre `vite build` con `VITE_API_URL=http://localhost
 
 | Requisito | Tareas |
 |---|---|
-| ADM-012 (tarjeta con estado, sin tinte en otras celdas) | 1.1, 1.3, 1.4, 1.5, 1.10 |
+| ADM-012 (tarjeta con estado, sin color de estado en otras celdas) | 1.1, 1.3, 1.4, 1.5, 1.10 |
 | ADM-013 ("Jugada" en información; filtros y su mensaje vacío) | 1.2, 1.5, 1.10, 3.4, 3.7, 4.2 |
 | ADM-025 (chip de una jugada sin atenuado) | 1.3, 1.10 |
 | ADM-035 (las tarjetas no siguen los filtros) | 3.3, 3.7 |
@@ -69,37 +69,39 @@ Chromium (chrome-devtools) sobre `vite build` con `VITE_API_URL=http://localhost
 | ADM-042 (tabla reducida; reglas de animación y accesibilidad) | 4.3, 4.5, 4.6, 4.9, 5.11 |
 | ADM-044 (línea de estado dentro de 96 px, sin atenuado) | 1.3, 1.4, 1.5, 1.10 |
 | ADM-047 (un renglón por día) | 2.1 a 2.3, 2.6 |
-| ADM-060 (tinte solo en la tarjeta de la grilla) | 1.1, 1.10, 6.4 |
-| ADM-063 (tinte, palabra de estado y contraste) | 1.1, 1.3, 1.4, 1.6 a 1.8, 1.10, 1.11 |
+| ADM-060 (color de fondo por estado solo en la tarjeta de la grilla) | 1.1, 1.10, 6.4 |
+| ADM-063 (colores de estado, palabra y contraste) | 1.1, 1.3, 1.4, 1.6 a 1.8, 1.10, 1.11 |
 | ADM-064 (filtros por estado y pago) | 3.1 a 3.5, 3.7, 3.8 |
 | ADM-065 (animaciones) | 5.1 a 5.8, 5.10, 5.11 |
 
 ## Fase 0: preparación
 
-- [ ] 0.1 (usuario) Commitear la carpeta `openspec/changes/panel-estados-filtros-animaciones/` (hoy sin trackear). Mensaje sugerido: `docs(openspec): planificar panel-estados-filtros-animaciones con propuesta, specs, diseño y tareas`.
+- [x] 0.1 (usuario) Commitear la carpeta `openspec/changes/panel-estados-filtros-animaciones/` (hoy sin trackear). Mensaje sugerido: `docs(openspec): planificar panel-estados-filtros-animaciones con propuesta, specs, diseño y tareas`.
 - [x] 0.2 (orquestador) Consulta de Context7 sobre React 19 (D15). Resuelta: una referencia de función puede devolver una limpieza, y StrictMode ejecuta en desarrollo un ciclo extra de montaje y limpieza. No hace falta el reemplazo con `useState` previsto en el diseño.
-- [x] 0.3 (orquestador) Contrastes del tinte al 8 % sobre `superficie` (D1), recalculados con un script propio. Mínimos: 5,39 en Oscuro, 5,45 en Claro, 4,58 en Lino (`acento-texto` sobre `info`; es un icono), 4,74 en Bosque suave y 4,67 en Cacao. La medición definitiva es la de 1.7.
+- [x] 0.3 (orquestador) Contrastes del tinte al 8 % sobre `superficie` (D1), recalculados con un script propio. Mínimos: 5,39 en Oscuro, 5,45 en Claro, 4,58 en Lino (`acento-texto` sobre `info`; es un icono), 4,74 en Bosque suave y 4,67 en Cacao. La medición definitiva es la de 1.7. Reemplazada por la decisión del 2026-12-23 (fase 1).
 - [x] 0.4 Corrección del texto de ADM-047 ("apilarse"). La sección "Correcciones propuestas a las specs" de `design.md` (read-only) la lista como pendiente, pero ya está aplicada en la delta.
-- [ ] 0.5 Confirmar la rama `desarrollo`, el árbol limpio y la base descartable encendida; anotar en `apply-progress.md` la línea de base de lint, build y los tres scripts.
-- [ ] 0.6 (orquestador) Línea de base en el navegador sobre `1a4cead`: grilla (alto de filas y tarjetas, texto del navegador al 100 %, 125 % y 150 %), historial, editor de horarios con el cuerpo de su pedido de guardado, ventanas de diálogo (ancho) y "Estadísticas", a 1280, 768 y 360 px.
+- [x] 0.5 Confirmar la rama `desarrollo`, el árbol limpio y la base descartable encendida; anotar en `apply-progress.md` la línea de base de lint, build y los tres scripts.
+- [x] 0.6 (orquestador) Línea de base en el navegador sobre `1a4cead`: grilla (alto de filas y tarjetas, texto del navegador al 100 %, 125 % y 150 %), historial, editor de horarios con el cuerpo de su pedido de guardado, ventanas de diálogo (ancho) y "Estadísticas", a 1280, 768 y 360 px.
 - [ ] 0.7 Las comprobaciones de Tailwind 4 pendientes del diseño se cierran sobre el CSS compilado en el tramo que usa cada clase (1.8, 2.4 y 5.8); anotar en cada una lo observado.
 
 ## Fase 1: T1a, colores por estado (~120-170 líneas)
 
 Implementa D1 a D4. Requisitos ADM-012, ADM-013, ADM-025, ADM-044, ADM-060 y ADM-063.
 
-- [ ] 1.1 En `frontend/src/utils/estilosEstado.ts` agregar la tabla `TARJETA` (aviso, éxito e información: borde pleno y fondo al 8 %, clases literales) y `clasesTarjetaReserva`, con `border-borde bg-superficie` por defecto (D1; ADM-063, ADM-060).
-- [ ] 1.2 En `frontend/src/utils/estilosEstado.ts` pasar `TONO_ESTADO_RESERVA.COMPLETED` de `neutro` a `info`; alcanza al historial, "Mis reservas" y la página del invitado; `EXPIRED` sigue en neutro (D1; ADM-013).
-- [ ] 1.3 En `frontend/src/components/TarjetaReservaGrilla.tsx` reemplazar la propiedad `completada` por `estado` y `palabraEstado`, aplicar `clasesTarjetaReserva` en lugar de `bg-superficie-alta`, usar `text-texto` en todos los estados y quitar el atenuado de la jugada (D1, D4; ADM-012, ADM-025, ADM-044, ADM-063).
-- [ ] 1.4 En `frontend/src/components/TarjetaReservaGrilla.tsx` sumar la línea de estado (entre el titular y el chip, con `clasesInsignia`), incluir el estado en el nombre accesible del botón ("Confirmada", "Jugada" o "Pendiente de pago"), usar separación de 2 px y pasar las medidas verticales a píxeles (relleno 8, líneas 16, acciones 24) (D3, D4; ADM-044, ADM-063).
-- [ ] 1.5 En `frontend/src/pages/AdminDashboard.tsx` cambiar la etiqueta de `COMPLETED` a "Jugada", pasar `estado` y `palabraEstado` (nulo en una pendiente) a la tarjeta y fijar en 24 px el botón compacto de WhatsApp; comprobar que "Completada" no queda en ningún texto de la interfaz (D3, D4; ADM-012, ADM-013).
-- [ ] 1.6 En `frontend/scripts/contraste.mjs` leer tono y opacidad desde `frontend/src/utils/estilosEstado.ts` (read-only), fallar si no encuentra los tres tonos, agregar `componer(tono, base, opacidad)` y los pares de la tabla de D2 sobre `superficie` (D2; ADM-063, ADM-059).
-- [ ] 1.7 Ejecutar `verificar:contraste` en verde en los cinco temas; subir a mano una opacidad a 10, comprobar que el script falla y deshacer el cambio (D2; ADM-063, escenario "Contraste sobre el tinte").
-- [ ] 1.8 Compilar y comprobar en el CSS generado que el modificador 8 sin corchetes emite `color-mix(` al 8 % con la variable del tema para borde y fondo de los tres tonos (D1). Si no, anotarlo y usar la forma equivalente antes de seguir.
-- [ ] 1.9 Cierre técnico del tramo: lint, build, `verificar:paleta`, `verificar:contraste` y `verificar:temas`.
-- [ ] 1.10 (orquestador) Guiones G1 (cinco temas, escala de grises, nombre accesible, marcar y desmarcar jugado, foco visible en los tres tintes, color real del fondo contra el del script, celdas "Libre" y "Bloqueado" sin tinte), G2 (tarjeta de 96 px y filas de 113 px con tolerancia de 1 px, nombre largo, "Invitado", seña y saldo, texto al 125 % y al 150 % contra 0.6) y G3 (azul y "Jugada" en historial, detalle, "Mis reservas" e invitado; modo "Bloquear turnos" igual). Si el anillo de foco queda recortado, agregar `focus-visible:after:ring-inset` en `frontend/src/components/TarjetaReservaGrilla.tsx` (D3, D4; ADM-012, ADM-013, ADM-025, ADM-044, ADM-060, ADM-063).
-- [ ] 1.11 (orquestador) Mostrar al usuario capturas de las tarjetas (tres estados, temas oscuros y claros) antes del commit, por si prefiere el tinte más marcado; el tope es 9 % (D1). Si lo pide, cambiarlo en `frontend/src/utils/estilosEstado.ts` y repetir 1.7 y 1.9.
-- [ ] 1.12 Medir las líneas del tramo y registrar resultados y desvíos en `apply-progress.md`; si pasa de 400, consultar.
+Decisión del usuario (2026-12-23): el tinte del 8 % se notaba poco; la tarjeta usa fondo y borde propios y opacos por tema y estado, sin opacidad (D1). Las tareas 1.1, 1.6, 1.7 y 1.8 se rehicieron con ese criterio.
+
+- [x] 1.1 En `frontend/src/utils/estilosEstado.ts` agregar la tabla `TARJETA` (fondo y borde por estado con los tokens `--tema-tarjeta-*` de `frontend/src/index.css`, seis por tema con su puente `@theme`, clases literales y sin opacidad) y `clasesTarjetaReserva`, con `border-borde bg-superficie` por defecto (D1; ADM-063, ADM-060).
+- [x] 1.2 En `frontend/src/utils/estilosEstado.ts` pasar `TONO_ESTADO_RESERVA.COMPLETED` de `neutro` a `info`; alcanza al historial, "Mis reservas" y la página del invitado; `EXPIRED` sigue en neutro (D1; ADM-013).
+- [x] 1.3 En `frontend/src/components/TarjetaReservaGrilla.tsx` reemplazar la propiedad `completada` por `estado` y `palabraEstado`, aplicar `clasesTarjetaReserva` en lugar de `bg-superficie-alta`, usar `text-texto` en todos los estados y quitar el atenuado de la jugada (D1, D4; ADM-012, ADM-025, ADM-044, ADM-063).
+- [x] 1.4 En `frontend/src/components/TarjetaReservaGrilla.tsx` sumar la línea de estado (entre el titular y el chip, con `clasesInsignia`), incluir el estado en el nombre accesible del botón ("Confirmada", "Jugada" o "Pendiente de pago"), usar separación de 2 px y pasar las medidas verticales a píxeles (relleno 8, líneas 16, acciones 24) (D3, D4; ADM-044, ADM-063).
+- [x] 1.5 En `frontend/src/pages/AdminDashboard.tsx` cambiar la etiqueta de `COMPLETED` a "Jugada", pasar `estado` y `palabraEstado` (nulo en una pendiente) a la tarjeta y fijar en 24 px el botón compacto de WhatsApp; comprobar que "Completada" no queda en ningún texto de la interfaz (D3, D4; ADM-012, ADM-013).
+- [x] 1.6 En `frontend/scripts/contraste.mjs` sumar los seis tokens de tarjeta y los pares de D2 (textos a 4,5; iconos y borde sobre `superficie` a 3), fallando si falta un token (D2; ADM-063, ADM-059).
+- [x] 1.7 Ejecutar `verificar:contraste` en verde en los cinco temas; oscurecer a mano un color de tarjeta y quitar un token, comprobar que el script falla en ambos casos y deshacer los cambios (D2; ADM-063, escenario "Contraste de la tarjeta").
+- [x] 1.8 Compilar y comprobar en el CSS generado que las seis clases `bg-tarjeta-*` y `border-tarjeta-*-borde` usan las variables del tema y que los cinco temas declaran los seis tokens (D1).
+- [x] 1.9 Cierre técnico del tramo: lint, build, `verificar:paleta`, `verificar:contraste` y `verificar:temas`.
+- [x] 1.10 (orquestador) Guiones G1 (cinco temas, escala de grises, nombre accesible, marcar y desmarcar jugado, foco visible en las tres tarjetas, color real del fondo contra el del tema, icono con el puntero encima en la jugada de "Lino", celdas "Libre" y "Bloqueado" sin color de estado), G2 (tarjeta de 96 px y filas de 113 px con tolerancia de 1 px, nombre largo, "Invitado", seña y saldo, texto al 125 % y al 150 % contra 0.6) y G3 (azul y "Jugada" en historial, detalle, "Mis reservas" e invitado; modo "Bloquear turnos" igual). El anillo de foco se recortaba y el orquestador ya agregó `focus-visible:after:ring-inset` en `frontend/src/components/TarjetaReservaGrilla.tsx` (D3, D4; ADM-012, ADM-013, ADM-025, ADM-044, ADM-060, ADM-063).
+- [x] 1.11 (orquestador) Mostrar al usuario capturas de las tarjetas (tres estados, temas oscuros y claros) antes del commit. Si pide otros colores, cambiarlos en `frontend/src/index.css` y repetir 1.7 y 1.9.
+- [x] 1.12 Medir las líneas del tramo y registrar resultados y desvíos en `apply-progress.md`; si pasa de 400, consultar.
 - [ ] 1.13 (usuario) Commit: `feat(panel): distinguir por color y palabra el estado de las reservas en la grilla`.
 
 ## Fase 2: T1b, editor de horarios (~120-180 líneas)
@@ -169,21 +171,21 @@ Implementa D15 a D17. Requisitos ADM-065, ADM-040 y ADM-042. Depende de la fase 
 - [ ] 6.1 Con el árbol limpio, en la carpeta del frontend: lint, build sin `VITE_API_URL`, `verificar:paleta`, `verificar:contraste` y `verificar:temas`.
 - [ ] 6.2 Regresión del backend, sin modificarlo: `npx tsc --noEmit`, `npm run test:unit` y `npm test` contra `reservas_prueba` con `DATABASE_URL_PRUEBA` definida y sin pruebas omitidas (línea de base: 1.537 unitarias y 2.208 en la suite completa).
 - [ ] 6.3 Comprobar que `git diff --stat 1a4cead..HEAD -- backend` no lista archivos y que el diff del frontend no agrega ningún `any`.
-- [ ] 6.4 (orquestador) Recorrido de cierre en los cinco temas, a 360, 768 y 1280 px y con teclado: grilla con reservas de todos los estados, celda "Libre" tras cancelar, modo "Bloquear turnos", historial y "Mis reservas" sin tinte de fondo, y "Estadísticas" (ADM-060, ADM-063 a ADM-065).
+- [ ] 6.4 (orquestador) Recorrido de cierre en los cinco temas, a 360, 768 y 1280 px y con teclado: grilla con reservas de todos los estados, celda "Libre" tras cancelar, modo "Bloquear turnos", historial y "Mis reservas" sin fondo de estado, y "Estadísticas" (ADM-060, ADM-063 a ADM-065).
 - [ ] 6.5 Recorrer los 13 criterios de éxito de `proposal.md` (read-only) con su evidencia y registrar en `apply-progress.md` el estado de G1 a G10 y lo no verificado (Firefox, lector de pantalla real, móviles).
 - [ ] 6.6 (orquestador) Recargar la semilla de `reservas_prueba`, devolver los negocios de prueba a `oscuro`, detener los procesos propios y recompilar sin `VITE_API_URL`.
 - [ ] 6.7 (usuario) Publicar `desarrollo` y confirmar la CI en verde.
 
 ## Fase 7: documentación
 
-- [ ] 7.1 En `.claude/skills/dominio-reservas/SKILL.md` documentar los tintes de la tarjeta (8 %, tope 9 %, sobre `superficie`), los filtros de estado y pago, las animaciones de "Estadísticas" y que `verificar:contraste` mide los tintes de la tarjeta pero no los demás fondos con opacidad; frontmatter intacto.
-- [ ] 7.2 En `docs/producto/glosario.md` agregar los términos que aporten ("Tinte de estado", "Con saldo" y "Devolución pendiente"); si no aportan, marcar la tarea con el motivo.
+- [ ] 7.1 En `.claude/skills/dominio-reservas/SKILL.md` documentar los colores de la tarjeta (tokens `--tema-tarjeta-*`, fondo y borde opacos por tema), los filtros de estado y pago, las animaciones de "Estadísticas" y que `verificar:contraste` mide las tarjetas pero no los fondos con opacidad; frontmatter intacto.
+- [ ] 7.2 En `docs/producto/glosario.md` agregar los términos que aporten ("Color de estado de la tarjeta", "Con saldo" y "Devolución pendiente"); si no aportan, marcar la tarea con el motivo.
 - [ ] 7.3 En `docs/producto/hoja-de-ruta.md` registrar cómo se resolvieron los puntos del N.º 18 (orientación de la grilla, "pagadas" como filtro aparte y filtro de "Ingresos por día").
 - [ ] 7.4 (usuario) Commit: `docs: documentar los estados, filtros y animaciones del panel`.
 
 ## Fase 8: archivo (las ejecuta `sdd-archive`)
 
 - [ ] 8.1 Fusionar la delta en `openspec/specs/administracion/spec.md` con el puente de formato de los archivos anteriores: agregar ADM-063 a ADM-065 y reemplazar ADM-012, ADM-013, ADM-025, ADM-041, ADM-042, ADM-044, ADM-047 y ADM-060; `administracion` pasa de 62 a 65 requisitos, sin IDs duplicados ni faltantes y con los no modificados idénticos.
-- [ ] 8.2 En `openspec/specs/administracion/spec.md` actualizar la observación 40: desde este cambio `verificar:contraste` mide los tintes de la tarjeta de la grilla; los demás fondos con opacidad siguen sin medirse.
+- [ ] 8.2 En `openspec/specs/administracion/spec.md` actualizar la observación 40: desde este cambio `verificar:contraste` mide los fondos y bordes de la tarjeta de la grilla; los fondos con opacidad siguen sin medirse.
 - [ ] 8.3 Marcar el N.º 18 como `hecho` en `docs/producto/hoja-de-ruta.md`, anotar los pendientes en `archive-report.md` y marcar las casillas de esta fase.
 - [ ] 8.4 (usuario) Commit: `docs(openspec): archivar panel-estados-filtros-animaciones y fusionar sus specs`.

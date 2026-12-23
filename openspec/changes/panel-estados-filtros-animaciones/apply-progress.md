@@ -1,0 +1,83 @@
+# Avance de aplicación: panel-estados-filtros-animaciones
+
+Modo: estándar (TDD estricto no aplica: sin backend y sin runner de pruebas en el frontend). Entrega: stacked-to-main, un commit del usuario por tramo en `desarrollo`.
+
+## Fase 0
+
+- 0.1: hecho por el usuario en `75ba403`.
+- 0.5: rama `desarrollo`, árbol limpio en `9856d62` y base descartable encendida. Línea de base correcta: lint, `tsc -b`, `vite build`, `verificar:paleta` (0), `verificar:contraste` y `verificar:temas`.
+- 0.6: pendiente (la mide el orquestador en el navegador sobre una compilación de la versión base).
+
+## T1a: colores por estado
+
+### Ajuste por decisión del usuario (2026-12-23)
+
+El tinte al 8 % se notaba poco. La tarjeta usa ahora fondo y borde propios y opacos por tema y estado (D1). Reemplaza lo anterior sobre tintes, `componer` y opacidad de las tablas de abajo, que quedan como registro del primer paso.
+
+| Archivo | Cambio |
+|---|---|
+| `frontend/src/index.css` | Seis tokens `--tema-tarjeta-*` en los cinco temas y su puente `@theme inline` |
+| `frontend/src/utils/estilosEstado.ts` | `TARJETA` con clases de los tokens, sin opacidad; comentario actualizado |
+| `frontend/scripts/contraste.mjs` | Sin lectura de opacidad ni composición; tokens y pares de la tarjeta |
+| `frontend/src/components/TarjetaReservaGrilla.tsx` | Registro: `focus-visible:after:ring-inset`, agregado por el orquestador porque el anillo se recortaba; sin más cambios |
+| `specs/administracion/spec.md`, `design.md`, `proposal.md`, `tasks.md` | ADM-063, ADM-060, D1, D2 y tareas 1.1, 1.6 a 1.8 y 1.11 sin el tinte |
+
+Verificación del ajuste: eslint y `tsc -b` sin errores; `vite build` sin `VITE_API_URL` correcto (CSS 40,15 kB, JS 460,18 kB); paleta 0; contraste en verde en los cinco temas (mínimo en texto de tarjeta 4,55, `neutro` sobre jugada en Lino); coherencia de temas correcta; fallo provocado (color de jugada de Lino: 4,04) y token quitado dan código 1, deshechos; el CSS compilado genera las seis clases con las variables del tema y declara los 30 valores.
+
+Riesgo: con el puntero encima, el icono de WhatsApp sobre la jugada de Lino da 2,98:1 (cálculo; mínimo 3:1). El script no mide el estado con puntero encima. Pendiente de revisar en G1.
+
+Hechas: 1.1 a 1.9 y 1.12. Pendientes: 1.10 y 1.11 (orquestador) y 1.13 (commit del usuario).
+
+### Cambios
+
+| Archivo | Líneas (+/-) | Contenido |
+|---|---|---|
+| `frontend/src/utils/estilosEstado.ts` | 14 / 1 | Tabla `TARJETA`, `clasesTarjetaReserva` y `COMPLETED` en tono `info` |
+| `frontend/src/components/TarjetaReservaGrilla.tsx` | 33 / 16 | Propiedades `estado` y `palabraEstado`, línea de estado, nombre accesible y medidas en píxeles |
+| `frontend/src/pages/AdminDashboard.tsx` | 8 / 3 | "Jugada", propiedades nuevas de la tarjeta y botón compacto de WhatsApp en 24 px |
+| `frontend/scripts/contraste.mjs` | 58 / 5 | Lectura de los tintes desde el código, `componer` y pares sobre el tinte |
+
+Total: 138 líneas (113 altas y 25 bajas), dentro de la estimación de 120 a 170 y del presupuesto de 400.
+
+### Verificación (desde `frontend/`)
+
+| Comprobación | Resultado |
+|---|---|
+| `eslint .` | Sin errores |
+| `tsc -b` | Sin errores |
+| `vite build` sin `VITE_API_URL` | Correcto (CSS 38,98 kB, JS 460,07 kB) |
+| `node scripts/clases-paleta.mjs` | Total 0 |
+| `node scripts/contraste.mjs` | Todos los pares cumplen en 5 temas. Mínimo sobre tinte en texto: 4,67 (`neutro` sobre aviso, Cacao) |
+| `node scripts/coherencia-temas.mjs` | Temas coherentes (5 temas, 4 rutas fijas, 22 casos) |
+| 1.7: tinte de aviso al 10 % | Código 1: `neutro / aviso 10 % sobre superficie` 4,46 (mín 4,5) en Cacao; deshecho |
+| Fallo adicional: tinte de información sin opacidad | Código 1: "se esperaban los tintes ... y se encontraron 2"; deshecho |
+| 1.8: CSS compilado | `.bg-{exito,aviso,info}\/8` emiten `color-mix(in oklab, var(--tema-*) 8%, transparent)`; `.border-{exito,aviso,info}` usan la variable del tema sin mezcla |
+| "Completada" en `frontend/src` | Sin apariciones |
+| `git diff --check` | Sin avisos |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `node scripts/contraste.mjs`: código 0; con fallo provocado, código 1 |
+| Verificación en ejecución | Pendiente: guiones G1, G2 y G3 (orquestador) |
+| Reversa | `git revert` del commit del tramo (los cuatro archivos de la tabla) |
+
+### Desvíos
+
+- 1.8 pide `color-mix` en borde y fondo; según D1 el borde es pleno, así que la mezcla existe solo en el fondo.
+- D3 no menciona el icono del titular: pasó de `size-3.5` a `size-[14px]` (igual a tamaño normal) para que con letra del navegador al 150 % no agrande la línea por encima de los 16 px.
+
+### Sin verificar
+
+- Todo lo visual: tarjeta de 96 px y filas de 113 px, texto al 125 % y 150 %, escala de grises, anillo de foco (D4; `focus-visible:after:ring-inset` ya agregado) y color real del fondo (G1 a G3).
+
+## Guiones de T1a (orquestador, 2026-12-23, Chromium contra `reservas_prueba`)
+
+- **0.6, línea de base:** tarjetas de 96 px y filas de 113 px. Con el texto al 150 % el contenido se pasaba 7 px del borde de la tarjeta.
+- **G1:** correcto en los cinco temas. Contraste medido con los colores calculados: texto mínimo 4,55 (Lino), borde mínimo 3,38 (Lino). Nombre accesible con el estado, anillo de foco completo con `ring-inset`, y marcar y desmarcar jugado cambian color y palabra. Las celdas "Libre" y "Bloqueado" no llevan color de estado.
+- **Arreglo durante G1:** el fondo al pasar el puntero de WhatsApp y de "Marcar como jugado" en la tarjeta baja de `acento/30` a `acento/20`; el icono de WhatsApp queda en 3,37 como mínimo (era 2,98 en la jugada de Lino).
+- **G2:** 96 px y 113 px al 100 % y al 150 %, sin recortes, con nombre largo, "Invitado" y seña con saldo. A 360 px, tarjetas de 184 por 96 px sin desborde de la página.
+- **G3:** "Jugada" en azul en el historial, "Mis reservas" y la página del invitado; el detalle dice "Jugada". El modo "Bloquear turnos" conserva las tarjetas y el alto de las filas.
+- **1.11:** el usuario vio las capturas y eligió los fondos vivos en los temas claros y más apagados en los oscuros.
+- **Sin comprobar:** escala de grises con captura (el estado siempre va escrito), Firefox y lector de pantalla real.

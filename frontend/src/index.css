@@ -5,6 +5,7 @@
  * `color-scheme`; `@theme inline` las traduce a las utilidades de Tailwind (`bg-fondo`,
  * `text-texto-suave`, etc.), que resuelven en el elemento según el `data-theme` de `<html>`.
  * Sin atributo rige "oscuro". Valores de D3, verificados con `npm run verificar:contraste`.
+ * Los `--tema-tarjeta-*` son el fondo y el borde opacos de la tarjeta de la grilla (ADM-063).
  */
 /* Oscuro */
 :root,
@@ -31,6 +32,12 @@
   --tema-bloqueo: #a3abbd;
   --tema-devuelto: #c99aae;
   --tema-neutro: #9ea3aa;
+  --tema-tarjeta-confirmada: #22372e;
+  --tema-tarjeta-confirmada-borde: #5f9c80;
+  --tema-tarjeta-pendiente: #3d3324;
+  --tema-tarjeta-pendiente-borde: #b8935a;
+  --tema-tarjeta-jugada: #25344a;
+  --tema-tarjeta-jugada-borde: #6f93c0;
   --tema-velo: rgb(0 0 0 / 0.6);
 }
 
@@ -58,6 +65,12 @@
   --tema-bloqueo: #4d5566;
   --tema-devuelto: #8a4560;
   --tema-neutro: #5b626b;
+  --tema-tarjeta-confirmada: #d3efdd;
+  --tema-tarjeta-confirmada-borde: #1f8a4c;
+  --tema-tarjeta-pendiente: #fde5c2;
+  --tema-tarjeta-pendiente-borde: #c26a08;
+  --tema-tarjeta-jugada: #d5e5fc;
+  --tema-tarjeta-jugada-borde: #2a6fc9;
   --tema-velo: rgb(17 20 24 / 0.4);
 }
 
@@ -85,6 +98,12 @@
   --tema-bloqueo: #565d70;
   --tema-devuelto: #8a4a62;
   --tema-neutro: #6b6255;
+  --tema-tarjeta-confirmada: #d6ebce;
+  --tema-tarjeta-confirmada-borde: #4a8a3c;
+  --tema-tarjeta-pendiente: #fbdfb4;
+  --tema-tarjeta-pendiente-borde: #c0700f;
+  --tema-tarjeta-jugada: #d3e2f2;
+  --tema-tarjeta-jugada-borde: #3a74b0;
   --tema-velo: rgb(56 50 42 / 0.4);
 }
 
@@ -112,6 +131,12 @@
   --tema-bloqueo: #b4bed3;
   --tema-devuelto: #d4a9bb;
   --tema-neutro: #a9b6ae;
+  --tema-tarjeta-confirmada: #2a4a39;
+  --tema-tarjeta-confirmada-borde: #74ab88;
+  --tema-tarjeta-pendiente: #4a4029;
+  --tema-tarjeta-pendiente-borde: #c9a566;
+  --tema-tarjeta-jugada: #2c4459;
+  --tema-tarjeta-jugada-borde: #7fa6cc;
   --tema-velo: rgb(0 0 0 / 0.55);
 }
 
@@ -139,6 +164,12 @@
   --tema-bloqueo: #bcc0d0;
   --tema-devuelto: #d8a7b4;
   --tema-neutro: #bdb1a4;
+  --tema-tarjeta-confirmada: #36473a;
+  --tema-tarjeta-confirmada-borde: #83ab88;
+  --tema-tarjeta-pendiente: #54422a;
+  --tema-tarjeta-pendiente-borde: #cfa25e;
+  --tema-tarjeta-jugada: #364556;
+  --tema-tarjeta-jugada-borde: #86a8cc;
   --tema-velo: rgb(0 0 0 / 0.55);
 }
 
@@ -175,6 +206,12 @@
   --color-bloqueo: var(--tema-bloqueo);
   --color-devuelto: var(--tema-devuelto);
   --color-neutro: var(--tema-neutro);
+  --color-tarjeta-confirmada: var(--tema-tarjeta-confirmada);
+  --color-tarjeta-confirmada-borde: var(--tema-tarjeta-confirmada-borde);
+  --color-tarjeta-pendiente: var(--tema-tarjeta-pendiente);
+  --color-tarjeta-pendiente-borde: var(--tema-tarjeta-pendiente-borde);
+  --color-tarjeta-jugada: var(--tema-tarjeta-jugada);
+  --color-tarjeta-jugada-borde: var(--tema-tarjeta-jugada-borde);
   /* Valor de respaldo: un velo oscuro neutro por si el `::backdrop` no heredara la variable. */
   --color-velo: var(--tema-velo, rgb(0 0 0 / 0.6));
 }

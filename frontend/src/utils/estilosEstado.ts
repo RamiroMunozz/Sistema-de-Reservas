@@ -19,7 +19,7 @@ export const TONO_ESTADO_RESERVA: Record<EstadoAgenda, TonoEstado> = {
   PENDING: "aviso",
   CONFIRMED: "exito",
   CANCELLED: "error",
-  COMPLETED: "neutro",
+  COMPLETED: "info",
   EXPIRED: "neutro",
   BLOCKED: "bloqueo",
 };
@@ -73,6 +73,19 @@ const AVISO: Record<TonoEstado, string> = {
   devuelto: "border border-devuelto bg-superficie text-devuelto",
   neutro: "border border-neutro bg-superficie text-neutro",
 };
+
+/**
+ * ADM-063: fondo y borde de la tarjeta de la grilla. Cada tema define colores propios y opacos por
+ * estado (`--tema-tarjeta-*` en `index.css`), medidos por `scripts/contraste.mjs`.
+ */
+const TARJETA: Partial<Record<EstadoAgenda, string>> = {
+  PENDING: "border-tarjeta-pendiente-borde bg-tarjeta-pendiente",
+  CONFIRMED: "border-tarjeta-confirmada-borde bg-tarjeta-confirmada",
+  COMPLETED: "border-tarjeta-jugada-borde bg-tarjeta-jugada",
+};
+
+export const clasesTarjetaReserva = (estado: EstadoAgenda): string =>
+  TARJETA[estado] ?? "border-borde bg-superficie";
 
 /** Recuadro del icono de una tarjeta de estadística (ADM-060). */
 export const clasesIcono = (tono: TonoEstado): string => ICONO[tono];

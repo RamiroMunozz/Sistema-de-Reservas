@@ -162,7 +162,7 @@ const ETIQUETAS_ESTADO: Record<EstadoAgenda, string> = {
   PENDING: "Pendiente",
   CONFIRMED: "Confirmada",
   CANCELLED: "Cancelada",
-  COMPLETED: "Completada",
+  COMPLETED: "Jugada",
   EXPIRED: "Vencida",
 };
 
@@ -276,7 +276,7 @@ const BotonWhatsApp: React.FC<{
         href={enlace}
         target="_blank"
         rel="noopener noreferrer"
-        className="relative z-[1] inline-flex size-6 items-center justify-center rounded-control text-acento-texto transition hover:bg-acento/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento"
+        className="relative z-[1] inline-flex size-[24px] items-center justify-center rounded-control text-acento-texto transition hover:bg-acento/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento"
         title={etiqueta}
         aria-label={etiqueta}
       >
@@ -1464,7 +1464,12 @@ export const AdminDashboard: React.FC = () => {
                                 esInvitado={esInvitado(booking)}
                                 resumen={resumenDeCobro(booking.status, booking)}
                                 precio={formatearMonto(Number(booking.totalPrice))}
-                                completada={booking.status === "COMPLETED"}
+                                estado={booking.status}
+                                palabraEstado={
+                                  booking.status === "PENDING"
+                                    ? null
+                                    : ETIQUETAS_ESTADO[booking.status]
+                                }
                                 hora={hora}
                                 contacto={
                                   <BotonWhatsApp

@@ -19,7 +19,7 @@ El dueño reconoce el estado por color y palabra, encuentra reservas por estado 
 | N.º | Decisión |
 |---|---|
 | 1 | Editor de horarios en una ventana ancha, con un renglón por día. |
-| 2 | Tarjeta de la grilla teñida (fondo suave y borde): confirmada en verde, pendiente en naranja, jugada en azul. |
+| 2 | Tarjeta de la grilla teñida (fondo y borde): confirmada en verde, pendiente en naranja, jugada en azul. Ajuste del 2026-12-23: colores propios y opacos por tema en lugar de un tinte con opacidad, más vivos en los temas claros e intermedios en los oscuros. |
 | 3 | "Todas las Reservas" con un filtro por estado y otro aparte por pago. |
 | 4 | Las canceladas no aparecen en la grilla (el turno queda "Libre"); siguen en rojo en "Todas las Reservas". |
 | 5 | La jugada pasa de gris a azul también en "Todas las Reservas", "Mis reservas" y la página del invitado. |
@@ -31,7 +31,7 @@ El dueño reconoce el estado por color y palabra, encuentra reservas por estado 
 ## Resoluciones del orquestador (2026-12-23, fase de specs)
 
 1. El gráfico "Turnos por estado" se alinea con los tonos de la reserva: confirmados en éxito, jugados en información, pendientes en aviso y cancelados en error. Motivo: el usuario aprobó que un color signifique siempre lo mismo y pidió la cancelada en rojo. Va en T3.
-2. Las specs fijan el comportamiento de la tarjeta (tinte y borde del estado, estado escrito, 96 px de alto y contraste de sus textos); los porcentajes de opacidad los decide el diseño.
+2. Las specs fijan el comportamiento de la tarjeta (fondo y borde del estado, estado escrito, 96 px de alto y contraste de sus textos); los valores de color por tema los fija el diseño.
 3. La delta de ADM-047 incluye la frase sobre los bloqueos que el editor ya muestra.
 4. El contenido de "Estadísticas" nunca depende de la animación: sin observador o con movimiento reducido se ve el estado final.
 
@@ -40,7 +40,7 @@ El dueño reconoce el estado por color y palabra, encuentra reservas por estado 
 ### Dentro del alcance
 
 - Los cuatro tramos de "Comportamiento por tramo".
-- Medición de contraste de los textos sobre fondos teñidos en `frontend/scripts/contraste.mjs`.
+- Medición de contraste de los textos, iconos y bordes de las tarjetas en `frontend/scripts/contraste.mjs`.
 - Delta spec de `administracion`.
 - Al cerrar: skill `dominio-reservas`, glosario y hoja de ruta.
 
@@ -60,7 +60,7 @@ El dueño reconoce el estado por color y palabra, encuentra reservas por estado 
 
 ### T1. Colores en la grilla y editor de horarios
 
-- La tarjeta toma fondo suave y borde del tono de su estado: éxito para `CONFIRMED`, aviso para `PENDING`, información para `COMPLETED`. La jugada deja de verse atenuada.
+- La tarjeta toma un fondo y un borde propios de su estado, del matiz de su tono: éxito para `CONFIRMED`, aviso para `PENDING`, información para `COMPLETED`. La jugada deja de verse atenuada.
 - `CONFIRMED` y `COMPLETED` suman una línea propia con "Confirmada" o "Jugada". La pendiente no la suma: su chip ya dice "Pendiente de pago". El nombre accesible incluye el estado en los tres casos.
 - La tarjeta sigue en 96 px y la fila en 113 px; el chip de cobro, las acciones y la celda "Bloqueado" no cambian.
 - `COMPLETED` pasa a información en `TONO_ESTADO_RESERVA` (`estilosEstado.ts:22`), que comparten las tres pantallas de la decisión 5. `EXPIRED` sigue en neutro.
@@ -111,14 +111,14 @@ Ninguna como dominio. La delta agrega ADM-063 (estado en la tarjeta de la grilla
 
 | Requisito | Hoy | Cambio |
 |---|---|---|
-| ADM-012 | Enumera el contenido de la tarjeta sin el estado (adm:606) | Suma el tinte, la palabra de estado y el estado en el nombre accesible |
+| ADM-012 | Enumera el contenido de la tarjeta sin el estado (adm:606) | Suma el color de estado, la palabra de estado y el estado en el nombre accesible |
 | ADM-013 | "Completada", neutro para `COMPLETED`, filtros por período y cancha (adm:877-883, 896-900) | "Jugada", información para `COMPLETED`; filtros de estado y pago con su mensaje vacío |
-| ADM-025 | Escenario "Chip de una reserva jugada": la tarjeta "se ve atenuada" (adm:1505-1508) | Reemplazar el atenuado por el tinte. **No figuraba en el plan** |
+| ADM-025 | Escenario "Chip de una reserva jugada": la tarjeta "se ve atenuada" (adm:1505-1508) | Reemplazar el atenuado por el color de estado. **No figuraba en el plan** |
 | ADM-041 | Una columna por día; "la tabla trae todos" (adm:2374, 2381) | Series ocultables desde la leyenda; tabla según ADM-042 |
 | ADM-042 | Tabla con todos los días (adm:2437, 2449-2452); movimiento reducido (adm:2439) | Días con movimientos por defecto y control para ver todos; reglas de animación y valor final accesible |
 | ADM-044 | Lista de bloques de la tarjeta y `COMPLETED` atenuada (adm:2538, 2574-2577) | Suma la línea de estado; quita el atenuado; conserva medidas y visibilidad de las acciones |
 | ADM-047 | Contenido y reglas del editor, sin disposición (adm:2739-2743) | Fija un renglón por día en pantallas anchas y apilado en angostas |
-| ADM-060 | Prohíbe línea y color por estado en la tarjeta (adm:3582) | Admite el fondo teñido y la palabra solo en la tarjeta de la grilla; el resto sigue sin fondo lleno |
+| ADM-060 | Prohíbe línea y color por estado en la tarjeta (adm:3582) | Admite el fondo de estado y la palabra solo en la tarjeta de la grilla; el resto sigue sin fondo lleno |
 
 `reservas`: sin delta. RES-021 remite el color a ADM-013 sin nombrar el gris (`openspec/specs/reservas/spec.md:1045`), RES-034 no fija color ni rótulo de la jugada (líneas 1603-1607) y RES-046 ya dice "Jugada" (líneas 2410 y 2422). El azul llega a esas pantallas por ADM-013.
 
@@ -142,7 +142,7 @@ Revisados sin cambios: ADM-035, ADM-039, ADM-043, ADM-045 y ADM-048 a ADM-051.
 ## Enfoque
 
 - Lógica en módulos puros de `frontend/src/utils/` (filtros, días con movimientos), para cubrirla en el N.º 23, y componentes propios para no agrandar AD.
-- Clases literales de tokens para el tinte: Tailwind solo detecta lo escrito.
+- Clases literales de tokens para los colores de la tarjeta: Tailwind solo detecta lo escrito.
 - Propiedades opcionales en `VentanaDialogo`, `GraficoColumnas` y `TablaDelGrafico`, con el comportamiento actual por defecto.
 - Animación con un hook propio (`IntersectionObserver`), CSS y `requestAnimationFrame`; `setState` solo en callbacks.
 
@@ -191,10 +191,10 @@ Ninguna. La de los colores del gráfico "Turnos por estado" se cerró con la res
 
 | Riesgo | Probabilidad | Mitigación |
 |---|---|---|
-| Contraste insuficiente sobre el tinte: en "Lino", aviso sobre aviso al 10 % da unos 4,3:1 sobre `superficie-alta` (fondo actual de la tarjeta) y unos 4,7:1 sobre `superficie` (cálculo manual) | Alta | Componer el tinte sobre `superficie`, elegir la opacidad en el diseño y medir todos los textos y botones con el script |
+| Contraste insuficiente sobre el fondo de la tarjeta (en "Lino", `neutro` sobre jugada da 4,55:1) | Media | Fondos opacos propios por tema y medición de textos, iconos y bordes con el script |
 | Tarjeta sin margen: sobran 2 px y, con el texto del navegador ampliado, el contenido puede superar los 96 px fijos (al 125 % ya está en el límite) | Media | Separación de 2 px, medición con nombre largo e "Invitado", y prueba con texto ampliado comparada con la versión actual |
 | Dos significados del mismo color en la tarjeta: verde es "Confirmada" y "Pagada"; azul es "Jugada" y "Saldo" | Media | Las palabras los distinguen; revisión en escala de grises |
-| El tinte confunde la tarjeta con la celda "Bloqueado" o la selección del modo de bloqueo | Baja | El bloqueo conserva borde doble y rótulo; guion del modo |
+| El color de estado confunde la tarjeta con la celda "Bloqueado" o la selección del modo de bloqueo | Baja | El bloqueo conserva borde doble y rótulo; guion del modo |
 | La ventana ancha altera las demás ventanas | Baja | Ancho opcional con el valor actual por defecto |
 | Contenido oculto si falla el observador, o animación repetida al remontar | Media | Estado final como respaldo; registro por carga de página; guion de remontaje |
 | Las tarjetas de estadísticas no siguen los filtros nuevos | Media | Conservan el título del período; comportamiento especificado |
@@ -208,7 +208,7 @@ No hay datos, migraciones ni API involucrados. Cada tramo es un commit que se re
 - T4: "Estadísticas" vuelve a aparecer sin animación.
 - T3: vuelven la tabla completa y la leyenda fija. Requiere revertir antes T4.
 - T2: "Todas las Reservas" queda con los filtros actuales.
-- T1: vuelven la tarjeta sin tinte, el gris y "Completada", y el editor apilado.
+- T1: vuelven la tarjeta sin color de estado, el gris y "Completada", y el editor apilado.
 
 Las delta specs se fusionan recién al archivar.
 
@@ -222,7 +222,7 @@ Las delta specs se fusionan recién al archivar.
 
 1. [ ] En la grilla, las tarjetas confirmada, pendiente y jugada se distinguen por fondo y borde (verde, naranja, azul) y, en escala de grises, por su texto; el nombre accesible incluye el estado.
 2. [ ] Con nombre largo, "Invitado" y seña con saldo, la tarjeta mide 96 px y todas las filas 113 px (tolerancia de 1 px), sin líneas ni acciones cortadas.
-3. [ ] `verificar:contraste` mide los textos sobre los fondos teñidos y da al menos 4,5:1 en los cinco temas.
+3. [ ] `verificar:contraste` mide las tarjetas en los cinco temas: textos a 4,5:1 como mínimo, e iconos y bordes a 3:1.
 4. [ ] La jugada se ve azul y dice "Jugada" en la grilla, "Todas las Reservas", "Mis reservas" y la página del invitado; "Completada" no aparece en la interfaz.
 5. [ ] Una reserva cancelada deja la celda "Libre" y sigue en rojo en "Todas las Reservas"; el bloqueo y el modo "Bloquear turnos" funcionan como antes.
 6. [ ] A 1280 px el editor muestra siete renglones con los rótulos una sola vez; a 360 px queda apilado y sin desborde horizontal. Los errores y la nota de medianoche van bajo su día y el `PUT` envía el mismo cuerpo que antes.

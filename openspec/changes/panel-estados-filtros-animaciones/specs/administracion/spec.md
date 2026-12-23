@@ -13,48 +13,48 @@ En esta delta:
 
 ### ADM-063: Estado de la reserva en la tarjeta de la grilla
 
-La tarjeta de reserva de la "Grilla del Día" (ADM-012) DEBE mostrar el estado de la reserva con un fondo suave y un borde del tono de ese estado (ADM-013): éxito para `CONFIRMED`, aviso para `PENDING` e información para `COMPLETED`. El fondo DEBE ser un tinte del tono y no un fondo lleno. Una reserva `COMPLETED` NO DEBE verse atenuada. Las tarjetas `CONFIRMED` y `COMPLETED` DEBEN mostrar además, en una línea propia, la palabra "Confirmada" o "Jugada"; la tarjeta `PENDING` NO DEBE sumar esa línea, porque su chip ya dice "Pendiente de pago" (ADM-025). El nombre accesible del botón que abre el detalle (ADM-045) DEBE incluir el estado: "Confirmada", "Jugada" o, en una pendiente, "Pendiente de pago".
+La tarjeta de reserva de la "Grilla del Día" (ADM-012) DEBE mostrar el estado de la reserva con un fondo y un borde propios de ese estado, del matiz de su tono (ADM-013): éxito para `CONFIRMED`, aviso para `PENDING` e información para `COMPLETED`. Cada tema (ADM-059) DEBE definir ambos colores como valores opacos para los tres estados: suaves y agradables a la vista, pero distinguibles entre sí de un vistazo. Una reserva `COMPLETED` NO DEBE verse atenuada. Las tarjetas `CONFIRMED` y `COMPLETED` DEBEN mostrar además, en una línea propia, la palabra "Confirmada" o "Jugada"; la tarjeta `PENDING` NO DEBE sumar esa línea, porque su chip ya dice "Pendiente de pago" (ADM-025). El nombre accesible del botón que abre el detalle (ADM-045) DEBE incluir el estado: "Confirmada", "Jugada" o, en una pendiente, "Pendiente de pago".
 
-El estado NO DEBE depender solo del color: DEBE poder leerse en la palabra o en el chip. En los cinco temas (ADM-059), todos los textos de la tarjeta (titular, "Invitado", palabra de estado, chip y precio) DEBEN tener un contraste de al menos 4,5:1 contra el fondo teñido que queda detrás de ellos.
+El estado NO DEBE depender solo del color: DEBE poder leerse en la palabra o en el chip. En los cinco temas (ADM-059), todos los textos de la tarjeta (titular, "Invitado", palabra de estado, chip y precio) DEBEN tener un contraste de al menos 4,5:1 contra el fondo de la tarjeta; sus iconos, al menos 3:1 contra ese fondo, y el borde, al menos 3:1 contra la superficie que rodea a la tarjeta.
 
-El tinte y la palabra de estado son propios de la tarjeta de reserva: las celdas "Libre", "No disponible", "En curso", "Fuera de horario" y "Bloqueado" NO cambian. Una reserva `CANCELLED` o `EXPIRED` no tiene tarjeta (ADM-012). La altura de la tarjeta y la visibilidad de sus acciones se rigen por ADM-044.
+El fondo, el borde y la palabra de estado son propios de la tarjeta de reserva: las celdas "Libre", "No disponible", "En curso", "Fuera de horario" y "Bloqueado" NO cambian. Una reserva `CANCELLED` o `EXPIRED` no tiene tarjeta (ADM-012). La altura de la tarjeta y la visibilidad de sus acciones se rigen por ADM-044.
 
 Motivo: el dueño no distinguía el estado de las reservas de un vistazo; una jugada se diferenciaba de una confirmada solo por un atenuado y un icono.
 
 #### Escenario: Confirmada en verde
 - Dada una reserva `CONFIRMED` de "Ana Pérez" a las 18:00 con el total pagado
 - Cuando se muestra la grilla
-- Entonces su tarjeta tiene fondo suave y borde del tono de éxito, la palabra "Confirmada", el chip "Pagada", y el nombre accesible de su botón incluye "Ana Pérez", "18:00 hs" y "Confirmada"
+- Entonces su tarjeta tiene el fondo y el borde de confirmada (verdes), la palabra "Confirmada", el chip "Pagada", y el nombre accesible de su botón incluye "Ana Pérez", "18:00 hs" y "Confirmada"
 
 #### Escenario: Jugada en azul y sin atenuar
 - Dada una reserva `COMPLETED` con el total cobrado
 - Cuando se muestra la grilla
-- Entonces su tarjeta tiene fondo suave y borde del tono de información, la palabra "Jugada", sus textos no se ven atenuados y el nombre accesible incluye "Jugada"
+- Entonces su tarjeta tiene el fondo y el borde de jugada (azules), la palabra "Jugada", sus textos no se ven atenuados y el nombre accesible incluye "Jugada"
 
 #### Escenario: Pendiente en naranja sin línea de estado
 - Dada una reserva `PENDING` vigente
 - Cuando se muestra la grilla
-- Entonces su tarjeta tiene fondo suave y borde del tono de aviso, el chip "Pendiente de pago" y ninguna otra línea con la palabra "Pendiente", y el nombre accesible incluye "Pendiente de pago"
+- Entonces su tarjeta tiene el fondo y el borde de pendiente (naranjas), el chip "Pendiente de pago" y ninguna otra línea con la palabra "Pendiente", y el nombre accesible incluye "Pendiente de pago"
 
 #### Escenario: Cambio de estado desde la tarjeta
 - Dada una tarjeta `CONFIRMED`
 - Cuando el dueño pulsa "Marcar como jugado" y el servidor responde con éxito
-- Entonces la tarjeta pasa, sin recargar la página, del tono de éxito y "Confirmada" al tono de información y "Jugada", y con "Desmarcar jugado" vuelve a "Confirmada"
+- Entonces la tarjeta pasa, sin recargar la página, de los colores de confirmada y "Confirmada" a los de jugada y "Jugada", y con "Desmarcar jugado" vuelve a "Confirmada"
 
-#### Escenario: Celdas sin tinte de estado
+#### Escenario: Celdas sin color de estado
 - Dada una grilla con una reserva `CANCELLED` en un turno de una cancha activa y un bloqueo en otro
 - Cuando se muestra
-- Entonces la celda de la cancelada dice "Libre" sin tinte de estado y la celda "Bloqueado" conserva su patrón o borde propio y no muestra "Confirmada" ni "Jugada"
+- Entonces la celda de la cancelada dice "Libre" sin color de estado y la celda "Bloqueado" conserva su patrón o borde propio y no muestra "Confirmada" ni "Jugada"
 
 #### Escenario: Escala de grises
 - Dada la grilla en escala de grises con una reserva `CONFIRMED`, una `PENDING` vigente y una `COMPLETED`
 - Cuando se muestra
 - Entonces las tres se distinguen por "Confirmada", "Pendiente de pago" y "Jugada"
 
-#### Escenario: Contraste sobre el tinte
+#### Escenario: Contraste de la tarjeta
 - Dado cada uno de los cinco temas
-- Cuando se mide cada texto de las tarjetas `CONFIRMED`, `PENDING` y `COMPLETED` contra su fondo teñido
-- Entonces todos dan al menos 4,5:1
+- Cuando se miden los textos y los iconos de las tarjetas `CONFIRMED`, `PENDING` y `COMPLETED` contra su fondo, y cada borde contra la superficie que rodea a la tarjeta
+- Entonces los textos dan al menos 4,5:1, y los iconos y los bordes al menos 3:1
 
 ### ADM-064: Filtros del historial por estado y por pago
 
@@ -696,7 +696,7 @@ Motivo: el dueño marca el cobro en la cancha y necesita ver con qué medio se p
 #### Escenario: Chip de una reserva jugada
 - Dada una reserva `COMPLETED` con saldo cobrado
 - Cuando se muestra en la grilla
-- Entonces la tarjeta muestra "Jugada" con el tono de información (ADM-063), sin atenuarse, y el chip dice "Pagada"
+- Entonces la tarjeta muestra "Jugada" con los colores de jugada (ADM-063), sin atenuarse, y el chip dice "Pagada"
 
 #### Escenario: El chip no muestra el medio ni la fecha
 - Dada una reserva con cobro en el lugar registrado en efectivo el 15/12/2026
@@ -1092,7 +1092,7 @@ La interfaz DEBE presentar los elementos existentes con un estilo sobrio, igual 
 - Botones, campos y chips DEBEN tener un radio de 6 px; tarjetas, paneles y ventanas, un radio de 8 px como máximo.
 - El botón primario DEBE tener fondo de acento plano; el secundario, superficie y borde; el destructivo, texto y borde de error (un fondo lleno PUEDE usarse solo en la confirmación de una acción destructiva). Una pestaña, un filtro o un modo seleccionado PUEDE usar fondo lleno como marca de selección.
 - El bloqueo de turnos DEBE conservar un patrón o borde propio, distinto de la línea de estado, de modo que se distinga de una reserva y de una celda "Libre" sin depender del color (ADM-012).
-- El estilo cambia solo color, borde, radio, sombra y peso tipográfico. NO DEBE cambiar la disposición, el orden, la cantidad ni la ubicación de elementos, las dimensiones fijadas por otros requisitos (ADM-044 y ADM-056), los textos, los iconos, los flujos, el foco ni el teclado. La única excepción por estado de la reserva es la tarjeta de la grilla, que lleva fondo teñido, borde del tono y palabra de estado según ADM-063; en las demás pantallas el estado sigue sin fondo lleno.
+- El estilo cambia solo color, borde, radio, sombra y peso tipográfico. NO DEBE cambiar la disposición, el orden, la cantidad ni la ubicación de elementos, las dimensiones fijadas por otros requisitos (ADM-044 y ADM-056), los textos, los iconos, los flujos, el foco ni el teclado. La única excepción por estado de la reserva es la tarjeta de la grilla, que lleva fondo y borde propios del estado y palabra de estado según ADM-063; en las demás pantallas el estado sigue sin fondo lleno.
 
 Motivo: las cajas de color llenas y el redondeo marcado daban un aspecto genérico; una palabra con línea fina informa el estado con menos ruido. En la grilla, el dueño necesita reconocer el estado de un vistazo.
 (Previously: la tarjeta de la grilla no podía ganar una línea ni un color por el estado de la reserva.)
