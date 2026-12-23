@@ -50,7 +50,7 @@ const CampoDeTexto: React.FC<CampoDeTextoProps> = ({
       aria-invalid={error !== undefined}
       aria-describedby={error !== undefined ? `${id}-error` : undefined}
       className={`w-full min-h-11 px-3 py-2 bg-campo border rounded-control text-sm text-texto-fuerte focus:outline-none focus:border-acento disabled:opacity-50 ${
-        error !== undefined ? "border-error/60" : "border-borde-fuerte"
+        error !== undefined ? "border-error" : "border-borde-fuerte"
       }`}
     />
     {error !== undefined && (
@@ -187,7 +187,7 @@ export const SeccionDatosNegocio: React.FC = () => {
   } = useNegocio();
 
   return (
-    <div className="bg-superficie border border-borde rounded-panel p-6 shadow-lg space-y-4">
+    <div className="bg-superficie border border-borde rounded-panel p-6 space-y-4">
       <div className="flex items-center gap-2">
         <Store className="w-5 h-5 text-acento-texto" />
         <h2 className="text-lg font-bold text-texto-fuerte">Datos del negocio</h2>

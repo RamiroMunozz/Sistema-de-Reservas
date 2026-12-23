@@ -99,7 +99,7 @@
   --tema-borde-fuerte: #7f8f87;
   --tema-texto-fuerte: #f1f4f1;
   --tema-texto: #e6ebe6;
-  --tema-texto-suave: #a9b6ae;
+  --tema-texto-suave: #abb8b0;
   --tema-texto-tenue: #a3b0a8;
   --tema-acento: #c9d5c4;
   --tema-acento-hover: #dae3d6;
@@ -126,7 +126,7 @@
   --tema-borde-fuerte: #988c80;
   --tema-texto-fuerte: #f7f2eb;
   --tema-texto: #efe8df;
-  --tema-texto-suave: #bdb1a4;
+  --tema-texto-suave: #bfb3a6;
   --tema-texto-tenue: #b8ac9f;
   --tema-acento: #d9c7ae;
   --tema-acento-hover: #e6d8c3;
@@ -144,8 +144,8 @@
 
 /* Radios iguales en los cinco temas: botones, campos y chips; tarjetas, paneles y ventanas. */
 @theme {
-  --radius-control: 0.5rem;
-  --radius-panel: 0.75rem;
+  --radius-control: 0.375rem;
+  --radius-panel: 0.5rem;
 }
 
 /* Cierra la paleta por defecto de Tailwind (D14): una clase como `bg-red-500` ya no genera CSS. */

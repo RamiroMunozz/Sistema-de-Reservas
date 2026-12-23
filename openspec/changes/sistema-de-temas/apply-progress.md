@@ -22,7 +22,9 @@ Modo: estándar (el frontend no tiene TDD). Almacén: hybrid.
 | 9.1 a 9.11 | hechas | Ver "T5b1: resultados" |
 | 9.12, 9.13 | hechas | G1 y G2 hechos (ver "T5b1: guiones G1 y G2"); commit `660f436` |
 | 10.1 a 10.3 | hechas | Ver "T5b2: resultados" |
-| 10.4 | parcial | Código, lint, build, tres scripts y medición hechos; faltan G5 y G3 (orquestador) |
+| 10.4, 10.5 | hechas | G5 y G3 (ver "T5b2: guiones G5 y G3"); commit `dc5c129` |
+| 11.1 a 11.5 | hechas | Ver "T6: resultados" |
+| 11.6 | parcial | Lint, build, tres scripts y medición hechos; faltan G4, disposición y G6 (orquestador) |
 
 ## T1: resultados
 
@@ -216,3 +218,32 @@ Modo: estándar (el frontend no tiene runner de pruebas). Base: 660f436. Entrega
 Hecho el 2026-12-23: 173 líneas. G5, nueve pasos correctos en Chromium: panel en el tema propio desde el primer pintado con la CPU 6 veces más lenta; sección solo en "Canchas", filas y botón de 44 px; elegir no publica; error de red ("No se pudo guardar el tema.") y 400 real del servidor conservan la selección; guardar cambia el panel sin recargar, y el visitante, el jugador y la reserva de invitado ven el tema nuevo; el segundo dueño no ve el tema del primero; crear bloqueos sigue funcionando (con clics; el arrastre no se repitió); jugador y súper admin no ven la sección. G3 parcial: las cinco pestañas del panel en los cinco temas, con 1430 textos medidos, y la sección a 360 px sin desborde; no se repitieron las ventanas ni las pantallas públicas (T5a).
 
 Insumo para T6 (contraste medido sobre el fondo compuesto, por debajo de 4,5:1 en la insignia teñida): "Invitado" y "No conectado" 3,80 a 4,35 en cuatro temas, "Vigente" 3,52 a 4,17 en cuatro temas, "Confirmada" 4,34 (Bosque suave) y 4,22 (Cacao); y la descripción de la política de cobro elegida, 4,41 (Bosque suave) y 4,43 (Cacao), que T6 no enumera. `verificar:contraste` no los detecta porque no mide fondos con opacidad.
+
+## T6: resultados (2026-12-23)
+
+Modo: estándar (el frontend no tiene runner de pruebas). Base: dc5c129. Entrega: `ask-on-risk`, `stacked-to-main` (un commit por tramo).
+
+| Evidencia | Valor |
+|---|---|
+| Comprobación enfocada | Desde `frontend`: `npm.cmd run lint` sin errores; `npm.cmd run build` (sin `VITE_API_URL`) correcto; `verificar:paleta` total 0; `verificar:contraste` todos los pares cumplen en 5 temas; `verificar:temas` 5 temas en 5 copias, 4 rutas fijas y 22 casos |
+| Comprobación en ejecución | Pendiente: G4, disposición y G6 los hace el orquestador; no se levantaron servidores |
+| Límite de reversa | `git revert` del tramo: 19 archivos de `frontend/src`, solo clases y cuatro valores de `index.css` |
+
+- Tamaño: 70 altas y 69 bajas = 139 líneas (estimado ~140). Finales de línea preservados (LF).
+- CSS construido: `--radius-control:.375rem`, `--radius-panel:.5rem`, `border-l-2`, `pl-1.5` y `group-hover:text-texto`.
+- Contraste sobre fondo compuesto (alfa en sRGB), después de los cambios, en el orden Oscuro, Claro, Lino, Bosque suave y Cacao: descripción elegida de la política (`texto-suave` sobre `acento/10`) 5,19, 5,28, 4,73, 4,54 y 4,54 (antes 4,44 en Bosque suave y Cacao); "Vigente" (`exito` sobre `acento/10`) 6,16, 6,90, 5,34, 5,31 y 5,17; turnos y "WhatsApp" al pasar el puntero (`acento-texto` sobre `acento/10`) 6,16, 6,90, 4,50, 6,13 y 5,65; destructivos al pasar el puntero (`error` sobre `error/10` sobre `superficie`) 5,42, 6,08, 5,15, 4,80 y 4,63.
+- Con `clasesAviso` en `bg-superficie` opaco, los avisos quedan cubiertos por los pares de `verificar:contraste`.
+
+## T6: desvíos del diseño y notas
+
+- `texto-suave` cambia respecto de D3: Bosque suave `#abb8b0` y Cacao `#bfb3a6` (`neutro` conserva el valor anterior).
+- El paso del puntero de "WhatsApp" del historial pasa de `bg-acento/30` (3,42 a 4,90) a `bg-acento/10`; los iconos de la tarjeta conservan `acento/30` (elemento gráfico, al menos 3:1).
+- La nota de la celda bloqueada usa `group-hover:text-texto`: sobre `bloqueo/20` daba 3,64 a 4,27 en cuatro temas.
+- Se quitó también `rounded-control` de las insignias (D9 cita solo `rounded-full` y el relleno derecho).
+- El deporte de "Turnos disponibles" va como texto tenue, sin fondo, borde ni línea (decisión del orquestador).
+- `shadow-sm` de la barra flotante se conserva (D10).
+- Sin tocar y fuera del alcance: el borde de un campo con error (`border-error/60`) da 2,94 en Claro y 2,74 (campo) o 2,65 (tarjeta) en Lino, por debajo de 3:1; el borde `acento/30` de los botones de turno es tenue; los `rounded` sin token del checkbox "Activa", del resumen de la tabla y del marcador de carga siguen en 4 px.
+
+### T6: G4, disposición y G6 (11.6, orquestador, 2026-12-23)
+
+Hecho el 2026-12-23 en Chromium (145 líneas en el tramo). Disposición contra la línea de base (`1db0059`, mismos datos, 360, 768 y 1280 px, 11 pantallas): mismos elementos, textos y orden, sin desbordes; cambian solo el ancho y el alto de las insignias y el espacio que liberan; la sección "Tema" es lo único agregado. G4: insignias con línea de 2 px, sin fondo ni radio; radios de 6 y 8 px; sin sombras ni degradados; borde de campos de 3,25 a 3,56; 4115 textos medidos en los cinco temas. G6: en escala de grises el bloqueo (borde doble y candado), la reserva y "Libre" se distinguen en los cinco temas. Corregido por el orquestador: borde de error opaco en `SeccionDatosNegocio.tsx` y `EditorHorarios.tsx`, y horas libres de `BookingsPage.tsx` con `bg-acento/5` y `border-borde-fuerte` (Lino medía 4,49; ahora 4,76, y el borde 3,44 a 3,64). Sin ver en ejecución: "Conectado", "Inactiva", el motivo de reembolso y la página de la reserva de invitado con el estilo nuevo.

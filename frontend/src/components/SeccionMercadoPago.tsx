@@ -173,7 +173,7 @@ export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
         </div>
       )}
 
-      <div className="bg-superficie border border-borde rounded-panel p-6 shadow-lg space-y-4">
+      <div className="bg-superficie border border-borde rounded-panel p-6 space-y-4">
         <h2 className="text-lg font-bold text-texto-fuerte">Mercado Pago</h2>
 
         {avisoAccion && (
@@ -193,7 +193,7 @@ export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
         ) : estado?.estado === "CONECTADA" ? (
           <div className="space-y-4">
             <div className="space-y-1 text-sm">
-              <span className={`inline-block text-[10px] px-2 py-0.5 rounded-control font-bold uppercase ${clasesInsignia("exito")}`}>
+              <span className={`inline-block text-[10px] py-0.5 font-bold uppercase ${clasesInsignia("exito")}`}>
                 Conectado
               </span>
               <p className="text-texto">
@@ -239,7 +239,7 @@ export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
           </div>
         ) : (
           <div className="space-y-4">
-            <span className={`inline-block text-[10px] px-2 py-0.5 rounded-control font-bold uppercase ${clasesInsignia("neutro")}`}>
+            <span className={`inline-block text-[10px] py-0.5 font-bold uppercase ${clasesInsignia("neutro")}`}>
               No conectado
             </span>
             <p className="text-texto-suave text-sm">

@@ -56,7 +56,7 @@ export const DetalleReserva: React.FC<DetalleReservaProps> = ({
     <div className="space-y-4">
       {esInvitado && (
         <span
-          className={`inline-block rounded-control px-1.5 py-0.5 text-[9px] font-bold uppercase ${clasesInsignia(TONO_INVITADO)}`}
+          className={`inline-block py-0.5 text-[9px] font-bold uppercase ${clasesInsignia(TONO_INVITADO)}`}
         >
           Invitado
         </span>
@@ -72,7 +72,7 @@ export const DetalleReserva: React.FC<DetalleReservaProps> = ({
         {resumen && (
           <Fila rotulo="Cobro">
             <span
-              className={`inline-block rounded-control px-1.5 py-0.5 text-xs font-semibold ${clasesInsignia(TONO_RESUMEN_COBRO[resumen.tono])}`}
+              className={`inline-block py-0.5 text-xs font-semibold ${clasesInsignia(TONO_RESUMEN_COBRO[resumen.tono])}`}
             >
               {resumen.texto}
             </span>

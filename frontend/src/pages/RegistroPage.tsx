@@ -90,7 +90,7 @@ export const RegistroPage: React.FC = () => {
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-8">
-      <div className="bg-superficie border border-borde p-8 rounded-panel w-full max-w-md shadow-xl">
+      <div className="bg-superficie border border-borde p-8 rounded-panel w-full max-w-md">
         <h2 className="text-2xl font-bold text-texto-fuerte mb-2 text-center">
           Crear cuenta
         </h2>

@@ -417,14 +417,14 @@ export const ReservaInvitadoPage: React.FC = () => {
         </p>
       </div>
 
-      <div className="bg-superficie border border-borde rounded-panel p-6 shadow-lg space-y-4">
+      <div className="bg-superficie border border-borde rounded-panel p-6 space-y-4">
         <div className="flex justify-between items-start">
           <div>
             <h2 className="text-lg font-bold text-texto-fuerte">{vista.court.name}</h2>
             <p className="text-xs text-texto-suave">{vista.court.sport}</p>
           </div>
           <span
-            className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${clasesInsignia(TONO_ESTADO_RESERVA[estado])}`}
+            className={`text-xs font-semibold py-0.5 ${clasesInsignia(TONO_ESTADO_RESERVA[estado])}`}
           >
             {ETIQUETAS_ESTADO[estado]}
           </span>

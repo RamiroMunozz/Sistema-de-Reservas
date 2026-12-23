@@ -156,7 +156,7 @@ export const SeccionPoliticaCobro: React.FC<SeccionPoliticaCobroProps> = ({
   const conexionDesconocida = politicaEnLinea && errorConexion;
 
   return (
-    <div className="bg-superficie border border-borde rounded-panel p-6 shadow-lg space-y-4">
+    <div className="bg-superficie border border-borde rounded-panel p-6 space-y-4">
       <div className="flex items-center gap-2">
         <Wallet className="w-5 h-5 text-acento-texto" />
         <h2 className="text-lg font-bold text-texto-fuerte">Política de cobro</h2>
@@ -226,7 +226,7 @@ export const SeccionPoliticaCobro: React.FC<SeccionPoliticaCobroProps> = ({
                     {opcion.titulo}
                   </span>
                   {politica === opcion.valor && (
-                    <span className={`text-[10px] px-2 py-0.5 rounded-control font-bold uppercase ${clasesInsignia("exito")}`}>
+                    <span className={`text-[10px] py-0.5 font-bold uppercase ${clasesInsignia("exito")}`}>
                       Vigente
                     </span>
                   )}

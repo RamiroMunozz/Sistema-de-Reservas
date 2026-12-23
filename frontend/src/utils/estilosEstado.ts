@@ -42,41 +42,42 @@ export const TONO_RESUMEN_COBRO: Record<TonoResumenCobro, TonoEstado> = {
 /** La insignia "Invitado" es un atributo de la reserva, no un estado: va en neutro. */
 export const TONO_INVITADO: TonoEstado = "neutro";
 
-// Hasta T6 (paleta actual): borde, fondo translúcido y texto del tono.
+// Línea fina de 2 px y palabra, sin fondo (ADM-060). Quien la usa no agrega radio ni relleno horizontal:
+// con radio, la línea izquierda se dibuja curva.
 const INSIGNIA: Record<TonoEstado, string> = {
-  exito: "border border-exito/30 bg-exito/20 text-exito",
-  aviso: "border border-aviso/30 bg-aviso/20 text-aviso",
-  error: "border border-error/30 bg-error/20 text-error",
-  info: "border border-info/30 bg-info/20 text-info",
-  bloqueo: "border border-bloqueo/30 bg-bloqueo/20 text-bloqueo",
-  devuelto: "border border-devuelto/30 bg-devuelto/20 text-devuelto",
-  neutro: "border border-neutro/30 bg-neutro/20 text-neutro",
+  exito: "border-l-2 border-exito bg-transparent pl-1.5 text-exito",
+  aviso: "border-l-2 border-aviso bg-transparent pl-1.5 text-aviso",
+  error: "border-l-2 border-error bg-transparent pl-1.5 text-error",
+  info: "border-l-2 border-info bg-transparent pl-1.5 text-info",
+  bloqueo: "border-l-2 border-bloqueo bg-transparent pl-1.5 text-bloqueo",
+  devuelto: "border-l-2 border-devuelto bg-transparent pl-1.5 text-devuelto",
+  neutro: "border-l-2 border-neutro bg-transparent pl-1.5 text-neutro",
 };
 
 const ICONO: Record<TonoEstado, string> = {
-  exito: "border border-exito/30 bg-exito/20 text-exito",
-  aviso: "border border-aviso/30 bg-aviso/20 text-aviso",
-  error: "border border-error/30 bg-error/20 text-error",
-  info: "border border-info/30 bg-info/20 text-info",
-  bloqueo: "border border-bloqueo/30 bg-bloqueo/20 text-bloqueo",
-  devuelto: "border border-devuelto/30 bg-devuelto/20 text-devuelto",
-  neutro: "border border-neutro/30 bg-neutro/20 text-neutro",
+  exito: "border border-borde bg-transparent text-exito",
+  aviso: "border border-borde bg-transparent text-aviso",
+  error: "border border-borde bg-transparent text-error",
+  info: "border border-borde bg-transparent text-info",
+  bloqueo: "border border-borde bg-transparent text-bloqueo",
+  devuelto: "border border-borde bg-transparent text-devuelto",
+  neutro: "border border-borde bg-transparent text-neutro",
 };
 
 const AVISO: Record<TonoEstado, string> = {
-  exito: "border border-exito/30 bg-exito/10 text-exito",
-  aviso: "border border-aviso/30 bg-aviso/10 text-aviso",
-  error: "border border-error/30 bg-error/10 text-error",
-  info: "border border-info/30 bg-info/10 text-info",
-  bloqueo: "border border-bloqueo/30 bg-bloqueo/10 text-bloqueo",
-  devuelto: "border border-devuelto/30 bg-devuelto/10 text-devuelto",
-  neutro: "border border-neutro/30 bg-neutro/10 text-neutro",
+  exito: "border border-exito bg-superficie text-exito",
+  aviso: "border border-aviso bg-superficie text-aviso",
+  error: "border border-error bg-superficie text-error",
+  info: "border border-info bg-superficie text-info",
+  bloqueo: "border border-bloqueo bg-superficie text-bloqueo",
+  devuelto: "border border-devuelto bg-superficie text-devuelto",
+  neutro: "border border-neutro bg-superficie text-neutro",
 };
 
 /** Recuadro del icono de una tarjeta de estadística (ADM-060). */
 export const clasesIcono = (tono: TonoEstado): string => ICONO[tono];
 
-/** Color de una insignia de estado; la tipografía y el relleno los pone quien la usa. */
+/** Línea y color de una insignia de estado; la tipografía y el relleno vertical los pone quien la usa. */
 export const clasesInsignia = (tono: TonoEstado): string => INSIGNIA[tono];
 
 /** Caja de aviso (errores y confirmaciones). La tipografía y el relleno los pone quien la usa. */

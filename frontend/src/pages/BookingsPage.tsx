@@ -486,12 +486,12 @@ export const BookingsPage: React.FC = () => {
           {filteredCourts.map((court) => (
             <div
               key={court.id}
-              className="bg-superficie border border-borde rounded-panel p-5 shadow-lg flex flex-col justify-between"
+              className="bg-superficie border border-borde rounded-panel p-5 flex flex-col justify-between"
             >
               <div>
                 <div className="flex justify-between items-start mb-2">
                   <h3 className="text-lg font-bold text-texto-fuerte">{court.name}</h3>
-                  <span className="text-[10px] font-bold bg-acento/20 text-acento-texto border border-acento/30 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-medium text-texto-tenue">
                     {court.sport}
                   </span>
                 </div>
@@ -535,7 +535,7 @@ export const BookingsPage: React.FC = () => {
                         className={`py-2 rounded-control text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border ${
                           deshabilitado
                             ? "bg-fondo/60 border-borde text-texto-tenue cursor-not-allowed opacity-50 line-through"
-                            : "bg-acento/10 hover:bg-acento text-acento-texto hover:text-sobre-acento border-acento/30"
+                            : "bg-acento/5 hover:bg-acento text-acento-texto hover:text-sobre-acento border-borde-fuerte"
                         }`}
                       >
                         <div className="flex items-center gap-1">
@@ -566,7 +566,7 @@ export const BookingsPage: React.FC = () => {
       {/* Modal de confirmación con la acción según la política */}
       {selectedSlot && (
         <div className="fixed inset-0 bg-velo backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-superficie border border-borde rounded-panel max-w-md w-full p-6 shadow-2xl relative">
+          <div className="bg-superficie border border-borde rounded-panel max-w-md w-full p-6 relative">
             <button
               onClick={() => setSelectedSlot(null)}
               className="absolute top-4 right-4 text-texto-suave hover:text-texto-fuerte"

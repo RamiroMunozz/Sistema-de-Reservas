@@ -26,7 +26,7 @@ export const TarjetaEstadistica: React.FC<TarjetaEstadisticaProps> = ({
   desglose,
   comparacion,
 }) => (
-  <div className="h-full bg-superficie border border-borde p-6 rounded-panel flex flex-col justify-start gap-3 shadow-lg">
+  <div className="h-full bg-superficie border border-borde p-6 rounded-panel flex flex-col justify-start gap-3">
     <div className="flex items-center gap-4">
       <div className={`p-3.5 rounded-control ${clasesIcono(tono)}`}>{icono}</div>
       <div>

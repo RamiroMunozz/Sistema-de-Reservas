@@ -45,7 +45,7 @@ export const BarraComposicion: React.FC<BarraComposicionProps> = ({
     : resumenDeComposicion(partes, porcentajes, formatear);
 
   return (
-    <figure className="bg-superficie border border-borde p-6 rounded-panel shadow-lg">
+    <figure className="bg-superficie border border-borde p-6 rounded-panel">
       <figcaption className="mb-3">
         <span className="block text-sm font-bold text-texto-fuerte">{titulo}</span>
         <span className="block text-xs text-texto-suave">{criterio}</span>

@@ -264,7 +264,7 @@ export const MyBookingsPage: React.FC = () => {
             return (
               <div
                 key={booking.id}
-                className="bg-superficie border border-borde rounded-panel p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg"
+                className="bg-superficie border border-borde rounded-panel p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
                 <div>
                   <div className="flex items-center gap-2 mb-2">
@@ -272,7 +272,7 @@ export const MyBookingsPage: React.FC = () => {
                       {booking.court.name}
                     </h3>
                     <span
-                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${clasesInsignia(TONO_ESTADO_RESERVA[booking.status])}`}
+                      className={`text-xs font-semibold py-0.5 ${clasesInsignia(TONO_ESTADO_RESERVA[booking.status])}`}
                     >
                       {ETIQUETAS_ESTADO[booking.status]}
                     </span>

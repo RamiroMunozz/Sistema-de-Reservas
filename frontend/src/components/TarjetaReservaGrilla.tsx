@@ -57,8 +57,8 @@ export const TarjetaReservaGrilla: React.FC<TarjetaReservaGrillaProps> = ({
       style={{ height: ALTO_TARJETA_GRILLA }}
       className={`relative isolate flex min-w-0 flex-col justify-between overflow-hidden rounded-panel border p-2 text-xs transition ${
         completada
-          ? "border-borde bg-fondo/80 text-texto-suave"
-          : "border-acento/30 bg-acento/10 text-acento-texto"
+          ? "border-borde bg-fondo text-texto-suave"
+          : "border-borde bg-superficie-alta text-texto"
       }`}
     >
       <button
@@ -73,7 +73,7 @@ export const TarjetaReservaGrilla: React.FC<TarjetaReservaGrillaProps> = ({
             {nombre}
           </span>
           {esInvitado && (
-            <span className={`shrink-0 rounded-control px-1.5 text-[9px] font-bold uppercase leading-4 ${clasesInsignia(TONO_INVITADO)}`}>
+            <span className={`shrink-0 text-[9px] font-bold uppercase leading-4 ${clasesInsignia(TONO_INVITADO)}`}>
               Invitado
             </span>
           )}
@@ -81,7 +81,7 @@ export const TarjetaReservaGrilla: React.FC<TarjetaReservaGrillaProps> = ({
         {resumen && (
           <span
             title={resumen.texto}
-            className={`max-w-full truncate whitespace-nowrap rounded-control px-1.5 text-[10px] leading-4 ${clasesInsignia(TONO_RESUMEN_COBRO[resumen.tono])}`}
+            className={`max-w-full truncate whitespace-nowrap text-[10px] leading-4 ${clasesInsignia(TONO_RESUMEN_COBRO[resumen.tono])}`}
           >
             {resumen.texto}
           </span>

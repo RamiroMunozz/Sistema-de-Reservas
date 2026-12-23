@@ -229,7 +229,7 @@ const VALORES_ALTA_CANCHA: ValoresFormularioCancha = {
 
 const EtiquetaInvitado: React.FC = () => (
   <span
-    className={`text-[9px] px-1.5 py-0.5 rounded-control font-bold uppercase ${clasesInsignia(TONO_INVITADO)}`}
+    className={`text-[9px] py-0.5 font-bold uppercase ${clasesInsignia(TONO_INVITADO)}`}
   >
     Invitado
   </span>
@@ -247,7 +247,7 @@ const EtiquetaSena: React.FC<{ reserva: AdminBooking }> = ({ reserva }) => {
       : "";
   return (
     <span
-      className={`text-[9px] px-1.5 py-0.5 rounded-control font-bold uppercase ${clasesInsignia(TONO_SENA[estado])}`}
+      className={`text-[9px] py-0.5 font-bold uppercase ${clasesInsignia(TONO_SENA[estado])}`}
     >
       {ETIQUETAS_SENA[estado]}
       {monto}
@@ -289,7 +289,7 @@ const BotonWhatsApp: React.FC<{
       href={enlace}
       target="_blank"
       rel="noopener noreferrer"
-      className="p-1 hover:bg-acento/30 text-acento-texto rounded-control transition inline-flex items-center gap-1"
+      className="p-1 hover:bg-acento/10 text-acento-texto rounded-control transition inline-flex items-center gap-1"
       title="Contactar por WhatsApp"
     >
       <MessageCircle className="w-3.5 h-3.5" />
@@ -336,13 +336,13 @@ const ListaPagos: React.FC<ListaPagosProps> = ({
             <span className="text-texto-tenue">Pago MP {pago.mpPaymentId}</span>
             {pago.refundedAt !== null ? (
               <span
-                className={`text-[10px] px-1.5 py-0.5 rounded-control font-bold ${clasesInsignia("neutro")}`}
+                className={`text-[10px] py-0.5 font-bold ${clasesInsignia("devuelto")}`}
               >
                 Reembolsado el {formatearFechaUTC(pago.refundedAt)}
               </span>
             ) : pago.refundReason ? (
               <span
-                className={`text-[10px] px-1.5 py-0.5 rounded-control font-bold ${clasesInsignia(
+                className={`text-[10px] py-0.5 font-bold ${clasesInsignia(
                   pago.refundReason === "OWNER_DISCRETION" ? "aviso" : "error",
                 )}`}
               >
@@ -350,7 +350,7 @@ const ListaPagos: React.FC<ListaPagosProps> = ({
               </span>
             ) : (
               <span
-                className={`text-[10px] px-1.5 py-0.5 rounded-control font-bold ${clasesInsignia("exito")}`}
+                className={`text-[10px] py-0.5 font-bold ${clasesInsignia("exito")}`}
               >
                 Pago válido
               </span>
@@ -1366,7 +1366,7 @@ export const AdminDashboard: React.FC = () => {
             <div
               ref={contenedorGrillaRef}
               {...(modoBloqueo ? manejadoresDeArrastre : {})}
-              className="max-h-[max(20rem,calc(100dvh-10rem))] overflow-auto bg-superficie border border-borde rounded-panel shadow-lg"
+              className="max-h-[max(20rem,calc(100dvh-10rem))] overflow-auto bg-superficie border border-borde rounded-panel"
             >
               <table
                 className="w-full table-fixed border-separate border-spacing-0 text-left"
@@ -1545,7 +1545,7 @@ export const AdminDashboard: React.FC = () => {
       {/* 2. PESTAÑA: CANCHAS */}
       {activeTab === "courts" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-1 bg-superficie border border-borde p-6 rounded-panel shadow-lg h-fit">
+          <div className="lg:col-span-1 bg-superficie border border-borde p-6 rounded-panel h-fit">
             <h2 className="text-lg font-bold text-texto-fuerte mb-1 flex items-center gap-2">
               <PlusCircle className="w-5 h-5 text-acento-texto" />
               Nueva Cancha
@@ -1647,14 +1647,14 @@ export const AdminDashboard: React.FC = () => {
               {courts.map((court) => (
                 <div
                   key={court.id}
-                  className="bg-superficie border border-borde rounded-panel p-4 flex justify-between items-center shadow"
+                  className="bg-superficie border border-borde rounded-panel p-4 flex justify-between items-center"
                 >
                   <div>
                     <h3 className="font-bold text-texto-fuerte text-sm flex items-center gap-2">
                       {court.name}
                       {!court.isActive && (
                         <span
-                          className={`text-[9px] px-1.5 py-0.5 rounded-control font-bold uppercase ${clasesInsignia("aviso")}`}
+                          className={`text-[9px] py-0.5 font-bold uppercase ${clasesInsignia("aviso")}`}
                         >
                           Inactiva
                         </span>
@@ -1791,7 +1791,7 @@ export const AdminDashboard: React.FC = () => {
                 return (
                   <div
                     key={b.id}
-                    className="bg-superficie border border-borde rounded-panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow"
+                    className="bg-superficie border border-borde rounded-panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
                   >
                     <div>
                       <div className="flex items-center gap-2 mb-1">
@@ -1799,7 +1799,7 @@ export const AdminDashboard: React.FC = () => {
                           {b.court?.name || "Cancha"}
                         </span>
                         <span
-                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${clasesInsignia(TONO_ESTADO_RESERVA[b.status])}`}
+                          className={`text-[10px] font-semibold py-0.5 ${clasesInsignia(TONO_ESTADO_RESERVA[b.status])}`}
                         >
                           {ETIQUETAS_ESTADO[b.status]}
                         </span>
@@ -1807,7 +1807,7 @@ export const AdminDashboard: React.FC = () => {
                         <EtiquetaSena reserva={b} />
                         {b.refundDue && (
                           <span
-                            className={`text-[9px] px-1.5 py-0.5 rounded-control font-bold uppercase ${clasesInsignia(
+                            className={`text-[9px] py-0.5 font-bold uppercase ${clasesInsignia(
                               b.refundDue === "REQUIRED" ? "error" : "aviso",
                             )}`}
                           >
@@ -1954,7 +1954,7 @@ export const AdminDashboard: React.FC = () => {
       {/* Modal Editar Cancha (CAN-018) */}
       {canchaEditada && (
         <div className="fixed inset-0 bg-velo backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-superficie border border-borde rounded-panel max-w-md w-full max-h-full overflow-y-auto p-6 shadow-2xl relative">
+          <div className="bg-superficie border border-borde rounded-panel max-w-md w-full max-h-full overflow-y-auto p-6 relative">
             <button
               type="button"
               aria-label="Cerrar"

@@ -126,7 +126,7 @@ const FilaDelDia: React.FC<FilaDelDiaProps> = ({
   return (
     <fieldset
       className={`rounded-panel border p-3 ${
-        errores.length > 0 ? "border-error/60" : "border-borde"
+        errores.length > 0 ? "border-error" : "border-borde"
       }`}
     >
       <legend className="px-1 text-sm font-bold text-texto-fuerte">
