@@ -41,6 +41,7 @@ El dueño reconoce el estado por color y palabra, encuentra reservas por estado 
 
 - Los cuatro tramos de "Comportamiento por tramo".
 - Ampliación del 2026-12-23 (T2b), a pedido del usuario: las tarjetas y los estados usan en los filtros, en "Mis reservas" y en "Todas las Reservas" el mismo color que en la "Grilla del Día". Suma colores de cancelada y vencida por tema, las opciones de filtro de estado con color y la delta spec de `reservas` (RES-021 y RES-046). No cambia la composición de ningún filtro, la página del invitado ni las tarjetas de estadísticas (D18).
+- Ampliación del 2026-12-23 (T2c), a pedido del usuario: en "Todas las Reservas" cada tarjeta muestra una etiqueta de pago de color ("Pagada" en turquesa, "Con saldo" en amarillo y "Devolución pendiente" en violeta) y las opciones del filtro por pago usan el mismo color (D19). La etiqueta de devolución reemplaza al rótulo de reembolso de la primera línea, por lo que se modifica también ADM-017. La grilla, el detalle, "Mis reservas" y la página del invitado no cambian.
 - Medición de contraste de los textos, iconos y bordes de las tarjetas en `frontend/scripts/contraste.mjs`.
 - Delta spec de `administracion`.
 - Al cerrar: skill `dominio-reservas`, glosario y hoja de ruta.
@@ -114,6 +115,7 @@ Ninguna como dominio. La delta agrega ADM-063 (estado en la tarjeta de la grilla
 |---|---|---|
 | ADM-012 | Enumera el contenido de la tarjeta sin el estado (adm:606) | Suma el color de estado, la palabra de estado y el estado en el nombre accesible |
 | ADM-013 | "Completada", neutro para `COMPLETED`, filtros por período y cancha (adm:877-883, 896-900) | "Jugada", información para `COMPLETED`; filtros de estado y pago con su mensaje vacío |
+| ADM-017 | Rótulo de la reserva "Reembolso obligatorio" o "Seña sin reembolsar" | Etiqueta "Devolución pendiente"; la diferencia queda en cada pago (T2c) |
 | ADM-025 | Escenario "Chip de una reserva jugada": la tarjeta "se ve atenuada" (adm:1505-1508) | Reemplazar el atenuado por el color de estado. **No figuraba en el plan** |
 | ADM-041 | Una columna por día; "la tabla trae todos" (adm:2374, 2381) | Series ocultables desde la leyenda; tabla según ADM-042 |
 | ADM-042 | Tabla con todos los días (adm:2437, 2449-2452); movimiento reducido (adm:2439) | Días con movimientos por defecto y control para ver todos; reglas de animación y valor final accesible |

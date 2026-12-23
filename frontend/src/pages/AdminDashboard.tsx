@@ -66,6 +66,7 @@ import {
   TONO_INVITADO,
   TONO_SENA,
   clasesAviso,
+  clasesEtiquetaDePago,
   clasesInsignia,
   clasesTarjetaReserva,
 } from "../utils/estilosEstado";
@@ -93,6 +94,8 @@ import SelectorCancha from "../components/SelectorCancha";
 import { FiltrosEstadoPago } from "../components/FiltrosEstadoPago";
 import {
   MENSAJE_SIN_COINCIDENCIAS,
+  ROTULOS_ETIQUETA_DE_PAGO,
+  etiquetasDePago,
   filtrarPorEstadoYPago,
   type FiltroEstadoPanel,
   type FiltroPago,
@@ -262,6 +265,17 @@ const EtiquetaSena: React.FC<{ reserva: AdminBooking }> = ({ reserva }) => {
     </span>
   );
 };
+
+// Misma regla que el filtro por pago (ADM-013 y ADM-064).
+const EtiquetasDePago: React.FC<{ reserva: AdminBooking }> = ({ reserva }) =>
+  etiquetasDePago(reserva).map((etiqueta) => (
+    <span
+      key={etiqueta}
+      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-control border whitespace-nowrap ${clasesEtiquetaDePago(etiqueta)}`}
+    >
+      {ROTULOS_ETIQUETA_DE_PAGO[etiqueta]}
+    </span>
+  ));
 
 const BotonWhatsApp: React.FC<{
   contacto: ContactoReserva | null;
@@ -1825,7 +1839,7 @@ export const AdminDashboard: React.FC = () => {
                     className={`border rounded-panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 ${clasesTarjetaReserva(b.status)}`}
                   >
                     <div>
-                      <div className="flex items-center gap-2 mb-1">
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
                         <span className="text-sm font-bold text-texto-fuerte">
                           {b.court?.name || "Cancha"}
                         </span>
@@ -1834,19 +1848,9 @@ export const AdminDashboard: React.FC = () => {
                         >
                           {ETIQUETAS_ESTADO[b.status]}
                         </span>
+                        <EtiquetasDePago reserva={b} />
                         {esInvitado(b) && <EtiquetaInvitado />}
                         <EtiquetaSena reserva={b} />
-                        {b.refundDue && (
-                          <span
-                            className={`text-[9px] py-0.5 font-bold uppercase ${clasesInsignia(
-                              b.refundDue === "REQUIRED" ? "error" : "aviso",
-                            )}`}
-                          >
-                            {b.refundDue === "REQUIRED"
-                              ? "Reembolso obligatorio"
-                              : "Seña sin reembolsar"}
-                          </span>
-                        )}
                       </div>
                       <div className="flex items-center gap-3 text-xs text-texto-suave">
                         <span className="flex items-center gap-1">

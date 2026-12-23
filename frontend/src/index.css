@@ -7,6 +7,8 @@
  * Sin atributo rige "oscuro". Valores de D3, verificados con `npm run verificar:contraste`.
  * Los `--tema-tarjeta-*` son el fondo y el borde opacos de cada estado de reserva: tarjetas de la
  * grilla y de las listas, y botones de filtro (ADM-013, ADM-063 y ADM-064).
+ * Los `--tema-pago-*` son el fondo, el texto y el borde de cada etiqueta de pago del historial y
+ * de su botón de filtro (ADM-013 y ADM-064).
  */
 /* Oscuro */
 :root,
@@ -43,6 +45,15 @@
   --tema-tarjeta-cancelada-borde: #bd7672;
   --tema-tarjeta-vencida: #2b2d31;
   --tema-tarjeta-vencida-borde: #7d828a;
+  --tema-pago-pagada: #7fc0cc;
+  --tema-pago-pagada-texto: #0d272d;
+  --tema-pago-pagada-borde: #7fc0cc;
+  --tema-pago-saldo: #dcc36c;
+  --tema-pago-saldo-texto: #2c2405;
+  --tema-pago-saldo-borde: #dcc36c;
+  --tema-pago-devolucion: #b9a4e2;
+  --tema-pago-devolucion-texto: #221938;
+  --tema-pago-devolucion-borde: #b9a4e2;
   --tema-velo: rgb(0 0 0 / 0.6);
 }
 
@@ -80,6 +91,15 @@
   --tema-tarjeta-cancelada-borde: #c0403a;
   --tema-tarjeta-vencida: #e9ebee;
   --tema-tarjeta-vencida-borde: #747b85;
+  --tema-pago-pagada: #0f7285;
+  --tema-pago-pagada-texto: #ffffff;
+  --tema-pago-pagada-borde: #0f7285;
+  --tema-pago-saldo: #f4cf4a;
+  --tema-pago-saldo-texto: #3a2c00;
+  --tema-pago-saldo-borde: #8a6700;
+  --tema-pago-devolucion: #6f43b5;
+  --tema-pago-devolucion-texto: #ffffff;
+  --tema-pago-devolucion-borde: #6f43b5;
   --tema-velo: rgb(17 20 24 / 0.4);
 }
 
@@ -117,6 +137,15 @@
   --tema-tarjeta-cancelada-borde: #b8503f;
   --tema-tarjeta-vencida: #ebe5d8;
   --tema-tarjeta-vencida-borde: #85796a;
+  --tema-pago-pagada: #0f7285;
+  --tema-pago-pagada-texto: #ffffff;
+  --tema-pago-pagada-borde: #0f7285;
+  --tema-pago-saldo: #f4cf4a;
+  --tema-pago-saldo-texto: #3a2c00;
+  --tema-pago-saldo-borde: #8a6700;
+  --tema-pago-devolucion: #6f43b5;
+  --tema-pago-devolucion-texto: #ffffff;
+  --tema-pago-devolucion-borde: #6f43b5;
   --tema-velo: rgb(56 50 42 / 0.4);
 }
 
@@ -154,6 +183,15 @@
   --tema-tarjeta-cancelada-borde: #d08a80;
   --tema-tarjeta-vencida: #36423d;
   --tema-tarjeta-vencida-borde: #8b9a91;
+  --tema-pago-pagada: #7fc0cc;
+  --tema-pago-pagada-texto: #0d272d;
+  --tema-pago-pagada-borde: #7fc0cc;
+  --tema-pago-saldo: #dcc36c;
+  --tema-pago-saldo-texto: #2c2405;
+  --tema-pago-saldo-borde: #dcc36c;
+  --tema-pago-devolucion: #b9a4e2;
+  --tema-pago-devolucion-texto: #221938;
+  --tema-pago-devolucion-borde: #b9a4e2;
   --tema-velo: rgb(0 0 0 / 0.55);
 }
 
@@ -191,6 +229,15 @@
   --tema-tarjeta-cancelada-borde: #d38c7e;
   --tema-tarjeta-vencida: #463f39;
   --tema-tarjeta-vencida-borde: #a09385;
+  --tema-pago-pagada: #7fc0cc;
+  --tema-pago-pagada-texto: #0d272d;
+  --tema-pago-pagada-borde: #7fc0cc;
+  --tema-pago-saldo: #dcc36c;
+  --tema-pago-saldo-texto: #2c2405;
+  --tema-pago-saldo-borde: #dcc36c;
+  --tema-pago-devolucion: #b9a4e2;
+  --tema-pago-devolucion-texto: #221938;
+  --tema-pago-devolucion-borde: #b9a4e2;
   --tema-velo: rgb(0 0 0 / 0.55);
 }
 
@@ -237,6 +284,15 @@
   --color-tarjeta-cancelada-borde: var(--tema-tarjeta-cancelada-borde);
   --color-tarjeta-vencida: var(--tema-tarjeta-vencida);
   --color-tarjeta-vencida-borde: var(--tema-tarjeta-vencida-borde);
+  --color-pago-pagada: var(--tema-pago-pagada);
+  --color-pago-pagada-texto: var(--tema-pago-pagada-texto);
+  --color-pago-pagada-borde: var(--tema-pago-pagada-borde);
+  --color-pago-saldo: var(--tema-pago-saldo);
+  --color-pago-saldo-texto: var(--tema-pago-saldo-texto);
+  --color-pago-saldo-borde: var(--tema-pago-saldo-borde);
+  --color-pago-devolucion: var(--tema-pago-devolucion);
+  --color-pago-devolucion-texto: var(--tema-pago-devolucion-texto);
+  --color-pago-devolucion-borde: var(--tema-pago-devolucion-borde);
   /* Valor de respaldo: un velo oscuro neutro por si el `::backdrop` no heredara la variable. */
   --color-velo: var(--tema-velo, rgb(0 0 0 / 0.6));
 }

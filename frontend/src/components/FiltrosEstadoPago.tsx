@@ -34,6 +34,7 @@ const GrupoDeOpciones = <T extends string>({
             key={opcion.valor}
             rotulo={opcion.rotulo}
             estado={opcion.estado}
+            pago={opcion.pago}
             elegido={valor === opcion.valor}
             onElegir={() => onCambio(opcion.valor)}
           />

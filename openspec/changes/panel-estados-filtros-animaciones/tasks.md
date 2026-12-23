@@ -1,6 +1,6 @@
 # Tareas: panel-estados-filtros-animaciones (N.º 18)
 
-Desglose de `proposal.md`, `design.md` (D1 a D17) y la delta `specs/administracion/spec.md` (ADM-063 a ADM-065 nuevos; ADM-012, ADM-013, ADM-025, ADM-041, ADM-042, ADM-044, ADM-047 y ADM-060 modificados). Base: `desarrollo` en `1a4cead`.
+Desglose de `proposal.md`, `design.md` (D1 a D17) y la delta `specs/administracion/spec.md` (ADM-063 a ADM-065 nuevos; ADM-012, ADM-013, ADM-025, ADM-041, ADM-042, ADM-044, ADM-047, ADM-060 y, desde T2c, ADM-017 modificados). Base: `desarrollo` en `1a4cead`.
 
 Solo frontend: ningún archivo del backend cambia y no hay dependencias nuevas. El TDD estricto no aplica: no hay cambios de backend y el frontend no tiene runner de pruebas (`calidad-ci`, N.º 23), por lo que no hay tareas RED y GREEN. Cada tramo se verifica con lint, build, los scripts `verificar:paleta`, `verificar:contraste` y `verificar:temas`, y los guiones en el navegador.
 
@@ -8,10 +8,10 @@ Solo frontend: ningún archivo del backend cambia y no hay dependencias nuevas. 
 
 | Campo | Valor |
 |---|---|
-| Líneas cambiadas estimadas (altas + bajas, sin `openspec/`) | ~1.155 a ~1.550 en los seis tramos de código: T1a 120-170, T1b 120-180, T2 200-280, T2b 250-300, T3 190-260, T4 275-360; más la documentación |
+| Líneas cambiadas estimadas (altas + bajas, sin `openspec/`) | ~1.335 a ~1.800 en los siete tramos de código: T1a 120-170, T1b 120-180, T2 200-280, T2b 250-300, T2c 180-250, T3 190-260, T4 275-360; más la documentación |
 | Riesgo contra el presupuesto de 400 | Alto para el total; por tramo: Bajo en T1a, T1b y T3; Medio en T2 y T4 |
 | PR encadenados recomendados | Sí (como commits secuenciales por tramo en `desarrollo`, sin PR) |
-| División sugerida | 6 commits de código (T1a, T1b, T2, T2b, T3, T4) más documentación y archivo |
+| División sugerida | 7 commits de código (T1a, T1b, T2, T2b, T2c, T3, T4) más documentación y archivo |
 | Estrategia de entrega | ask-on-risk |
 | Estrategia de cadena | stacked-to-main, resuelta como práctica del proyecto: un commit del usuario por tramo en `desarrollo`, sin PR (integración en `main` por fast-forward al cerrar el día) |
 
@@ -32,14 +32,15 @@ Cada tramo se mide antes de su commit (`git diff --numstat` más los archivos nu
 | T1b (~120-180) | Editor de horarios con un renglón por día | `feat(panel): mostrar el editor de horarios con un renglón por día` | Comandos del tramo | G4 | Vuelve el editor apilado; independiente |
 | T2 (~200-280) | Filtros por estado y por pago | `feat(panel): filtrar el historial por estado y por pago` | Comandos del tramo | G5 y G6 | Quita el módulo, el componente y los estados del panel; independiente |
 | T2b (~280) | El mismo color por estado en listas y filtros | `feat(frontend): usar el mismo color por estado en listas y filtros` | `verificar:contraste` (con fallo provocado y token quitado) y comandos del tramo | G11 | Vuelven las tarjetas y filtros sin color de estado; requiere revertir solo sus archivos |
+| T2c (~200) | El pago por color en filtros y tarjetas | `feat(panel): identificar el pago por color en filtros y tarjetas` | `verificar:contraste`, comprobación de la regla etiqueta y filtro, y comandos del tramo | G12 | Vuelven los filtros de pago sin color y el aviso de reembolso en la tarjeta; independiente |
 | T3 (~190-260) | Series ocultables, tabla reducida y tonos | `feat(panel): reducir la tabla de ingresos y ocultar series desde la leyenda` | Comandos del tramo | G7 y G8 | Vuelven la tabla completa y la leyenda fija; requiere revertir antes T4 |
 | T4 (~275-360) | Animaciones de "Estadísticas" | `feat(panel): animar las estadísticas al entrar en pantalla` | Comandos del tramo | G9 y G10 | "Estadísticas" vuelve sin animación; independiente |
 
 ### Orden y dependencias
 
-- Todo es secuencial, con un solo escritor: fase 0, T1a, T1b, T2, T2b, T3, T4, verificación final, documentación y archivo.
+- Todo es secuencial, con un solo escritor: fase 0, T1a, T1b, T2, T2b, T2c, T3, T4, verificación final, documentación y archivo.
 - `AdminDashboard.tsx` se comparte entre T1a y T2, y `GraficoColumnas.tsx` entre T3 y T4, por lo que los tramos no se aplican en paralelo.
-- T2 usa la etiqueta "Jugada" que deja T1a. T2b depende de T1a y T2. T4 depende de T3. T1b no depende de ningún otro tramo.
+- T2 usa la etiqueta "Jugada" que deja T1a. T2b depende de T1a y T2. T2c depende de T2b. T4 depende de T3. T1b no depende de ningún otro tramo.
 - Paralelizable: solo las capturas de la línea de base (0.5) con la lectura de medidas y las tareas de documentación 7.1 y 7.2.
 
 ### Reglas que rigen las tareas
@@ -74,6 +75,7 @@ Chromium (chrome-devtools) sobre `vite build` con `VITE_API_URL=http://localhost
 | ADM-063 (colores de estado, palabra y contraste) | 1.1, 1.3, 1.4, 1.6 a 1.8, 1.10, 1.11 |
 | ADM-064 (filtros por estado y pago) | 3.1 a 3.5, 3.7, 3.8, 3.13, 3.17 |
 | Color por estado en listas y filtros (ADM-013, ADM-060, ADM-063, ADM-064, RES-021, RES-046) | 3.11 a 3.17 |
+| Pago por color en filtros y tarjetas (ADM-013, ADM-017, ADM-060, ADM-064) | 3.19 a 3.27 |
 | ADM-065 (animaciones) | 5.1 a 5.8, 5.10, 5.11 |
 
 ## Fase 0: preparación
@@ -145,7 +147,21 @@ Implementa D18. Requisitos ADM-013, ADM-060, ADM-063, ADM-064, RES-021 y RES-046
 - [x] 3.15 Cierre técnico del tramo: lint, `tsc -b`, build, `verificar:paleta`, `verificar:contraste`, `verificar:temas` y clases nuevas en el CSS compilado.
 - [x] 3.16 Medir las líneas del tramo y registrar en `apply-progress.md`.
 - [x] 3.17 (orquestador) Guion G11: en los cinco temas, tarjetas de los cinco estados en "Todas las Reservas" (con insignias, pagos, cobro y acciones) y, en "Oscuro", en "Mis reservas"; opciones de estado sin elegir y elegidas, ancho sin cambios, foco visible sobre la elegida, teclado, escala de grises, botones con el puntero encima, detalle de la reserva y 360 px (D18; ADM-013, ADM-064, RES-021, RES-046).
-- [ ] 3.18 (usuario) Commit: `feat(frontend): usar el mismo color por estado en listas y filtros`.
+- [x] 3.18 (usuario) Commit: `feat(frontend): usar el mismo color por estado en listas y filtros`. Hecho: `d6c3274`.
+
+## Fase 3c: T2c, el pago por color en filtros y tarjetas (~200 líneas)
+
+Implementa D19. Requisitos ADM-013, ADM-017, ADM-060 y ADM-064. Pedido del usuario del 2026-12-23.
+
+- [x] 3.19 En `frontend/src/index.css` agregar los tokens `--tema-pago-{pagada,saldo,devolucion}` con `-texto` y `-borde` en los cinco temas y su puente `@theme inline` (D19; ADM-013).
+- [x] 3.20 En `frontend/src/utils/filtroEstadoPago.ts` agregar la función pura `etiquetasDePago`, sus rótulos y el color de cada opción de pago, y hacer que `filtrarPorEstadoYPago` la reutilice (D19; ADM-064, escenario "Etiqueta y filtro coinciden").
+- [x] 3.21 En `frontend/src/pages/AdminDashboard.tsx` mostrar las etiquetas junto al estado, permitir que la primera línea se parta y quitar el aviso de `refundDue`, comprobando que la lista de pagos conserva la diferencia para todos los motivos (D19; ADM-013, ADM-017).
+- [x] 3.22 En `frontend/src/utils/estilosEstado.ts` y `frontend/src/components/BotonDeFiltro.tsx` dar color a las opciones de pago sin duplicar el botón (D19; ADM-064, ADM-060).
+- [x] 3.23 En `frontend/scripts/contraste.mjs` sumar los tokens y medir texto sobre etiqueta (4,5) y borde contra `fondo` y las cinco tarjetas (3); comprobar que falla con un color alterado y con un token quitado (D19; ADM-013).
+- [x] 3.24 Cierre técnico del tramo: lint, `tsc -b`, build, `verificar:paleta`, `verificar:contraste`, `verificar:temas`, clases en el CSS compilado y comprobación temporal de la equivalencia entre etiqueta y filtro.
+- [x] 3.25 Medir las líneas del tramo y registrar en `apply-progress.md`.
+- [x] 3.26 (orquestador) Guion G12: en los cinco temas, las tres etiquetas sobre las cinco tarjetas y las opciones de pago sin elegir y elegidas; ancho sin cambios, foco, teclado, escala de grises, 360 px, etiqueta contra filtro y motivos de reembolso en la lista de pagos. Mostrar capturas al usuario antes del commit; si pide otros tonos, cambiarlos en `frontend/src/index.css` y repetir 3.24 (D19; ADM-013, ADM-017, ADM-064).
+- [ ] 3.27 (usuario) Commit: `feat(panel): identificar el pago por color en filtros y tarjetas`.
 
 ## Fase 4: T3, "Ingresos por día" y tonos (~190-260 líneas)
 
@@ -200,7 +216,7 @@ Implementa D15 a D17. Requisitos ADM-065, ADM-040 y ADM-042. Depende de la fase 
 
 ## Fase 8: archivo (las ejecuta `sdd-archive`)
 
-- [ ] 8.1 Fusionar la delta en `openspec/specs/administracion/spec.md` con el puente de formato de los archivos anteriores: agregar ADM-063 a ADM-065 y reemplazar ADM-012, ADM-013, ADM-025, ADM-041, ADM-042, ADM-044, ADM-047 y ADM-060; `administracion` pasa de 62 a 65 requisitos, sin IDs duplicados ni faltantes y con los no modificados idénticos.
+- [ ] 8.1 Fusionar la delta en `openspec/specs/administracion/spec.md` con el puente de formato de los archivos anteriores: agregar ADM-063 a ADM-065 y reemplazar ADM-012, ADM-013, ADM-017, ADM-025, ADM-041, ADM-042, ADM-044, ADM-047 y ADM-060; `administracion` pasa de 62 a 65 requisitos, sin IDs duplicados ni faltantes y con los no modificados idénticos.
 - [ ] 8.2 En `openspec/specs/administracion/spec.md` actualizar la observación 40: desde este cambio `verificar:contraste` mide los fondos y bordes de la tarjeta de la grilla; los fondos con opacidad siguen sin medirse.
 - [ ] 8.3 Marcar el N.º 18 como `hecho` en `docs/producto/hoja-de-ruta.md`, anotar los pendientes en `archive-report.md` y marcar las casillas de esta fase.
 - [ ] 8.4 (usuario) Commit: `docs(openspec): archivar panel-estados-filtros-animaciones y fusionar sus specs`.

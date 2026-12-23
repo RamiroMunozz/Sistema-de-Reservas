@@ -1,6 +1,6 @@
 # Delta spec: administracion (cambio `panel-estados-filtros-animaciones`)
 
-El panel del dueño muestra el estado de cada reserva con color y palabra en la grilla y en el historial, filtra el historial por estado y por pago, ordena el editor de horarios en un renglón por día, reduce la tabla de "Ingresos por día" a los días con movimientos y anima la pestaña "Estadísticas". Es un cambio solo de frontend: no hay requisitos de API nuevos ni modificados. Al archivar el cambio, esta delta se fusiona en `openspec/specs/administracion/spec.md`. El color de cada estado en "Mis reservas" y en sus filtros se especifica en la delta de `reservas` (RES-021 y RES-046).
+El panel del dueño muestra el estado de cada reserva con color y palabra en la grilla y en el historial, filtra el historial por estado y por pago e identifica cada situación de pago con una etiqueta de color, ordena el editor de horarios en un renglón por día, reduce la tabla de "Ingresos por día" a los días con movimientos y anima la pestaña "Estadísticas". Es un cambio solo de frontend: no hay requisitos de API nuevos ni modificados. Al archivar el cambio, esta delta se fusiona en `openspec/specs/administracion/spec.md`. El color de cada estado en "Mis reservas" y en sus filtros se especifica en la delta de `reservas` (RES-021 y RES-046).
 
 En esta delta:
 
@@ -77,7 +77,11 @@ El estado es el que informa el servidor (ADM-008): una `PENDING` vencida llega c
 
 Tras cancelar, registrar, cambiar o borrar un cobro, o reembolsar, los filtros DEBEN reaplicarse sobre la reserva que devuelve el servidor, de modo que la que deja de cumplirlos sale de la lista sin recargar la página. El aviso del resultado de un reembolso DEBE seguir visible aunque la lista filtrada quede vacía.
 
-Cada opción del grupo "Estado" que corresponde a un estado (todas menos "Todas") DEBE llevar el color de su estado (ADM-013). Sin elegir, el botón conserva el fondo de la página, con el borde del color del estado y un punto del mismo color antes del texto. Elegido, DEBE mostrar el fondo y el borde de la tarjeta de ese estado, el texto en el color de texto fuerte, una tilde en lugar del punto y un anillo interior del color del borde, de modo que la elección no dependa solo del color. El punto y la tilde son decorativos, ocupan el mismo espacio y el botón NO DEBE cambiar de ancho al elegirse. "Todas" y las opciones del grupo "Pago" no son estados y conservan el acento como marca de selección. Cada botón DEBE medir al menos 44 px de alto. El texto de cada botón DEBE contrastar al menos 4,5:1 contra su fondo, y el borde, el punto y la tilde al menos 3:1 contra la superficie sobre la que se apoyan.
+Cada opción del grupo "Estado" que corresponde a un estado (todas menos "Todas") DEBE llevar el color de su estado (ADM-013). Sin elegir, el botón conserva el fondo de la página, con el borde del color del estado y un punto del mismo color antes del texto. Elegido, DEBE mostrar el fondo y el borde de la tarjeta de ese estado, el texto en el color de texto fuerte, una tilde en lugar del punto y un anillo interior del color del borde, de modo que la elección no dependa solo del color. El punto y la tilde son decorativos, ocupan el mismo espacio y el botón NO DEBE cambiar de ancho al elegirse. "Todas" y "Todos" no nombran un estado ni un pago y conservan el acento como marca de selección.
+
+"Pagadas", "Con saldo" y "Devolución pendiente" DEBEN llevar el color de su etiqueta de pago (ADM-013) con el mismo patrón. Sin elegir, el fondo de la página, con el borde del color y un punto del mismo color antes del texto. Elegido, el fondo y el texto de la etiqueta, una tilde en lugar del punto y un anillo interior del color del texto de la etiqueta (el del borde coincide con el fondo en casi todos los temas y no se vería), sin cambiar de ancho.
+
+Cada botón DEBE medir al menos 44 px de alto. El texto de cada botón DEBE contrastar al menos 4,5:1 contra su fondo, y el borde, el punto y la tilde al menos 3:1 contra la superficie sobre la que se apoyan.
 
 Cuando el servidor devuelve al menos una reserva y ninguna cumple los filtros, la lista DEBE mostrar "No hay reservas que coincidan con los filtros.". Cuando el servidor devuelve una lista vacía DEBE mostrar el mensaje de ADM-013 que corresponde al modo y a la cancha, también con filtros elegidos, y ante un pedido fallido, el aviso de ADM-013.
 
@@ -91,12 +95,27 @@ Motivo: el historial solo se filtraba por período y cancha; el dueño necesita 
 #### Escenario: Color de las opciones de estado
 - Dado el grupo "Estado" con "Todas" elegida
 - Cuando se muestran los filtros
-- Entonces "Pendientes", "Confirmadas", "Jugadas", "Canceladas" y "Vencidas" tienen el borde y un punto de color naranja, verde, azul, rojo y gris respectivamente, y "Todas" y las opciones de "Pago" no tienen color de estado ni punto
+- Entonces "Pendientes", "Confirmadas", "Jugadas", "Canceladas" y "Vencidas" tienen el borde y un punto de color naranja, verde, azul, rojo y gris respectivamente, y "Todas" y "Todos" no tienen color ni punto
 
 #### Escenario: Opción de estado elegida
 - Dado el botón "Canceladas" sin elegir
 - Cuando el dueño lo elige
 - Entonces muestra el fondo y el borde de cancelada, una tilde en lugar del punto y un anillo interior, `aria-pressed` pasa a verdadero y su ancho no cambia
+
+#### Escenario: Color de las opciones de pago
+- Dado el grupo "Pago" con "Todos" elegida
+- Cuando se muestran los filtros
+- Entonces "Pagadas", "Con saldo" y "Devolución pendiente" tienen el borde y un punto de color turquesa, amarillo y violeta respectivamente
+
+#### Escenario: Opción de pago elegida
+- Dado el botón "Con saldo" sin elegir
+- Cuando el dueño lo elige
+- Entonces muestra el fondo amarillo y el texto de la etiqueta, una tilde en lugar del punto y un anillo interior, `aria-pressed` pasa a verdadero y su ancho no cambia
+
+#### Escenario: Etiqueta y filtro coinciden
+- Dadas reservas de los cinco estados, con y sin saldo y con y sin `refundDue`
+- Cuando el dueño elige "Pagadas", "Con saldo" y "Devolución pendiente"
+- Entonces cada opción muestra exactamente las reservas cuya tarjeta lleva "Pagada", "Con saldo" y "Devolución pendiente" respectivamente
 
 #### Escenario: Elección en escala de grises
 - Dada la pestaña en escala de grises con "Confirmadas" elegida
@@ -497,7 +516,19 @@ Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mo
 
 ### ADM-013: Historial de reservas del panel
 
-La pestaña "Todas las Reservas" DEBE pedir `GET /bookings/admin/all` al activarse y listar cada reserva con el nombre de la cancha, el estado, la fecha y la hora de inicio en UTC, el deporte, el usuario (nombre completo o correo) y el precio formateado `es-AR`. El estado DEBE mostrarse con su etiqueta en español: `PENDING` "Pendiente", `CONFIRMED` "Confirmada", `CANCELLED` "Cancelada", `COMPLETED` "Jugada" y `EXPIRED` "Vencida", con un color de estado propio del tema vigente (aviso para `PENDING`, éxito para `CONFIRMED`, error para `CANCELLED`, información para `COMPLETED` y neutro para `EXPIRED`), presentado según ADM-060. Cada reserva del historial DEBE mostrarse en una tarjeta con el fondo y el borde de su estado. Cada tema (ADM-059) DEBE definir ambos como valores opacos para los cinco estados: los de `PENDING`, `CONFIRMED` y `COMPLETED` son los de la tarjeta de la grilla (ADM-063), los de `CANCELLED` son del matiz de error y los de `EXPIRED`, del neutro. En los cinco temas, todos los textos de la tarjeta (datos, palabra de estado, insignias, precio y botones) DEBEN contrastar al menos 4,5:1 contra su fondo en reposo, salvo el texto de un botón con fondo propio, que contrasta contra ese fondo; el borde de la tarjeta, al menos 3:1 contra la superficie que la rodea, y los bordes de sus botones, al menos 3:1 contra el fondo de la tarjeta. La disposición, los textos y las acciones de la fila no cambian. Las mismas etiquetas rigen en el estado de la ventana de detalle de la grilla (ADM-045), y los mismos colores en "Mis reservas" (RES-021) y en la página de la reserva de invitado. La interfaz NO DEBE mostrar "Completada". El historial no lista bloqueos de turnos (ADM-008); los estados mostrados siguen siendo los cinco anteriores. Los rótulos de reembolso de la reserva se rigen por ADM-017. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED`.
+La pestaña "Todas las Reservas" DEBE pedir `GET /bookings/admin/all` al activarse y listar cada reserva con el nombre de la cancha, el estado, la fecha y la hora de inicio en UTC, el deporte, el usuario (nombre completo o correo) y el precio formateado `es-AR`. El estado DEBE mostrarse con su etiqueta en español: `PENDING` "Pendiente", `CONFIRMED` "Confirmada", `CANCELLED` "Cancelada", `COMPLETED` "Jugada" y `EXPIRED` "Vencida", con un color de estado propio del tema vigente (aviso para `PENDING`, éxito para `CONFIRMED`, error para `CANCELLED`, información para `COMPLETED` y neutro para `EXPIRED`), presentado según ADM-060. Cada reserva del historial DEBE mostrarse en una tarjeta con el fondo y el borde de su estado. Cada tema (ADM-059) DEBE definir ambos como valores opacos para los cinco estados: los de `PENDING`, `CONFIRMED` y `COMPLETED` son los de la tarjeta de la grilla (ADM-063), los de `CANCELLED` son del matiz de error y los de `EXPIRED`, del neutro. En los cinco temas, todos los textos de la tarjeta (datos, palabra de estado, insignias, precio y botones) DEBEN contrastar al menos 4,5:1 contra su fondo en reposo, salvo el texto de un botón con fondo propio, que contrasta contra ese fondo; el borde de la tarjeta, al menos 3:1 contra la superficie que la rodea, y los bordes de sus botones, al menos 3:1 contra el fondo de la tarjeta. La disposición y las acciones de la fila no cambian, y sus textos tampoco, salvo las etiquetas de pago.
+
+Junto al estado, en la primera línea de la tarjeta, DEBE mostrarse una etiqueta rellena por cada situación de pago de la reserva:
+
+| Etiqueta | Reservas que la muestran | Color |
+|---|---|---|
+| "Pagada" | `CONFIRMED` o `COMPLETED` con `saldoPendiente` 0 | Turquesa |
+| "Con saldo" | `CONFIRMED` o `COMPLETED` con `saldoPendiente` mayor que 0 | Amarillo |
+| "Devolución pendiente" | `refundDue` no nulo, en cualquier estado | Violeta |
+
+Las etiquetas salen de la misma regla que el filtro por pago (ADM-064): una tarjeta figura con una opción de pago elegida si y solo si muestra la etiqueta de esa opción. Una reserva puede mostrar dos; una `PENDING`, `CANCELLED` o `EXPIRED` sin devolución no muestra ninguna. Solo la etiqueta lleva el color del pago: la tarjeta conserva el de su estado. Cada tema DEBE definir el fondo, el texto y el borde de cada una como valores opacos, de matices distintos de los de los estados; en los cinco temas, el texto DEBE contrastar al menos 4,5:1 contra el fondo de la etiqueta, y su borde, al menos 3:1 contra el fondo de la página y contra el de las cinco tarjetas de estado. Cuando no entran en una línea, la primera línea DEBE partirse sin desborde horizontal. "Devolución pendiente" reemplaza en la primera línea al rótulo de reembolso de la reserva (ADM-017). Las etiquetas de pago no se muestran en la "Grilla del Día", en la ventana de detalle, en "Mis reservas" ni en la página de la reserva de invitado.
+
+Las mismas etiquetas de estado rigen en el estado de la ventana de detalle de la grilla (ADM-045), y los mismos colores en "Mis reservas" (RES-021) y en la página de la reserva de invitado. La interfaz NO DEBE mostrar "Completada". El historial no lista bloqueos de turnos (ADM-008); los estados mostrados siguen siendo los cinco anteriores. La devolución pendiente y sus motivos se rigen por ADM-017. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED`.
 
 La pestaña DEBE ofrecer un filtro con tres modos: "Todas" (modo inicial, sin parámetros, con el listado completo), "Día" (con el campo de fecha de ADM-034, inicialmente el día actual del negocio) y "Mes" (con el selector de mes de ADM-031, inicialmente el mes actual del negocio, sin mes máximo). En los modos "Día" y "Mes" DEBE pedir el listado con `?date=` o `?month=` (ADM-008) y volver a pedirlo al cambiar la fecha o el mes; el filtro es por la fecha del turno y no por la de creación.
 
@@ -507,7 +538,7 @@ Si el servidor no devuelve reservas DEBE mostrar un mensaje según el modo y la 
 
 Si falla el pedido de `GET /bookings/admin/all` (error de servidor, o el 404 de una cancha que ya no existe), la lista DEBE mostrar el aviso "No se pudieron cargar las reservas." y NO DEBE seguir mostrando las reservas del filtro anterior, para que no parezcan las del filtro nuevo. El aviso se quita al iniciar un pedido nuevo, y al volver a cambiar el filtro (modo, fecha, mes o cancha) el listado se vuelve a pedir.
 
-Motivo: los colores por estado estaban fijados como matices concretos (ámbar, verde, rojo y gris), que no valen para cinco temas; la reserva jugada se confundía con la vencida al compartir el neutro; y el dueño quiere reconocer cada estado con el mismo color que tiene en la grilla.
+Motivo: los colores por estado estaban fijados como matices concretos (ámbar, verde, rojo y gris), que no valen para cinco temas; la reserva jugada se confundía con la vencida al compartir el neutro; y el dueño quiere reconocer cada estado con el mismo color que tiene en la grilla, y la situación de pago de un vistazo.
 (Previously: `COMPLETED` se rotulaba "Completada" y usaba el neutro, no había filtros por estado ni por pago y las filas no tenían color de fondo.)
 
 #### Escenario: Listado con reservas
@@ -537,6 +568,31 @@ Motivo: los colores por estado estaban fijados como matices concretos (ámbar, v
 - Dado cada uno de los cinco temas y una reserva de cada estado, con insignias de seña y de reembolso, pagos y acciones
 - Cuando se miden los textos y los bordes en reposo
 - Entonces los textos dan al menos 4,5:1 y los bordes al menos 3:1
+
+#### Escenario: Etiqueta de pago en la tarjeta
+- Dadas una `CONFIRMED` con saldo 0, una `COMPLETED` con saldo $700 y una `PENDING` sin cobros
+- Cuando se muestra el historial
+- Entonces la primera muestra "Pagada" en turquesa, la segunda "Con saldo" en amarillo y la `PENDING` ninguna etiqueta de pago, y cada tarjeta conserva el color de su estado
+
+#### Escenario: Dos etiquetas de pago
+- Dada una `CONFIRMED` con saldo 0 y `refundDue` `REQUIRED`
+- Cuando se muestra el historial
+- Entonces su tarjeta muestra "Pagada" y "Devolución pendiente", y figura al elegir "Pagadas" y también al elegir "Devolución pendiente"
+
+#### Escenario: Devolución en una cancelada
+- Dadas una `CANCELLED` con `refundDue` `AT_DISCRETION` y otra `CANCELLED` sin nada por reembolsar
+- Cuando se muestra el historial
+- Entonces solo la primera muestra "Devolución pendiente", en violeta sobre su tarjeta roja
+
+#### Escenario: Contraste de las etiquetas
+- Dado cada uno de los cinco temas
+- Cuando se miden el texto de cada etiqueta contra su fondo y su borde contra la página y las cinco tarjetas
+- Entonces el texto da al menos 4,5:1 y el borde al menos 3:1
+
+#### Escenario: Primera línea en pantalla angosta
+- Dada una pantalla de 360 px y una reserva de invitado con seña y dos etiquetas de pago
+- Cuando se muestra el historial
+- Entonces la primera línea se parte en varias y la página no se desplaza en horizontal
 
 #### Escenario: Jugada en las demás pantallas
 
@@ -651,6 +707,85 @@ Motivo: los colores por estado estaban fijados como matices concretos (ámbar, v
 - Dado que el pedido de `GET /bookings/admin/all` falla
 - Cuando termina
 - Entonces la lista muestra "No se pudieron cargar las reservas.", no muestra las reservas del filtro anterior, y al volver a cambiar el filtro se vuelve a pedir
+
+### ADM-017: Reembolso pendiente y reembolso manual en el panel
+
+El panel DEBE mostrar, en "Todas las Reservas", para cada reserva con pagos pendientes de reembolso, la lista de esos pagos (los que tienen motivo de reembolso y no tienen `refundedAt`, PAG-026) con su monto y la etiqueta de su motivo: `AMOUNT_MISMATCH` "monto no coincide", `SLOT_TAKEN` "pago sin turno", `PAID_AFTER_CANCEL` "pagó después de cancelar", `DUPLICATE_PAYMENT` "pago duplicado" y `OWNER_DISCRETION` "a criterio del canchero" (DP-11). Los motivos distintos de `OWNER_DISCRETION` se presentan como "Reembolso obligatorio" (`refundDue` `REQUIRED`, PAG-023) y `OWNER_DISCRETION` como "Seña sin reembolsar" (`AT_DISCRETION`). La reserva con `refundDue` no nulo DEBE mostrar en su primera línea la etiqueta "Devolución pendiente" (ADM-013), la misma con `REQUIRED` y con `AT_DISCRETION`, y ninguna si es nulo. La diferencia entre el reembolso obligatorio y el que queda a criterio del dueño DEBE leerse en la etiqueta de cada pago de la lista, en la misma tarjeta: "Reembolso obligatorio: <motivo>" o "Seña sin reembolsar: a criterio del canchero". DEBE ofrecer un botón "Reembolsar" por cada pago de la lista. Al pulsarlo DEBE pedir confirmación y, si se acepta, invocar el reembolso de ese pago (PAG-024) y quitarlo de la lista de pendientes cuando el servidor responde con éxito, sin afectar a los demás pagos de la reserva. Si falla, DEBE mostrar el aviso de error y mantener el pago en la lista. NO DEBE ofrecer el botón en pagos sin motivo de reembolso ni en pagos ya reembolsados.
+
+Motivo: la primera línea identifica la devolución con la misma etiqueta que su filtro, y el detalle de cada pago conserva si es obligatoria.
+(Previously: el rótulo de la reserva decía "Reembolso obligatorio" o "Seña sin reembolsar" según `refundDue`.)
+
+#### Escenario: Devolución obligatoria
+
+- Dada una reserva con `refundDue` `REQUIRED`
+- Cuando se muestra el historial
+- Entonces la reserva muestra la etiqueta "Devolución pendiente" y su pago dice "Reembolso obligatorio" con su motivo
+
+#### Escenario: Devolución a criterio del dueño
+
+- Dada una reserva con `refundDue` `AT_DISCRETION`
+- Cuando se muestra el historial
+- Entonces la reserva muestra la etiqueta "Devolución pendiente" y su pago dice "Seña sin reembolsar: a criterio del canchero"
+
+#### Escenario: Reembolso confirmado
+
+- Dada una reserva `CANCELLED` con un pago `OWNER_DISCRETION` sin reembolsar
+- Cuando el administrador pulsa "Reembolsar" en ese pago y acepta
+- Entonces se invoca el reembolso de ese pago y deja de figurar entre los pendientes
+
+#### Escenario: Pago sin turno
+
+- Dada una reserva `EXPIRED` con un pago `SLOT_TAKEN` sin reembolsar
+- Cuando se muestra el historial
+- Entonces figura el pago con la etiqueta "pago sin turno" como reembolso obligatorio y el botón "Reembolsar"
+
+#### Escenario: Monto no coincide
+
+- Dada una reserva `PENDING` o `CONFIRMED` con un pago `AMOUNT_MISMATCH` sin reembolsar
+- Cuando se muestra el historial
+- Entonces figura el pago con la etiqueta "monto no coincide", con el botón "Reembolsar" y sin cambiar el estado visible de la reserva
+
+#### Escenario: Pagó después de cancelar
+
+- Dada una reserva `CANCELLED` con un pago `PAID_AFTER_CANCEL` sin reembolsar
+- Cuando se muestra el historial
+- Entonces figura el pago con la etiqueta "pagó después de cancelar" y el botón "Reembolsar"
+
+#### Escenario: Pago duplicado
+
+- Dada una reserva con un pago `DUPLICATE_PAYMENT` sin reembolsar
+- Cuando se muestra el historial
+- Entonces figura el pago con la etiqueta "pago duplicado" y el botón "Reembolsar"
+
+#### Escenario: A criterio del canchero
+
+- Dada una reserva `CANCELLED` por el invitado que ya tenía la seña pagada al cancelarse
+- Cuando se muestra el historial
+- Entonces figura el pago con la etiqueta "a criterio del canchero" y el botón "Reembolsar"
+
+#### Escenario: Varios pagos a reembolsar
+
+- Dada una reserva con un pago `AMOUNT_MISMATCH` y otro `DUPLICATE_PAYMENT` sin reembolsar
+- Cuando el administrador reembolsa solo el primero
+- Entonces el segundo sigue en la lista con su botón
+
+#### Escenario: Confirmación rechazada
+
+- Dado un pago pendiente de reembolso
+- Cuando el administrador rechaza la confirmación
+- Entonces no se envía ningún pedido
+
+#### Escenario: Falla del reembolso
+
+- Dado que el servidor responde un error
+- Cuando se acepta el reembolso
+- Entonces se muestra el aviso de error y el pago sigue en la lista de pendientes
+
+#### Escenario: Reserva sin pagos a reembolsar
+
+- Dada una reserva sin pagos, o cuyos pagos no tienen motivo de reembolso o ya fueron reembolsados
+- Cuando se muestra el panel
+- Entonces no se ofrece ningún botón "Reembolsar"
 
 ### ADM-025: Cobro y medio final en el panel
 
@@ -1113,13 +1248,14 @@ Motivo: el modelo de horarios existía, pero el dueño solo podía dejar a todas
 La interfaz DEBE presentar los elementos existentes con un estilo sobrio, igual en los cinco temas:
 
 - El estado de la reserva en "Todas las Reservas" (ADM-013), en "Mis reservas" (RES-021) y en la página de la reserva de invitado, y el chip de cobro de la tarjeta de la grilla (ADM-025), DEBEN mostrarse como la palabra o el texto vigente con una línea fina del color de estado que corresponda, sin fondo lleno propio; en la grilla, en "Todas las Reservas" y en "Mis reservas" se apoyan sobre el fondo de la tarjeta de su estado (ADM-013 y ADM-063). El chip de cobro DEBE usar aviso para "Pendiente de pago", información para "Saldo" y "Seña y saldo", y éxito para "Pagada". "Chip" sigue designando el bloque de una línea con el texto del cobro (ADM-025 y ADM-044), no una píldora con fondo.
+- Las etiquetas de pago del historial ("Pagada", "Con saldo" y "Devolución pendiente", ADM-013) son la excepción: van rellenas, con el fondo, el texto y el borde de su pago, y radio de 6 px.
 - Las demás insignias con fondo de color DEBEN pasar a la misma presentación de palabra con línea fina, sin fondo lleno y con el mismo texto: el estado de la seña del historial (aviso para "Seña pendiente", éxito para "Seña pagada" y "Cobrado en el lugar", devuelto para "Seña reembolsada"), el resumen de cobro de la ventana de detalle (ADM-045, con los mismos colores que el chip) y la insignia "Invitado" (neutro). El deporte de la cancha en la página de turnos no es un estado: se muestra como texto simple y tenue, sin fondo ni línea.
-- La línea de estado DEBE ser una marca vertical de 2 px junto a la palabra. Los demás bordes (tarjetas, tablas, separadores y controles) DEBEN ser de 1 px, salvo el borde propio del bloqueo y el anillo interior de la opción de estado elegida (ADM-064 y RES-046). NO DEBE haber sombras marcadas ni degradados decorativos; el rayado de la celda "Fuera de horario" es un patrón y se conserva.
-- Los bordes que delimitan controles (campos, selectores y botones secundarios y destructivos) DEBEN usar el borde fuerte del tema, con el contraste de ADM-059; los bordes de tarjetas, tablas y separadores son decorativos y PUEDEN usar el borde suave. Las excepciones son las tarjetas de estado, que llevan el borde de su estado; sus botones secundarios, que usan el neutro del tema porque el borde fuerte no llega a 3:1 sobre esos fondos (también cuando el mismo botón aparece en el detalle de la reserva), y los botones de filtro de un estado, que usan el borde de ese estado.
+- La línea de estado DEBE ser una marca vertical de 2 px junto a la palabra. Los demás bordes (tarjetas, tablas, separadores y controles) DEBEN ser de 1 px, salvo el borde propio del bloqueo y el anillo interior de la opción de estado o de pago elegida (ADM-064 y RES-046). NO DEBE haber sombras marcadas ni degradados decorativos; el rayado de la celda "Fuera de horario" es un patrón y se conserva.
+- Los bordes que delimitan controles (campos, selectores y botones secundarios y destructivos) DEBEN usar el borde fuerte del tema, con el contraste de ADM-059; los bordes de tarjetas, tablas y separadores son decorativos y PUEDEN usar el borde suave. Las excepciones son las tarjetas de estado, que llevan el borde de su estado; sus botones secundarios, que usan el neutro del tema porque el borde fuerte no llega a 3:1 sobre esos fondos (también cuando el mismo botón aparece en el detalle de la reserva), los botones de filtro de un estado o de un pago, que usan el borde de su color, y las etiquetas de pago, que usan el suyo.
 - Botones, campos y chips DEBEN tener un radio de 6 px; tarjetas, paneles y ventanas, un radio de 8 px como máximo.
-- El botón primario DEBE tener fondo de acento plano; el secundario, superficie y borde; el destructivo, texto y borde de error (un fondo lleno PUEDE usarse solo en la confirmación de una acción destructiva). Una pestaña, un filtro o un modo seleccionado PUEDE usar fondo lleno como marca de selección; un filtro de estado elegido usa el fondo de la tarjeta de su estado.
+- El botón primario DEBE tener fondo de acento plano; el secundario, superficie y borde; el destructivo, texto y borde de error (un fondo lleno PUEDE usarse solo en la confirmación de una acción destructiva). Una pestaña, un filtro o un modo seleccionado PUEDE usar fondo lleno como marca de selección; un filtro de estado elegido usa el fondo de la tarjeta de su estado, y un filtro de pago elegido, el fondo y el texto de su etiqueta.
 - El bloqueo de turnos DEBE conservar un patrón o borde propio, distinto de la línea de estado, de modo que se distinga de una reserva y de una celda "Libre" sin depender del color (ADM-012).
-- El estilo cambia solo color, borde, radio, sombra y peso tipográfico. NO DEBE cambiar la disposición, el orden, la cantidad ni la ubicación de elementos, las dimensiones fijadas por otros requisitos (ADM-044 y ADM-056), los textos, los iconos, los flujos, el foco ni el teclado. Las excepciones por estado de la reserva son las tarjetas de la grilla (ADM-063), de "Todas las Reservas" (ADM-013) y de "Mis reservas" (RES-021), que llevan el fondo y el borde del estado, y los botones de filtro de un estado (ADM-064 y RES-046). La página de la reserva de invitado y las tarjetas de estadísticas no cambian.
+- El estilo cambia solo color, borde, radio, sombra y peso tipográfico. NO DEBE cambiar la disposición, el orden, la cantidad ni la ubicación de elementos, las dimensiones fijadas por otros requisitos (ADM-044 y ADM-056), los textos, los iconos, los flujos, el foco ni el teclado. Las excepciones por estado de la reserva son las tarjetas de la grilla (ADM-063), de "Todas las Reservas" (ADM-013) y de "Mis reservas" (RES-021), que llevan el fondo y el borde del estado, los botones de filtro de un estado o de un pago (ADM-064 y RES-046) y las etiquetas de pago del historial, que reemplazan al rótulo de reembolso (ADM-017). La página de la reserva de invitado y las tarjetas de estadísticas no cambian.
 
 Motivo: las cajas de color llenas y el redondeo marcado daban un aspecto genérico; una palabra con línea fina informa el estado con menos ruido. El dueño y el jugador necesitan reconocer el estado de un vistazo, con el mismo color en la grilla, las listas y los filtros.
 (Previously: ninguna tarjeta ni filtro podía tomar un color por el estado de la reserva.)
@@ -1143,6 +1279,11 @@ Motivo: las cajas de color llenas y el redondeo marcado daban un aspecto genéri
 - Dada una reserva de invitado con la seña pagada y un saldo pendiente
 - Cuando se muestran su fila en "Todas las Reservas" y su ventana de detalle
 - Entonces "Invitado", "Seña pagada" y el resumen de cobro conservan su texto, cada uno con una línea fina de su color (neutro, éxito e información) y sin fondo lleno
+
+#### Escenario: Etiquetas de pago rellenas
+- Dada una tarjeta del historial con "Pagada" y "Devolución pendiente"
+- Cuando se muestra
+- Entonces ambas van rellenas con el color de su pago, y el estado sigue siendo una palabra con línea fina
 
 #### Escenario: Controles sobrios
 - Dado un formulario con un botón primario, uno secundario, uno destructivo y un campo

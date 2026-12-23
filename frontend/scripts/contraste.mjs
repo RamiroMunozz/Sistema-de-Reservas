@@ -1,7 +1,7 @@
 // Calcula el contraste de los pares de color de cada tema (sistema-de-temas, D4 y D13).
 // Lee `src/index.css`, extrae cada bloque `[data-theme="<id>"]` y evalúa los pares con la
 // fórmula de WCAG 2.x. Incluye el fondo y el borde de cada estado de reserva: tarjetas de la
-// grilla y de las listas, y botones de filtro (ADM-013, ADM-063 y ADM-064).
+// grilla y de las listas, y botones de filtro (ADM-013, ADM-063 y ADM-064), y las etiquetas de pago.
 // Termina con código 1 si algún par falla o si a un tema le falta un token.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -37,6 +37,11 @@ const TOKENS_COLOR = [
     `tarjeta-${e}`,
     `tarjeta-${e}-borde`,
   ]),
+  ...["pagada", "saldo", "devolucion"].flatMap((p) => [
+    `pago-${p}`,
+    `pago-${p}-texto`,
+    `pago-${p}-borde`,
+  ]),
 ];
 // `velo` lleva alfa y está excluido del cálculo, pero debe estar declarado.
 const TOKENS_DECLARADOS = [...TOKENS_COLOR, "velo"];
@@ -70,6 +75,17 @@ const ELEMENTOS_DE_TARJETA = [
   ["acento", "pendiente"],
 ];
 
+// Etiquetas de pago del historial y sus botones de filtro: el texto contra su relleno, y el borde
+// (también el punto del filtro) contra la página y contra las cinco tarjetas.
+const PARES_DE_PAGO = ["pagada", "saldo", "devolucion"].flatMap((p) => [
+  [`pago-${p}-texto`, `pago-${p}`, 4.5],
+  ...["fondo", ...Object.keys(TEXTOS_DE_TARJETA).map((e) => `tarjeta-${e}`)].map((f) => [
+    `pago-${p}-borde`,
+    f,
+    3,
+  ]),
+]);
+
 // Cada par es [color del texto o del elemento, fondo, mínimo].
 const PARES = [
   ...["texto-fuerte", "texto", "texto-suave", "texto-tenue"].flatMap((t) =>
@@ -88,6 +104,7 @@ const PARES = [
     ...["superficie", "fondo"].map((f) => [`tarjeta-${estado}-borde`, f, 3]),
   ]),
   ...ELEMENTOS_DE_TARJETA.map(([color, estado]) => [color, `tarjeta-${estado}`, 3]),
+  ...PARES_DE_PAGO,
 ];
 
 const linealizar = (v) => {

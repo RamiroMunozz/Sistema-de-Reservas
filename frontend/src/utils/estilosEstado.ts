@@ -4,6 +4,7 @@
  */
 import type { BookingStatus, EstadoAgenda } from "../types/index.js";
 import type { EstadoSenaPanel, TonoResumenCobro } from "./cobroPanel";
+import type { EtiquetaDePago } from "./filtroEstadoPago";
 
 export type TonoEstado =
   | "exito"
@@ -90,6 +91,32 @@ const TARJETA: Partial<Record<EstadoAgenda, string>> = {
 export const clasesTarjetaReserva = (estado: EstadoAgenda): string =>
   TARJETA[estado] ?? "border-borde bg-superficie";
 
+// Etiqueta de pago rellena (ADM-013). El anillo de la opción elegida usa el color del texto: el borde
+// coincide con el fondo en casi todos los temas y no se vería.
+const PAGO: Record<EtiquetaDePago, { etiqueta: string; borde: string; punto: string; anillo: string }> = {
+  PAGADAS: {
+    etiqueta: "border-pago-pagada-borde bg-pago-pagada text-pago-pagada-texto",
+    borde: "border-pago-pagada-borde",
+    punto: "bg-pago-pagada-borde",
+    anillo: "inset-ring inset-ring-pago-pagada-texto",
+  },
+  CON_SALDO: {
+    etiqueta: "border-pago-saldo-borde bg-pago-saldo text-pago-saldo-texto",
+    borde: "border-pago-saldo-borde",
+    punto: "border border-pago-saldo-borde bg-pago-saldo",
+    anillo: "inset-ring inset-ring-pago-saldo-texto",
+  },
+  DEVOLUCION_PENDIENTE: {
+    etiqueta: "border-pago-devolucion-borde bg-pago-devolucion text-pago-devolucion-texto",
+    borde: "border-pago-devolucion-borde",
+    punto: "bg-pago-devolucion-borde",
+    anillo: "inset-ring inset-ring-pago-devolucion-texto",
+  },
+};
+
+/** Fondo, borde y texto de una etiqueta de pago; la forma y la tipografía las pone quien la usa. */
+export const clasesEtiquetaDePago = (pago: EtiquetaDePago): string => PAGO[pago].etiqueta;
+
 // Botón de filtro de un estado: borde y punto del color de su tarjeta. Elegido, suma el fondo de la
 // tarjeta y un anillo interior (`inset-ring`, independiente del anillo de foco).
 const FILTRO_DE_ESTADO: Record<BookingStatus, { borde: string; punto: string; anillo: string }> = {
@@ -120,28 +147,34 @@ const FILTRO_DE_ESTADO: Record<BookingStatus, { borde: string; punto: string; an
   },
 };
 
+/** Lo que da color a un botón de filtro: un estado de reserva o una situación de pago. */
+export type ColorDeFiltro = BookingStatus | EtiquetaDePago;
+
+const esPago = (color: ColorDeFiltro): color is EtiquetaDePago => color in PAGO;
+
 /**
- * ADM-064 y RES-046: colores de un botón de filtro. Con `estado` nulo (una opción que no es un
- * estado) la selección se marca con el acento.
+ * ADM-064 y RES-046: colores de un botón de filtro. Con `color` nulo (una opción que no es un
+ * estado ni un pago) la selección se marca con el acento.
  */
 export const clasesBotonDeFiltro = (
-  estado: BookingStatus | null,
+  color: ColorDeFiltro | null,
   elegido: boolean,
 ): string => {
-  if (estado === null) {
+  if (color === null) {
     return elegido
       ? "bg-acento border-acento text-sobre-acento"
       : "bg-fondo border-borde-fuerte text-texto-suave hover:text-texto-fuerte";
   }
-  const { borde, anillo } = FILTRO_DE_ESTADO[estado];
-  return elegido
-    ? `${clasesTarjetaReserva(estado)} ${anillo} text-texto-fuerte`
-    : `bg-fondo ${borde} text-texto-suave hover:text-texto-fuerte`;
+  const { borde, anillo } = esPago(color) ? PAGO[color] : FILTRO_DE_ESTADO[color];
+  if (!elegido) return `bg-fondo ${borde} text-texto-suave hover:text-texto-fuerte`;
+  return esPago(color)
+    ? `${clasesEtiquetaDePago(color)} ${anillo}`
+    : `${clasesTarjetaReserva(color)} ${anillo} text-texto-fuerte`;
 };
 
-/** Punto del color del estado en un botón de filtro sin elegir. */
-export const clasesPuntoDeFiltro = (estado: BookingStatus): string =>
-  FILTRO_DE_ESTADO[estado].punto;
+/** Punto del color del estado o del pago en un botón de filtro sin elegir. */
+export const clasesPuntoDeFiltro = (color: ColorDeFiltro): string =>
+  esPago(color) ? PAGO[color].punto : FILTRO_DE_ESTADO[color].punto;
 
 /** Recuadro del icono de una tarjeta de estadística (ADM-060). */
 export const clasesIcono = (tono: TonoEstado): string => ICONO[tono];

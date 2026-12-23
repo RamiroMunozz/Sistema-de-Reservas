@@ -231,3 +231,58 @@ Total del código: 278 líneas (209 altas y 69 bajas), dentro del presupuesto de
 - **"Mis reservas":** tema Oscuro, cada tarjeta con el color de su palabra, y los cuatro filtros muestran las reservas correctas. A 360 px, sin desborde.
 - **Arreglo durante G11:** el fondo al pasar el puntero de "Cancelar" y "Borrar cobro" pasa de `error/10` a `fondo`; el texto rojo queda en 5,34 como mínimo (era 3,86).
 - **Sin comprobar:** Firefox y lector de pantalla real.
+
+## T2c: el pago por color en filtros y tarjetas
+
+Pedido del usuario (2026-12-23). La 3.18 ya está hecha (`d6c3274`). Hechas: 3.19 a 3.25. Pendientes: 3.26 (orquestador, guion G12 y capturas) y 3.27 (commit del usuario).
+
+| Archivo | Líneas (+/-) | Contenido |
+|---|---|---|
+| `frontend/src/index.css` | 56 / 0 | Nueve tokens de pago en los cinco temas y su puente `@theme inline` |
+| `frontend/src/utils/filtroEstadoPago.ts` | 31 / 21 | `etiquetasDePago`, rótulos, color de las opciones y filtro sobre la misma regla |
+| `frontend/src/utils/estilosEstado.ts` | 44 / 11 | `PAGO`, `clasesEtiquetaDePago` y color de filtro de estado o pago |
+| `frontend/src/components/BotonDeFiltro.tsx` | 28 / 21 | Propiedad `pago` (la mayor parte es resangrado) |
+| `frontend/src/components/FiltrosEstadoPago.tsx` | 1 / 0 | Pasa `pago` |
+| `frontend/src/pages/AdminDashboard.tsx` | 16 / 12 | Etiquetas en la primera línea, `flex-wrap` y sin aviso de `refundDue` |
+| `frontend/scripts/contraste.mjs` | 18 / 1 | Tokens y pares de pago |
+
+Total del código: 260 líneas (194 altas y 66 bajas), dentro del presupuesto de 400.
+
+### Verificación (desde `frontend/`, binarios de `node_modules/.bin`)
+
+| Comprobación | Resultado |
+|---|---|
+| `eslint .` | Código 0 |
+| `tsc -b` | Código 0 |
+| `vite build` sin `VITE_API_URL` | Correcto (CSS 45,73 kB, JS 464,80 kB) |
+| `node scripts/clases-paleta.mjs` | Total 0 |
+| `node scripts/contraste.mjs` | Todos los pares cumplen en 5 temas. Etiquetas: texto mínimo 5,58; borde 4,21 sobre `fondo` y 3,96 sobre tarjetas |
+| `node scripts/coherencia-temas.mjs` | Temas coherentes (5 temas, 4 rutas fijas, 22 casos) |
+| Fallo provocado (copia fuera del repositorio) | Borde de saldo alterado: código 1; token de texto de saldo quitado: código 1 |
+| CSS compilado | Se emiten `bg-`, `text-`, `border-` e `inset-ring-pago-*` de los tres pagos |
+| `git diff --check` | Sin avisos |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | Script temporal fuera del repositorio (borrado): 5 estados por 2 saldos por 4 valores de `refundDue` y 24 combinaciones de filtros, 960 casos, 0 fallos entre etiqueta, filtro y la tabla de ADM-064 |
+| Verificación en ejecución | Pendiente: guion G12 (orquestador) |
+| Reversa | `git revert` del commit del tramo (los siete archivos de la tabla) |
+
+### Desvíos, riesgos y sin verificar
+
+- La delta modifica también ADM-017, que exigía "Reembolso obligatorio" o "Seña sin reembolsar" como rótulo de la reserva. La diferencia queda en cada pago de la lista para los cinco motivos.
+- El escenario de ADM-014 que espera "Seña sin reembolsar" tras cancelar se cumple con la etiqueta del pago; ADM-014 no se modificó.
+- El anillo interior de una opción de pago elegida usa el color del texto, no el del borde (D19).
+- El aviso quitado se veía aunque la lista de pagos quedara lejos en una tarjeta alta: ahora la obligatoriedad se lee solo en el pago.
+- Sin verificar en el navegador: todo lo visual (G12).
+
+## Guion G12 de T2c (orquestador, 2026-12-23, Chromium contra `reservas_prueba`)
+
+- **Etiquetas:** 13 reservas con las etiquetas esperadas; una jugada con un pago duplicado muestra "Pagada" y "Devolución pendiente". Los filtros dan 4, 3 y 3, igual que las etiquetas.
+- **Detalle del reembolso:** "Reembolso obligatorio: pago duplicado" y "Seña sin reembolsar: a criterio del canchero" siguen en la línea del pago.
+- **Filtros:** sin cambio de ancho al elegirse. Vistos en Claro y Oscuro; el contraste de los otros temas lo cubre `contraste.mjs`.
+- **360 px:** la primera línea se parte y la página no desborda.
+- **Arreglo durante G12:** el punto de "Con saldo" pasa a amarillo con contorno, porque en Claro el color del borde se confundía con el de "Pendientes"; los puntos miden 10 px.
+- **Sin comprobar:** Firefox y lector de pantalla real.

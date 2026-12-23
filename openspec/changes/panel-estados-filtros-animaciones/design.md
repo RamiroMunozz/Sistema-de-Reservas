@@ -308,6 +308,39 @@ El anillo usa `inset-ring` y no `ring-inset`: así el anillo de foco (`focus-vis
 
 **Alternativas descartadas**: una segunda tabla de colores para las listas (duplica D1); aclarar `texto-tenue`, `acento-texto` o `borde-fuerte` en los temas (alcanzaría a toda la aplicación).
 
+## T2c: el pago por color en filtros y tarjetas
+
+### D19. Etiqueta de pago y su color
+
+**Requisitos**: ADM-013, ADM-017, ADM-060, ADM-064.
+
+**Pedido del usuario (2026-12-23)**: los filtros de pago se identifican por colores y cada tarjeta del historial muestra el pago como una etiqueta de ese color (solo la etiqueta). El usuario pidió una recomendación de colores y los confirma con capturas antes del commit.
+
+**Colores**: turquesa para "Pagada", amarillo para "Con saldo" y violeta para "Devolución pendiente". Azul, naranja y rojo ya significan jugada, pendiente y cancelada, y una etiqueta roja no se distinguiría sobre la tarjeta roja.
+
+**Tokens** `--tema-pago-{pagada,saldo,devolucion}`, con `-texto` y `-borde`, y su puente `@theme inline`:
+
+| Temas | Pago | Fondo | Texto | Borde |
+|---|---|---|---|---|
+| Claro, Lino | Pagada | `#0f7285` | `#ffffff` | `#0f7285` |
+| Claro, Lino | Con saldo | `#f4cf4a` | `#3a2c00` | `#8a6700` |
+| Claro, Lino | Devolución | `#6f43b5` | `#ffffff` | `#6f43b5` |
+| Oscuro, Bosque suave, Cacao | Pagada | `#7fc0cc` | `#0d272d` | `#7fc0cc` |
+| Oscuro, Bosque suave, Cacao | Con saldo | `#dcc36c` | `#2c2405` | `#dcc36c` |
+| Oscuro, Bosque suave, Cacao | Devolución | `#b9a4e2` | `#221938` | `#b9a4e2` |
+
+Mínimos con `contraste.mjs`: texto sobre etiqueta 5,58; borde 4,21 sobre `fondo` y 3,96 sobre las cinco tarjetas.
+
+**Una sola regla**: `etiquetasDePago(reserva)` en `filtroEstadoPago.ts` devuelve las situaciones de pago, y `filtrarPorEstadoYPago` la reutiliza. La tarjeta y el filtro no pueden contradecirse.
+
+**Etiqueta**: rellena, `text-[10px]`, `rounded-control`, sin cortes dentro de sí; la primera línea pasa a `flex-wrap`. Reemplaza al aviso de `refundDue`: los cinco motivos conservan en `ListaPagos` su rótulo ("Reembolso obligatorio: …" o "Seña sin reembolsar: …"), y `refundDue` se deriva de esos mismos pagos.
+
+**Filtros**: `BotonDeFiltro` suma la propiedad `pago` junto a `estado`, y `clasesBotonDeFiltro` acepta ambos. El anillo interior de una opción de pago usa el color del texto, porque el borde coincide con el fondo en casi todos los temas.
+
+**Sin cambios**: la grilla, el detalle, "Mis reservas", la página del invitado, la línea de la seña y las líneas de cobro.
+
+**Alternativas descartadas**: reutilizar `exito`, `aviso` y `error` (repiten los colores de los estados); teñir la tarjeta por pago (el color de la tarjeta ya es el estado).
+
 ## T3: "Ingresos por día"
 
 ### D11. Series ocultables como opción de `GraficoColumnas`
