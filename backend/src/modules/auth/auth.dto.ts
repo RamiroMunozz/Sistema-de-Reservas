@@ -19,7 +19,7 @@ export const contrasenaSchema = z
   );
 
 // El recorte va primero: las reglas de largo miden lo que se va a guardar (AUT-002).
-const nombreDeCuentaSchema = (sujeto: string) =>
+export const nombreDeCuentaSchema = (sujeto: string) =>
   z
     .string()
     .trim()

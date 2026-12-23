@@ -120,21 +120,22 @@ Implementa D1, D2, D4 y la parte del backend de D19. Cubre AUT-032, AUT-003 y NE
 - [x] 1.8 REFACTOR: limpiar código y pruebas con todo en verde. Criterio de hecho: sin duplicación nueva ni `any`.
 - [x] 1.9 Comprobaciones de cierre del backend. Criterio de hecho: `tsc`, `test:unit` y `npm test` en verde, con números anotados frente a 0.4.
 - [x] 1.10 Medir las líneas de T1a. Criterio de hecho: número anotado; si pasa de 400, consultado.
-- [ ] 1.11 (usuario) Commit: `feat(perfil): consultar el perfil propio y reservar la dirección perfil`.
+- [x] 1.11 (usuario) Commit: `feat(perfil): consultar el perfil propio y reservar la dirección perfil`.
 
 ## Fase 2: T1b, `PATCH` (270-380 líneas)
 
 Implementa D2, D3 y D4. Cubre AUT-033 y AUT-003.
 
-- [ ] 2.1 RED: en `backend/tests/rutasPerfil.test.ts` agregar el `PATCH` con los escenarios de AUT-033: normalización, tabla de inválidos por campo con su `errors`, teléfono de 5 y 16 dígitos, tres roles sin teléfono, campos ajenos ignorados, sin cuerpo (400 y no 500), 401 sin token, `P2025` (401) y ninguna escritura ante un 400. Criterio de hecho: falla porque la ruta no existe.
-- [ ] 2.2 RED: crear `backend/tests/edicionPerfil.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: guardado real, otra cuenta intacta, teléfono antiguo válido e inválido, sesiones y tokens sin cambios, reserva pasada con los datos nuevos y reserva de invitado sin cambios. Criterio de hecho: falla por la ruta ausente, sin pruebas omitidas.
-- [ ] 2.3 GREEN: exportar `nombreDeCuentaSchema` en `backend/src/modules/auth/auth.dto.ts` y crear `backend/src/modules/perfil/perfil.dto.ts` con `edicionPerfilSchema` (D3). Criterio de hecho: reglas reutilizadas, sin copias.
-- [ ] 2.4 GREEN: agregar `editar` en `backend/src/modules/perfil/perfil.service.ts`, con `data` campo por campo, el mismo `select` y `P2025` convertido en 401 (D2, D4). Criterio de hecho: no usa `traducirNoEncontrado`.
-- [ ] 2.5 GREEN: agregar `editar` en `backend/src/modules/perfil/perfil.controller.ts` (validar `req.body ?? {}`) y la ruta `PATCH` en `backend/src/modules/perfil/perfil.routes.ts` (D1, D3). Criterio de hecho: 2.1 y 2.2 en verde.
-- [ ] 2.6 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any`.
-- [ ] 2.7 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
-- [ ] 2.8 Con HTTP real contra `reservas_prueba`, ingresar, consultar, editar y volver a consultar el perfil. Criterio de hecho: respuestas registradas sin tokens ni contraseñas.
-- [ ] 2.9 Medir las líneas de T1b. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 2.1 RED: en `backend/tests/rutasPerfil.test.ts` agregar el `PATCH` con los escenarios de AUT-033: normalización, tabla de inválidos por campo con su `errors`, teléfono de 5 y 16 dígitos, tres roles sin teléfono, campos ajenos ignorados, sin cuerpo (400 y no 500), 401 sin token, `P2025` (401) y ninguna escritura ante un 400. Criterio de hecho: falla porque la ruta no existe.
+- [x] 2.2 RED: crear `backend/tests/edicionPerfil.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: guardado real, otra cuenta intacta, teléfono antiguo válido e inválido, sesiones y tokens sin cambios, reserva pasada con los datos nuevos y reserva de invitado sin cambios. Criterio de hecho: falla por la ruta ausente, sin pruebas omitidas.
+- [x] 2.3 GREEN: exportar `nombreDeCuentaSchema` en `backend/src/modules/auth/auth.dto.ts` y crear `backend/src/modules/perfil/perfil.dto.ts` con `edicionPerfilSchema` (D3). Criterio de hecho: reglas reutilizadas, sin copias.
+- [x] 2.4 GREEN: agregar `editar` en `backend/src/modules/perfil/perfil.service.ts`, con `data` campo por campo, el mismo `select` y `P2025` convertido en 401 (D2, D4). Criterio de hecho: no usa `traducirNoEncontrado`.
+- [x] 2.5 GREEN: agregar `editar` en `backend/src/modules/perfil/perfil.controller.ts` (validar `req.body ?? {}`) y la ruta `PATCH` en `backend/src/modules/perfil/perfil.routes.ts` (D1, D3). Criterio de hecho: 2.1 y 2.2 en verde.
+- [x] 2.6 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any`.
+- [x] 2.7 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
+- [x] 2.8 Con HTTP real contra `reservas_prueba`, ingresar, consultar, editar y volver a consultar el perfil. Criterio de hecho: respuestas registradas sin tokens ni contraseñas.
+- [x] 2.9 Medir las líneas de T1b. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+  - Medido: 476 líneas (48 de producción y 428 de pruebas y su clasificación). Pasa de 400: falta la consulta al usuario antes de 2.10.
 - [ ] 2.10 (usuario) Commit: `feat(perfil): editar nombre, apellido y teléfono`.
 
 ## Fase 3: T2a, guarda del ingreso y revocación (300-400 líneas)

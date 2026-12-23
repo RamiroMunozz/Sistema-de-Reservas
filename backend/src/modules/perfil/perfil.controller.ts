@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { UnauthorizedError } from "../../core/errors/AppError.js";
+import { edicionPerfilSchema } from "./perfil.dto.js";
 import { PerfilService } from "./perfil.service.js";
 
 // El usuario es siempre el del token: nada de lo que envíe el cliente lo cambia (AUT-032).
@@ -16,6 +17,16 @@ export class PerfilController {
   obtener = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const perfil = await this.perfilService.obtener(obtenerIdUsuario(req));
+      res.status(200).json(perfil);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  editar = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const datos = edicionPerfilSchema.parse(req.body ?? {});
+      const perfil = await this.perfilService.editar(obtenerIdUsuario(req), datos);
       res.status(200).json(perfil);
     } catch (error) {
       next(error);

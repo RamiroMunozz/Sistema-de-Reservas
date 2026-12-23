@@ -1,7 +1,7 @@
 # Progreso de aplicación: perfil-usuario (N.º 20)
 
 Modo: TDD estricto (Vitest). Entrega: un commit del usuario por tramo en `desarrollo`, sin PR.
-Alcance aplicado hasta ahora: fase 0 y fase 1 (T1a). La fase 2 en adelante está pendiente.
+Alcance aplicado hasta ahora: fase 0, fase 1 (T1a, commit `b7c0a76`) y fase 2 (T1b, 2.1 a 2.9, sin commit). La fase 3 en adelante está pendiente.
 
 ## Fase 0: línea de base (2026-12-23)
 
@@ -53,7 +53,61 @@ Altas más bajas, sin `openspec/`: 271 líneas (14 en archivos existentes según
 
 Ninguno.
 
+## Fase 2: T1b, `PATCH` del perfil
+
+1.11 comprobada con git: commit del usuario `b7c0a76` (`feat(perfil): consultar el perfil propio y reservar la dirección perfil`), árbol limpio antes de editar.
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 2.1, 2.3 a 2.5 | `tests/rutasPerfil.test.ts` | unit (supertest) | 11 de 11 antes de editar | 28 fallan y 12 pasan de 40: la ruta `PATCH` no existe (404 en lugar de 200, 400, 401 o 500). De las pruebas nuevas, solo "sin token responde 401" pasaba de antemano, porque `authenticate` cubre todo el router | 40 de 40 | Normalización; ausente y tabla de inválidos por campo; 5 y 16 dígitos; tres roles sin teléfono; dueño y súper admin editan; campos ajenos; sin cuerpo; sin token; `P2025` (401) y otro código (500) | Sin cambios necesarios |
+| 2.2, 2.3 a 2.5 | `tests/edicionPerfil.test.ts` | db | N/A (archivo nuevo) | 6 de 6 fallan con 404 contra `reservas_prueba`, sin omitidas | 6 de 6 | Guardado y otra cuenta intacta; cuenta sin teléfono; teléfono antiguo válido e inválido; sesiones y tokens; reserva pasada e invitado | Sin cambios necesarios |
+
+Pruebas nuevas: 35 (29 en `rutasPerfil` y 6 en `edicionPerfil`). Pruebas de aprobación: ninguna. Funciones puras nuevas: ninguna (el DTO reutiliza las reglas del registro).
+
+### Cierre (2.6 y 2.7)
+
+| Comando (desde `backend/`) | Resultado |
+|---|---|
+| `tsc --noEmit` | Sin errores |
+| `vitest run --project unit` con `DATABASE_URL` inalcanzable | 1704 de 1704 (65 archivos), sin omitidas |
+| `prisma migrate deploy` sobre `reservas_prueba` | 15 migraciones, sin pendientes |
+| `tsx prisma/seed.ts` sobre `reservas_prueba` | Semilla recargada |
+| `vitest run` con `DATABASE_URL` y `DATABASE_URL_PRUEBA` en `reservas_prueba` | 2403 de 2403 (102 archivos), sin omitidas |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `vitest run tests/rutasPerfil.test.ts`: 40 de 40; `vitest run --project db tests/edicionPerfil.test.ts`: 6 de 6 |
+| Comprobación en ejecución (2.8) | Servidor propio en el puerto 3101 contra `reservas_prueba`, secreto ficticio, arrancado desde un directorio sin `.env`; detenido al terminar y puerto libre |
+| Límite de reversa | `perfil/perfil.dto.ts`, `editar` en servicio, controlador y rutas, el `export` en `auth/auth.dto.ts`, `edicionPerfil.test.ts`, su línea en `archivosConBase.ts` y el bloque `PATCH` de `rutasPerfil.test.ts` |
+
+HTTP real observado (usuario creado para la prueba y borrado al final):
+
+| Pedido | Resultado |
+|---|---|
+| Registro e ingreso | 201 y 200 |
+| `GET /perfil` | 200 con los datos del registro |
+| `PATCH` con espacios, teléfono con formato y `role` ajeno | 200; "Luisa", "Gómez", `5491144443333`, rol `JUGADOR` |
+| `GET /perfil` posterior | 200 con los datos nuevos |
+| `PATCH` sin `phone` | 400, `errors` en `phone` ("phone es obligatorio") |
+| `PATCH` sin cuerpo | 400, `errors` en `firstName`, `lastName` y `phone` |
+| `PATCH` sin token | 401 |
+| `GET /perfil` final | 200, sin cambios tras los rechazos |
+
+### Medición (2.9)
+
+Altas más bajas, sin `openspec/`: 476 líneas. En archivos existentes, 251 (`git diff --numstat`); en archivos nuevos, 225 (`edicionPerfil.test.ts` 213 y `perfil.dto.ts` 12). Producción: 48; pruebas y clasificación: 428.
+
+**Pasa del presupuesto de 400** y del estimado de 270 a 380. No se recortaron pruebas. Falta la consulta al usuario antes del commit 2.10 (`ask-on-risk`): es una unidad cohesiva y casi todo son pruebas.
+
+### Desvíos del diseño
+
+Ninguno. Con `firstName` o `lastName` ausentes o nulos, el mensaje es el genérico de Zod en inglés, como anticipa D3.
+
 ## Pendiente
 
-- 1.11 (usuario): commit `feat(perfil): consultar el perfil propio y reservar la dirección perfil`.
-- Fases 2 a 12.
+- 2.10 (usuario): commit `feat(perfil): editar nombre, apellido y teléfono`, previa consulta por las 476 líneas.
+- Fases 3 a 12.

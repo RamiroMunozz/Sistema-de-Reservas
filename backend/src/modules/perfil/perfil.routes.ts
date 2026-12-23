@@ -9,5 +9,6 @@ const controller = new PerfilController();
 router.use(authenticate);
 
 router.get("/", controller.obtener);
+router.patch("/", controller.editar);
 
 export { router as perfilRoutes };
