@@ -44,6 +44,7 @@ import {
   type ValoresFormularioCancha,
 } from "../components/FormularioCancha";
 import { useAuth } from "../context/useAuth";
+import { clasesDeAtenuado } from "../hooks/useConservado";
 import type {
   Court,
   DatosCancha,
@@ -446,6 +447,11 @@ export const AdminDashboard: React.FC = () => {
   const [dailyBookings, setDailyBookings] = useState<AdminBooking[]>([]);
   const [loadingDaily, setLoadingDaily] = useState(true);
   const [refreshGridKey, setRefreshGridKey] = useState(0);
+  // Fecha de la agenda en pantalla: la grilla se dibuja con ella mientras llega la nueva (ADM-012).
+  const [fechaCargada, setFechaCargada] = useState<string | null>(null);
+  const [fechaConError, setFechaConError] = useState<string | null>(null);
+  // Solo un cambio de fecha funde la grilla nueva; entrar a la pestaña, no.
+  const [fundirGrilla, setFundirGrilla] = useState(false);
 
   // Detalle de una reserva de la grilla (ADM-045): solo el id; la reserva se deriva de la agenda.
   const [idReservaDetalle, setIdReservaDetalle] = useState<string | null>(null);
@@ -602,11 +608,16 @@ export const AdminDashboard: React.FC = () => {
         .then((res) => {
           if (isMounted) {
             setDailyBookings(res.data);
+            setFechaCargada(selectedDate);
+            setFechaConError(null);
           }
         })
         .catch((err: unknown) => {
           if (isMounted) {
             console.error("Error al cargar turnos del día:", err);
+            // La agenda de otra fecha se descarta; la de la misma fecha se conserva.
+            setFechaConError(selectedDate);
+            setFechaCargada((previa) => (previa === selectedDate ? previa : null));
           }
         })
         .finally(() => {
@@ -1058,11 +1069,18 @@ export const AdminDashboard: React.FC = () => {
   // Se deriva en cada render (ADM-064): tras cancelar, cobrar o reembolsar, el filtro se reaplica solo.
   const reservasFiltradas = filtrarPorEstadoYPago(allBookings, filtroEstado, filtroPago);
 
+  const fechaDeLaAgenda = fechaCargada ?? selectedDate;
+  const grillaAtrasada = fechaDeLaAgenda !== selectedDate;
+  const errorDeLaGrilla =
+    !loadingDaily && fechaConError === selectedDate && fechaCargada !== selectedDate;
+  // Mientras llega la agenda no admite acciones: una celda "Libre" anterior no puede usarse.
+  const estadoDeLaGrilla = { inert: loadingDaily, "aria-busy": loadingDaily };
+  const atenuadoDeLaGrilla = grillaAtrasada ? clasesDeAtenuado(true) : "";
   const columnas = columnasDeLaGrilla(courts, dailyBookings);
   // Filas de la grilla (ADM-012): unión de los inicios de turno de las columnas y de las reservas del día.
   const agenda = Array.isArray(dailyBookings) ? dailyBookings : [];
   const turnosPorCancha = new Map<string, TurnoDelDia[]>(
-    columnas.map((c) => [c.id, turnosDelDia(c.schedules, selectedDate)]),
+    columnas.map((c) => [c.id, turnosDelDia(c.schedules, fechaDeLaAgenda)]),
   );
   const filasDeHorario = filasDeLaGrilla(turnosPorCancha, agenda);
 
@@ -1165,6 +1183,7 @@ export const AdminDashboard: React.FC = () => {
     setAvisoGrilla(null);
     setModoBloqueo(false);
     setSeleccion(SELECCION_VACIA);
+    setFundirGrilla(false);
     setActiveTab(pestana);
   };
 
@@ -1294,6 +1313,7 @@ export const AdminDashboard: React.FC = () => {
                   setModoBloqueo(false);
                   setSeleccion(SELECCION_VACIA);
                   setLoadingDaily(true);
+                  setFundirGrilla(true);
                   setSelectedDate(fecha);
                 }}
               />
@@ -1382,22 +1402,34 @@ export const AdminDashboard: React.FC = () => {
             />
           )}
 
-          {loadingDaily ? (
+          {loadingDaily && fechaCargada === null ? (
             <div className="text-center py-16 text-texto-suave text-sm">
               Cargando grilla del día...
             </div>
+          ) : errorDeLaGrilla ? (
+            <div
+              role="alert"
+              className={`rounded-panel p-8 text-center text-sm ${clasesAviso("error")}`}
+            >
+              No se pudo cargar la grilla del día.
+            </div>
           ) : filasDeHorario.length === 0 ? (
-            <div className="text-center py-16 text-texto-suave text-sm">
+            <div
+              {...estadoDeLaGrilla}
+              className={`text-center py-16 text-texto-suave text-sm ${atenuadoDeLaGrilla}`}
+            >
               No hay turnos para este día.
             </div>
           ) : (
             <div
               ref={contenedorGrillaRef}
               {...(modoBloqueo ? manejadoresDeArrastre : {})}
-              className="max-h-[max(20rem,calc(100dvh-10rem))] overflow-auto bg-superficie border border-borde rounded-panel"
+              {...estadoDeLaGrilla}
+              className={`max-h-[max(20rem,calc(100dvh-10rem))] overflow-auto bg-superficie border border-borde rounded-panel ${atenuadoDeLaGrilla}`}
             >
               <table
-                className="w-full table-fixed border-separate border-spacing-0 text-left"
+                key={fechaDeLaAgenda}
+                className={`w-full table-fixed border-separate border-spacing-0 text-left ${fundirGrilla && !grillaAtrasada ? "entrada-fundido" : ""}`}
                 style={{ minWidth: anchoMinimoDeLaGrilla(columnas.length) }}
               >
                 <colgroup>

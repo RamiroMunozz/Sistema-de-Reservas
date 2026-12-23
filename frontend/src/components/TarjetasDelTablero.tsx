@@ -121,12 +121,8 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
   const porcentaje = (p: number | null): string =>
     p === null ? "—" : formatearPorcentaje(p);
   // Un porcentaje nulo ("—") no cuenta.
-  const porcentajeContado = (clave: string, p: number | null): React.ReactNode =>
-    p === null ? (
-      "—"
-    ) : (
-      <Contador clave={clave} valor={p} formatear={formatearPorcentaje} />
-    );
+  const porcentajeContado = (p: number | null): React.ReactNode =>
+    p === null ? "—" : <Contador valor={p} formatear={formatearPorcentaje} />;
 
   const actual = d && cifrasDelPeriodo(d.recaudacion, d.ocupacion, periodo.diaActual);
   const anterior =
@@ -150,10 +146,9 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
             icono={<DollarSign className={ICONO} />}
             tono="exito"
             etiqueta="Recaudación del día"
-            claveDeEntrada="tarjeta:dia:recaudacion"
+            animaAlEntrar
             valor={valor(() => (
               <Contador
-                clave="contador:dia:recaudacion"
                 valor={dineroDelDia?.neto ?? 0}
                 formatear={formatearNeto}
               />
@@ -173,10 +168,9 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
             icono={<CalendarCheck className={ICONO} />}
             tono="info"
             etiqueta="Turnos del día"
-            claveDeEntrada="tarjeta:dia:turnos"
+            animaAlEntrar
             valor={valor(() => (
               <Contador
-                clave="contador:dia:turnos"
                 valor={turnosDelDia?.turnos ?? 0}
                 formatear={String}
               />
@@ -187,9 +181,9 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
             icono={<Percent className={ICONO} />}
             tono="aviso"
             etiqueta="Ocupación del día"
-            claveDeEntrada="tarjeta:dia:ocupacion"
+            animaAlEntrar
             valor={valor(() =>
-              porcentajeContado("contador:dia:ocupacion", ocupacionDelDia ?? null),
+              porcentajeContado(ocupacionDelDia ?? null),
             )}
             desglose={d && NOTA_DEL_HORARIO}
           />
@@ -197,10 +191,9 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
             icono={<Ban className={ICONO} />}
             tono="error"
             etiqueta="Cancelaciones del día"
-            claveDeEntrada="tarjeta:dia:cancelaciones"
+            animaAlEntrar
             valor={valor(() => (
               <Contador
-                clave="contador:dia:cancelaciones"
                 valor={turnosDelDia?.estados.cancelados ?? 0}
                 formatear={String}
               />
@@ -216,10 +209,9 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
           icono={<DollarSign className={ICONO} />}
           tono="exito"
           etiqueta="Recaudación"
-          claveDeEntrada="tarjeta:mes:recaudacion"
+          animaAlEntrar
           valor={valor(() => (
             <Contador
-              clave="contador:mes:recaudacion"
               valor={actual?.neto ?? 0}
               formatear={formatearNeto}
             />
@@ -246,10 +238,9 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
           icono={<CalendarCheck className={ICONO} />}
           tono="info"
           etiqueta="Turnos"
-          claveDeEntrada="tarjeta:mes:turnos"
+          animaAlEntrar
           valor={valor(() => (
             <Contador
-              clave="contador:mes:turnos"
               valor={actual?.turnos ?? 0}
               formatear={String}
             />
@@ -269,9 +260,9 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
           icono={<Percent className={ICONO} />}
           tono="aviso"
           etiqueta="Ocupación"
-          claveDeEntrada="tarjeta:mes:ocupacion"
+          animaAlEntrar
           valor={valor(() =>
-            porcentajeContado("contador:mes:ocupacion", ocupacionActual ?? null),
+            porcentajeContado(ocupacionActual ?? null),
           )}
           desglose={actual && NOTA_DEL_HORARIO}
           comparacion={
@@ -293,10 +284,9 @@ export const TarjetasDelTablero: React.FC<TarjetasDelTableroProps> = ({
           icono={<Ban className={ICONO} />}
           tono="error"
           etiqueta="Cancelaciones"
-          claveDeEntrada="tarjeta:mes:cancelaciones"
+          animaAlEntrar
           valor={valor(() => (
             <Contador
-              clave="contador:mes:cancelaciones"
               valor={actual?.cancelados ?? 0}
               formatear={String}
             />

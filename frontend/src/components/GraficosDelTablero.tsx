@@ -62,10 +62,10 @@ export const GraficosDelTablero: React.FC<GraficosDelTableroProps> = ({
   );
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    // Otro mes crea de nuevo los gráficos: las barras vuelven a crecer (ADM-065) y "Ingresos por día"
+    // recupera sus tres series y la tabla reducida (ADM-041, ADM-042).
+    <div key={mes} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <GraficoColumnas
-        // Otro mes vuelve a las tres series visibles y a la tabla reducida (ADM-041, ADM-042).
-        key={mes}
         titulo="Ingresos por día"
         criterio={POR_INGRESO}
         series={[

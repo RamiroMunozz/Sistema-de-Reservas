@@ -26,7 +26,7 @@ El dueño reconoce el estado por color y palabra, encuentra reservas por estado 
 | 6 | El panel dice "Jugada" en lugar de "Completada". |
 | 7 | En el filtro del dueño, "Confirmadas" no incluye las jugadas. |
 | 8 | La tabla de "Ingresos por día" muestra solo los días con movimientos, con opción de ver todos. El gráfico conserva todos los días. La leyenda permite ocultar series sin cambiar totales ni tabla. |
-| 9 | Animaciones solo en "Estadísticas", una vez por carga de página, y ninguna con movimiento reducido. |
+| 9 | Animaciones solo en "Estadísticas", en cada entrada a la pestaña, y ninguna con movimiento reducido. |
 
 ## Resoluciones del orquestador (2026-12-23, fase de specs)
 
@@ -42,6 +42,7 @@ El dueño reconoce el estado por color y palabra, encuentra reservas por estado 
 - Los cuatro tramos de "Comportamiento por tramo".
 - Ampliación del 2026-12-23 (T2b), a pedido del usuario: las tarjetas y los estados usan en los filtros, en "Mis reservas" y en "Todas las Reservas" el mismo color que en la "Grilla del Día". Suma colores de cancelada y vencida por tema, las opciones de filtro de estado con color y la delta spec de `reservas` (RES-021 y RES-046). No cambia la composición de ningún filtro, la página del invitado ni las tarjetas de estadísticas (D18).
 - Ampliación del 2026-12-23 (T2c), a pedido del usuario: en "Todas las Reservas" cada tarjeta muestra una etiqueta de pago de color ("Pagada" en turquesa, "Con saldo" en amarillo y "Devolución pendiente" en violeta) y las opciones del filtro por pago usan el mismo color (D19). La etiqueta de devolución reemplaza al rótulo de reembolso de la primera línea, por lo que se modifica también ADM-017. La grilla, el detalle, "Mis reservas" y la página del invitado no cambian.
+- Ampliación del 2026-12-23 (T4b), a pedido del usuario: el cambio de fecha deja de saltar. "Estadísticas", la grilla y sus tarjetas conservan lo anterior, atenuado, mientras llega lo nuevo; los números cuentan hasta el valor nuevo, los gráficos vuelven a crecer con otro mes, el marco del día se desliza y la grilla entra con un fundido (D20). Modifica además ADM-011, ADM-035 y ADM-043.
 - Medición de contraste de los textos, iconos y bordes de las tarjetas en `frontend/scripts/contraste.mjs`.
 - Delta spec de `administracion`.
 - Al cerrar: skill `dominio-reservas`, glosario y hoja de ruta.
@@ -55,7 +56,7 @@ El dueño reconoce el estado por color y palabra, encuentra reservas por estado 
 - La celda "Bloqueado", el modo "Bloquear turnos" y la barra flotante.
 - Que las tarjetas de estadísticas sigan los filtros de estado o pago (ADM-035).
 - Reglas, validaciones y guardado del editor de horarios.
-- Animaciones fuera de "Estadísticas" y dependencias nuevas.
+- Animaciones fuera de "Estadísticas", salvo el fundido y la atenuación de T4b, y dependencias nuevas.
 - Pruebas automáticas del frontend (`calidad-ci`, N.º 23).
 
 ## Comportamiento por tramo
@@ -96,7 +97,7 @@ El dueño reconoce el estado por color y palabra, encuentra reservas por estado 
 
 ### T4. Animaciones de "Estadísticas"
 
-- Tarjetas, contadores y gráficos se animan al entrar en pantalla, una vez por carga de página. Volver a la pestaña, cambiar de mes o refrescar datos no repite lo ya animado.
+- Tarjetas, contadores y gráficos se animan al entrar en pantalla, en cada entrada a la pestaña. Dentro de la misma visita, cambiar de mes o refrescar datos no repite lo ya animado.
 - Las barras crecen desde la línea del cero, por las devoluciones negativas.
 - El valor final está siempre disponible para lectores de pantalla; las tablas no se animan.
 - Con `prefers-reduced-motion`, o si el navegador no puede observar la entrada en pantalla, se muestra directamente el estado final.
@@ -125,7 +126,7 @@ Ninguna como dominio. La delta agrega ADM-063 (estado en la tarjeta de la grilla
 
 `reservas`: la ampliación T2b agrega una delta que modifica RES-021 y RES-046. Para el resto del cambio no hacía falta: RES-021 remite el color a ADM-013 sin nombrar el gris (`openspec/specs/reservas/spec.md:1045`), RES-034 no fija color ni rótulo de la jugada (líneas 1603-1607) y RES-046 ya dice "Jugada" (líneas 2410 y 2422). El azul llega a esas pantallas por ADM-013.
 
-Revisados sin cambios: ADM-035, ADM-039, ADM-043, ADM-045 y ADM-048 a ADM-051.
+Revisados sin cambios: ADM-039, ADM-045 y ADM-048 a ADM-051. ADM-011, ADM-035 y ADM-043 se modifican desde T4b (cambio de fecha sin saltos).
 
 ## Comprobaciones
 
@@ -199,7 +200,7 @@ Ninguna. La de los colores del gráfico "Turnos por estado" se cerró con la res
 | Dos significados del mismo color en la tarjeta: verde es "Confirmada" y "Pagada"; azul es "Jugada" y "Saldo" | Media | Las palabras los distinguen; revisión en escala de grises |
 | El color de estado confunde la tarjeta con la celda "Bloqueado" o la selección del modo de bloqueo | Baja | El bloqueo conserva borde doble y rótulo; guion del modo |
 | La ventana ancha altera las demás ventanas | Baja | Ancho opcional con el valor actual por defecto |
-| Contenido oculto si falla el observador, o animación repetida al remontar | Media | Estado final como respaldo; registro por carga de página; guion de remontaje |
+| Contenido oculto si falla el observador, o animación repetida al remontar | Media | Estado final como respaldo; registro por visita a la pestaña; guion de remontaje |
 | Las tarjetas de estadísticas no siguen los filtros nuevos | Media | Conservan el título del período; comportamiento especificado |
 | ADM-047 no incluye una frase que el editor ya muestra sobre los bloqueos (`EditorHorarios.tsx:94-96`; adm:2743) | Segura | Desfase previo: la delta de ADM-047 lo recoge o lo deja anotado como observación |
 | Sin pruebas automáticas del frontend | Alta | Módulos puros, lint, build, verificadores y guiones en Chromium |
@@ -223,16 +224,16 @@ Las delta specs se fusionan recién al archivar.
 
 ## Criterios de éxito
 
-1. [ ] En la grilla, las tarjetas confirmada, pendiente y jugada se distinguen por fondo y borde (verde, naranja, azul) y, en escala de grises, por su texto; el nombre accesible incluye el estado.
-2. [ ] Con nombre largo, "Invitado" y seña con saldo, la tarjeta mide 96 px y todas las filas 113 px (tolerancia de 1 px), sin líneas ni acciones cortadas.
-3. [ ] `verificar:contraste` mide las tarjetas en los cinco temas: textos a 4,5:1 como mínimo, e iconos y bordes a 3:1.
-4. [ ] La jugada se ve azul y dice "Jugada" en la grilla, "Todas las Reservas", "Mis reservas" y la página del invitado; "Completada" no aparece en la interfaz.
-5. [ ] Una reserva cancelada deja la celda "Libre" y sigue en rojo en "Todas las Reservas"; el bloqueo y el modo "Bloquear turnos" funcionan como antes.
-6. [ ] A 1280 px el editor muestra siete renglones con los rótulos una sola vez; a 360 px queda apilado y sin desborde horizontal. Los errores y la nota de medianoche van bajo su día y el `PUT` envía el mismo cuerpo que antes.
-7. [ ] Cada opción de estado y pago muestra exactamente las reservas de la tabla de T2, combinada con día, mes y cancha, sin pedidos nuevos.
-8. [ ] Cancelar, cobrar o reembolsar con un filtro activo actualiza la lista; el aviso de reembolso se ve aunque quede vacía.
-9. [ ] La tabla de "Ingresos por día" muestra solo días con movimientos, incluido uno con neto 0, y permite ver todos; el gráfico conserva todos los días.
-10. [ ] Ocultar cualquier serie no cambia totales, tabla, tarjetas ni el color de las demás; los otros gráficos de columnas no cambian.
-11. [ ] Las animaciones ocurren una vez por carga de página y no se repiten al volver a la pestaña ni al cambiar de mes; con movimiento reducido no hay ninguna.
-12. [ ] En los cinco temas y a 360, 768 y 1280 px, los guiones por tramo pasan en Chromium, también con teclado.
-13. [ ] Lint, build, `verificar:paleta`, `verificar:contraste` y `verificar:temas` en verde por tramo; al final, `tsc`, `test:unit` y `npm test` del backend en verde y ningún archivo de `backend/` modificado.
+1. [x] En la grilla, las tarjetas confirmada, pendiente y jugada se distinguen por fondo y borde (verde, naranja, azul) y, en escala de grises, por su texto; el nombre accesible incluye el estado.
+2. [x] Con nombre largo, "Invitado" y seña con saldo, la tarjeta mide 96 px y todas las filas 113 px (tolerancia de 1 px), sin líneas ni acciones cortadas.
+3. [x] `verificar:contraste` mide las tarjetas en los cinco temas: textos a 4,5:1 como mínimo, e iconos y bordes a 3:1.
+4. [x] La jugada se ve azul y dice "Jugada" en la grilla, "Todas las Reservas", "Mis reservas" y la página del invitado; "Completada" no aparece en la interfaz.
+5. [x] Una reserva cancelada deja la celda "Libre" y sigue en rojo en "Todas las Reservas"; el bloqueo y el modo "Bloquear turnos" funcionan como antes.
+6. [x] A 1280 px el editor muestra siete renglones con los rótulos una sola vez; a 360 px queda apilado y sin desborde horizontal. Los errores y la nota de medianoche van bajo su día y el `PUT` envía el mismo cuerpo que antes.
+7. [x] Cada opción de estado y pago muestra exactamente las reservas de la tabla de T2, combinada con día, mes y cancha, sin pedidos nuevos.
+8. [x] Cancelar, cobrar o reembolsar con un filtro activo actualiza la lista; el aviso de reembolso se ve aunque quede vacía.
+9. [x] La tabla de "Ingresos por día" muestra solo días con movimientos, incluido uno con neto 0, y permite ver todos; el gráfico conserva todos los días.
+10. [x] Ocultar cualquier serie no cambia totales, tabla, tarjetas ni el color de las demás; los otros gráficos de columnas no cambian.
+11. [ ] Las animaciones ocurren en cada entrada a la pestaña; con otro mes vuelven a crecer las barras y con otro día no; al cambiar de fecha en "Estadísticas" o en la grilla no hay esqueletos, "..." ni salto de altura, y la grilla anterior no admite acciones; con movimiento reducido no hay ninguna animación.
+12. [x] En los cinco temas y a 360, 768 y 1280 px, los guiones por tramo pasan en Chromium, también con teclado.
+13. [x] Lint, build, `verificar:paleta`, `verificar:contraste` y `verificar:temas` en verde por tramo; al final, `tsc`, `test:unit` y `npm test` del backend en verde y ningún archivo de `backend/` modificado.

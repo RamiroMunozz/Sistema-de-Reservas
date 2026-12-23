@@ -1,6 +1,6 @@
 # Delta spec: administracion (cambio `panel-estados-filtros-animaciones`)
 
-El panel del dueño muestra el estado de cada reserva con color y palabra en la grilla y en el historial, filtra el historial por estado y por pago e identifica cada situación de pago con una etiqueta de color, ordena el editor de horarios en un renglón por día, reduce la tabla de "Ingresos por día" a los días con movimientos y anima la pestaña "Estadísticas". Es un cambio solo de frontend: no hay requisitos de API nuevos ni modificados. Al archivar el cambio, esta delta se fusiona en `openspec/specs/administracion/spec.md`. El color de cada estado en "Mis reservas" y en sus filtros se especifica en la delta de `reservas` (RES-021 y RES-046).
+El panel del dueño muestra el estado de cada reserva con color y palabra en la grilla y en el historial, filtra el historial por estado y por pago e identifica cada situación de pago con una etiqueta de color, ordena el editor de horarios en un renglón por día, reduce la tabla de "Ingresos por día" a los días con movimientos anima la pestaña "Estadísticas" y suaviza el cambio de fecha en ella, en la grilla y en sus tarjetas. Es un cambio solo de frontend: no hay requisitos de API nuevos ni modificados. Al archivar el cambio, esta delta se fusiona en `openspec/specs/administracion/spec.md`. El color de cada estado en "Mis reservas" y en sus filtros se especifica en la delta de `reservas` (RES-021 y RES-046).
 
 En esta delta:
 
@@ -194,21 +194,57 @@ Motivo: el historial solo se filtraba por período y cancha; el dueño necesita 
 
 ### ADM-065: Animaciones de la pestaña "Estadísticas"
 
-En la pestaña "Estadísticas" (ADM-039), las tarjetas, los contadores y los gráficos DEBEN animarse con suavidad cuando entran en pantalla por primera vez, y cada uno DEBE animarse una sola vez por carga de página: volver a la pestaña, cambiar de mes, de día o de modo, o refrescar los datos NO DEBE repetir la animación de lo ya animado, y sus datos nuevos se muestran directamente. Las barras y columnas DEBEN crecer desde la línea del cero, también las de devoluciones, que están bajo el eje. Las tablas alternativas (ADM-042) NO DEBEN animarse. Fuera de "Estadísticas" este cambio NO DEBE agregar animaciones.
+En la pestaña "Estadísticas" (ADM-039), las tarjetas, los contadores y los gráficos DEBEN animarse con suavidad cuando entran en pantalla en cada entrada a la pestaña: salir y volver, o recargar la página, DEBE animarlos de nuevo. Los elementos que aparecen durante la visita (las tarjetas del día al pasar de "Mes" a "Día") también se animan al entrar en pantalla. Al llegar otro mes, las barras y columnas DEBEN volver a crecer desde la línea del cero, también las de devoluciones, que están bajo el eje; cambiar de día dentro del mes o refrescar los datos NO DEBE repetir la animación de tarjetas ni de gráficos.
+
+Cuando cambia el valor de una tarjeta ya en pantalla (otro día, otro mes o un refresco), su contador DEBE contar desde el número visible hasta el nuevo (unos 400 ms); si llega otro valor a mitad del conteo, sigue desde el número visible. Al entrar cuenta desde 0 (unos 700 ms).
+
+El día elegido de "Ingresos por día" DEBE marcarse con un único marco por gráfico que se desliza hasta el nuevo día (unos 300 ms), junto con su rótulo, que DEBE quedar legible dentro del dibujo también en el primer y el último día, y sin tapar los textos emergentes de las columnas.
+
+Las tablas alternativas (ADM-042) NO DEBEN animarse. Fuera de "Estadísticas", este cambio solo agrega el fundido de la grilla al llegar otra fecha (ADM-012) y la atenuación mientras se carga (ADM-012 y ADM-035).
 
 El contenido NO DEBE depender de la animación: con movimiento reducido, o si el navegador no puede observar la entrada en pantalla, se muestra directamente el estado final, sin estado oculto inicial ni conteo. El valor final de cada tarjeta y de cada gráfico DEBE estar disponible para los lectores de pantalla desde que hay datos, sin que se anuncien valores intermedios, y los nombres accesibles (ADM-042) NO DEBEN cambiar por la animación.
 
-Motivo: el dueño pidió que las estadísticas aparezcan con animaciones suaves, sin perder accesibilidad.
+Motivo: el dueño pidió que las estadísticas aparezcan con animaciones suaves cada vez que entra a la sección, y que el cambio de fecha no salte de golpe, sin perder accesibilidad.
 
 #### Escenario: Al entrar en pantalla
 - Dada la pestaña recién abierta tras cargar la página, con datos y con un gráfico debajo del borde visible
 - Cuando el dueño se desplaza hasta ese gráfico
 - Entonces el gráfico se anima en ese momento y termina mostrando sus valores finales
 
-#### Escenario: Una vez por carga de página
+#### Escenario: En cada entrada a la pestaña
+- Dados tarjetas, contadores y gráficos que ya se animaron
+- Cuando el dueño va a "Grilla del Día" y vuelve a "Estadísticas"
+- Entonces todos vuelven a animarse al entrar en pantalla
+
+#### Escenario: Otro mes en la misma visita
+- Dados los gráficos de diciembre ya animados
+- Cuando el dueño elige noviembre y llegan sus datos
+- Entonces las barras vuelven a crecer desde el cero y las tarjetas cuentan desde los valores de diciembre hasta los de noviembre, sin volver a aparecer
+
+#### Escenario: Otro día del mismo mes
+- Dado diciembre en el modo "Día"
+- Cuando el dueño elige otro día de diciembre
+- Entonces las barras no se animan, los contadores del día van del valor visible al nuevo y el marco "Día elegido" se desliza hasta el nuevo día
+
+#### Escenario: Refresco sin repetición
 - Dado un gráfico que ya se animó
-- Cuando el dueño va a "Grilla del Día" y vuelve, o cambia al mes anterior, o una acción suya vuelve a pedir los datos
-- Entonces el gráfico muestra los datos sin repetir la animación; tras recargar la página vuelve a animarse
+- Cuando los datos del mismo mes se vuelven a pedir sin salir de la pestaña
+- Entonces muestra los datos nuevos sin repetir la animación
+
+#### Escenario: Valor nuevo a mitad del conteo
+- Dado un contador que va de 10 hacia 40 y muestra 25
+- Cuando llega el valor 5
+- Entonces cuenta desde 25 hasta 5
+
+#### Escenario: Paso de "Mes" a "Día"
+- Dada la pestaña en el modo "Mes"
+- Cuando el dueño pasa a "Día"
+- Entonces las tarjetas del día se animan al aparecer y las del mes no se repiten
+
+#### Escenario: Marco en los extremos
+- Dado diciembre en el modo "Día"
+- Cuando el dueño elige el día 1 y después el 31
+- Entonces el rótulo "Día elegido" se ve completo dentro del dibujo en ambos, y los textos emergentes de las columnas siguen disponibles
 
 #### Escenario: Barras desde el cero
 - Dado un mes con ingresos y una devolución
@@ -218,7 +254,7 @@ Motivo: el dueño pidió que las estadísticas aparezcan con animaciones suaves,
 #### Escenario: Movimiento reducido
 - Dado un navegador con movimiento reducido
 - Cuando se abre "Estadísticas"
-- Entonces tarjetas, contadores y gráficos aparecen en su estado final, sin crecimiento, desvanecimiento, desplazamiento ni conteo
+- Entonces tarjetas, contadores y gráficos aparecen en su estado final, sin crecimiento, desvanecimiento, desplazamiento ni conteo, y al cambiar de fecha los valores, el marco y la grilla cambian directamente
 
 #### Escenario: Sin observación de la entrada en pantalla
 - Dado un navegador que no puede detectar cuándo un elemento entra en pantalla
@@ -237,6 +273,67 @@ Motivo: el dueño pidió que las estadísticas aparezcan con animaciones suaves,
 
 ## MODIFICADO
 
+### ADM-011: Resumen del mes en la pestaña "Estadísticas"
+
+El panel NO DEBE mostrar un resumen del mes sobre las pestañas: el resumen del mes (las tarjetas "Recaudación", "Turnos", "Ocupación" y "Cancelaciones" con su comparación, ADM-040) vive solo en la pestaña "Estadísticas" (ADM-039) y se rige por ADM-039 a ADM-043, con el mes elegido por su filtro (inicialmente el mes del día actual del negocio, `America/Argentina/Buenos_Aires`, sin depender de la zona horaria del navegador). Los conteos de turnos del mes son por fecha del turno (ADM-037). El panel NO DEBE mostrar `totalRevenueARS` (ADM-005).
+
+La carga del tablero y la de complejos con sus canchas (`GET /admin/complexes`) DEBEN ser independientes: un fallo de una NO DEBE impedir mostrar la otra. Al montarse el panel, DEBE pedir los complejos y NO DEBE pedir las estadísticas del mes mientras la pestaña "Estadísticas" no esté abierta.
+
+Motivo: el usuario decidió el 2026-12-12 (P3) quitar el resumen de sobre las pestañas, porque la pestaña "Estadísticas" lo cubre con más información y evita dos selectores de mes y dos avisos de error simultáneos; un fallo de las métricas vaciaba la lista de canchas sin avisar.
+(Previously: al montarse, el panel mostraba sobre las pestañas el resumen del mes elegido con su selector de mes, tres tarjetas "Recaudación", "Reservas Confirmadas" y "Reservas Canceladas" pedidas con `GET /admin/metrics` y `GET /admin/recaudacion`, el aviso "No se pudo cargar el resumen." con "Reintentar", y la carga independiente de los complejos. Además, al cambiar de mes las tarjetas mostraban el esqueleto mientras llegaban los datos.)
+
+#### Escenario: Sin resumen sobre las pestañas
+- Dado un dueño que abre el panel
+- Cuando se muestra cualquier pestaña
+- Entonces no hay tarjetas de resumen del mes ni selector de mes sobre la barra de pestañas
+
+#### Escenario: Tarjetas alineadas
+- Dado el bloque del mes cargado
+- Cuando se ven las cuatro tarjetas en una pantalla ancha
+- Entonces tienen la misma altura y el ícono, la etiqueta y el valor están a la misma altura en las cuatro, con el desglose de "Recaudación" y la comparación debajo
+
+#### Escenario: Carga correcta
+
+- Dado un administrador con reservas e ingresos en el mes en curso
+- Cuando abre la pestaña "Estadísticas" en el modo "Mes"
+- Entonces ve las tarjetas "Recaudación" (neto con su desglose), "Turnos", "Ocupación" y "Cancelaciones" de ese mes, sin `totalRevenueARS`
+
+#### Escenario: Cambio de mes
+
+- Dada la pestaña "Estadísticas" con el mes en curso
+- Cuando el dueño elige el mes anterior
+- Entonces se piden la recaudación y la ocupación con el primero y el último día de ese mes y mientras llegan, las tarjetas y los gráficos del mes anterior siguen en pantalla, atenuados y con su propio título (ADM-043)
+
+#### Escenario: Falla la carga de las estadísticas
+
+- Dado que `GET /admin/recaudacion` o `GET /admin/ocupacion` fallan
+- Cuando el dueño abre "Estadísticas"
+- Entonces se muestra "No se pudieron cargar las estadísticas." con "Reintentar" (ADM-043), el error se registra en la consola y las otras pestañas, con sus canchas, siguen disponibles
+
+#### Escenario: Falla la carga de canchas
+
+- Dado que `GET /admin/complexes` falla y las estadísticas responden bien
+- Cuando el dueño abre "Estadísticas"
+- Entonces el tablero se muestra con sus valores
+
+#### Escenario: Sin pedido de estadísticas al abrir el panel
+
+- Dado el panel recién abierto en la pestaña "Grilla del Día"
+- Cuando se monta
+- Entonces no se pide `GET /admin/ocupacion` ni la recaudación del mes; solo se piden las de las tarjetas del día de la grilla (ADM-035)
+
+#### Escenario: Última noche del mes
+
+- Dado el instante real `2026-09-01T01:00:00.000Z` (22:00 del 31 de agosto en el negocio)
+- Cuando el dueño abre "Estadísticas"
+- Entonces pide la recaudación y la ocupación con `startDate=2026-08-01` y `endDate=2026-08-31`
+
+#### Escenario: Mes bisiesto
+
+- Dado el mes elegido "febrero de 2028"
+- Cuando la pestaña pide los datos
+- Entonces usa `startDate=2028-02-01` y `endDate=2028-02-29`
+
 ### ADM-012: Grilla del día del panel
 
 La pestaña "Grilla del Día" DEBE pedir `GET /bookings/admin/daily?date=<fecha elegida>` (fecha inicial: el día actual del negocio, `America/Argentina/Buenos_Aires`, sin depender de la zona horaria del navegador) y mostrar una tabla con una columna por cada cancha activa del negocio, más una columna por cada cancha inactiva que tenga alguna reserva no cancelada ni vencida, o algún bloqueo, en la fecha elegida (las que devuelve la agenda, RES-013), y con las filas que se definen más abajo. La columna de una cancha inactiva DEBE rotularse "Inactiva"; una cancha inactiva sin reservas ni bloqueos en esa fecha NO DEBE tener columna. La carga de un turno manual DEBE partir de esa misma fecha inicial y su selector de cancha DEBE ofrecer, y preseleccionar, únicamente canchas activas.
@@ -253,8 +350,10 @@ La carga de un turno manual DEBE ofrecer en su selector de horario únicamente l
 
 La tabla DEBE ser simétrica con cualquier cantidad de canchas: todas las columnas de canchas tienen el mismo ancho, con un ancho mínimo por cancha de 200 px, y la columna del horario tiene un ancho fijo. Todas las filas tienen el mismo alto (ADM-044), también las de las celdas "En curso", "Fuera de horario" y "Bloqueado" y las de madrugada. Cuando las columnas no caben en pantalla, la tabla DEBE desplazarse en horizontal y la columna del horario DEBE quedar fija a la izquierda, con fondo propio, durante el desplazamiento; el desplazamiento vertical y el encabezado fijo se rigen por ADM-044. Un nombre de cancha o de usuario más largo que su columna NO DEBE ensanchar la columna: se recorta y el nombre completo de la cancha queda disponible como texto del encabezado. La fecha se elige con el campo de fecha de ADM-034. El modo de selección de turnos para bloquear (ADM-048 a ADM-050) se superpone a esta grilla sin cambiarla fuera de él.
 
+Al cambiar de fecha, la grilla anterior DEBE quedar en pantalla, dibujada con la fecha de sus propios datos (columnas, turnos y celdas "En curso" o pasadas), atenuada como las estadísticas (ADM-043, tras unos 150 ms) hasta que llegue la nueva, que DEBE aparecer con un fundido breve (sin él con movimiento reducido). Mientras hay un pedido de la agenda en curso, la grilla NO DEBE aceptar acciones (`inert`) y DEBE marcarse como ocupada (`aria-busy`), de modo que una celda "Libre" de la fecha anterior no pueda reservar ni bloquear en la nueva. Volver a pedir la misma fecha NO DEBE atenuar ni fundir la grilla. El mensaje "Cargando grilla del día..." queda para la primera carga o cuando no hay una grilla anterior. Si falla el pedido de una fecha distinta de la que está en pantalla, DEBE mostrar "No se pudo cargar la grilla del día." y NO DEBE dejar la grilla anterior como si fuera la de la fecha elegida; si falla el pedido de la misma fecha, conserva la grilla. Cambiar de fecha con el modo "Bloquear turnos" activo sale del modo y limpia la selección.
+
 Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mostraba "Efectivo" para Mercado Pago; con muchas canchas las columnas tomaban el ancho de su contenido y la grilla se deformaba; la celda ocupada, sin alto propio, hacía que las filas y las tarjetas vecinas midieran distinto; la grilla era fija (08:00 a 22:00, una fila por hora) y buscaba la reserva por coincidencia exacta de la hora de inicio, por lo que no podía mostrar turnos de otra duración, con minutos o de madrugada, y una reserva fuera de esas horas desaparecía; el bloqueo de turnos no tenía celda propia: se habría mostrado como una reserva de precio 0; y el estado de la reserva no se distinguía en la tarjeta.
-(Previously: la tarjeta no incluía el estado de la reserva entre sus datos.)
+(Previously: la tarjeta no incluía el estado de la reserva entre sus datos, y al cambiar de fecha o volver a pedir la agenda la grilla se reemplazaba por "Cargando grilla del día...".)
 
 #### Escenario: Turno ocupado
 
@@ -315,6 +414,30 @@ Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mo
 - Dada una cancha inactiva con reservas un día y sin reservas al siguiente
 - Cuando el dueño cambia la fecha de uno al otro
 - Entonces la columna aparece solo en el día con reservas
+
+#### Escenario: Grilla anterior mientras llega la nueva
+
+- Dada la grilla del 12 en pantalla
+- Cuando el dueño elige el 13 y la respuesta todavía no llegó
+- Entonces sigue la grilla del 12, atenuada, sin aceptar clics ni teclado, y la página no cambia de altura; al llegar, aparece la del 13 con un fundido
+
+#### Escenario: Respuestas fuera de orden
+
+- Dado el dueño que elige el 13 y enseguida el 14
+- Cuando la respuesta del 13 llega después de elegir el 14
+- Entonces se ignora y la grilla termina mostrando el 14
+
+#### Escenario: Refresco de la misma fecha
+
+- Dada la grilla del 12 en pantalla
+- Cuando el dueño pulsa "Refrescar" o marca una reserva como jugada
+- Entonces la grilla no se reemplaza por el mensaje de carga ni se atenúa
+
+#### Escenario: Falla la carga de otra fecha
+
+- Dada la grilla del 12 en pantalla
+- Cuando el dueño elige el 13 y el pedido falla
+- Entonces se muestra "No se pudo cargar la grilla del día." y no la grilla del 12
 
 #### Escenario: Turno manual sin canchas inactivas
 
@@ -875,6 +998,80 @@ Motivo: el dueño marca el cobro en la cancha y necesita ver con qué medio se p
 - Cuando el servidor responde un error con un `detail` al registrar el cobro
 - Entonces el detalle muestra ese `detail` y la tarjeta conserva el chip anterior
 
+### ADM-035: Estadísticas del período elegido
+
+El panel DEBE mostrar tarjetas de estadística de un único período: "Recaudación" (el `neto` del `total` de `GET /admin/recaudacion`, formateado `es-AR` con prefijo `$`, con su desglose "En línea", "En el lugar" y "Devuelto" debajo), "Reservas Confirmadas" (`confirmedCount`) y "Reservas Canceladas" (`cancelledCount`) de `GET /admin/metrics`, al mismo nivel (misma altura, y el ícono, la etiqueta y el valor en la misma posición vertical en las tres; el desglose queda debajo de esa fila sin desalinear las otras dos), con un título que indica el período. El panel NO DEBE mostrar `totalRevenueARS`. Mientras cargan por primera vez DEBE mostrar "..." y, si no hay valor, 0. Las tarjetas son operativas y por eso se mantienen en "Grilla del Día" y en "Todas las Reservas"; no se muestran en "Estadísticas" (ADM-040):
+
+- En la pestaña "Grilla del Día", encima de la grilla, el período es la fecha elegida en el campo de fecha de la grilla (ADM-012, ADM-034): un solo día, con `startDate` igual a `endDate`, y el título "Resumen del día" seguido de esa fecha.
+- En la pestaña "Todas las Reservas", debajo del filtro, el período sigue el filtro (ADM-013): en el modo "Día", esa fecha; en el modo "Mes", ese mes (del día 1 al último día); y en el modo "Todas" NO DEBE mostrar tarjetas.
+
+Las tarjetas DEBEN pedir `GET /admin/metrics` y `GET /admin/recaudacion` (ADM-026) con el período mostrado y volver a pedirlos al cambiar la fecha, el modo o el mes. Mientras cargan un período nuevo DEBEN conservar el título y los valores del período anterior, atenuados y con `aria-busy`, hasta que lleguen los nuevos, sin ocultar la grilla ni el listado; "..." queda para la primera carga o cuando no hay valores anteriores. La atenuación DEBE ser una transición de opacidad con un retraso corto (unos 150 ms), de modo que una respuesta rápida no parpadee, y estas tarjetas NO DEBEN contar hasta el valor. Tras una acción del dueño (ADM-033) DEBEN volver a pedirse sin indicador de carga. Si falla alguno de los dos pedidos, DEBEN mostrar "No se pudo cargar el resumen." con un botón "Reintentar", registrar el error en la consola y conservar los valores mostrados antes; la grilla y el listado siguen disponibles. Los conteos son por fecha de creación de la reserva (ADM-004) y la recaudación por fecha de ingreso del dinero (ADM-026): ambos del período mostrado, no de la fecha del turno.
+
+Las tarjetas son siempre de todo el negocio: NO DEBEN filtrarse por la cancha elegida en el selector de "Todas las Reservas" (ADM-013), y sus pedidos NO DEBEN incluir `courtId`. Cuando hay una cancha elegida en ese selector, el título de las tarjetas DEBE agregar "(todas las canchas)" al título del período, para que el dueño no confunda su alcance; sin una cancha elegida ("Todas las canchas") y en la "Grilla del Día" el título no lo lleva.
+
+Motivo: el dueño veía el dinero solo por mes; necesita ver cuánto entró el día que mira en la grilla o el período que filtra en el historial; y con una cancha elegida en el historial las tarjetas podían confundirse con estadísticas de esa cancha.
+(Previously: las tarjetas no distinguían el alcance cuando el historial se filtraba por cancha, porque ese filtro no existía; el título solo indicaba el período. Además, al cambiar de período las tarjetas pasaban por "...".)
+
+#### Escenario: Día de la grilla
+- Dado el dueño en la pestaña "Grilla del Día" con la fecha elegida 12 de diciembre de 2026
+- Cuando se muestra la pestaña
+- Entonces encima de la grilla aparecen las tres tarjetas con el título "Resumen del día" y esa fecha, pedidas con `startDate=2026-12-12` y `endDate=2026-12-12`
+
+#### Escenario: Cambio de fecha de la grilla
+- Dada la grilla con tarjetas del día 12
+- Cuando el dueño elige el día 11 en el campo de fecha
+- Entonces las tarjetas conservan el título y los valores del día 12, atenuados, hasta recibir los del día 11, sin pasar por "...", y la grilla se actualiza según ADM-012
+
+#### Escenario: Filtro Día
+- Dado el dueño en "Todas las Reservas" con el filtro "Día" y la fecha 15 de diciembre de 2026
+- Cuando se muestra la pestaña
+- Entonces debajo del filtro aparecen las tarjetas de ese día, pedidas con `startDate=2026-12-15` y `endDate=2026-12-15`, y al cambiar la fecha se vuelven a pedir
+
+#### Escenario: Filtro Mes
+- Dado el dueño en "Todas las Reservas" con el filtro "Mes" en diciembre de 2026
+- Cuando se muestra la pestaña
+- Entonces aparecen las tarjetas de ese mes, pedidas con `startDate=2026-12-01` y `endDate=2026-12-31`, y al avanzar a enero de 2027 se piden con `startDate=2027-01-01` y `endDate=2027-01-31`
+
+#### Escenario: Filtro Todas sin tarjetas
+- Dado el dueño en "Todas las Reservas" con el filtro "Todas"
+- Cuando se muestra la pestaña
+- Entonces no aparecen tarjetas de estadísticas ni se piden las estadísticas de un período (el dueño ve el mes en la pestaña "Estadísticas", ADM-039), también con una cancha elegida
+
+#### Escenario: Error con reintento
+- Dado que `GET /admin/metrics` o `GET /admin/recaudacion` fallan para el período mostrado
+- Cuando se muestran las tarjetas
+- Entonces aparece "No se pudo cargar el resumen." con "Reintentar", el error se registra en la consola y la grilla o el listado siguen disponibles; al pulsar "Reintentar" y responder el servidor, las tarjetas muestran los valores y el aviso desaparece
+
+#### Escenario: Actualización tras una acción
+- Dada la grilla del día con tarjetas del día en pantalla
+- Cuando el dueño registra el cobro en el lugar de una reserva y el servidor responde 200
+- Entonces las tarjetas del día se vuelven a pedir sin "..." y reflejan el cobro
+
+#### Escenario: Cancha elegida en el modo "Día"
+- Dado el dueño en "Todas las Reservas" con el filtro "Día" (15 de diciembre de 2026) y la cancha 1 elegida
+- Cuando se muestra la pestaña
+- Entonces las tarjetas son de todo el negocio, se piden con `startDate=2026-12-15` y `endDate=2026-12-15` y sin `courtId`, y su título agrega "(todas las canchas)"
+
+#### Escenario: Cancha elegida en el modo "Mes"
+- Dado el dueño en "Todas las Reservas" con el filtro "Mes" (diciembre de 2026) y la cancha 1 elegida
+- Cuando se muestra la pestaña
+- Entonces las tarjetas se piden con `startDate=2026-12-01` y `endDate=2026-12-31`, sin `courtId`, con el título "(todas las canchas)", mientras la lista muestra solo la cancha 1
+
+#### Escenario: Sin cancha elegida
+- Dado el dueño en "Todas las Reservas" con el filtro "Día" y "Todas las canchas"
+- Cuando se muestran las tarjetas
+- Entonces su título no incluye "(todas las canchas)"
+
+#### Escenario: Cambiar la cancha no repite el pedido de estadísticas
+- Dadas las tarjetas del día 15 en pantalla con "Todas las canchas"
+- Cuando el dueño elige la cancha 1
+- Entonces el listado se vuelve a pedir con `courtId`, las tarjetas conservan sus valores y su título pasa a incluir "(todas las canchas)"
+
+#### Escenario: Primera carga de las tarjetas
+- Dada la pestaña recién abierta, sin valores anteriores
+- Cuando los pedidos del período todavía no respondieron
+- Entonces las tarjetas muestran "..."
+
 ### ADM-041: Gráficos del tablero
 
 La pestaña "Estadísticas" DEBE mostrar, del mes elegido, los siguientes gráficos, cada uno con su título y el criterio de fecha en su leyenda ("por fecha de ingreso" o "por fecha del turno"), dibujados sin dependencias de gráficos de terceros y con la leyenda en texto:
@@ -1038,6 +1235,67 @@ Motivo: un gráfico solo visual excluye a quienes usan lectores de pantalla o no
 - Dado un ancho de pantalla de 1400 píxeles
 - Cuando se muestra la pestaña
 - Entonces las tarjetas están en cuatro columnas y los gráficos en dos
+
+### ADM-043: Carga, error y vacío del tablero
+
+La pestaña "Estadísticas" DEBE pedir en paralelo `GET /admin/recaudacion` y `GET /admin/ocupacion` del mes elegido (obligatorios) y los de la comparación (opcionales, ADM-040). Mientras llegan los datos de un mes nuevo, si hay un período en pantalla, DEBE conservarlo completo (sus títulos, tarjetas, comparación y gráficos, con su propio filtro, mes y período de comparación), atenuado y marcado como ocupado; el control de fecha DEBE mostrar enseguida lo elegido. La atenuación DEBE ser una transición de opacidad con un retraso corto (unos 150 ms), de modo que una respuesta rápida no parpadee. El esqueleto de carga queda para la primera carga o cuando no hay datos anteriores en pantalla (por ejemplo, tras un error), y solo se anima si el usuario no pidió movimiento reducido. NUNCA DEBE mostrar valores de un período bajo el título de otro, ni valores de una visita anterior. La región DEBE marcarse como ocupada mientras carga y, al terminar, DEBE anunciar con un texto de cortesía "Estadísticas de <mes> actualizadas" (por ejemplo, "Estadísticas de diciembre de 2026 actualizadas"). Un refresco tras una acción del dueño con el mismo mes (ADM-033) DEBE conservar los valores mostrados y NO DEBE mostrar el esqueleto.
+
+Si falla alguno de los dos pedidos obligatorios, DEBE mostrar "No se pudieron cargar las estadísticas." con un botón "Reintentar", registrar el error en la consola y NO DEBE mostrar valores de otro período; las tarjetas muestran "—". Al pulsar "Reintentar" y responder el servidor, DEBE mostrar los datos y el aviso desaparece. Un fallo de los pedidos de comparación NO DEBE mostrar aviso (ADM-040).
+
+Un mes sin turnos (ocupados ni cancelados) y sin movimientos de dinero DEBE mostrar las tarjetas en $0 y 0 y, en lugar de los gráficos, "No hubo turnos ni ingresos en <mes>." (por ejemplo, "No hubo turnos ni ingresos en diciembre de 2026."). Un mes con datos pero sin una serie propia DEBE mostrar en ese gráfico un mensaje en lugar de ejes vacíos: "Sin ingresos en <mes>." en "Ingresos por día" y "Composición de ingresos", y "Sin turnos en <mes>." en "Turnos por estado", "Ocupación por cancha", "Horarios con más demanda" y "Turnos por día de la semana".
+
+Motivo: un tablero que mezcla valores de períodos distintos engaña (hallazgo 1 de G8), y un gráfico vacío sin explicación parece roto; reemplazar todo por esqueletos durante unos milisegundos hacía saltar la página al cambiar de fecha.
+(Previously: todo cambio de mes reemplazaba tarjetas y gráficos por esqueletos.)
+
+#### Escenario: Carga inicial
+- Dado el dueño que abre "Estadísticas"
+- Cuando los pedidos del mes todavía no respondieron
+- Entonces las tarjetas y los gráficos muestran el esqueleto, la región está marcada como ocupada y no se muestran valores
+
+#### Escenario: Cambio de mes
+- Dado el mes de noviembre con sus datos en pantalla
+- Cuando el dueño elige diciembre y los datos aún no llegaron
+- Entonces el control muestra diciembre, y las tarjetas y los gráficos de noviembre siguen en pantalla con sus títulos de noviembre, atenuados y con `aria-busy`, sin esqueletos; al llegar, se muestran los de diciembre y se anuncia "Estadísticas de diciembre de 2026 actualizadas"
+
+#### Escenario: Respuesta rápida
+- Dado el mes de noviembre con sus datos en pantalla
+- Cuando el dueño elige diciembre y la respuesta llega antes de que empiece la atenuación
+- Entonces se pasa de noviembre a diciembre sin parpadeo ni cambio de altura por esqueletos
+
+#### Escenario: Cambio de día dentro del mes
+- Dado diciembre en pantalla en el modo "Día"
+- Cuando el dueño elige otro día de diciembre
+- Entonces no se envían pedidos y las tarjetas del día cambian sin esqueleto ni atenuado
+
+#### Escenario: Error con reintento
+- Dado que `GET /admin/recaudacion` o `GET /admin/ocupacion` fallan para el mes elegido
+- Cuando se muestra la pestaña
+- Entonces aparece "No se pudieron cargar las estadísticas." con "Reintentar", el error se registra en la consola y las tarjetas muestran "—"; al pulsar "Reintentar" y responder el servidor, las tarjetas muestran los valores y el aviso desaparece
+
+#### Escenario: Error en un mes nuevo
+- Dado el mes de noviembre con sus datos en pantalla
+- Cuando el dueño elige diciembre y los pedidos de diciembre fallan
+- Entonces no se muestran los valores de noviembre bajo "diciembre de 2026" y las tarjetas muestran "—"
+
+#### Escenario: Mes sin datos
+- Dado un mes sin turnos ni movimientos de dinero
+- Cuando se muestra la pestaña
+- Entonces las tarjetas muestran $0 y 0 y, en lugar de los gráficos, "No hubo turnos ni ingresos en <mes>."
+
+#### Escenario: Turnos sin ingresos
+- Dado un mes con turnos y sin ingresos
+- Cuando se muestran los gráficos
+- Entonces "Ingresos por día" y "Composición de ingresos" muestran "Sin ingresos en <mes>." y los demás muestran sus datos
+
+#### Escenario: Ingresos sin turnos
+- Dado un mes con ingresos y sin turnos
+- Cuando se muestran los gráficos
+- Entonces los gráficos de turnos, cancha, hora y día de la semana muestran "Sin turnos en <mes>." y los de ingresos muestran sus datos
+
+#### Escenario: Refresco sin esqueleto
+- Dadas las tarjetas del mes en pantalla en "Estadísticas"
+- Cuando una acción del dueño vuelve a pedir el mismo mes y el servidor responde
+- Entonces los valores se actualizan sin mostrar el esqueleto
 
 ### ADM-044: Grilla del día de filas iguales y desplazamiento en dos ejes
 

@@ -12,7 +12,7 @@ Fuente: `proposal.md`, `exploration.md`, `specs/administracion/spec.md` y `specs
 2. **T1b.** Un solo marcado para las dos disposiciones del editor: una grilla CSS que cambia en `md`. Cada día es un `role="group"`.
 3. **T2.** Módulo puro, componente presentacional y dos estados en AD. La lista filtrada se deriva en cada render, así que toda acción la reaplica sola.
 4. **T3.** Dos propiedades opcionales en `GraficoColumnas`. Las series ocultas valen 0 solo para el dibujo.
-5. **T4.** Un hook con `IntersectionObserver` y un registro por carga de página, animaciones CSS pausadas hasta entrar en pantalla y un contador con `requestAnimationFrame`.
+5. **T4.** Un hook con `IntersectionObserver` y un registro por visita a la pestaña, animaciones CSS pausadas hasta entrar en pantalla y un contador con `requestAnimationFrame`.
 
 Sin dependencias nuevas.
 
@@ -385,6 +385,8 @@ interface TablaDelGraficoProps {
 
 ### D13. Reinicio con `key={mes}`
 
+**Ajuste de T4b (D20)**: la clave pasa del gráfico "Ingresos por día" al contenedor de los seis gráficos.
+
 **Requisitos**: ADM-041, ADM-042.
 
 `GraficosDelTablero` da `key={mes}` a "Ingresos por día". Al cambiar de mes se crean de nuevo el gráfico y su tabla, y vuelven las tres series visibles y el botón desactivado. Al cambiar de pestaña, `TableroEstadisticas` se desmonta (AD:1220). Cambiar de día dentro del mes no reinicia nada.
@@ -403,7 +405,9 @@ Hoy el cambio de mes ya desmonta los gráficos por el esqueleto (`TableroEstadis
 
 ## T4: animaciones
 
-### D15. Hook `useEntradaEnPantalla` con registro por carga de página
+### D15. Hook `useEntradaEnPantalla` con registro por visita a la pestaña
+
+**Reemplazado en parte por D20 (T4b)**: se quitan el registro `yaAnimadas`, `olvidarEntradas` y las claves. Montar equivale a animar; el hook recibe solo `activo` (verdadero por defecto) y exporta `puedeAnimar`. Siguen vigentes las fases, la referencia de función con limpieza, el umbral, `animationend` y el respaldo en "final". Lo que sigue sobre claves y "una vez" queda como registro.
 
 **Requisito**: ADM-065.
 
@@ -411,8 +415,9 @@ Hoy el cambio de mes ya desmonta los gráficos por el esqueleto (`TableroEstadis
 // src/hooks/useEntradaEnPantalla.ts
 export type FaseDeEntrada = "espera" | "animando" | "final";
 
-/** Claves de lo ya animado desde que se cargó la página; se vacía solo al recargar. */
+/** Claves de lo ya animado desde que se entró a la sección. */
 const yaAnimadas = new Set<string>();
+export const olvidarEntradas = (): void => yaAnimadas.clear();
 
 const puedeAnimar = (): boolean =>
   typeof IntersectionObserver !== "undefined" &&
@@ -445,6 +450,7 @@ export const useEntradaEnPantalla = <T extends Element>(
 
 - **Fin de la animación**: con `animationend` la fase pasa a `final` y se quitan las clases. Sin eso, una barra nueva tras refrescar los datos (una cancha u hora que antes no estaba) heredaría la animación, y ADM-065 pide mostrarla directamente. Agregado en la implementación de T4.
 - **Una vez**: la clave se registra cuando empieza la animación. Un elemento que nunca se vio se anima la primera vez que aparece, aunque ya se haya cambiado de mes.
+- **Cada entrada a la pestaña** (pedido del usuario, 2026-12-23; antes era una vez por carga de página): `TableroEstadisticas` se desmonta al salir y la limpieza de su efecto llama a `olvidarEntradas`. Cambiar de mes o de día no lo desmonta, así que no repite.
 - **StrictMode**: el inicializador solo lee. La segunda conexión de la referencia crea otro observador después de desconectar el primero, y el registro se escribe en la devolución de llamada, que es asíncrona. No se consume la animación en el montaje descartado.
 - **Referencia de función y no `useRef` con efecto**: un gráfico puede pasar de "Sin ingresos" a tener dibujo sin remontarse. Un efecto con `useRef` no se enteraría del elemento nuevo y las barras quedarían ocultas; la referencia de función corre cuando el elemento aparece.
 - **Reglas de hooks**: no hay `setState` en el cuerpo de un efecto ni lectura de referencias en el render. Devuelve una tupla para que la regla `react-hooks/refs` no confunda un objeto `{ ref, fase }` con una referencia.
@@ -463,6 +469,8 @@ Las claves no llevan mes ni fecha: por eso un mes nuevo no repite. Al pasar de "
 **Alternativas descartadas**: `sessionStorage` (sobrevive a la recarga y la spec pide volver a animar); un contexto en AD (más piezas para el mismo alcance).
 
 ### D16. Animaciones CSS pausadas hasta entrar en pantalla
+
+**Ajuste de T4b (D20)**: `TarjetaEstadistica` recibe `animaAlEntrar?: boolean` en lugar de `claveDeEntrada`, y `index.css` suma el fundido de la grilla (`fundido`).
 
 **Requisitos**: ADM-065, ADM-042.
 
@@ -509,6 +517,8 @@ export const clasesDeEntrada = (fase: FaseDeEntrada, tipo: "aparecer" | "vertica
 
 ### D17. Componente `Contador`
 
+**Ajuste de T4b (D20)**: las propiedades son `valor` y `formatear`; cuenta también cuando el valor cambia, desde el número visible (400 ms; 700 al entrar), en lugar de mostrarlo directamente.
+
 **Requisitos**: ADM-065 ("Valor final accesible"), ADM-040.
 
 ```tsx
@@ -524,6 +534,32 @@ interface ContadorProps { clave: string; valor: number; formatear: (valor: numbe
 - Un valor 0 se muestra directamente; su clave se registra igual al entrar en pantalla, así no cuenta más tarde al cambiar de mes o de día.
 
 **Alternativa descartada**: animar el número con CSS (`@property`). No permite el formato `es-AR` ni el signo.
+
+## T4b: cambio de fecha sin saltos
+
+### D20. Conservar lo anterior mientras carga y animar el cambio
+
+**Requisitos**: ADM-043, ADM-012, ADM-035, ADM-011, ADM-065.
+
+**Pedido del usuario (2026-12-23)**: al cambiar de fecha, la pantalla salta; que cambie con animación o de forma más sutil.
+
+**Causa, medida en el navegador**: en "Estadísticas", otro mes reemplaza tarjetas y gráficos por esqueletos unos 20 a 30 ms (la página pasa de 1829 a 1488 px y vuelve); otro día cambia los números de golpe y teletransporta el marco. En la grilla, la tabla se reemplaza por "Cargando grilla del día..." y las tarjetas por "..." unos 20 ms (de 1289 a 900 px y vuelve).
+
+**Lo anterior en pantalla**: `useConservado(actual, descartar)` (`src/hooks/useConservado.ts`) devuelve lo actual o lo último que hubo, ajustando estado durante el render, sin efectos ni referencias. Exporta `clasesDeAtenuado`: transición de opacidad de 200 ms, a 0,5 y con 150 ms de retraso al atenuar; con movimiento reducido la duración es 0 y se conserva el retraso.
+
+| Pantalla | Qué se conserva |
+|---|---|
+| "Estadísticas" | `{ filtro, datos }`; mes y período de comparación salen de ese filtro. Con error se descarta, y el comportamiento es el anterior |
+| Tarjetas de la grilla y del historial | `{ titulo, datos }`; con error rige ADM-035, sin cambios |
+| Grilla | La agenda ya estaba en estado; se suma `fechaCargada`, con la que se dibuja |
+
+**Grilla**: `inert` y `aria-busy` mientras hay un pedido; atenuada solo si `fechaCargada` difiere de la elegida; la tabla lleva `key` por fecha y el fundido solo tras un cambio de fecha, así que un refresco de la misma fecha no parpadea. El contenedor de desplazamiento no se desmonta. Las respuestas fuera de orden se siguen ignorando con la limpieza del efecto. Si falla otra fecha, se descarta la agenda anterior y se avisa "No se pudo cargar la grilla del día.".
+
+**Gráficos**: `key={mes}` en el contenedor; otro mes los crea de nuevo y las barras crecen; otro día no.
+
+**Marco del día**: un `rect` y un `text` fuera de las columnas, cada uno con `translateX` y `transition-transform` de 300 ms solo sin movimiento reducido, sin eventos de puntero. El rótulo va centrado y limitado a 32 unidades de cada borde, así que no cambia de anclaje.
+
+**Alternativas descartadas**: conservar el registro `yaAnimadas` con el mes en la clave (más estado para el mismo resultado); `View Transitions` (soporte desigual); guardar lo anterior en una referencia (leerla en el render no está permitido).
 
 ## Flujo de datos
 
@@ -594,7 +630,7 @@ Total: unas 905 a 1.250 líneas. Si T4 supera 400, el corte natural es el hook c
 | G6 | T2 | Cancelar, cobrar y reembolsar con un filtro activo; aviso con la lista vacía | ADM-064 |
 | G7 | T3 | Ocultar cada serie y las tres; eje, texto emergente, totales, tabla y tarjetas; cambio de mes y de pestaña; teclado; los otros gráficos sin botones | ADM-041 |
 | G8 | T3 | Tabla reducida, día con neto 0, "Ver todos los días" y mes sin movimientos; tonos de "Turnos por estado" | ADM-041, ADM-042 |
-| G9 | T4 | Entrada al desplazarse; una vez al volver, cambiar de mes y pasar de "Mes" a "Día"; devolución que crece hacia abajo; recarga | ADM-065 |
+| G9 | T4 | Entrada al desplazarse; de nuevo al volver a la pestaña; sin repetir al cambiar de mes y pasar de "Mes" a "Día"; devolución que crece hacia abajo; recarga | ADM-065 |
 | G10 | T4 | Movimiento reducido; `IntersectionObserver` borrado antes de cargar; valor accesible durante el conteo; tabla sin animación; grilla e historial sin animaciones | ADM-065, ADM-042 |
 
 G6 necesita un reembolso con éxito. Sin Mercado Pago conectado se simula la respuesta en el navegador y se deja anotado.

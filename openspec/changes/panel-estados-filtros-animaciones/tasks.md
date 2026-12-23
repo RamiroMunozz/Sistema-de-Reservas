@@ -76,7 +76,8 @@ Chromium (chrome-devtools) sobre `vite build` con `VITE_API_URL=http://localhost
 | ADM-064 (filtros por estado y pago) | 3.1 a 3.5, 3.7, 3.8, 3.13, 3.17 |
 | Color por estado en listas y filtros (ADM-013, ADM-060, ADM-063, ADM-064, RES-021, RES-046) | 3.11 a 3.17 |
 | Pago por color en filtros y tarjetas (ADM-013, ADM-017, ADM-060, ADM-064) | 3.19 a 3.27 |
-| ADM-065 (animaciones) | 5.1 a 5.8, 5.10, 5.11 |
+| ADM-065 (animaciones) | 5.1 a 5.8, 5.10, 5.11, 5.14, 5.20 a 5.22, 5.25 |
+| Cambio de fecha sin saltos (ADM-011, ADM-012, ADM-035, ADM-043) | 5.17 a 5.19, 5.23 a 5.25 |
 
 ## Fase 0: preparación
 
@@ -86,7 +87,7 @@ Chromium (chrome-devtools) sobre `vite build` con `VITE_API_URL=http://localhost
 - [x] 0.4 Corrección del texto de ADM-047 ("apilarse"). La sección "Correcciones propuestas a las specs" de `design.md` (read-only) la lista como pendiente, pero ya está aplicada en la delta.
 - [x] 0.5 Confirmar la rama `desarrollo`, el árbol limpio y la base descartable encendida; anotar en `apply-progress.md` la línea de base de lint, build y los tres scripts.
 - [x] 0.6 (orquestador) Línea de base en el navegador sobre `1a4cead`: grilla (alto de filas y tarjetas, texto del navegador al 100 %, 125 % y 150 %), historial, editor de horarios con el cuerpo de su pedido de guardado, ventanas de diálogo (ancho) y "Estadísticas", a 1280, 768 y 360 px.
-- [ ] 0.7 Las comprobaciones de Tailwind 4 pendientes del diseño se cierran sobre el CSS compilado en el tramo que usa cada clase (1.8, 2.4 y 5.8); anotar en cada una lo observado.
+- [x] 0.7 Las comprobaciones de Tailwind 4 pendientes del diseño se cierran sobre el CSS compilado en el tramo que usa cada clase (1.8, 2.4 y 5.8); anotar en cada una lo observado.
 
 ## Fase 1: T1a, colores por estado (~120-170 líneas)
 
@@ -197,28 +198,45 @@ Implementa D15 a D17. Requisitos ADM-065, ADM-040 y ADM-042. Depende de la fase 
 - [x] 5.10 (orquestador) Guion G9: entrada al desplazarse; una sola vez al volver a la pestaña, cambiar de mes y pasar de "Mes" a "Día"; devolución que crece hacia abajo (`transform-origin` en el `g`); umbral a 360 px; recarga que vuelve a animar (D15, D16; ADM-065).
 - [x] 5.11 (orquestador) Guion G10: movimiento reducido (sin estado oculto ni conteo); `IntersectionObserver` borrado antes de cargar; valor final en el árbol de accesibilidad durante el conteo; tabla sin animación; grilla e historial sin animaciones (D15 a D17; ADM-065, ADM-042).
 - [x] 5.12 Medir las líneas del tramo y registrar en `apply-progress.md`; si pasa de 400, consultar (corte sugerido: hook, tarjetas y contadores; luego gráficos).
-- [ ] 5.13 (usuario) Commit: `feat(panel): animar las estadísticas al entrar en pantalla`.
+- [x] 5.13 (usuario) Commit: `feat(panel): animar las estadísticas al entrar en pantalla`. Hecho: `fc7a8b2`.
+- [x] 5.14 Pedido del usuario del 2026-12-23: animar en cada entrada a la pestaña. `olvidarEntradas` en el hook y su llamada al desmontar `TableroEstadisticas` (D15; ADM-065).
+- [x] 5.15 (orquestador) Comprobar en el navegador que volver a la pestaña repite conteo y gráficos, y que cambiar de mes no.
+- [ ] 5.16 (usuario) Commit: `feat(panel): animar las estadísticas en cada entrada y suavizar el cambio de fecha` (incluye T4b; después de 5.25).
+
+### T4b: cambio de fecha sin saltos
+
+Implementa D20. Requisitos ADM-011, ADM-012, ADM-035, ADM-043 y ADM-065. Pedido del usuario del 2026-12-23. Comparte commit con 5.14.
+
+- [x] 5.17 Crear `frontend/src/hooks/useConservado.ts` (`useConservado` y `clasesDeAtenuado`) (D20).
+- [x] 5.18 En `frontend/src/components/TableroEstadisticas.tsx` conservar el período anterior, con su filtro, mientras carga otro mes, atenuado y con `aria-busy` (D20; ADM-043, ADM-011).
+- [x] 5.19 En `frontend/src/components/EstadisticasDelPeriodo.tsx` conservar título y valores anteriores en lugar de "..." (D20; ADM-035).
+- [x] 5.20 En `frontend/src/components/Contador.tsx` contar desde el número visible cuando cambia el valor (D17, D20; ADM-065).
+- [x] 5.21 Quitar `yaAnimadas`, `olvidarEntradas` y las claves del hook y de sus usos; `key={mes}` en el contenedor de los gráficos (D15, D20; ADM-065).
+- [x] 5.22 En `frontend/src/components/GraficoColumnas.tsx` sacar el marco del día de las columnas y deslizarlo (D20; ADM-065).
+- [x] 5.23 En `frontend/src/pages/AdminDashboard.tsx` y `frontend/src/index.css` conservar la grilla anterior, inerte y atenuada, dibujada con su fecha, con fundido al llegar la nueva y aviso si falla (D20; ADM-012).
+- [x] 5.24 Cierre técnico: lint, `tsc -b`, build, `verificar:paleta`, `verificar:contraste`, `verificar:temas`, CSS compilado y medición de líneas.
+- [x] 5.25 (orquestador) Guion G13: otro día y otro mes en "Estadísticas" (sin esqueletos ni cambio de altura, conteo desde el valor visible, barras solo con otro mes, marco en los días 1 y último, textos emergentes); Día y Mes; entrada a la pestaña; grilla con otra fecha, cambio rápido, respuesta lenta y fallida, refresco, marcar jugado, modo "Bloquear turnos" y `Esc`; tarjetas del historial; movimiento reducido; StrictMode en `vite dev` (D20).
 
 ## Fase 6: verificación final
 
-- [ ] 6.1 Con el árbol limpio, en la carpeta del frontend: lint, build sin `VITE_API_URL`, `verificar:paleta`, `verificar:contraste` y `verificar:temas`.
-- [ ] 6.2 Regresión del backend, sin modificarlo: `npx tsc --noEmit`, `npm run test:unit` y `npm test` contra `reservas_prueba` con `DATABASE_URL_PRUEBA` definida y sin pruebas omitidas (línea de base: 1.537 unitarias y 2.208 en la suite completa).
-- [ ] 6.3 Comprobar que `git diff --stat 1a4cead..HEAD -- backend` no lista archivos y que el diff del frontend no agrega ningún `any`.
-- [ ] 6.4 (orquestador) Recorrido de cierre en los cinco temas, a 360, 768 y 1280 px y con teclado: grilla con reservas de todos los estados, celda "Libre" tras cancelar, modo "Bloquear turnos", historial y "Mis reservas" sin fondo de estado, y "Estadísticas" (ADM-060, ADM-063 a ADM-065).
-- [ ] 6.5 Recorrer los 13 criterios de éxito de `proposal.md` (read-only) con su evidencia y registrar en `apply-progress.md` el estado de G1 a G10 y lo no verificado (Firefox, lector de pantalla real, móviles).
-- [ ] 6.6 (orquestador) Recargar la semilla de `reservas_prueba`, devolver los negocios de prueba a `oscuro`, detener los procesos propios y recompilar sin `VITE_API_URL`.
+- [x] 6.1 Con el árbol limpio, en la carpeta del frontend: lint, build sin `VITE_API_URL`, `verificar:paleta`, `verificar:contraste` y `verificar:temas`.
+- [x] 6.2 Regresión del backend, sin modificarlo: `npx tsc --noEmit`, `npm run test:unit` y `npm test` contra `reservas_prueba` con `DATABASE_URL_PRUEBA` definida y sin pruebas omitidas (línea de base: 1.537 unitarias y 2.208 en la suite completa).
+- [x] 6.3 Comprobar que `git diff --stat 1a4cead..HEAD -- backend` no lista archivos y que el diff del frontend no agrega ningún `any`.
+- [x] 6.4 (orquestador) Recorrido de cierre en los cinco temas, a 360, 768 y 1280 px y con teclado: grilla con reservas de todos los estados, celda "Libre" tras cancelar, modo "Bloquear turnos", historial y "Mis reservas" con el color de su estado (T2b) y las etiquetas de pago (T2c), y "Estadísticas" (ADM-060, ADM-063 a ADM-065).
+- [x] 6.5 Recorrer los 13 criterios de éxito de `proposal.md` (read-only) con su evidencia y registrar en `apply-progress.md` el estado de G1 a G10 y lo no verificado (Firefox, lector de pantalla real, móviles).
+- [x] 6.6 (orquestador) Recargar la semilla de `reservas_prueba`, devolver los negocios de prueba a `oscuro`, detener los procesos propios y recompilar sin `VITE_API_URL`.
 - [ ] 6.7 (usuario) Publicar `desarrollo` y confirmar la CI en verde.
 
 ## Fase 7: documentación
 
-- [ ] 7.1 En `.claude/skills/dominio-reservas/SKILL.md` documentar los colores de la tarjeta (tokens `--tema-tarjeta-*`, fondo y borde opacos por tema), los filtros de estado y pago, las animaciones de "Estadísticas" y que `verificar:contraste` mide las tarjetas pero no los fondos con opacidad; frontmatter intacto.
-- [ ] 7.2 En `docs/producto/glosario.md` agregar los términos que aporten ("Color de estado de la tarjeta", "Con saldo" y "Devolución pendiente"); si no aportan, marcar la tarea con el motivo.
-- [ ] 7.3 En `docs/producto/hoja-de-ruta.md` registrar cómo se resolvieron los puntos del N.º 18 (orientación de la grilla, "pagadas" como filtro aparte y filtro de "Ingresos por día").
+- [x] 7.1 En `.claude/skills/dominio-reservas/SKILL.md` documentar los colores de la tarjeta (tokens `--tema-tarjeta-*`, fondo y borde opacos por tema), los filtros de estado y pago, las animaciones de "Estadísticas" y que `verificar:contraste` mide las tarjetas pero no los fondos con opacidad; frontmatter intacto.
+- [x] 7.2 En `docs/producto/glosario.md` agregar los términos que aporten ("Color de estado de la tarjeta", "Con saldo" y "Devolución pendiente"); si no aportan, marcar la tarea con el motivo.
+- [x] 7.3 En `docs/producto/hoja-de-ruta.md` registrar cómo se resolvieron los puntos del N.º 18 (orientación de la grilla, "pagadas" como filtro aparte y filtro de "Ingresos por día").
 - [ ] 7.4 (usuario) Commit: `docs: documentar los estados, filtros y animaciones del panel`.
 
 ## Fase 8: archivo (las ejecuta `sdd-archive`)
 
-- [ ] 8.1 Fusionar la delta en `openspec/specs/administracion/spec.md` con el puente de formato de los archivos anteriores: agregar ADM-063 a ADM-065 y reemplazar ADM-012, ADM-013, ADM-017, ADM-025, ADM-041, ADM-042, ADM-044, ADM-047 y ADM-060; `administracion` pasa de 62 a 65 requisitos, sin IDs duplicados ni faltantes y con los no modificados idénticos.
+- [ ] 8.1 Fusionar la delta en `openspec/specs/administracion/spec.md` con el puente de formato de los archivos anteriores: agregar ADM-063 a ADM-065 y reemplazar ADM-011, ADM-012, ADM-013, ADM-017, ADM-025, ADM-035, ADM-041, ADM-042, ADM-043, ADM-044, ADM-047 y ADM-060; `administracion` pasa de 62 a 65 requisitos, sin IDs duplicados ni faltantes y con los no modificados idénticos. Fusionar también la delta en `openspec/specs/reservas/spec.md`: reemplazar RES-021 y RES-046; `reservas` queda en 48 requisitos.
 - [ ] 8.2 En `openspec/specs/administracion/spec.md` actualizar la observación 40: desde este cambio `verificar:contraste` mide los fondos y bordes de la tarjeta de la grilla; los fondos con opacidad siguen sin medirse.
 - [ ] 8.3 Marcar el N.º 18 como `hecho` en `docs/producto/hoja-de-ruta.md`, anotar los pendientes en `archive-report.md` y marcar las casillas de esta fase.
 - [ ] 8.4 (usuario) Commit: `docs(openspec): archivar panel-estados-filtros-animaciones y fusionar sus specs`.

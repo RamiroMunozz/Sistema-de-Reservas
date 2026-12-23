@@ -5,6 +5,7 @@ import { fechaDelNegocio } from "../utils/horaNegocio";
 import type { FiltroDePeriodo } from "../utils/filtroReservas";
 import { etiquetaDelMes, rangoDelMes } from "../utils/meses";
 import { clasesAviso } from "../utils/estilosEstado";
+import { clasesDeAtenuado, useConservado } from "../hooks/useConservado";
 import { periodoDeComparacion, type DatosDelTablero } from "../utils/tablero";
 import FiltroReservas from "./FiltroReservas";
 import { GraficosDelTablero } from "./GraficosDelTablero";
@@ -93,14 +94,19 @@ export const TableroEstadisticas: React.FC<TableroEstadisticasProps> = ({
   }, [mes, inicioPrevio, finPrevio, clave, version, reintentos]);
 
   // Sin estado de carga aparte: se carga mientras los datos no sean de la clave pedida y esta no
-  // haya fallado. Nunca se muestran datos de otra clave ni de una visita anterior (ADM-043).
+  // haya fallado. Mientras tanto se conserva el período anterior completo, con su filtro, así que
+  // nunca se mezclan sus valores con el título de otro (ADM-043).
   const error = claveConError === clave;
   const vigentes = datos?.clave === clave ? datos : null;
-  const estado: EstadoDelTablero = error
-    ? "error"
-    : vigentes
-      ? "listo"
-      : "cargando";
+  const mostrado = useConservado(
+    vigentes && !error ? { filtro, datos: vigentes } : null,
+    error,
+  );
+  const estado: EstadoDelTablero = error ? "error" : mostrado ? "listo" : "cargando";
+  const atrasado = mostrado !== null && !vigentes;
+  const filtroMostrado = mostrado?.filtro ?? filtro;
+  const mesMostrado =
+    filtroMostrado.modo === "dia" ? filtroMostrado.fecha.slice(0, 7) : filtroMostrado.mes;
 
   const handleReintentar = () => {
     setClaveConError(null);
@@ -108,16 +114,15 @@ export const TableroEstadisticas: React.FC<TableroEstadisticasProps> = ({
   };
 
   const sinDatos =
-    estado === "listo" &&
-    vigentes !== null &&
-    vigentes.ocupacion.total.turnos === 0 &&
-    vigentes.ocupacion.total.estados.cancelados === 0 &&
-    vigentes.recaudacion.total.enLinea === 0 &&
-    vigentes.recaudacion.total.enLugar === 0 &&
-    vigentes.recaudacion.total.devuelto === 0;
+    mostrado !== null &&
+    mostrado.datos.ocupacion.total.turnos === 0 &&
+    mostrado.datos.ocupacion.total.estados.cancelados === 0 &&
+    mostrado.datos.recaudacion.total.enLinea === 0 &&
+    mostrado.datos.recaudacion.total.enLugar === 0 &&
+    mostrado.datos.recaudacion.total.devuelto === 0;
 
   return (
-    <div aria-busy={estado === "cargando"} className="space-y-8">
+    <div aria-busy={!vigentes && !error} className="space-y-8">
       <FiltroReservas
         filtro={filtro}
         onCambio={(nuevo) => {
@@ -128,7 +133,7 @@ export const TableroEstadisticas: React.FC<TableroEstadisticasProps> = ({
       />
 
       <p aria-live="polite" className="sr-only">
-        {estado === "listo" && `Estadísticas de ${etiquetaDelMes(mes)} actualizadas`}
+        {estado === "listo" && !atrasado && `Estadísticas de ${etiquetaDelMes(mes)} actualizadas`}
       </p>
 
       {error && (
@@ -147,42 +152,43 @@ export const TableroEstadisticas: React.FC<TableroEstadisticasProps> = ({
         </div>
       )}
 
-      <TarjetasDelTablero
-        filtro={filtro}
-        mes={mes}
-        estado={estado}
-        datos={vigentes}
-        periodo={periodo}
-      />
+      <div aria-busy={atrasado} className={`space-y-8 ${clasesDeAtenuado(atrasado)}`}>
+        <TarjetasDelTablero
+          filtro={filtroMostrado}
+          mes={mesMostrado}
+          estado={estado}
+          datos={mostrado?.datos ?? null}
+          periodo={atrasado ? periodoDeComparacion(mesMostrado, fechaDelNegocio(new Date())) : periodo}
+        />
 
-      {estado === "cargando" && (
-        <div
-          aria-hidden="true"
-          className="grid grid-cols-1 lg:grid-cols-2 gap-6"
-        >
-          {Array.from({ length: 6 }, (_, i) => (
-            <div
-              key={i}
-              className="h-64 rounded-panel bg-superficie border border-borde motion-safe:animate-pulse"
+        {estado === "cargando" && (
+          <div
+            aria-hidden="true"
+            className="grid grid-cols-1 lg:grid-cols-2 gap-6"
+          >
+            {Array.from({ length: 6 }, (_, i) => (
+              <div
+                key={i}
+                className="h-64 rounded-panel bg-superficie border border-borde motion-safe:animate-pulse"
+              />
+            ))}
+          </div>
+        )}
+
+        {mostrado &&
+          (sinDatos ? (
+            <p className="bg-superficie border border-borde rounded-panel p-8 text-center text-texto-suave text-sm">
+              No hubo turnos ni ingresos en {etiquetaDelMes(mesMostrado)}.
+            </p>
+          ) : (
+            <GraficosDelTablero
+              filtro={filtroMostrado}
+              mes={mesMostrado}
+              recaudacion={mostrado.datos.recaudacion}
+              ocupacion={mostrado.datos.ocupacion}
             />
           ))}
-        </div>
-      )}
-
-      {vigentes &&
-        estado === "listo" &&
-        (sinDatos ? (
-          <p className="bg-superficie border border-borde rounded-panel p-8 text-center text-texto-suave text-sm">
-            No hubo turnos ni ingresos en {etiquetaDelMes(mes)}.
-          </p>
-        ) : (
-          <GraficosDelTablero
-            filtro={filtro}
-            mes={mes}
-            recaudacion={vigentes.recaudacion}
-            ocupacion={vigentes.ocupacion}
-          />
-        ))}
+      </div>
     </div>
   );
 };

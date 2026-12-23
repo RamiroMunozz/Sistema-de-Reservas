@@ -41,7 +41,7 @@ export const GraficoBarrasHorizontales: React.FC<GraficoBarrasHorizontalesProps>
   mensajeVacio,
 }) => {
   const idResumen = useId();
-  const [referencia, fase] = useEntradaEnPantalla<HTMLDivElement>(`grafico:${titulo}`);
+  const [referencia, fase] = useEntradaEnPantalla<HTMLDivElement>();
   const ordenadas = ordenarPorOcupacion(filas);
   const textoDelPorcentaje = (fila: FilaDeBarra): string =>
     fila.porcentaje === null

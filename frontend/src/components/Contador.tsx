@@ -1,45 +1,58 @@
-import React, { useEffect, useState } from "react";
-import { useEntradaEnPantalla } from "../hooks/useEntradaEnPantalla";
+import React, { useEffect, useRef, useState } from "react";
+import { puedeAnimar, useEntradaEnPantalla } from "../hooks/useEntradaEnPantalla";
 
 interface ContadorProps {
-  /** Identifica el conteo para hacerlo una sola vez por carga de página. */
-  clave: string;
   valor: number;
   formatear: (valor: number) => string;
 }
 
-const DURACION_MS = 700;
+const DURACION_DE_ENTRADA_MS = 700;
+const DURACION_DE_CAMBIO_MS = 400;
 
 /**
- * Cuenta desde 0 hasta `valor` al entrar en pantalla (ADM-065). Los lectores de pantalla reciben
- * solo el valor final, sin región viva.
+ * Cuenta desde 0 al entrar en pantalla y, cuando el valor cambia, desde el número visible hasta el
+ * nuevo (ADM-065). Los lectores de pantalla reciben solo el valor final, sin región viva.
  */
-export const Contador: React.FC<ContadorProps> = ({ clave, valor, formatear }) => {
-  const [referencia, fase] = useEntradaEnPantalla<HTMLSpanElement>(clave);
-  const [avance, setAvance] = useState(0);
+export const Contador: React.FC<ContadorProps> = ({ valor, formatear }) => {
+  const [referencia, fase] = useEntradaEnPantalla<HTMLSpanElement>();
+  const anima = puedeAnimar();
+  const [mostrado, setMostrado] = useState(() => (puedeAnimar() ? 0 : valor));
+  // El mismo número, para leerlo en el efecto sin reiniciarlo en cada cuadro.
+  const visibleRef = useRef(mostrado);
+  const yaEntroRef = useRef(false);
 
   useEffect(() => {
-    if (fase !== "animando") return undefined;
+    if (fase === "espera" || !puedeAnimar()) return undefined;
+    const desde = visibleRef.current;
+    if (desde === valor) {
+      yaEntroRef.current = true;
+      return undefined;
+    }
+    const duracion = yaEntroRef.current ? DURACION_DE_CAMBIO_MS : DURACION_DE_ENTRADA_MS;
     let cuadro = 0;
     let inicio: number | null = null;
     const avanzar = (instante: number) => {
       inicio ??= instante;
-      const lineal = Math.min((instante - inicio) / DURACION_MS, 1);
+      const lineal = Math.min((instante - inicio) / duracion, 1);
       // Con desaceleración: rápido al principio y suave al llegar.
-      setAvance(1 - (1 - lineal) ** 3);
+      const avance = 1 - (1 - lineal) ** 3;
+      // Cuenta la parte entera y conserva los decimales del valor final, para que no salten.
+      const parcial =
+        lineal < 1
+          ? Math.trunc(desde + (valor - desde) * avance) + (valor - Math.trunc(valor))
+          : valor;
+      visibleRef.current = parcial;
+      setMostrado(parcial);
       if (lineal < 1) cuadro = requestAnimationFrame(avanzar);
+      else yaEntroRef.current = true;
     };
     cuadro = requestAnimationFrame(avanzar);
     return () => cancelAnimationFrame(cuadro);
-  }, [fase]);
+  }, [valor, fase]);
 
-  // Un 0 se muestra directamente.
-  if (fase === "final" || avance === 1 || valor === 0) {
+  if (!anima || mostrado === valor) {
     return <span ref={referencia}>{formatear(valor)}</span>;
   }
-
-  // Cuenta la parte entera y conserva los decimales del valor final, para que no salten.
-  const parcial = Math.trunc(valor * avance) + (valor - Math.trunc(valor));
 
   return (
     <span ref={referencia}>
@@ -49,7 +62,7 @@ export const Contador: React.FC<ContadorProps> = ({ clave, valor, formatear }) =
         aria-hidden="true"
         className={fase === "espera" ? "motion-safe:opacity-0" : "tabular-nums"}
       >
-        {formatear(fase === "espera" ? valor : parcial)}
+        {formatear(fase === "espera" ? valor : mostrado)}
       </span>
     </span>
   );

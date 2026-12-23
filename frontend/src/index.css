@@ -310,6 +310,13 @@
   }
 }
 
+/* Fundido de la grilla al llegar otra fecha (ADM-012); parte de la opacidad de la grilla atenuada. */
+@keyframes fundido {
+  from {
+    opacity: 0.5;
+  }
+}
+
 @media screen and (prefers-reduced-motion: no-preference) {
   .entrada-aparecer {
     animation: aparecer 400ms ease-out;
@@ -322,6 +329,10 @@
   .entrada-horizontal {
     animation: crecer-horizontal 700ms cubic-bezier(0.22, 1, 0.36, 1);
     transform-origin: left;
+  }
+
+  .entrada-fundido {
+    animation: fundido 200ms ease-out;
   }
 
   .entrada-en-espera {

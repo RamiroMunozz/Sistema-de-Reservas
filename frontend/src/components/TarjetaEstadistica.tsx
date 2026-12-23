@@ -18,8 +18,8 @@ interface TarjetaEstadisticaProps {
   desglose?: React.ReactNode;
   /** Comparación con el período anterior (ADM-040); debajo del desglose, sin mover el ícono, la etiqueta ni el valor. */
   comparacion?: React.ReactNode;
-  /** Con ella, la tarjeta aparece al entrar en pantalla (ADM-065); sin ella no se anima. */
-  claveDeEntrada?: string;
+  /** La tarjeta aparece al entrar en pantalla (ADM-065); sin esto no se anima. */
+  animaAlEntrar?: boolean;
 }
 
 /** Tarjeta de estadística del panel: ícono, etiqueta y valor arriba, y el desglose y la comparación opcionales abajo (ADM-011, ADM-032, ADM-040). */
@@ -31,11 +31,9 @@ export const TarjetaEstadistica: React.FC<TarjetaEstadisticaProps> = ({
   colorValor = "text-texto-fuerte",
   desglose,
   comparacion,
-  claveDeEntrada,
+  animaAlEntrar = false,
 }) => {
-  const [referencia, fase] = useEntradaEnPantalla<HTMLDivElement>(
-    claveDeEntrada ?? null,
-  );
+  const [referencia, fase] = useEntradaEnPantalla<HTMLDivElement>(animaAlEntrar);
 
   return (
     <div

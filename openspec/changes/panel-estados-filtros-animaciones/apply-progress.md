@@ -396,3 +396,78 @@ Total del código: 367 líneas (314 altas y 53 bajas), dentro del presupuesto de
 - **360 px:** la tarjeta mide 149 px durante todo el conteo, la página no desborda y ningún elemento queda en espera tras recorrerla.
 - **Grilla e historial:** sin animaciones de entrada.
 - **Sin comprobar:** Firefox, lector de pantalla real, importes de siete cifras o más a 360 px y neto negativo durante el conteo.
+
+## Fase 6: verificación final (orquestador, 2026-12-23, sobre `fc7a8b2`)
+
+- **6.1:** `eslint` 0, build correcto, `verificar:paleta` 0, `verificar:contraste` cumple en 5 temas, `verificar:temas` coherente.
+- **6.2:** `tsc --noEmit` 0 y `test:unit` 1537 de 1537 (62 archivos).
+- **6.3:** `backend/` sin cambios desde `1a4cead`; ningún `any` nuevo; frontend 1166/259 en 23 archivos.
+- **6.4:** cuatro pestañas del panel en los cinco temas a 360, 768 y 1280 px (60 combinaciones), sin desborde horizontal; tarjetas de la grilla de 96 px; el modo "Bloquear turnos" entra y sale con `Esc`. Teclado y "Mis reservas": G1 a G12.
+- **6.5:** criterios de éxito 1 a 12 cumplidos, con la evidencia de G1 a G12. "Completada" no aparece en `frontend/src`. El reembolso de G6 usó una respuesta simulada.
+- **Sin verificar:** Firefox, lector de pantalla real, teléfono real e importes de siete cifras o más a 360 px.
+- **6.2, suite completa:** `npm test` contra `reservas_prueba`, 2208 de 2208 (97 archivos), sin omitidas.
+
+## Animaciones en cada entrada (pedido del usuario, 2026-12-23)
+
+- `olvidarEntradas` vacía el registro al desmontar `TableroEstadisticas`. Reemplaza la regla "una vez por carga de página" de G9.
+- En Chromium, tres entradas seguidas a "Estadísticas" (desde la grilla y desde "Canchas") animaron cada vez las 8 tarjetas, el conteo de $0 a $112.000 y todas las barras. Cambiar de mes y volver no repitió nada. Ningún elemento quedó en espera.
+- `eslint` 0, build correcto y los tres controles de temas en verde después del cambio.
+- **6.6:** procesos propios detenidos, semilla recargada, `principal` en `oscuro` y `dist` compilado sin `VITE_API_URL`.
+
+## T4b: cambio de fecha sin saltos (pedido del usuario, 2026-12-23)
+
+Hechas: 5.17 a 5.24. Pendientes: 5.25 (orquestador, guion G13) y 5.16 (commit del usuario, compartido con 5.14).
+
+| Archivo | Líneas (+/-) | Contenido |
+|---|---|---|
+| `frontend/src/hooks/useConservado.ts` (nuevo) | 27 / 0 | `useConservado` y `clasesDeAtenuado` |
+| `frontend/src/components/TableroEstadisticas.tsx` | 55 / 49 | Período anterior en pantalla mientras carga |
+| `frontend/src/components/EstadisticasDelPeriodo.tsx` | 20 / 12 | Título y valores anteriores en lugar de "..." |
+| `frontend/src/components/Contador.tsx` | 33 / 20 | Cuenta desde el número visible |
+| `frontend/src/hooks/useEntradaEnPantalla.ts` | 8 / 14 | Sin registro ni claves |
+| `frontend/src/components/TarjetaEstadistica.tsx`, `TarjetasDelTablero.tsx` | 16 / 28 | `animaAlEntrar` y contadores sin clave |
+| `frontend/src/components/GraficoColumnas.tsx` | 38 / 28 | Marco del día que se desliza |
+| `frontend/src/components/GraficosDelTablero.tsx`, `BarraComposicion.tsx`, `GraficoBarrasHorizontales.tsx` | 5 / 5 | `key={mes}` en el contenedor y hook sin clave |
+| `frontend/src/pages/AdminDashboard.tsx` | 37 / 5 | Grilla anterior inerte, fundido y aviso de error |
+| `frontend/src/index.css` | 11 / 0 | `fundido` |
+
+Total frente a `fc7a8b2`, incluido lo que estaba sin commit de 5.14: 411 líneas (250 altas y 161 bajas), 11 por encima del presupuesto de 400. No se recortó.
+
+### Verificación (desde `frontend/`, binarios de `node_modules/.bin`)
+
+| Comprobación | Resultado |
+|---|---|
+| `eslint .` | Código 0 |
+| `tsc -b` | Código 0 |
+| `vite build` sin `VITE_API_URL` | Correcto (CSS 46,33 kB, JS 469,37 kB) |
+| `node scripts/clases-paleta.mjs` | Total 0 |
+| `node scripts/contraste.mjs` | Todos los pares cumplen en 5 temas |
+| `node scripts/coherencia-temas.mjs` | Temas coherentes (5 temas, 4 rutas fijas, 22 casos) |
+| CSS compilado | `fundido`, `.entrada-fundido`, `opacity-50`, `delay-150`, `motion-reduce:duration-0` y las clases de deslizamiento |
+| `git diff --check` | Sin avisos |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `eslint .`, `tsc -b` y `vite build`: código 0 (sin runner de pruebas en el frontend) |
+| Verificación en ejecución | Pendiente: guion G13 (orquestador) |
+| Reversa | `git revert` del commit compartido de 5.14 y T4b |
+
+### Desvíos, riesgos y sin verificar
+
+- El registro `yaAnimadas` y `olvidarEntradas` se quitaron: montar equivale a animar. Volver de "Mes" a "Día" anima otra vez las tarjetas del día, porque se montan de nuevo.
+- Texto nuevo no previsto en el diseño del pedido: "No se pudo cargar la grilla del día.". Antes, ante un error, quedaban las reservas de la fecha anterior bajo la fecha nueva.
+- Un refresco de la misma fecha conserva la grilla (inerte, sin atenuar) y ya no muestra "Cargando grilla del día...".
+- En las tarjetas de la grilla y del historial, ante un error se mantiene ADM-035: los valores anteriores bajo el título nuevo, con el aviso.
+- Sin verificar en el navegador: todo lo visual y el comportamiento en ejecución (G13).
+
+## Guion G13: cambio de fecha (orquestador, 2026-12-23, Chromium a 1280 px, con respuestas demoradas a propósito)
+
+- **Grilla, otra fecha:** alto constante de 1289 px (antes bajaba a 900). La grilla anterior queda `inert` con su propio título y se atenúa solo si la respuesta tarda más de 150 ms. Con dos cambios seguidos y respuestas fuera de orden queda la última fecha elegida.
+- **Grilla, error:** se muestra el aviso y ninguna reserva de la fecha anterior; al elegir otra fecha se recupera. Las tarjetas de resumen conservan los valores anteriores bajo el título nuevo, junto al aviso (ADM-035, comportamiento previo).
+- **Refrescar la misma fecha:** sin atenuado y con el desplazamiento conservado. Cambiar de fecha apaga el modo "Bloquear turnos", como antes.
+- **Estadísticas, otro día:** conteo de $112.000 a $56.000 y marco deslizado de 482 a 426, sin repetir barras. Rótulo dentro del dibujo los días 1 y 31.
+- **Estadísticas, otro mes:** período anterior completo y atenuado, sin esqueletos; al llegar el nuevo, conteo y barras desde el cero. Con error, "—" y aviso.
+- **React en modo desarrollo (StrictMode):** mismos resultados, sin errores en la consola. **Movimiento reducido:** ninguna animación ni valor intermedio.
+- **Sin comprobar:** foco sobre un control de la grilla durante un refresco; Firefox y teléfono real.

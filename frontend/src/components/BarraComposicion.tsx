@@ -42,7 +42,7 @@ export const BarraComposicion: React.FC<BarraComposicionProps> = ({
   mensajeVacio,
 }) => {
   const idResumen = useId();
-  const [referencia, fase] = useEntradaEnPantalla<HTMLDivElement>(`grafico:${titulo}`);
+  const [referencia, fase] = useEntradaEnPantalla<HTMLDivElement>();
   const porcentajes = porcentajesQueSuman100(partes.map((parte) => parte.valor));
   const vacia = partes.every((parte) => parte.valor === 0);
   const resumen = vacia

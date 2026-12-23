@@ -57,6 +57,11 @@ const GEOMETRIA: GeometriaDelGrafico = {
   margenInferior: 28,
 };
 
+/** Medio ancho aproximado del rótulo del día resaltado, en unidades del dibujo: no lo deja salirse. */
+const MEDIO_ROTULO_RESALTADO = 32;
+/** El marco y su rótulo se deslizan de un día a otro (ADM-065). */
+const DESLIZAMIENTO = "motion-safe:transition-transform motion-safe:duration-300";
+
 const sumar = (valores: number[]): number =>
   valores.reduce((suma, valor) => suma + valor, 0);
 
@@ -79,7 +84,7 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
   rotuloVerTodas,
 }) => {
   const idResumen = useId();
-  const [referencia, fase] = useEntradaEnPantalla<SVGSVGElement>(`grafico:${titulo}`);
+  const [referencia, fase] = useEntradaEnPantalla<SVGSVGElement>();
   // Índices de las series ocultas; -1 es el negativo, como en `TramoDeColumna`.
   const [ocultas, setOcultas] = useState<readonly number[]>([]);
   const estaVisible = (indice: number): boolean => !ocultas.includes(indice);
@@ -112,6 +117,14 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
   );
   const dibujadas = dibujarColumnas(columnasDelDibujo, eje, GEOMETRIA);
   const yCero = posicionY(0, eje, GEOMETRIA);
+  const anchoDeBanda = (GEOMETRIA.ancho - GEOMETRIA.margenIzquierdo) / columnas.length;
+  // Un solo marco fuera de las columnas; `undefined` sin día elegido.
+  const centroResaltado =
+    indiceResaltado === undefined ? undefined : dibujadas[indiceResaltado]?.centro;
+  const centroDelRotulo = Math.min(
+    Math.max(centroResaltado ?? 0, GEOMETRIA.margenIzquierdo + MEDIO_ROTULO_RESALTADO),
+    GEOMETRIA.ancho - MEDIO_ROTULO_RESALTADO,
+  );
 
   const columnasDeLaTabla = [
     ...series.map((serie) => serie.nombre),
@@ -206,9 +219,6 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
                   ? [`${nombreDelNegativo} ${formatear(columna.negativo)}`]
                   : []),
               ].join(", ");
-              const resaltada = indice === indiceResaltado;
-              const banda = GEOMETRIA.ancho - GEOMETRIA.margenIzquierdo;
-              const anchoDeBanda = banda / columnas.length;
               return (
                 <g key={columna.rotulo}>
                   <title>
@@ -238,30 +248,6 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
                       />
                     ))}
                   </g>
-                  {resaltada && (
-                    <>
-                      <rect
-                        x={dibujada.centro - anchoDeBanda / 2}
-                        y={GEOMETRIA.margenSuperior}
-                        width={anchoDeBanda}
-                        height={GEOMETRIA.alto - GEOMETRIA.margenSuperior - GEOMETRIA.margenInferior}
-                        className="fill-none stroke-texto-fuerte"
-                        strokeWidth={1.5}
-                      />
-                      {etiquetaResaltada && (
-                        <text
-                          x={dibujada.centro}
-                          y={GEOMETRIA.margenSuperior - 8}
-                          textAnchor={
-                            dibujada.centro > GEOMETRIA.ancho / 2 ? "end" : "start"
-                          }
-                          className="fill-texto-fuerte text-[10px] font-semibold"
-                        >
-                          {etiquetaResaltada}
-                        </text>
-                      )}
-                    </>
-                  )}
                   <text
                     x={dibujada.centro}
                     y={GEOMETRIA.alto - 10}
@@ -277,6 +263,30 @@ export const GraficoColumnas: React.FC<GraficoColumnasProps> = ({
                 </g>
               );
             })}
+            {centroResaltado !== undefined && (
+              // Sin eventos de puntero, para no tapar los textos emergentes de las columnas.
+              <g className="pointer-events-none">
+                <rect
+                  x={-anchoDeBanda / 2}
+                  y={GEOMETRIA.margenSuperior}
+                  width={anchoDeBanda}
+                  height={GEOMETRIA.alto - GEOMETRIA.margenSuperior - GEOMETRIA.margenInferior}
+                  className={`fill-none stroke-texto-fuerte ${DESLIZAMIENTO}`}
+                  style={{ transform: `translateX(${centroResaltado}px)` }}
+                  strokeWidth={1.5}
+                />
+                {etiquetaResaltada && (
+                  <text
+                    y={GEOMETRIA.margenSuperior - 8}
+                    textAnchor="middle"
+                    className={`fill-texto-fuerte text-[10px] font-semibold ${DESLIZAMIENTO}`}
+                    style={{ transform: `translateX(${centroDelRotulo}px)` }}
+                  >
+                    {etiquetaResaltada}
+                  </text>
+                )}
+              </g>
+            )}
             <line
               x1={GEOMETRIA.margenIzquierdo}
               x2={GEOMETRIA.ancho}
