@@ -27,6 +27,7 @@ import {
 import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
 import { SeccionDatosNegocio } from "../components/SeccionDatosNegocio";
 import { SeccionPoliticaCobro } from "../components/SeccionPoliticaCobro";
+import { SeccionTema } from "../components/SeccionTema";
 import { CobroReserva } from "../components/CobroReserva";
 import { DetalleReserva } from "../components/DetalleReserva";
 import { VentanaDialogo } from "../components/VentanaDialogo";
@@ -1224,13 +1225,16 @@ export const AdminDashboard: React.FC = () => {
         />
       )}
 
-      {/* Datos del negocio (ADM-055) y política de cobro con su aviso de Mercado Pago (ADM-024), solo en la pestaña "Canchas" */}
+      {/* Datos del negocio (ADM-055), política de cobro con su aviso de Mercado Pago (ADM-024) y tema (ADM-062), solo en la pestaña "Canchas" */}
       {activeTab === "courts" && (
         <div className="mb-10">
           <div className="mb-10">
             <SeccionDatosNegocio />
           </div>
-          <SeccionPoliticaCobro versionConexion={versionConexion} />
+          <div className="mb-10">
+            <SeccionPoliticaCobro versionConexion={versionConexion} />
+          </div>
+          <SeccionTema />
         </div>
       )}
 

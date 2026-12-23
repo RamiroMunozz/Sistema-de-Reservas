@@ -20,7 +20,9 @@ Modo: estándar (el frontend no tiene TDD). Almacén: hybrid.
 | 8.2 a 8.7 | hechas | Ver "TB2: resultados" |
 | 8.9 | parcial | Parte estática y medición hechas; falta la 8.8 (orquestador) |
 | 9.1 a 9.11 | hechas | Ver "T5b1: resultados" |
-| 9.12 | parcial | Lint, build, tres scripts y medición hechos; faltan G1 y G2 (orquestador) |
+| 9.12, 9.13 | hechas | G1 y G2 hechos (ver "T5b1: guiones G1 y G2"); commit `660f436` |
+| 10.1 a 10.3 | hechas | Ver "T5b2: resultados" |
+| 10.4 | parcial | Código, lint, build, tres scripts y medición hechos; faltan G5 y G3 (orquestador) |
 
 ## T1: resultados
 
@@ -188,3 +190,29 @@ Modo: estándar (el frontend no tiene runner de pruebas). Base: a02dbfa.
 ### T5b1: guiones G1 y G2 (9.12, orquestador, 2026-12-23)
 
 Hecho el 2026-12-23: lint, build, `verificar:paleta` (0), `verificar:contraste` y `verificar:temas` en verde; medido: 582 líneas (tamaño consultado al usuario). G1, nueve pasos correctos en Chromium; con la CPU 6 veces más lenta el primer pintado de la página ya es "Claro" (el lienzo vacío previo lo pone el navegador: negro o blanco según su preferencia de color). El paso 5 falló primero: `frontend/src/api/sesion.ts` leía `localStorage` sin protección (defecto previo) y la página quedaba en blanco; se corrigió la lectura y el borrado, y pasó. G2 correcto: ingreso, registro, "Mis reservas" y `/` en "Oscuro"; ida y vuelta por la barra dos veces sin fotogramas con el tema equivocado; sin selector de tema en la barra ni en el menú para visitante y jugador. Sin verificar: menú del dueño y del súper admin en ejecución (sin cambios de código), la sesión vencida que no pasó por `limpiarSesion`, el inicio de sesión con el almacenamiento bloqueado (`guardarSesion` sigue fallando) y Firefox.
+
+## T5b2: resultados (2026-12-23)
+
+Modo: estándar (el frontend no tiene runner de pruebas). Base: 660f436. Entrega: `ask-on-risk`, `stacked-to-main` (un commit por tramo).
+
+| Evidencia | Valor |
+|---|---|
+| Comprobación enfocada | Desde `frontend`: `npm.cmd run lint` sin errores; `npm.cmd run build` (sin `VITE_API_URL`) correcto; `verificar:paleta` total 0; `verificar:contraste` todos los pares cumplen en 5 temas; `verificar:temas` 5 temas en 5 copias, 4 rutas fijas y 22 casos |
+| Comprobación en ejecución | Pendiente: G5 y G3 los hace el orquestador; no se levantaron servidores |
+| Límite de reversa | `components/SeccionTema.tsx`, `cambiarTemaDelNegocio` en `api/negocios.ts` y su montaje en `pages/AdminDashboard.tsx`; el tema guardado se sigue aplicando |
+
+- Archivos: nuevo `src/components/SeccionTema.tsx` (156); cambiados `src/api/negocios.ts` (+9) y `src/pages/AdminDashboard.tsx` (+6 y -2). Sin cambios en el backend ni en `Navbar.tsx`.
+- Tamaño: 173 líneas (estimado ~140), dentro de 400.
+
+## T5b2: desvíos del diseño y notas
+
+- `temaVigente` (tarea 10.2, D22) no se consume: la selección parte de `negocioDelDueno.datos.tema`, que en el panel es el mismo tema, y una variable sin uso no pasa el lint.
+- El `legend` "Tema" es `sr-only` porque el título visible de la sección ya dice "Tema".
+- El `div` de "Política de cobro" se envolvió con `mb-10` para separarlo de la sección nueva, como "Datos del negocio".
+- Como en D22, al guardar se publica `{ ...datos, tema }` con los datos del momento del envío: si el dueño guarda nombre o dirección mientras el `PATCH` del tema está en vuelo, la barra y la sección vecina vuelven a los datos anteriores hasta recargar (la base queda correcta).
+
+### T5b2: guiones G5 y G3 (10.4, orquestador, 2026-12-23)
+
+Hecho el 2026-12-23: 173 líneas. G5, nueve pasos correctos en Chromium: panel en el tema propio desde el primer pintado con la CPU 6 veces más lenta; sección solo en "Canchas", filas y botón de 44 px; elegir no publica; error de red ("No se pudo guardar el tema.") y 400 real del servidor conservan la selección; guardar cambia el panel sin recargar, y el visitante, el jugador y la reserva de invitado ven el tema nuevo; el segundo dueño no ve el tema del primero; crear bloqueos sigue funcionando (con clics; el arrastre no se repitió); jugador y súper admin no ven la sección. G3 parcial: las cinco pestañas del panel en los cinco temas, con 1430 textos medidos, y la sección a 360 px sin desborde; no se repitieron las ventanas ni las pantallas públicas (T5a).
+
+Insumo para T6 (contraste medido sobre el fondo compuesto, por debajo de 4,5:1 en la insignia teñida): "Invitado" y "No conectado" 3,80 a 4,35 en cuatro temas, "Vigente" 3,52 a 4,17 en cuatro temas, "Confirmada" 4,34 (Bosque suave) y 4,22 (Cacao); y la descripción de la política de cobro elegida, 4,41 (Bosque suave) y 4,43 (Cacao), que T6 no enumera. `verificar:contraste` no los detecta porque no mide fondos con opacidad.
