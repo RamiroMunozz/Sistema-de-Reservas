@@ -9,6 +9,7 @@ import {
   validarSemana,
   type DiaDeLaSemana,
 } from "../courts/horarios.js";
+import { TEMAS_NEGOCIO } from "../negocios/tema.js";
 
 // Los máximos coinciden con las columnas de `Court` (VarChar(100) y Decimal(10,2)).
 export const LARGO_MINIMO_NOMBRE_CANCHA = 3;
@@ -99,6 +100,10 @@ export const politicaCobroSchema = z.object({
   ),
 });
 
+export const temaSchema = z.object({
+  tema: z.enum(TEMAS_NEGOCIO, "El tema debe ser oscuro, claro, lino, bosque-suave o cacao"),
+});
+
 // Horario semanal de una cancha (CAN-020, D9). Mensajes exactos de la spec.
 const MENSAJE_SIETE_DIAS = "Se debe enviar el horario de los 7 días de la semana, uno por día.";
 const MENSAJE_FORMATO_HORA = "La hora debe tener el formato HH:MM.";
@@ -187,6 +192,7 @@ export const horariosSchema = z
   });
 
 export type CambioPoliticaCobroDTO = z.infer<typeof politicaCobroSchema>;
+export type CambioTemaDTO = z.infer<typeof temaSchema>;
 export type HorariosDTO = z.infer<typeof horariosSchema>;
 export type CreateCourtDTO = z.infer<typeof createCourtSchema>;
 export type UpdateCourtDTO = z.infer<typeof updateCourtSchema>;

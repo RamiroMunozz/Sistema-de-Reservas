@@ -17,6 +17,8 @@ Modo: estándar (el frontend no tiene TDD). Almacén: hybrid.
 | 0.1, 1.9, 2.6 | del usuario | Commits (2.6 pendiente) |
 | 7.1 a 7.8 | hechas | Ver "TB1: resultados" |
 | 7.10 | parcial | Parte estática y medición hechas; falta la 7.9 (orquestador: base 5433 y HTTP real) |
+| 8.2 a 8.7 | hechas | Ver "TB2: resultados" |
+| 8.9 | parcial | Parte estática y medición hechas; falta la 8.8 (orquestador) |
 
 ## T1: resultados
 
@@ -140,3 +142,23 @@ Modo: estándar (el frontend no tiene TDD). Almacén: hybrid.
 - REFACTOR (7.8): sin duplicación. Final: `tsc` sin errores; `test:unit` 61 archivos y 1510 pruebas (también con `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`); `npm test` 96 archivos y 2172 pruebas, omitidas 0 (2154 + 18 nuevas). Una corrida intermedia dio 2171 de 2172: `migracionDireccionesAnteriores.test.ts` enumeraba las columnas de `negocios` y ahora incluye `tema`.
 - Tamaño (7.10): 277 líneas (altas más bajas): código 34 (`schema.prisma` 3, controlador 4, servicio 11, `tema.ts` 16), migración 13, pruebas 230 (`temaNegocio.test.ts` 215 nuevo y 15 en los ajustes). Estimado ~230; dentro de 400; sin `size:exception`.
 - Pendiente del orquestador: 7.9 (migración en la base 5433 y HTTP real), que cierra 7.10.
+
+## TB2: resultados (2026-12-22)
+
+Modo: TDD estricto. Zod instalado: 4.6.7.
+
+- Red de seguridad (sobre befe275, `reservas_prueba` con semilla recargada): `tsc --noEmit` sin errores; `test:unit` 61 archivos y 1510 pruebas; `npm test` 96 archivos y 2172 pruebas.
+- RED 8.2: `tests/temaNegocioDueno.test.ts` (nuevo, Prisma simulado, 27 pruebas): 14 fallan con 404 por la ruta inexistente; 13 pasan (401 y 403, heredados de `router.use(soloDueno)`, y las funciones puras de TB1).
+- RED 8.3: `tests/temaNegocio.test.ts` (9 pruebas nuevas): 8 fallan con 404; la de `PATCH /admin/negocio` que ignora `tema` ya pasaba (resguardo).
+- GREEN (8.4 a 8.6): `temaSchema` y `CambioTemaDTO` en `admin.dto.ts`; `AdminService.cambiarTema` y `RespuestaTema`; `AdminController.cambiarTema`; ruta `PATCH /tema`. 54 de 54 en los dos archivos.
+- 8.1 (dato para el orquestador): con Zod 4.6.7, `z.enum(TEMAS_NEGOCIO, "<mensaje>")` compila con la tupla `as const` y los siete casos inválidos responden 400 con `errors` igual a `[{ field: "tema", message }]`. La tarea queda sin marcar.
+- TRIANGULATE: cinco identificadores, siete cuerpos inválidos, 404, campos ajenos, aislamiento A y B, tema vigente. REFACTOR (8.7): sin cambios.
+- Final: `tsc --noEmit` sin errores; `test:unit` 62 archivos y 1537 pruebas (también con `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`); `npm test` 97 archivos y 2208 pruebas, omitidas 0.
+- Tamaño: 299 líneas (altas más bajas): código 42 (controlador 15, servicio 20, DTO 6, rutas 1), pruebas 257 (`temaNegocioDueno.test.ts` 154, `temaNegocio.test.ts` 103). Estimado ~280; dentro de 400; sin `size:exception`. Finales de línea LF.
+- Desvíos del diseño: ninguno de comportamiento; el servicio desestructura `tema` del resultado en lugar de `resultado.tema`.
+- Reversa: las cuatro piezas de `admin.*` y sus pruebas; TB1 sigue válido.
+- Pendiente: 8.8 (orquestador, HTTP real y migración desde cero), que cierra 8.1 y 8.9; 8.10 (usuario).
+
+### TB2: verificación en ejecución (8.8, orquestador, 2026-12-22)
+
+Hecho el 2026-12-22: `migrate deploy` desde cero en una base temporal (creada y borrada) sin errores, y sin pendientes sobre `reservas_prueba`. Por HTTP real: 401 sin token, 403 a `JUGADOR` y `SUPER_ADMIN`, 400 con `"azul"` y cuerpo vacío, 200 con los cinco temas y con el mismo tema repetido; con el id y el slug de B en el cuerpo y en la consulta cambió solo A; los campos ajenos no modificaron nada; `PATCH /admin/negocio` cambió solo el nombre; la dirección anterior devolvió el slug y el tema vigentes. Migración aplicada también en la base de desarrollo (5433). Datos devueltos y backend propio detenido.

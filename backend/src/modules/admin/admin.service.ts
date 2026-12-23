@@ -16,12 +16,14 @@ import {
   buscarComplejoPropio,
   traducirNoEncontrado,
 } from "../negocios/pertenencia.js";
+import { temaDeLaBase, type TemaNegocio } from "../negocios/tema.js";
 import {
   CreateCourtDTO,
   UpdateCourtDTO,
   MetricsQueryDTO,
   PorcentajeSenaDTO,
   CambioPoliticaCobroDTO,
+  CambioTemaDTO,
   RecaudacionQueryDTO,
   OcupacionQueryDTO,
   HorariosDTO,
@@ -41,6 +43,10 @@ const MENSAJE_NEGOCIO_NO_ENCONTRADO = "Negocio no encontrado.";
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 
 export type RespuestaPoliticaCobro = Pick<Negocio, "politicaCobro">;
+
+export interface RespuestaTema {
+  tema: TemaNegocio;
+}
 
 export type CanchaDelPanel = Court & { reservasFuturas: number; schedules: VistaHorario[] };
 
@@ -225,6 +231,20 @@ export class AdminService {
         }),
       MENSAJE_NEGOCIO_NO_ENCONTRADO,
     );
+  }
+
+  // Una sola fila y enviar el tema vigente no es un conflicto: sin bloqueo ni transacción (ADM-061).
+  async cambiarTema(idNegocio: string, dto: CambioTemaDTO): Promise<RespuestaTema> {
+    const { tema } = await traducirNoEncontrado(
+      () =>
+        prisma.negocio.update({
+          where: { id: idNegocio },
+          data: { tema: dto.tema },
+          select: { tema: true },
+        }),
+      MENSAJE_NEGOCIO_NO_ENCONTRADO,
+    );
+    return { tema: temaDeLaBase(tema) };
   }
 
   /**

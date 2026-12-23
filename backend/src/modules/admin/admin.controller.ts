@@ -9,6 +9,7 @@ import {
   idComplejoSchema,
   porcentajeSenaSchema,
   politicaCobroSchema,
+  temaSchema,
   horariosSchema,
 } from "./admin.dto.js";
 import { idCanchaSchema } from "../courts/court.dto.js";
@@ -146,6 +147,20 @@ export class AdminController {
         datos,
       );
       res.status(200).json(politica);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  cambiarTema = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const datos = temaSchema.parse(req.body);
+      const tema = await this.adminService.cambiarTema(obtenerIdNegocio(req), datos);
+      res.status(200).json(tema);
     } catch (error) {
       next(error);
     }

@@ -18,6 +18,7 @@ router.get("/recaudacion", controller.obtenerRecaudacion);
 router.get("/ocupacion", controller.obtenerOcupacion);
 router.get("/politica-cobro", controller.obtenerPoliticaCobro);
 router.patch("/politica-cobro", controller.cambiarPoliticaCobro);
+router.patch("/tema", controller.cambiarTema);
 router.get("/negocio", negocioController.obtenerDelDueno);
 router.patch("/negocio", negocioController.editarDelDueno);
 router.get("/complexes", controller.listarComplejos);

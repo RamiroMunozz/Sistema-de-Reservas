@@ -11,11 +11,13 @@ import {
 } from "./ayudantes/negociosDePrueba.js";
 import { payloadDePrueba } from "./ayudantes/tokens.js";
 
-// Tema del negocio en la base y en sus dos vistas de lectura (NEG-034, NEG-001, NEG-006, NEG-007, ADM-052).
+// Tema del negocio en la base, en sus dos vistas de lectura y en su edición por el dueño
+// (NEG-034, NEG-001, NEG-006, NEG-007, ADM-052, ADM-061).
 // Solo corre contra la base descartable.
 const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const RUTA_DUENO = "/api/v1/admin/negocio";
+const RUTA_TEMA = "/api/v1/admin/tema";
 const RUTA_PUBLICA = "/api/v1/negocios";
 const RUTA_ALTA = "/api/v1/plataforma/negocios";
 
@@ -55,6 +57,20 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Tema del negocio", () => {
     }
     await prisma.user.deleteMany({ where: { email: { endsWith: `${sufijo}@tema.test` } } });
   });
+
+  // Todo lo que un cambio de tema no debe tocar (NEG-034).
+  const datosDelNegocio = (id: string) =>
+    prisma.negocio.findUniqueOrThrow({
+      where: { id },
+      select: {
+        nombre: true,
+        slug: true,
+        activo: true,
+        politicaCobro: true,
+        tema: true,
+        direccionesAnteriores: { select: { slug: true } },
+      },
+    });
 
   describe("columna con valor por defecto y CHECK (NEG-034, NEG-001, NEG-007)", () => {
     it("un negocio nuevo toma el tema oscuro", async () => {
@@ -210,6 +226,91 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Tema del negocio", () => {
         direccionesAnteriores: [],
         tema: "lino",
       });
+    });
+  });
+
+  describe("PATCH /admin/tema (ADM-061, NEG-034)", () => {
+    it.each(["claro", "lino", "bosque-suave", "cacao", "oscuro"])(
+      "guarda %s y las dos vistas lo informan",
+      async (tema) => {
+        const negocio = await negocioNuevo();
+        await fijarTema(negocio.id, tema === "oscuro" ? "lino" : "oscuro");
+
+        const respuesta = await request(app).patch(RUTA_TEMA).set(tokenDe(negocio)).send({ tema });
+
+        expect(respuesta.status).toBe(200);
+        expect(respuesta.body).toEqual({ tema });
+        const delDueno = await request(app).get(RUTA_DUENO).set(tokenDe(negocio));
+        expect(delDueno.body.tema).toBe(tema);
+        const publico = await request(app).get(`${RUTA_PUBLICA}/${negocio.slug}`);
+        expect(publico.body.tema).toBe(tema);
+      },
+    );
+
+    it("enviar el tema vigente responde 200 sin conflicto", async () => {
+      const negocio = await negocioNuevo();
+      await fijarTema(negocio.id, "claro");
+
+      const respuesta = await request(app)
+        .patch(RUTA_TEMA)
+        .set(tokenDe(negocio))
+        .send({ tema: "claro" });
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body).toEqual({ tema: "claro" });
+    });
+
+    it("el dueño de A que envía el id y el slug de B solo cambia el tema de A", async () => {
+      const negocioA = await negocioNuevo();
+      const negocioB = await negocioNuevo();
+      const antesB = await datosDelNegocio(negocioB.id);
+
+      const respuesta = await request(app)
+        .patch(RUTA_TEMA)
+        .query({ negocioId: negocioB.id, slug: negocioB.slug })
+        .set(tokenDe(negocioA))
+        .send({ tema: "lino", id: negocioB.id, negocioId: negocioB.id, slug: negocioB.slug });
+
+      expect(respuesta.status).toBe(200);
+      expect((await datosDelNegocio(negocioA.id)).tema).toBe("lino");
+      expect(await datosDelNegocio(negocioB.id)).toEqual(antesB);
+    });
+
+    it("cambiar el tema no toca nombre, slug, direcciones anteriores, política ni activo", async () => {
+      const negocio = await negocioNuevo();
+      await prisma.direccionAnteriorNegocio.create({
+        data: { negocioId: negocio.id, slug: `tema-previo-${sufijo}` },
+      });
+      const antes = await datosDelNegocio(negocio.id);
+
+      const respuesta = await request(app)
+        .patch(RUTA_TEMA)
+        .set(tokenDe(negocio))
+        .send({
+          tema: "cacao",
+          nombre: "Otro nombre",
+          slug: `otro-slug-${sufijo}`,
+          activo: false,
+          politicaCobro: "EN_EL_LUGAR",
+        });
+
+      expect(respuesta.status).toBe(200);
+      expect(await datosDelNegocio(negocio.id)).toEqual({ ...antes, tema: "cacao" });
+    });
+
+    it("PATCH /admin/negocio ignora el tema y cambia solo el nombre (ADM-053)", async () => {
+      const negocio = await negocioNuevo();
+      await fijarTema(negocio.id, "lino");
+      const nombre = `Renombrado ${sufijo}`;
+
+      const respuesta = await request(app)
+        .patch(RUTA_DUENO)
+        .set(tokenDe(negocio))
+        .send({ nombre, tema: "claro" });
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body).toMatchObject({ nombre, slug: negocio.slug, tema: "lino" });
+      expect((await datosDelNegocio(negocio.id)).tema).toBe("lino");
     });
   });
 });
