@@ -1,7 +1,7 @@
 # Progreso de aplicación: perfil-usuario (N.º 20)
 
 Modo: TDD estricto (Vitest). Entrega: un commit del usuario por tramo en `desarrollo`, sin PR.
-Alcance aplicado hasta ahora: fase 0, fase 1 (T1a, commit `b7c0a76`), fase 2 (T1b, commit `7a75a7e`) fase 3 (T2a, commit `d85ed34`) y fase 4 (T2b1, 4.1 a 4.6, sin commit). La fase 5 en adelante está pendiente.
+Alcance aplicado hasta ahora: fase 0, fase 1 (T1a, commit `b7c0a76`), fase 2 (T1b, commit `7a75a7e`) fase 3 (T2a, commit `d85ed34`) y fase 4 (T2b1, commit `572a6ce`) y fase 5 (T2b2, 5.1 a 5.5, sin commit). La fase 6 en adelante está pendiente.
 
 ## Fase 0: línea de base (2026-12-23)
 
@@ -209,7 +209,75 @@ Altas más bajas, sin `openspec/`: 425 líneas. En archivos existentes, 1 (`git 
 
 Ninguno. La interfaz que recibe el servicio se llama `DatosDeCambio`.
 
+## Fase 5: T2b2, pruebas de concurrencia
+
+4.7 comprobada con git: commit del usuario `572a6ce` (`feat(perfil): cambiar la contraseña y cerrar las demás sesiones`), árbol limpio antes de editar.
+
+Archivo nuevo `backend/tests/concurrenciaCambioContrasena.test.ts` (proyecto `db`), agregado en `archivosConBase.ts`. Usa `enOrden`, sin esperas fijas. Sin código de producción.
+
+### Escenarios (11 pruebas)
+
+| Carrera de D21 | Órdenes | Fila retenida |
+|---|---|---|
+| Ingreso y cambio | ingreso primero; cambio primero | `users` |
+| Dos cambios | desde la misma sesión; desde sesiones distintas | `users` |
+| Otra sesión renueva y cambio | los dos | la otra sesión |
+| La sesión actual renueva y cambio | los dos | la actual |
+| Cierre de la actual y cambio | cierre primero (único de la tabla) | la actual |
+| Ingreso, renovación y cambio a la vez | ingreso antes que el cambio; cambio antes que el ingreso | la otra sesión |
+
+Cada escenario comprueba el estado final de la base: hash, sesiones activas y, según el caso, cantidad de sesiones y tokens. Ningún caso de D21 estaba ya cubierto con dos operaciones de la aplicación: `guardaIngreso` y `cambioContrasena` escriben el otro hash desde la transacción que retiene la fila.
+
+### RED por mutación temporal (5.2)
+
+El archivo pasó 11 de 11 contra el servicio sin cambios. El RED se observó después, con una mutación cada vez en `cambioContrasena.service.ts`.
+
+| Escenario | (a) sin comparar el hash releído | (b) sin bloquear la fila |
+|---|---|---|
+| Ingreso que termina antes que el cambio | pasa | **falla**: el cambio se rechaza |
+| Ingreso detrás del cambio | pasa | pasa |
+| Dos cambios, misma sesión | **falla**: los dos se cumplen | **falla**: los dos se cumplen |
+| Dos cambios, sesiones distintas | **falla**: el segundo recibe otro mensaje | **falla**: el segundo recibe otro mensaje |
+| Renovación de otra sesión, dos órdenes | pasa | pasa |
+| Renovación de la actual, dos órdenes | pasa | pasa |
+| Cierre de la actual | pasa | pasa |
+| Los tres a la vez, ingreso primero | pasa | pasa |
+| Los tres a la vez, cambio primero | pasa | **falla**: el ingreso recibe `40P01` (interbloqueo) |
+| Total | 2 fallan, 9 pasan | 4 fallan, 7 pasan |
+
+La mutación (b) reemplazó `bloquearUsuario` por una lectura sin bloqueo y conservó la comparación. Los escenarios de renovación y de cierre no detectan ninguna de las dos: su orden lo decide el bloqueo de las sesiones (`cerrarDemas`).
+
+Mutación (c), hecha en la revisión del tramo: quitar solo el `SELECT ... FOR UPDATE` de `cerrarDemas` en `sesion.service.ts`. Fallan 3 y pasan 8: las dos renovaciones de la sesión actual y el cierre, con "La cola no se formó", porque el cambio deja de esperar a la otra operación. Ninguna mutación detecta las dos renovaciones de otra sesión, el ingreso detrás del cambio ni "los tres a la vez" con el ingreso primero: cada una quita un solo bloqueo y el resto alcanza para ordenarlas. El archivo se restauró y `git diff -- backend/src` quedó vacío.
+
+### Cierre (5.3 y 5.4)
+
+| Comando (desde `backend/`) | Resultado |
+|---|---|
+| `git diff --stat -- src` tras deshacer las mutaciones | Vacío |
+| `vitest run --project db tests/concurrenciaCambioContrasena.test.ts`, 3 veces seguidas | 11 de 11 en las 3 |
+| `tsc --noEmit` | Sin errores |
+| `vitest run --project unit` con `DATABASE_URL` inalcanzable | 1705 de 1705 (65 archivos), sin omitidas |
+| `prisma migrate deploy` y `tsx prisma/seed.ts` sobre `reservas_prueba` | Sin errores; semilla recargada |
+| `vitest run --project db` con las dos variables en `reservas_prueba` | 750 de 750 (40 archivos), sin omitidas |
+| `tsx prisma/seed.ts` al final | Semilla recargada |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `vitest run --project db tests/concurrenciaCambioContrasena.test.ts`: 11 de 11 |
+| Comprobación en ejecución | N/A: solo pruebas |
+| Límite de reversa | `concurrenciaCambioContrasena.test.ts` y su línea en `archivosConBase.ts`; independiente |
+
+### Medición (5.5)
+
+Altas más bajas en `backend/`: 285 líneas (284 del archivo nuevo y 1 de la clasificación). Supera la previsión de 100 a 170 y queda dentro de 400.
+
+### Desvíos del diseño
+
+Ninguno de comportamiento. Precisiones que D21 no fija: el ingreso se lanza con `AuthService.login` y no por HTTP (así no interviene el limitador por IP); la carrera de los tres a la vez retiene la otra sesión, porque la renovación no toca la fila de `users`; "dos cambios" se prueba desde la misma sesión y desde sesiones distintas.
+
 ## Pendiente
 
-- 4.7 (usuario): commit `feat(perfil): cambiar la contraseña y cerrar las demás sesiones`, previa consulta por las 425 líneas.
-- Fases 5 a 12.
+- 5.6 (usuario): commit `test(perfil): cubrir las carreras del cambio de contraseña`.
+- Fases 6 a 12.

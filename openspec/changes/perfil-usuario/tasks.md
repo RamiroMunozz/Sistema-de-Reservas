@@ -171,17 +171,20 @@ Implementa D8 y D10, sin ruta. Cubre AUT-034 y AUT-035.
 - [x] 4.5 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
 - [x] 4.6 Medir las líneas de T2b1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
   - Medido: 425 líneas (67 de producción y 358 de pruebas y su clasificación). Pasa de 400: falta la consulta al usuario antes de 4.7.
-- [ ] 4.7 (usuario) Commit: `feat(perfil): cambiar la contraseña y cerrar las demás sesiones`.
+- [x] 4.7 (usuario) Commit: `feat(perfil): cambiar la contraseña y cerrar las demás sesiones`.
+  - Commit `572a6ce`, comprobado con git. El usuario commiteó el tramo con sus 425 líneas.
 
 ## Fase 5: T2b2, pruebas de concurrencia (100-170 líneas)
 
 Implementa D9 y D21. Cubre AUT-035.
 
-- [ ] 5.1 Crear `backend/tests/concurrenciaCambioContrasena.test.ts` (proyecto `db`) con la tabla de carreras de D21, en los dos órdenes donde corresponde: ingreso contra cambio, dos cambios, renovación de otra sesión y de la actual, cierre de la actual; más ingreso, renovación y cambio a la vez sin error de bloqueo. Agregarlo en `backend/tests/clasificacion/archivosConBase.ts`. Criterio de hecho: usa `enOrden`, sin esperas fijas.
-- [ ] 5.2 RED: como el servicio ya existe, observar el fallo por mutación temporal en `backend/src/modules/perfil/cambioContrasena.service.ts` (quitar la relectura del hash del paso 7 y, aparte, el bloqueo del paso 6). Criterio de hecho: qué escenario falla con cada mutación queda registrado, también los que ninguna detecta.
-- [ ] 5.3 GREEN: deshacer las mutaciones y correr el archivo tres veces seguidas. Criterio de hecho: `git diff` sin cambios en producción y tres ejecuciones en verde.
-- [ ] 5.4 REFACTOR y cierre del backend: limpiar las pruebas y ejecutar las comprobaciones. Criterio de hecho: todo en verde, sin omitidas. Si una carrera falla sin mutación, detenerse e informar: es un defecto de T2a o T2b1.
-- [ ] 5.5 Medir las líneas de T2b2. Criterio de hecho: número anotado.
+- [x] 5.1 Crear `backend/tests/concurrenciaCambioContrasena.test.ts` (proyecto `db`) con la tabla de carreras de D21, en los dos órdenes donde corresponde: ingreso contra cambio, dos cambios, renovación de otra sesión y de la actual, cierre de la actual; más ingreso, renovación y cambio a la vez sin error de bloqueo. Agregarlo en `backend/tests/clasificacion/archivosConBase.ts`. Criterio de hecho: usa `enOrden`, sin esperas fijas.
+- [x] 5.2 RED: como el servicio ya existe, observar el fallo por mutación temporal en `backend/src/modules/perfil/cambioContrasena.service.ts` (quitar la relectura del hash del paso 7 y, aparte, el bloqueo del paso 6). Criterio de hecho: qué escenario falla con cada mutación queda registrado, también los que ninguna detecta.
+  - Observado el 2026-12-23: sin la comparación del hash fallan los dos escenarios de dos cambios; sin el bloqueo fallan cuatro (detalle en `apply-progress.md`).
+- [x] 5.3 GREEN: deshacer las mutaciones y correr el archivo tres veces seguidas. Criterio de hecho: `git diff` sin cambios en producción y tres ejecuciones en verde.
+- [x] 5.4 REFACTOR y cierre del backend: limpiar las pruebas y ejecutar las comprobaciones. Criterio de hecho: todo en verde, sin omitidas. Si una carrera falla sin mutación, detenerse e informar: es un defecto de T2a o T2b1.
+- [x] 5.5 Medir las líneas de T2b2. Criterio de hecho: número anotado.
+  - Medido: 285 líneas (solo pruebas y su clasificación), sin código de producción. Supera la previsión de 100 a 170 y queda bajo 400.
 - [ ] 5.6 (usuario) Commit: `test(perfil): cubrir las carreras del cambio de contraseña`.
 
 ## Fase 6: T2c, DTO, límite y ruta `PUT` (260-370 líneas)
