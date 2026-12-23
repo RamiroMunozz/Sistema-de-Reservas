@@ -32,3 +32,10 @@ Registro fechado. Cada decisión indica su estado de implementación. Las decisi
 | N.º | Decisión | Estado |
 |---|---|---|
 | DP-15 | Cada negocio vincula su propia cuenta de Mercado Pago con OAuth ("Conectar con Mercado Pago", modo marketplace), sin pegar credenciales a mano. La plataforma no cobra comisión por ahora (no se envía `marketplace_fee`); cobrar una comisión por reserva queda como idea a futuro, ligada a DP-03. | Objetivo (`mercadopago-por-negocio`) |
+
+## 2026-12-23
+
+| N.º | Decisión | Estado |
+|---|---|---|
+| DP-05 (enmienda) | Se suma el empleado: una cuenta de dueño y varias de empleado por negocio. En pantalla, el dueño se muestra como "Súper admin", el empleado como "Admin" y el jugador como "Cliente"; la plataforma (`SUPER_ADMIN` en el esquema) la maneja el responsable del sistema con una cuenta aparte. El empleado hace la operación diaria y edita canchas, sin estadísticas, devoluciones en línea ni configuración. | En curso (`configuracion-y-empleados`) |
+| DP-16 | Suspender un negocio frena las reservas nuevas y respeta las existentes, con sus pagos en curso. | Pendiente (`panel-super-admin`) |
