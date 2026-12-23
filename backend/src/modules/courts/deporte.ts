@@ -1,4 +1,6 @@
 // Deporte de una cancha (CAN-023): forma única con la que se guarda, se compara y se muestra. Módulo puro.
+// Copia idéntica en dos lugares: backend/src/modules/courts/deporte.ts y frontend/src/utils/deporte.ts.
+// Todo cambio va en los dos archivos; lo exige backend/tests/deporteCopiaFrontend.test.ts.
 
 export const LARGO_MINIMO_DEPORTE = 2;
 export const LARGO_MAXIMO_DEPORTE = 40;

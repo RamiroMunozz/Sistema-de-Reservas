@@ -7,6 +7,7 @@ import type {
   VistaHorario,
 } from "../types/index.js";
 import type { ValoresFormularioCancha } from "../components/FormularioCancha";
+import { normalizarDeporte } from "./deporte";
 
 interface ReservaConCancha {
   courtId?: string;
@@ -191,7 +192,10 @@ export const cambiosDeCancha = (
     cambios.complexId = datos.complexId;
   }
   if (datos.name !== original.name.trim()) cambios.name = datos.name;
-  if (datos.sport !== original.sport) cambios.sport = datos.sport;
+  // Escribir el mismo deporte de otra forma no es un cambio (CAN-018).
+  if (normalizarDeporte(datos.sport) !== normalizarDeporte(original.sport)) {
+    cambios.sport = datos.sport;
+  }
   if (datos.surface !== original.surface) cambios.surface = datos.surface;
   // La API devuelve el precio como texto (Decimal).
   if (datos.pricePerSlot !== Number(original.pricePerSlot)) {

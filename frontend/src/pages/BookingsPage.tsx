@@ -14,6 +14,8 @@ import { useNegocio } from "../context/useNegocio";
 import CampoFecha from "../components/CampoFecha";
 import { mensajeDeError } from "../utils/mensajeDeError";
 import { clasesAviso } from "../utils/estilosEstado";
+import { normalizarDeporte } from "../utils/deporte";
+import { deportesDeCanchas, rotuloDeporte } from "../utils/rotuloDeporte";
 import {
   MENSAJE_TELEFONO_INVALIDO,
   telefonoInternacional,
@@ -32,7 +34,6 @@ import type {
   PoliticaCobro,
   DisponibilidadCancha,
   ReservaInvitadoCreada,
-  Sport,
   TurnoDisponible,
   VistaReservaJugador,
 } from "../types/index.js";
@@ -147,7 +148,8 @@ export const BookingsPage: React.FC = () => {
   const [negocio, setNegocio] = useState<NegocioPublico | null>(null);
   // Política de cobro del negocio (NEG-006); decide la única acción de reserva.
   const politica: PoliticaCobro | null = negocio?.politicaCobro ?? null;
-  const [selectedSport, setSelectedSport] = useState<Sport | "ALL">("ALL");
+  // Deporte normalizado del filtro; nulo es "Todos los Deportes" (CAN-013).
+  const [deporteElegido, setDeporteElegido] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>(() =>
     fechaDelNegocio(new Date()),
   );
@@ -202,6 +204,11 @@ export const BookingsPage: React.FC = () => {
 
         setNegocio(negocioRes.data);
         setCourts(loadedCourts);
+        // Si ninguna cancha cargada tiene el deporte elegido, se vuelve a "Todos" (CAN-013).
+        const deportes = deportesDeCanchas(loadedCourts);
+        setDeporteElegido((previo) =>
+          previo !== null && deportes.includes(previo) ? previo : null,
+        );
 
         // 2. Obtener disponibilidad para la fecha seleccionada
         if (loadedCourts.length > 0 && selectedDate) {
@@ -260,10 +267,12 @@ export const BookingsPage: React.FC = () => {
   // Al pasar de un negocio a otro no se muestra el nombre del anterior.
   const nombreDelNegocio = negocio?.slug === slug ? negocio.nombre : null;
 
+  // Las opciones salen de las canchas cargadas; el filtro no se envía al servidor (CAN-013).
+  const opcionesDeDeporte = [null, ...deportesDeCanchas(courts)];
   const filteredCourts =
-    selectedSport === "ALL"
+    deporteElegido === null
       ? courts
-      : courts.filter((c) => c.sport === selectedSport);
+      : courts.filter((c) => normalizarDeporte(c.sport) === deporteElegido);
 
   // El startTime del turno es hora de reloj del negocio con rótulo UTC, así que
   // `ahora` (instante real) se convierte antes de comparar.
@@ -452,23 +461,19 @@ export const BookingsPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap gap-2 w-full md:w-auto">
-          {(["ALL", "FUTBOL_5", "FUTBOL_7", "PADEL", "TENIS"] as const).map(
-            (sport) => (
-              <button
-                key={sport}
-                onClick={() => setSelectedSport(sport)}
-                className={`px-3 py-1.5 rounded-control text-xs font-semibold transition ${
-                  selectedSport === sport
-                    ? "bg-acento text-sobre-acento"
-                    : "bg-fondo border border-borde-fuerte text-texto-suave hover:text-texto-fuerte"
-                }`}
-              >
-                {sport === "ALL"
-                  ? "Todos los Deportes"
-                  : sport.replace("_", " ")}
-              </button>
-            ),
-          )}
+          {opcionesDeDeporte.map((deporte) => (
+            <button
+              key={deporte ?? ""}
+              onClick={() => setDeporteElegido(deporte)}
+              className={`max-w-full break-words px-3 py-1.5 rounded-control text-xs font-semibold transition ${
+                deporteElegido === deporte
+                  ? "bg-acento text-sobre-acento"
+                  : "bg-fondo border border-borde-fuerte text-texto-suave hover:text-texto-fuerte"
+              }`}
+            >
+              {deporte === null ? "Todos los Deportes" : rotuloDeporte(deporte)}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -489,10 +494,12 @@ export const BookingsPage: React.FC = () => {
               className="bg-superficie border border-borde rounded-panel p-5 flex flex-col justify-between"
             >
               <div>
-                <div className="flex justify-between items-start mb-2">
-                  <h3 className="text-lg font-bold text-texto-fuerte">{court.name}</h3>
-                  <span className="text-[10px] font-medium text-texto-tenue">
-                    {court.sport}
+                <div className="flex justify-between items-start gap-2 mb-2">
+                  <h3 className="min-w-0 break-words text-lg font-bold text-texto-fuerte">
+                    {court.name}
+                  </h3>
+                  <span className="min-w-0 break-words text-right text-[10px] font-medium text-texto-tenue">
+                    {rotuloDeporte(court.sport)}
                   </span>
                 </div>
 

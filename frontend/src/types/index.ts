@@ -1,4 +1,3 @@
-export type Sport = "FUTBOL_5" | "FUTBOL_7" | "PADEL" | "TENIS";
 export type Surface = "SINTETICO" | "CEMENTO" | "POLVO_LADRILLO" | "PARQUET";
 export type BookingStatus =
   | "PENDING"
@@ -89,7 +88,7 @@ export interface Court {
   id: string;
   complexId: string;
   name: string;
-  sport: Sport;
+  sport: string;
   surface: Surface;
   pricePerSlot: string | number;
   isIndoor: boolean;
@@ -201,7 +200,7 @@ export interface DatosCancha {
   complexId: string;
   /** Sin espacios en los extremos. */
   name: string;
-  sport: Sport;
+  sport: string;
   surface: Surface;
   pricePerSlot: number;
   isIndoor: boolean;
@@ -275,7 +274,7 @@ export interface VistaReservaJugador {
   paymentMethod: string;
   createdAt: string;
   updatedAt: string;
-  court: { name: string; sport: Sport };
+  court: { name: string; sport: string };
   negocio: NegocioResumen;
 }
 

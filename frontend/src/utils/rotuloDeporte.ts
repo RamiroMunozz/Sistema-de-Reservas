@@ -1,0 +1,13 @@
+import { normalizarDeporte } from "./deporte";
+
+/** Rótulo de un deporte: normalizado y con mayúscula inicial. Acepta también los valores anteriores. */
+export const rotuloDeporte = (deporte: string): string => {
+  const normalizado = normalizarDeporte(deporte);
+  return normalizado.charAt(0).toUpperCase() + normalizado.slice(1);
+};
+
+/** Deportes distintos de las canchas, normalizados y en orden natural del español (CAN-013). */
+export const deportesDeCanchas = (canchas: ReadonlyArray<{ sport: string }>): string[] =>
+  [...new Set(canchas.map((cancha) => normalizarDeporte(cancha.sport)))].sort((a, b) =>
+    a.localeCompare(b, "es", { numeric: true }),
+  );

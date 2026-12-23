@@ -72,6 +72,7 @@ import {
   clasesTarjetaReserva,
 } from "../utils/estilosEstado";
 import { fechaDelNegocio, horaDelNegocio } from "../utils/horaNegocio";
+import { rotuloDeporte } from "../utils/rotuloDeporte";
 import { turnosDelDia, textoDeMinutos, type TurnoDelDia } from "../utils/horarios";
 import { celdaDeLaGrilla, filasDeLaGrilla } from "../utils/grillaDelDia";
 import { etiquetaDelDia } from "../utils/meses";
@@ -1451,8 +1452,11 @@ export const AdminDashboard: React.FC = () => {
                         <span className="block truncate" title={c.name}>
                           {c.name}
                         </span>
-                        <span className="block text-[10px] text-acento-texto font-normal">
-                          {c.sport}
+                        <span
+                          className="block truncate text-[10px] text-acento-texto font-normal"
+                          title={rotuloDeporte(c.sport)}
+                        >
+                          {rotuloDeporte(c.sport)}
                         </span>
                         {!c.isActive && (
                           <span className="block text-[10px] text-aviso font-bold uppercase">
@@ -1714,7 +1718,7 @@ export const AdminDashboard: React.FC = () => {
                   key={court.id}
                   className="bg-superficie border border-borde rounded-panel p-4 flex justify-between items-center"
                 >
-                  <div>
+                  <div className="min-w-0 break-words">
                     <h3 className="font-bold text-texto-fuerte text-sm flex items-center gap-2">
                       {court.name}
                       {!court.isActive && (
@@ -1726,7 +1730,7 @@ export const AdminDashboard: React.FC = () => {
                       )}
                     </h3>
                     <p className="text-xs text-texto-suave mt-0.5">
-                      {court.sport} • {court.surface}
+                      {rotuloDeporte(court.sport)} • {court.surface}
                     </p>
                   </div>
                   <div className="flex flex-col items-end gap-2">
@@ -1870,7 +1874,7 @@ export const AdminDashboard: React.FC = () => {
                     key={b.id}
                     className={`border rounded-panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 ${clasesTarjetaReserva(b.status)}`}
                   >
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2 mb-1">
                         <span className="text-sm font-bold text-texto-fuerte">
                           {b.court?.name || "Cancha"}
@@ -1884,7 +1888,7 @@ export const AdminDashboard: React.FC = () => {
                         {esInvitado(b) && <EtiquetaInvitado />}
                         <EtiquetaSena reserva={b} />
                       </div>
-                      <div className="flex items-center gap-3 text-xs text-texto-suave">
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-texto-suave">
                         <span className="flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5 text-texto-suave" />
                           {dateStr}
@@ -1893,9 +1897,11 @@ export const AdminDashboard: React.FC = () => {
                           <Clock className="w-3.5 h-3.5 text-texto-suave" />
                           {hours}:{minutes} hs
                         </span>
-                        <span className="flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-texto-suave" />
-                          {b.court?.sport || "Deporte"}
+                        <span className="flex min-w-0 items-center gap-1">
+                          <MapPin className="w-3.5 h-3.5 shrink-0 text-texto-suave" />
+                          <span className="min-w-0 break-words">
+                            {b.court?.sport ? rotuloDeporte(b.court.sport) : "Deporte"}
+                          </span>
                         </span>
                         {b.user?.email && (
                           <span className="text-texto-suave">
@@ -2092,7 +2098,7 @@ export const AdminDashboard: React.FC = () => {
                       <optgroup key={complejo.id} label={complejo.name}>
                         {activas.map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.name} ({c.sport}) - $
+                            {c.name} ({rotuloDeporte(c.sport)}) - $
                             {Number(c.pricePerSlot).toLocaleString("es-AR")}
                           </option>
                         ))}

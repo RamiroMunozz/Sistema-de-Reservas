@@ -3,7 +3,6 @@ import { clasesAviso } from "../utils/estilosEstado";
 import type {
   ComplejoAdmin,
   DatosCancha,
-  Sport,
   Surface,
 } from "../types/index.js";
 import {
@@ -12,25 +11,23 @@ import {
   PRECIO_MINIMO_CANCHA,
   validarFormularioCancha,
 } from "../utils/canchasPanel";
+import { normalizarDeporte } from "../utils/deporte";
+import { rotuloDeporte } from "../utils/rotuloDeporte";
 
 export interface ValoresFormularioCancha {
   complexId: string;
   name: string;
-  sport: Sport;
+  sport: string;
   surface: Surface;
   /** Texto del campo; se valida antes de enviar. */
   precio: string;
   isIndoor: boolean;
 }
 
-// Mapas completos: el tipo obliga a rotular cada valor del enumerado (CAN-014).
-const ETIQUETAS_DEPORTE: Record<Sport, string> = {
-  FUTBOL_5: "Fútbol 5",
-  FUTBOL_7: "Fútbol 7",
-  PADEL: "Pádel",
-  TENIS: "Tenis",
-};
+// Selector de transición: los valores que admite el servidor anterior al deporte libre.
+const DEPORTES_ANTERIORES = ["FUTBOL_5", "FUTBOL_7", "PADEL", "TENIS"];
 
+// Mapa completo: el tipo obliga a rotular cada valor del enumerado (CAN-014).
 const ETIQUETAS_SUPERFICIE: Record<Surface, string> = {
   SINTETICO: "Sintético",
   CEMENTO: "Cemento",
@@ -78,6 +75,12 @@ export const FormularioCancha: React.FC<FormularioCanchaProps> = ({
   const id = useId();
   const errorVisible = errorValidacion ?? error;
   const esEdicion = modo === "edicion";
+  // Se compara normalizado para reconocer los dos formatos, "PADEL" y "pádel" (CAN-018).
+  const deporteNormalizado = normalizarDeporte(valores.sport);
+  const opcionDeDeporte =
+    DEPORTES_ANTERIORES.find(
+      (anterior) => normalizarDeporte(anterior) === deporteNormalizado,
+    ) ?? valores.sport;
 
   const cambiar = (cambios: Partial<ValoresFormularioCancha>) =>
     setValores((prev) => ({ ...prev, ...cambios }));
@@ -152,13 +155,13 @@ export const FormularioCancha: React.FC<FormularioCanchaProps> = ({
           </label>
           <select
             id={`${id}-deporte`}
-            value={valores.sport}
-            onChange={(e) => cambiar({ sport: e.target.value as Sport })}
+            value={opcionDeDeporte}
+            onChange={(e) => cambiar({ sport: e.target.value })}
             className={CLASES_SELECTOR}
           >
-            {Object.entries(ETIQUETAS_DEPORTE).map(([valor, etiqueta]) => (
+            {DEPORTES_ANTERIORES.map((valor) => (
               <option key={valor} value={valor}>
-                {etiqueta}
+                {rotuloDeporte(valor)}
               </option>
             ))}
           </select>

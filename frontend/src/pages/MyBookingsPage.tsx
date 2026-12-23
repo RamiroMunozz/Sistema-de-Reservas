@@ -20,6 +20,7 @@ import {
   type FiltroEstado,
 } from "../utils/filtroMisReservas";
 import { horaDelNegocio } from "../utils/horaNegocio";
+import { rotuloDeporte } from "../utils/rotuloDeporte";
 import { mensajeDeError } from "../utils/mensajeDeError";
 import {
   TONO_ESTADO_RESERVA,
@@ -262,7 +263,7 @@ export const MyBookingsPage: React.FC = () => {
                 key={booking.id}
                 className={`border rounded-panel p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 ${clasesTarjetaReserva(booking.status)}`}
               >
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-2 mb-2">
                     <h3 className="text-lg font-bold text-texto-fuerte">
                       {booking.court.name}
@@ -290,9 +291,11 @@ export const MyBookingsPage: React.FC = () => {
                       <Clock className="w-3.5 h-3.5 text-texto-suave" />
                       {timeStr}
                     </span>
-                    <span className="flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-texto-suave" />
-                      {booking.court.sport}
+                    <span className="flex min-w-0 items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 shrink-0 text-texto-suave" />
+                      <span className="min-w-0 break-words">
+                        {rotuloDeporte(booking.court.sport)}
+                      </span>
                     </span>
                   </div>
 
