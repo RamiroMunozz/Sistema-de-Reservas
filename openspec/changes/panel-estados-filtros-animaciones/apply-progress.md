@@ -81,3 +81,51 @@ Total: 138 líneas (113 altas y 25 bajas), dentro de la estimación de 120 a 170
 - **G3:** "Jugada" en azul en el historial, "Mis reservas" y la página del invitado; el detalle dice "Jugada". El modo "Bloquear turnos" conserva las tarjetas y el alto de las filas.
 - **1.11:** el usuario vio las capturas y eligió los fondos vivos en los temas claros y más apagados en los oscuros.
 - **Sin comprobar:** escala de grises con captura (el estado siempre va escrito), Firefox y lector de pantalla real.
+
+## T1b: editor de horarios
+
+Hechas: 2.1 a 2.5 y 2.7. Pendientes: 2.6 (orquestador, guion G4) y 2.8 (commit del usuario).
+
+| Archivo | Líneas (+/-) | Contenido |
+|---|---|---|
+| `frontend/src/components/VentanaDialogo.tsx` | 9 / 1 | Propiedad opcional `ancho` ("normal" de 28 rem por defecto, "ancha" de 48 rem) |
+| `frontend/src/components/EditorHorarios.tsx` | 47 / 32 | Grupo por día con `aria-labelledby`, grilla que cambia en `md`, encabezado `aria-hidden`, rótulos `md:sr-only` y ventana ancha |
+
+Total: 89 líneas (56 altas y 33 bajas), por debajo de la estimación de 120 a 180 y del presupuesto de 400. El estado, la validación, el cuerpo del guardado, los avisos y los textos no cambian.
+
+### Verificación (desde `frontend/`)
+
+| Comprobación | Resultado |
+|---|---|
+| `eslint .` | Sin errores |
+| `tsc -b` | Sin errores |
+| `vite build` sin `VITE_API_URL` | Correcto (CSS 41,06 kB, JS 460,81 kB) |
+| `node scripts/clases-paleta.mjs` | Total 0 |
+| `node scripts/contraste.mjs` | Todos los pares cumplen en 5 temas |
+| `node scripts/coherencia-temas.mjs` | Temas coherentes (5 temas, 4 rutas fijas, 22 casos) |
+| 2.4: CSS compilado | `md:sr-only`, `md:grid`, `md:grid-cols-[7rem_5rem_repeat(3,minmax(0,1fr))]`, `md:min-h-9`, `md:space-y-0`, `md:border-b` y `md:py-1.5` dentro de `@media (width>=48rem)` |
+| `git diff --check` | Sin avisos |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `tsc -b`, `eslint .` y `vite build`: código 0 (sin runner de pruebas en el frontend) |
+| Verificación en ejecución | Pendiente: guion G4 (orquestador) |
+| Reversa | `git revert` del commit del tramo (los dos componentes) |
+
+### Desvíos y sin verificar
+
+- Sin desvíos de D5 a D7. El contenedor de los días suma `space-y-3 md:space-y-0` (separación actual en el celular y renglones contiguos en ancho, según el cálculo de alto de D7) y el encabezado, `pb-2`.
+- Los selectores conservan su alto actual (unos 34 px según D7) y la casilla mide 16x16 px, con `md:min-h-9` en su celda en pantallas anchas y sin alto mínimo en el celular. El diseño no pide 40 px en el editor; el pendiente de áreas táctiles de `bloqueo-de-turnos` sigue abierto.
+- Sin verificar en el navegador: siete renglones a 1280x720, desborde a 768 y 360 px, árbol de accesibilidad, orden de `Tab`, cuerpo del guardado y ancho de las demás ventanas (G4).
+
+## Guion G4 de T1b (orquestador, 2026-12-23, Chromium contra `reservas_prueba`)
+
+- **1280x720:** ventana de 768 por 515 px con los siete renglones sin desplazar (563 px con un error y la nota de medianoche).
+- **768 px:** ventana de 715 px, sin desplazamiento ni desborde. **360 px:** un bloque por día, ventana de 322 px sin desborde horizontal.
+- **Comportamiento:** el error queda bajo el lunes y "cierra al día siguiente a las 02:00" bajo el viernes; con un error no se envía el guardado; un día cerrado deshabilita sus tres selectores.
+- **Guardado:** el cuerpo del `PUT` es idéntico al de la versión base con los mismos pasos (viernes de 18:00 a 02:00 y domingo cerrado), con el aviso "Horario guardado.".
+- **Accesibilidad:** controles con nombre "Cerrado", "Apertura", "Cierre" y "Turno" en orden de lectura, dentro del grupo etiquetado con el día.
+- **Otras ventanas:** detalle de reserva y turno manual siguen en 448 px.
+- **Sin comprobar:** lector de pantalla real y Firefox. Los selectores miden 35 px de alto, como antes.

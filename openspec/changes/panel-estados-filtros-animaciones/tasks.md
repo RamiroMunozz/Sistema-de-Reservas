@@ -102,19 +102,19 @@ Decisión del usuario (2026-12-23): el tinte del 8 % se notaba poco; la tarjeta 
 - [x] 1.10 (orquestador) Guiones G1 (cinco temas, escala de grises, nombre accesible, marcar y desmarcar jugado, foco visible en las tres tarjetas, color real del fondo contra el del tema, icono con el puntero encima en la jugada de "Lino", celdas "Libre" y "Bloqueado" sin color de estado), G2 (tarjeta de 96 px y filas de 113 px con tolerancia de 1 px, nombre largo, "Invitado", seña y saldo, texto al 125 % y al 150 % contra 0.6) y G3 (azul y "Jugada" en historial, detalle, "Mis reservas" e invitado; modo "Bloquear turnos" igual). El anillo de foco se recortaba y el orquestador ya agregó `focus-visible:after:ring-inset` en `frontend/src/components/TarjetaReservaGrilla.tsx` (D3, D4; ADM-012, ADM-013, ADM-025, ADM-044, ADM-060, ADM-063).
 - [x] 1.11 (orquestador) Mostrar al usuario capturas de las tarjetas (tres estados, temas oscuros y claros) antes del commit. Si pide otros colores, cambiarlos en `frontend/src/index.css` y repetir 1.7 y 1.9.
 - [x] 1.12 Medir las líneas del tramo y registrar resultados y desvíos en `apply-progress.md`; si pasa de 400, consultar.
-- [ ] 1.13 (usuario) Commit: `feat(panel): distinguir por color y palabra el estado de las reservas en la grilla`.
+- [x] 1.13 (usuario) Commit: `feat(panel): distinguir por color y palabra el estado de las reservas en la grilla`. Hecho: `2896f70`.
 
 ## Fase 2: T1b, editor de horarios (~120-180 líneas)
 
 Implementa D5 a D7. Requisito ADM-047.
 
-- [ ] 2.1 En `frontend/src/components/VentanaDialogo.tsx` agregar la propiedad opcional `ancho` ("normal" por defecto, con el valor actual, o "ancha" de 48 rem) (D7; ADM-047 "Otras ventanas sin cambios").
-- [ ] 2.2 En `frontend/src/components/EditorHorarios.tsx` reemplazar `fieldset` y `legend` de cada día por `div role="group"` con `aria-labelledby` al nombre visible del día (D5; ADM-047 "Nombres accesibles").
-- [ ] 2.3 En `frontend/src/components/EditorHorarios.tsx` armar un solo marcado con grilla que cambia en `md`: encabezado `aria-hidden` una sola vez, rótulos `md:sr-only`, errores y nota de medianoche debajo de los controles de su día, y `ancho="ancha"` en la ventana; estado, validación, cuerpo del guardado y avisos sin cambios (D6, D7; ADM-047).
-- [ ] 2.4 Compilar y comprobar en el CSS generado que `md:sr-only` y la clase de columnas `md:grid-cols-[...]` de D6 se emiten dentro de la consulta de `md` (D6); anotar lo observado.
-- [ ] 2.5 Cierre técnico del tramo: lint, build, `verificar:paleta`, `verificar:contraste` y `verificar:temas`.
-- [ ] 2.6 (orquestador) Guion G4: a 1280x720 los siete renglones sin desplazar; a 768 y 360 px sin desborde horizontal; árbol de accesibilidad (grupo "Viernes", control "Apertura"); orden de `Tab`; nota de medianoche y errores bajo su día; cuerpo del guardado igual al de 0.6; ancho de las demás ventanas igual (D5 a D7; ADM-047).
-- [ ] 2.7 Medir las líneas del tramo y registrar en `apply-progress.md`; si pasa de 400, consultar.
+- [x] 2.1 En `frontend/src/components/VentanaDialogo.tsx` agregar la propiedad opcional `ancho` ("normal" por defecto, con el valor actual, o "ancha" de 48 rem) (D7; ADM-047 "Otras ventanas sin cambios").
+- [x] 2.2 En `frontend/src/components/EditorHorarios.tsx` reemplazar `fieldset` y `legend` de cada día por `div role="group"` con `aria-labelledby` al nombre visible del día (D5; ADM-047 "Nombres accesibles").
+- [x] 2.3 En `frontend/src/components/EditorHorarios.tsx` armar un solo marcado con grilla que cambia en `md`: encabezado `aria-hidden` una sola vez, rótulos `md:sr-only`, errores y nota de medianoche debajo de los controles de su día, y `ancho="ancha"` en la ventana; estado, validación, cuerpo del guardado y avisos sin cambios (D6, D7; ADM-047).
+- [x] 2.4 Compilar y comprobar en el CSS generado que `md:sr-only` y la clase de columnas `md:grid-cols-[...]` de D6 se emiten dentro de la consulta de `md` (D6); anotar lo observado.
+- [x] 2.5 Cierre técnico del tramo: lint, build, `verificar:paleta`, `verificar:contraste` y `verificar:temas`.
+- [x] 2.6 (orquestador) Guion G4: a 1280x720 los siete renglones sin desplazar; a 768 y 360 px sin desborde horizontal; árbol de accesibilidad (grupo "Viernes", control "Apertura"); orden de `Tab`; nota de medianoche y errores bajo su día; cuerpo del guardado igual al de 0.6; ancho de las demás ventanas igual (D5 a D7; ADM-047).
+- [x] 2.7 Medir las líneas del tramo y registrar en `apply-progress.md`; si pasa de 400, consultar.
 - [ ] 2.8 (usuario) Commit: `feat(panel): mostrar el editor de horarios con un renglón por día`.
 
 ## Fase 3: T2, filtros de estado y pago (~200-280 líneas)

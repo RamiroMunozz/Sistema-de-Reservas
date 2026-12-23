@@ -6,7 +6,14 @@ interface VentanaDialogoProps {
   /** Lo llaman el botón "Cerrar", Esc (evento `close`) y el clic en el fondo. */
   onCerrar: () => void;
   children: React.ReactNode;
+  /** "normal" (28 rem, por defecto) o "ancha" (48 rem). */
+  ancho?: keyof typeof ANCHOS;
 }
+
+const ANCHOS = {
+  normal: "w-[min(28rem,calc(100vw-2rem))]",
+  ancha: "w-[min(48rem,calc(100vw-2rem))]",
+} as const;
 
 /**
  * Ventana modal sobre el `<dialog>` nativo (ADM-045): `showModal()` deja el resto del
@@ -18,6 +25,7 @@ export const VentanaDialogo: React.FC<VentanaDialogoProps> = ({
   titulo,
   onCerrar,
   children,
+  ancho = "normal",
 }) => {
   const idTitulo = useId();
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -63,7 +71,7 @@ export const VentanaDialogo: React.FC<VentanaDialogoProps> = ({
           onCerrar();
         }
       }}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-panel border border-borde bg-superficie p-0 text-texto backdrop:bg-velo"
+      className={`m-auto ${ANCHOS[ancho]} max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-panel border border-borde bg-superficie p-0 text-texto backdrop:bg-velo`}
     >
       <div className="w-full p-5">
         <div className="mb-4 flex items-start justify-between gap-3">

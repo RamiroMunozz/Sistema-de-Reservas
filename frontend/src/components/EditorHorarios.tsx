@@ -113,6 +113,13 @@ interface FilaDelDiaProps {
 const CLASE_SELECTOR =
   "w-full rounded-control border border-borde-fuerte bg-campo px-2 py-1.5 text-sm text-texto-fuerte focus:border-acento focus:outline-none disabled:opacity-50";
 
+/** Columnas del renglón en pantallas anchas, compartidas por el encabezado y cada día. */
+const COLUMNAS =
+  "md:grid-cols-[7rem_5rem_repeat(3,minmax(0,1fr))] md:items-center md:gap-3";
+
+/** Con los rótulos en el encabezado, en pantallas anchas quedan solo para lectores de pantalla. */
+const CLASE_ROTULO = "mb-1 block text-xs text-texto-suave md:sr-only";
+
 const FilaDelDia: React.FC<FilaDelDiaProps> = ({
   dia,
   errores,
@@ -124,30 +131,29 @@ const FilaDelDia: React.FC<FilaDelDiaProps> = ({
   const controles = deshabilitado || dia.cerrado;
 
   return (
-    <fieldset
-      className={`rounded-panel border p-3 ${
+    <div
+      role="group"
+      aria-labelledby={`${id}-dia`}
+      className={`rounded-panel border p-3 md:rounded-none md:border-0 md:border-b md:px-0 md:py-1.5 ${
         errores.length > 0 ? "border-error" : "border-borde"
       }`}
     >
-      <legend className="px-1 text-sm font-bold text-texto-fuerte">
-        {NOMBRES_DE_DIAS[dia.dayOfWeek]}
-      </legend>
-      <div className="mb-2 flex items-center gap-2">
-        <input
-          id={`${id}-cerrado`}
-          type="checkbox"
-          checked={dia.cerrado}
-          disabled={deshabilitado}
-          onChange={(evento) => onCambio({ cerrado: evento.target.checked })}
-          className="h-4 w-4 accent-acento"
-        />
-        <label htmlFor={`${id}-cerrado`} className="text-xs text-texto">
-          Cerrado
+      <div className={`grid grid-cols-3 gap-2 ${COLUMNAS}`}>
+        <span id={`${id}-dia`} className="col-span-3 text-sm font-bold text-texto-fuerte md:col-span-1">
+          {NOMBRES_DE_DIAS[dia.dayOfWeek]}
+        </span>
+        <label className="col-span-3 flex items-center gap-2 text-xs text-texto md:col-span-1 md:min-h-9">
+          <input
+            type="checkbox"
+            checked={dia.cerrado}
+            disabled={deshabilitado}
+            onChange={(evento) => onCambio({ cerrado: evento.target.checked })}
+            className="h-4 w-4 accent-acento"
+          />
+          <span className="md:sr-only">Cerrado</span>
         </label>
-      </div>
-      <div className="grid grid-cols-3 gap-2">
         <div>
-          <label htmlFor={`${id}-apertura`} className="mb-1 block text-xs text-texto-suave">
+          <label htmlFor={`${id}-apertura`} className={CLASE_ROTULO}>
             Apertura
           </label>
           <select
@@ -165,7 +171,7 @@ const FilaDelDia: React.FC<FilaDelDiaProps> = ({
           </select>
         </div>
         <div>
-          <label htmlFor={`${id}-cierre`} className="mb-1 block text-xs text-texto-suave">
+          <label htmlFor={`${id}-cierre`} className={CLASE_ROTULO}>
             Cierre
           </label>
           <select
@@ -183,7 +189,7 @@ const FilaDelDia: React.FC<FilaDelDiaProps> = ({
           </select>
         </div>
         <div>
-          <label htmlFor={`${id}-duracion`} className="mb-1 block text-xs text-texto-suave">
+          <label htmlFor={`${id}-duracion`} className={CLASE_ROTULO}>
             Turno
           </label>
           <select
@@ -211,7 +217,7 @@ const FilaDelDia: React.FC<FilaDelDiaProps> = ({
           {mensaje}
         </p>
       ))}
-    </fieldset>
+    </div>
   );
 };
 
@@ -298,7 +304,7 @@ export const EditorHorarios: React.FC<EditorHorariosProps> = ({
   };
 
   return (
-    <VentanaDialogo titulo={`Horarios de ${cancha.name}`} onCerrar={onCerrar}>
+    <VentanaDialogo titulo={`Horarios de ${cancha.name}`} onCerrar={onCerrar} ancho="ancha">
       <form
         className="space-y-3"
         onSubmit={(evento) => {
@@ -306,15 +312,24 @@ export const EditorHorarios: React.FC<EditorHorariosProps> = ({
           void handleGuardar();
         }}
       >
-        {dias.map((dia, indice) => (
-          <FilaDelDia
-            key={dia.dayOfWeek}
-            dia={dia}
-            errores={erroresPorDia[indice] ?? []}
-            deshabilitado={guardando}
-            onCambio={(cambios) => cambiarDia(indice, cambios)}
-          />
-        ))}
+        <div className="space-y-3 md:space-y-0">
+          <div aria-hidden="true" className={`hidden pb-2 text-xs text-texto-suave md:grid ${COLUMNAS}`}>
+            <span>Día</span>
+            <span>Cerrado</span>
+            <span>Apertura</span>
+            <span>Cierre</span>
+            <span>Turno</span>
+          </div>
+          {dias.map((dia, indice) => (
+            <FilaDelDia
+              key={dia.dayOfWeek}
+              dia={dia}
+              errores={erroresPorDia[indice] ?? []}
+              deshabilitado={guardando}
+              onCambio={(cambios) => cambiarDia(indice, cambios)}
+            />
+          ))}
+        </div>
         {errorGeneral && (
           <p role="alert" className={`rounded-panel p-3 text-xs ${clasesAviso("error")}`}>
             {errorGeneral}
