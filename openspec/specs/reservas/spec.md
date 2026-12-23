@@ -2,7 +2,7 @@
 
 ## Propósito
 
-Describe el comportamiento vigente (multi-tenant) del dominio de reservas: creación por el jugador y por el administrador, consulta, cancelación, cambio de estado, disponibilidad diaria y garantía de no solapamiento de turnos. El dueño también puede bloquear turnos de sus canchas, en lote y con repetición, y liberarlos (RES-041 a RES-045); un bloqueo ocupa el turno pero no es una reserva. Las rutas `/api/v1/bookings/admin/*` se documentan aquí; el dominio `administracion` solo referencia el rol `DUENO`. El jugador filtra "Mis reservas" por estado, por pago en línea y por día (RES-046 a RES-048).
+Describe el comportamiento vigente (multi-tenant) del dominio de reservas: creación por el jugador y por el administrador, consulta, cancelación, cambio de estado, disponibilidad diaria y garantía de no solapamiento de turnos. El dueño también puede bloquear turnos de sus canchas, en lote y con repetición, y liberarlos (RES-041 a RES-045); un bloqueo ocupa el turno pero no es una reserva. Las rutas `/api/v1/bookings/admin/*` se documentan aquí; el dominio `administracion` solo referencia el rol `DUENO`. El jugador filtra "Mis reservas" por estado, por pago en línea y por día (RES-046 a RES-048). "Mis reservas" se muestra siempre en el tema "Oscuro" (RES-021; ADM-059 y ADM-060 del dominio `administracion`).
 
 ## Requisitos
 
@@ -1042,10 +1042,10 @@ Motivo: la página ofrecía siempre pagar en el club o con Mercado Pago, sin rel
 
 ### RES-021: Mis reservas (frontend)
 
-La página `MyBookingsPage` DEBE listar las reservas de `GET /bookings/my-bookings` de todos los negocios, mostrar para cada una el nombre del negocio, mostrar la hora de inicio con `getUTCHours()`, y permitir cancelar con confirmación mediante `PATCH /bookings/:id/cancel`, actualizando el estado en pantalla. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED` cuyo `startTime` sea posterior al ahora del negocio (RES-004), y DEBE ocultarlo en las demás. La anticipación de 60 minutos NO se aplica a la cancelación. Una reserva `EXPIRED` DEBE mostrarse como "Vencida". Una reserva `PENDING` con monto en línea DEBE mostrar ese monto, la hora límite para pagar (`expiresAt`, un instante real, expresado en la hora del negocio) y un botón de pago (PAG-019). Las demás reservas NO DEBEN ofrecer pago. La página DEBE ofrecer además los filtros de estado, de pago en línea y de día de RES-046 a RES-048, calculados en el navegador sobre la misma lista; cancelar una reserva con un filtro activo DEBE actualizar su estado en pantalla y reaplicar los filtros sobre el estado nuevo (la reserva cancelada sale de "Pendientes" y de "Confirmadas" y entra en "Canceladas").
+La página `MyBookingsPage` DEBE listar las reservas de `GET /bookings/my-bookings` de todos los negocios, mostrar para cada una el nombre del negocio, mostrar la hora de inicio con `getUTCHours()`, y permitir cancelar con confirmación mediante `PATCH /bookings/:id/cancel`, actualizando el estado en pantalla. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED` cuyo `startTime` sea posterior al ahora del negocio (RES-004), y DEBE ocultarlo en las demás. La anticipación de 60 minutos NO se aplica a la cancelación. Una reserva `EXPIRED` DEBE mostrarse como "Vencida". Una reserva `PENDING` con monto en línea DEBE mostrar ese monto, la hora límite para pagar (`expiresAt`, un instante real, expresado en la hora del negocio) y un botón de pago (PAG-019). Las demás reservas NO DEBEN ofrecer pago. La página DEBE ofrecer además los filtros de estado, de pago en línea y de día de RES-046 a RES-048, calculados en el navegador sobre la misma lista; cancelar una reserva con un filtro activo DEBE actualizar su estado en pantalla y reaplicar los filtros sobre el estado nuevo (la reserva cancelada sale de "Pendientes" y de "Confirmadas" y entra en "Canceladas"). La página DEBE mostrarse siempre en el tema "Oscuro" (ADM-059), sin importar el tema de los negocios de las reservas ni el del último negocio visitado, y presentar el estado de cada reserva según ADM-060, con el color de estado que corresponde a cada estado (ADM-013).
 
-Motivo: la lista de "Mis reservas" crece con los negocios y los meses; el jugador necesita filtrarla.
-(Previously: la página no tenía filtros y mostraba siempre todas las reservas.)
+Motivo: la lista de "Mis reservas" crece con los negocios y los meses; el jugador necesita filtrarla. Además no pertenece a un negocio, así que se ve en el tema fijo de las pantallas sin negocio.
+(Previously: el requisito no fijaba el tema ni la presentación del estado, que era una píldora con fondo.)
 
 #### Escenario: Pendiente de pago
 
@@ -1100,6 +1100,18 @@ Motivo: la lista de "Mis reservas" crece con los negocios y los meses; el jugado
 - Dada una reserva `PENDING` vigente y el filtro "Pendientes" elegido
 - Cuando el jugador la cancela
 - Entonces la reserva se muestra "Cancelada" y deja de verse en "Pendientes" (con el mensaje de RES-048 si era la única), y aparece al elegir "Canceladas"
+
+#### Escenario: Estado en el tema fijo
+
+- Dadas reservas `PENDING`, `CONFIRMED` y `CANCELLED`
+- Cuando el jugador abre `/mis-reservas`
+- Entonces cada estado es su palabra con una línea fina del color de aviso, éxito y error de "Oscuro", sin fondo lleno
+
+#### Escenario: Tema fijo aunque los negocios tengan otro
+
+- Dado un jugador con reservas en un negocio con el tema "Lino" y en otro con "Cacao", que visitó antes el de "Lino"
+- Cuando abre `/mis-reservas`
+- Entonces la página se muestra en "Oscuro" y no ofrece ningún selector de tema
 
 ### RES-022: Operación de reservas en el panel de administración (frontend)
 
@@ -2598,3 +2610,4 @@ Motivo: sin un mensaje propio, un filtro sin resultados parece que el jugador no
 - RES-045: `backend/src/modules/bookings/filtrosReserva.ts`, `backend/src/modules/admin/admin.service.ts`, `backend/src/modules/admin/ocupacion.ts` y `backend/src/modules/payments/payment.service.ts` (link de pago y webhook); `backend/tests/bloqueoConsumidores.test.ts`.
 - Observaciones 18 a 22: `backend/src/modules/bookings/bloqueo.service.ts` y `bloqueoCancha.ts`.
 - RES-021 y RES-046 a RES-048: `frontend/src/pages/MyBookingsPage.tsx`, `frontend/src/utils/filtroMisReservas.ts` y `frontend/src/components/CampoFecha.tsx` (`permitirVacio`); sin pruebas automáticas (`calidad-ci`, N.º 23): guiones G4 y G5.
+- RES-021 (tema y estado): `frontend/src/pages/MyBookingsPage.tsx` y `frontend/src/utils/estilosEstado.ts`; sin pruebas automáticas (`calidad-ci`, N.º 23): guion G2 del cambio `sistema-de-temas`.

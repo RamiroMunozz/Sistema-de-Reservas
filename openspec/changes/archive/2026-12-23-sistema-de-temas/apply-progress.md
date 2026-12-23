@@ -247,3 +247,28 @@ Modo: estándar (el frontend no tiene runner de pruebas). Base: dc5c129. Entrega
 ### T6: G4, disposición y G6 (11.6, orquestador, 2026-12-23)
 
 Hecho el 2026-12-23 en Chromium (145 líneas en el tramo). Disposición contra la línea de base (`1db0059`, mismos datos, 360, 768 y 1280 px, 11 pantallas): mismos elementos, textos y orden, sin desbordes; cambian solo el ancho y el alto de las insignias y el espacio que liberan; la sección "Tema" es lo único agregado. G4: insignias con línea de 2 px, sin fondo ni radio; radios de 6 y 8 px; sin sombras ni degradados; borde de campos de 3,25 a 3,56; 4115 textos medidos en los cinco temas. G6: en escala de grises el bloqueo (borde doble y candado), la reserva y "Libre" se distinguen en los cinco temas. Corregido por el orquestador: borde de error opaco en `SeccionDatosNegocio.tsx` y `EditorHorarios.tsx`, y horas libres de `BookingsPage.tsx` con `bg-acento/5` y `border-borde-fuerte` (Lino medía 4,49; ahora 4,76, y el borde 3,44 a 3,64). Sin ver en ejecución: "Conectado", "Inactiva", el motivo de reembolso y la página de la reserva de invitado con el estilo nuevo.
+
+### Cierre de la verificación (fase 12, orquestador, 2026-12-23)
+
+Guiones: G0 por tramo, G1 y G2 (T5b1), G3 y G7 (T5a), G5 (T5b2), y G4 y G6 (T6), correctos en Chromium. G3 se repitió con la sección "Tema" solo en el panel; las pantallas públicas y las del jugador se recorrieron en 12.2.
+
+| Criterio de éxito | Resultado | Evidencia |
+|---|---|---|
+| Sin clases de paleta | Cumple | `verificar:paleta` en 0 |
+| Contraste en los cinco temas | Cumple en lo medido | `verificar:contraste` y medición del texto en el navegador (4115 textos en T6 y 3152 en 12.2) |
+| "Oscuro" por defecto en negocios existentes y nuevos | Cumple | Pruebas de TB1 y migración en las dos bases |
+| El tema guardado llega a todas las páginas del negocio | Cumple | G5 y 12.2; dirección anterior en 8.8 |
+| Ningún cliente ni `SUPER_ADMIN` ve el selector | Cumple | G5, paso 9 |
+| La API rechaza lo inválido y lo ajeno | Cumple | 8.8 y suite completa |
+| Ingreso, registro, "Mis reservas" y raíz en "Oscuro" | Cumple | G1, G2 y 12.2 |
+| Sin fotogramas de otro tema con caché | Cumple en Chromium | Trazas de G1 y G5 |
+| Estados con línea y palabra; radio de 6 px | Cumple | G4 |
+| Sin cambios de disposición | Cumple | Comparación con `1db0059` a 360, 768 y 1280 px |
+| Bloqueo distinguible en escala de grises | Cumple | G6 |
+| Lint, build y regresión | Cumple | 12.1 y 12.2 |
+
+Sin verificar: Firefox, lector de pantalla real, controles nativos en móviles, arrastre táctil real, sesión vencida que no pasó por `limpiarSesion` y navegación entre negocios con `useLayoutEffect` medida por fotogramas. La disposición de T6 no se midió a 320 ni a 412 px.
+
+### Fase 13 (documentación, 2026-12-23)
+
+Escritos `dominio-reservas`, `prisma-migraciones`, el glosario y `despliegue.md`. La reversa manual no se ejecutó. Falta 13.4 (commit del usuario).

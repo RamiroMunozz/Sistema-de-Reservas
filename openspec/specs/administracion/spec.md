@@ -2,7 +2,7 @@
 
 ## Propósito
 
-Describe el comportamiento vigente del área de administración (incluye la recaudación por fecha de ingreso del dinero, `GET /admin/recaudacion`, ADM-026, y las estadísticas de turnos y ocupación por fecha del turno, `GET /admin/ocupacion`, ADM-036; la grilla del día tiene filas y tarjetas de tamaño fijo con un detalle accesible en una ventana, ADM-044 y ADM-045, y el historial del dueño se filtra también por cancha, ADM-008 y ADM-013; el dueño edita el horario de cada cancha y la grilla del día muestra los turnos reales de cada cancha, ADM-012, ADM-046 y ADM-047): la protección de las rutas `/api/v1/admin`, las métricas de reservas (`GET /admin/metrics`), el listado completo de reservas para el administrador (`GET /bookings/admin/all`) y el panel `AdminDashboard` del frontend. El alta y la modificación de canchas, la operación de reservas y la autenticación se documentan en `canchas`, `reservas` y `autenticacion`, y aquí solo se referencian. El dueño bloquea y libera turnos desde la grilla del día, con un modo de selección y una barra flotante (ADM-012 y ADM-048 a ADM-051). Estado actual: multi-tenant; cada dueño administra solo los datos de su negocio (ADM-019). El dueño consulta y edita el nombre y la dirección de su negocio (ADM-052 a ADM-055) y la barra de navegación tiene un menú desplegable por rol (ADM-056 a ADM-058).
+Describe el comportamiento vigente del área de administración (incluye la recaudación por fecha de ingreso del dinero, `GET /admin/recaudacion`, ADM-026, y las estadísticas de turnos y ocupación por fecha del turno, `GET /admin/ocupacion`, ADM-036; la grilla del día tiene filas y tarjetas de tamaño fijo con un detalle accesible en una ventana, ADM-044 y ADM-045, y el historial del dueño se filtra también por cancha, ADM-008 y ADM-013; el dueño edita el horario de cada cancha y la grilla del día muestra los turnos reales de cada cancha, ADM-012, ADM-046 y ADM-047): la protección de las rutas `/api/v1/admin`, las métricas de reservas (`GET /admin/metrics`), el listado completo de reservas para el administrador (`GET /bookings/admin/all`) y el panel `AdminDashboard` del frontend. El alta y la modificación de canchas, la operación de reservas y la autenticación se documentan en `canchas`, `reservas` y `autenticacion`, y aquí solo se referencian. El dueño bloquea y libera turnos desde la grilla del día, con un modo de selección y una barra flotante (ADM-012 y ADM-048 a ADM-051). Estado actual: multi-tenant; cada dueño administra solo los datos de su negocio (ADM-019). El dueño consulta y edita el nombre y la dirección de su negocio (ADM-052 a ADM-055) y la barra de navegación tiene un menú desplegable por rol (ADM-056 a ADM-058). La interfaz tiene cinco temas y un estilo sobrio común (ADM-059 y ADM-060): el dueño elige el de su negocio (ADM-061 y ADM-062) y lo ven todas las personas en las páginas de un negocio (la página pública de turnos, la reserva de invitado y el panel); las pantallas sin negocio (ingreso, registro, "Mis reservas", la raíz mientras redirige y las de la plataforma) usan siempre "Oscuro". La "caché del tema" es el último tema conocido que guarda el navegador para pintar sin esperar a la API, y nunca es una preferencia de la persona.
 
 ## Requisitos
 
@@ -874,7 +874,7 @@ Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mo
 
 ### ADM-013: Historial de reservas del panel
 
-La pestaña "Todas las Reservas" DEBE pedir `GET /bookings/admin/all` al activarse y listar cada reserva con el nombre de la cancha, el estado, la fecha y la hora de inicio en UTC, el deporte, el usuario (nombre completo o correo) y el precio formateado `es-AR`. El estado DEBE mostrarse con su etiqueta en español: `PENDING` "Pendiente", `CONFIRMED` "Confirmada", `CANCELLED` "Cancelada", `COMPLETED` "Completada" y `EXPIRED` "Vencida", con un color propio por estado (ámbar para `PENDING`, verde para `CONFIRMED`, rojo para `CANCELLED` y gris para `COMPLETED` y `EXPIRED`). El historial no lista bloqueos de turnos (ADM-008); los estados mostrados siguen siendo los cinco anteriores. Los rótulos de reembolso de la reserva se rigen por ADM-017. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED`.
+La pestaña "Todas las Reservas" DEBE pedir `GET /bookings/admin/all` al activarse y listar cada reserva con el nombre de la cancha, el estado, la fecha y la hora de inicio en UTC, el deporte, el usuario (nombre completo o correo) y el precio formateado `es-AR`. El estado DEBE mostrarse con su etiqueta en español: `PENDING` "Pendiente", `CONFIRMED` "Confirmada", `CANCELLED` "Cancelada", `COMPLETED` "Completada" y `EXPIRED` "Vencida", con un color de estado propio del tema vigente (aviso para `PENDING`, éxito para `CONFIRMED`, error para `CANCELLED` y neutro para `COMPLETED` y `EXPIRED`), presentado según ADM-060. El historial no lista bloqueos de turnos (ADM-008); los estados mostrados siguen siendo los cinco anteriores. Los rótulos de reembolso de la reserva se rigen por ADM-017. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED`.
 
 La pestaña DEBE ofrecer un filtro con tres modos: "Todas" (modo inicial, sin parámetros, con el listado completo), "Día" (con el campo de fecha de ADM-034, inicialmente el día actual del negocio) y "Mes" (con el selector de mes de ADM-031, inicialmente el mes actual del negocio, sin mes máximo). En los modos "Día" y "Mes" DEBE pedir el listado con `?date=` o `?month=` (ADM-008) y volver a pedirlo al cambiar la fecha o el mes; el filtro es por la fecha del turno y no por la de creación.
 
@@ -884,8 +884,8 @@ Si no hay reservas DEBE mostrar un mensaje según el modo y la cancha. Con "Toda
 
 Si falla el pedido de `GET /bookings/admin/all` (error de servidor, o el 404 de una cancha que ya no existe), la lista DEBE mostrar el aviso "No se pudieron cargar las reservas." y NO DEBE seguir mostrando las reservas del filtro anterior, para que no parezcan las del filtro nuevo. El aviso se quita al iniciar un pedido nuevo, y al volver a cambiar el filtro (modo, fecha, mes o cancha) el listado se vuelve a pedir.
 
-Motivo: el historial mostraba estados en inglés, pintaba `PENDING` y `COMPLETED` como confirmadas y ofrecía cancelar reservas que el servidor rechaza con 409; no permitía ver un día o un mes del historial; y con muchas canchas el dueño no podía ver el historial de una sola.
-(Previously: el historial se filtraba solo por día o por mes, sin selector de cancha, y los mensajes de lista vacía no nombraban una cancha; si fallaba la carga, el error solo iba a la consola y quedaba en pantalla la lista anterior.)
+Motivo: los colores por estado estaban fijados como matices concretos (ámbar, verde, rojo y gris), que no valen para cinco temas.
+(Previously: el color por estado se nombraba como ámbar, verde, rojo o gris, y el estado se mostraba como una píldora con fondo.)
 
 #### Escenario: Listado con reservas
 
@@ -1886,12 +1886,13 @@ Motivo: las tarjetas solo se pedían al montar el panel, el ajuste local fallaba
 
 ### ADM-034: Campo de fecha del panel
 
-Los campos de fecha del panel (la fecha de la "Grilla del Día", la de "Todas las Reservas" y la de "Mis reservas" del jugador) DEBEN usar un campo de fecha con aspecto oscuro, con el icono del calendario visible sobre el fondo oscuro y un botón con el nombre accesible "Abrir calendario" que abre el selector de fechas del navegador. Si el navegador no puede abrirlo, el botón DEBE llevar el foco al campo. El campo NO DEBE mostrar dos iconos de calendario y DEBE permitir escribir la fecha con el teclado. Cambiar la fecha DEBE conservar el comportamiento del requisito de cada pestaña. En "Mis reservas" solo cambia el campo; su filtro no cambia.
+Los campos de fecha del panel (la fecha de la "Grilla del Día", la de "Todas las Reservas" y la de "Mis reservas" del jugador) DEBEN usar un campo de fecha con el aspecto del tema vigente (ADM-059), con el icono del calendario visible sobre el fondo del campo y un botón con el nombre accesible "Abrir calendario" que abre el selector de fechas del navegador. Si el navegador no puede abrirlo, el botón DEBE llevar el foco al campo. El campo NO DEBE mostrar dos iconos de calendario y DEBE permitir escribir la fecha con el teclado. Cambiar la fecha DEBE conservar el comportamiento del requisito de cada pestaña. En "Mis reservas" solo cambia el campo; su filtro no cambia.
 
-Motivo: el icono nativo se veía negro sobre el fondo oscuro y no se distinguía.
+Motivo: el requisito exigía un aspecto oscuro, que contradice los temas claros.
+(Previously: el campo debía tener aspecto oscuro, con el icono visible sobre fondo oscuro.)
 
 #### Escenario: Icono visible
-- Dado el campo de fecha de la grilla sobre fondo oscuro
+- Dado el campo de fecha de la grilla en cada uno de los cinco temas
 - Cuando se muestra
 - Entonces el icono del calendario se ve y hay un solo icono
 
@@ -2435,9 +2436,10 @@ Motivo: dar al dueño una lectura visual del ritmo de caja, la calidad de la dem
 
 Cada gráfico de ADM-041 DEBE ser una figura con su título y su criterio de fecha como leyenda. El dibujo DEBE tener rol de imagen y un nombre accesible que apunte a un resumen textual generado con los datos (por ejemplo, "Ingreso neto máximo: $25.000 el lunes 7 de diciembre. Total del mes: $120.000."), y cada barra o columna DEBE tener un texto con su valor. Cada gráfico DEBE ofrecer, accesible por teclado, un control "Ver datos en tabla" que despliega una tabla real (con título y encabezados de columna y fila asociados) con los mismos datos que el dibujo, incluidos todos los días del mes.
 
-La información NO DEBE transmitirse solo con el color: DEBE haber una leyenda con texto y valores, un orden fijo de apilado, las devoluciones bajo el eje y con signo, y el día elegido resaltado con borde y etiqueta. Los colores de los elementos gráficos DEBERÍAN tener un contraste de al menos 3:1 contra el fondo del panel. Las animaciones, si las hay, DEBEN respetar `prefers-reduced-motion`. La disposición DEBE ser adaptable: las tarjetas en 1, 2 y 4 columnas según el ancho, los gráficos en 1 columna y en 2 desde el ancho grande, y sin desplazamiento horizontal de la página, salvo dentro de la tabla alternativa.
+La información NO DEBE transmitirse solo con el color: DEBE haber una leyenda con texto y valores, un orden fijo de apilado, las devoluciones bajo el eje y con signo, y el día elegido resaltado con borde y etiqueta. Los colores de los elementos gráficos DEBEN tener un contraste de al menos 3:1 contra el fondo del panel en los cinco temas (ADM-059). Las animaciones, si las hay, DEBEN respetar `prefers-reduced-motion`. La disposición DEBE ser adaptable: las tarjetas en 1, 2 y 4 columnas según el ancho, los gráficos en 1 columna y en 2 desde el ancho grande, y sin desplazamiento horizontal de la página, salvo dentro de la tabla alternativa.
 
-Motivo: un gráfico solo visual excluye a quienes usan lectores de pantalla o no distinguen colores; la tabla y el resumen garantizan que todos lean los mismos datos.
+Motivo: un gráfico solo visual excluye a quienes usan lectores de pantalla o no distinguen colores; la tabla y el resumen garantizan que todos lean los mismos datos. El contraste pasa a ser obligatorio porque ahora se verifica con un script en cada tema.
+(Previously: el contraste de 3:1 era una recomendación (DEBERÍA) sobre un único tema.)
 
 #### Escenario: Nombre accesible
 - Dado un gráfico mostrado
@@ -2458,6 +2460,11 @@ Motivo: un gráfico solo visual excluye a quienes usan lectores de pantalla o no
 - Dado el gráfico "Turnos por estado"
 - Cuando se ve en escala de grises
 - Entonces cada parte se distingue por su leyenda con texto y su cantidad
+
+#### Escenario: Contraste en cada tema
+- Dado cada uno de los cinco temas
+- Cuando se mide cada color de los elementos gráficos contra el fondo del panel
+- Entonces todos dan al menos 3:1
 
 #### Escenario: Movimiento reducido
 - Dado un navegador con `prefers-reduced-motion` activado
@@ -3133,19 +3140,25 @@ Motivo: sin listado de bloqueos, la liberación se hace donde se ve el bloqueo; 
 
 ### ADM-052: Consulta del negocio del dueño
 
-El sistema DEBE permitir a un `DUENO` consultar los datos editables de su negocio con `GET /api/v1/admin/negocio`. DEBE responder 200 con el `nombre` vigente, el `slug` vigente y `direccionesAnteriores`: la lista de las direcciones anteriores vigentes del negocio (NEG-025), de la más antigua a la más reciente, vacía si no tiene. NO DEBE exponer el identificador interno del negocio, `activo`, los datos del dueño, la política de cobro, el estado de Mercado Pago ni datos de otros negocios.
+El sistema DEBE permitir a un `DUENO` consultar los datos editables de su negocio con `GET /api/v1/admin/negocio`. DEBE responder 200 con el `nombre` vigente, el `slug` vigente, `direccionesAnteriores` (la lista de las direcciones anteriores vigentes del negocio (NEG-025), de la más antigua a la más reciente, vacía si no tiene) y el `tema` vigente del negocio (NEG-034). NO DEBE exponer el identificador interno del negocio, `activo`, los datos del dueño, la política de cobro, el estado de Mercado Pago ni datos de otros negocios.
 
-Motivo: el `user` del inicio de sesión no trae el negocio (el frontend no puede conocer su nombre ni su slug) y la sección "Datos del negocio" necesita las direcciones anteriores para avisar cuál se descartaría por el tope de NEG-026.
+Motivo: el `user` del inicio de sesión no trae el negocio (el frontend no puede conocer su nombre ni su slug), la sección "Datos del negocio" necesita las direcciones anteriores para avisar cuál se descartaría por el tope de NEG-026, y el panel necesita el tema del negocio para mostrarse en él y precargar la sección "Tema" (ADM-062) sin una consulta nueva.
+(Previously: la respuesta traía `nombre`, `slug` y `direccionesAnteriores`, sin el tema.)
 
 #### Escenario: Consulta de un negocio sin cambios de slug
 - Dado un dueño cuyo negocio se llama "Cancha Norte" con slug `norte` y nunca cambió de dirección
 - Cuando llama a `GET /api/v1/admin/negocio`
-- Entonces responde 200 con `nombre` "Cancha Norte", `slug` "norte" y `direccionesAnteriores` vacía
+- Entonces responde 200 con `nombre` "Cancha Norte", `slug` "norte", `direccionesAnteriores` vacía y `tema` "oscuro"
 
 #### Escenario: Consulta con direcciones anteriores
 - Dado un negocio cuyo slug cambió de `a` a `b` y luego a `c`
 - Cuando su dueño consulta el negocio
 - Entonces responde 200 con `slug` "c" y `direccionesAnteriores` ["a", "b"], en ese orden
+
+#### Escenario: Tema elegido
+- Dado un negocio cuyo dueño guardó el tema "lino"
+- Cuando su dueño consulta el negocio
+- Entonces la respuesta trae `tema` "lino"
 
 #### Escenario: Sin datos internos
 - Dado un dueño autenticado
@@ -3448,6 +3461,269 @@ Motivo: ya existe un `Esc` global del modo "Bloquear turnos" y las dos acciones 
 - Cuando se pulsa `Esc`
 - Entonces el modo se comporta como antes del cambio
 
+### ADM-059: Tema visual por negocio
+
+La aplicación DEBE ofrecer exactamente cinco temas, "Oscuro", "Claro", "Lino", "Bosque suave" y "Cacao", y el tema vigente de cada pantalla DEBE aplicarse a todos sus elementos (barra, página, diálogos, menús, gráficos y controles nativos), sin restos de otro tema. Reglas:
+
+- En las páginas de un negocio, el tema vigente DEBE ser el tema de ese negocio (NEG-034), para cualquier persona: visitante, jugador, invitado, dueño o `SUPER_ADMIN`. El tema sigue a la página y no a la persona: un dueño que abre la página pública de otro negocio ve el tema de ese negocio. Una dirección anterior (NEG-005) muestra el tema del negocio vigente. En el panel `/admin`, el tema vigente DEBE ser el del negocio del dueño.
+- En las pantallas sin negocio el tema vigente DEBE ser siempre "Oscuro", aunque el último negocio visitado (NEG-030) tenga otro tema. El último negocio visitado solo rige el nombre de la barra.
+- "Oscuro" DEBE ser además el tema de respaldo: se aplica mientras no responde la API y no hay caché del tema, ante un negocio inexistente o inactivo (404), ante un error de red o del servidor, con un valor de tema fuera de los cinco identificadores (en la respuesta o en la caché) y cuando el almacenamiento del navegador no se puede leer. Ninguno de esos casos DEBE mostrar un error.
+- Ninguna persona que no sea el dueño del negocio DEBE poder cambiar el tema ni ver un control para hacerlo (ADM-061). La barra y el menú no ofrecen selector de tema.
+- Cuando el dueño guarda un tema nuevo (ADM-061), las páginas de su negocio DEBEN mostrarlo a todos desde su siguiente carga; las páginas ya abiertas NO necesitan actualizarse en vivo.
+- La aplicación NO DEBE elegir ni cambiar el tema según `prefers-color-scheme`.
+- El navegador DEBE guardar la caché del tema de los negocios visitados recientemente, con un tope, indexada por la dirección vigente de cada negocio (y la del negocio del panel) únicamente para pintar antes de que responda la API: con caché, el tema conocido DEBE estar aplicado antes del primer pintado, sin mostrar ni un instante otro tema; al responder la API, el tema real DEBE reemplazar al de la caché y actualizarla. Una caché ausente, desconocida o ilegible NO DEBE mostrar un error y equivale a no tener caché.
+- Sin caché, la primera visita a un negocio cuyo tema no es "Oscuro" PUEDE mostrar "Oscuro" hasta que responde la API (destello aceptado). La página de la reserva de invitado PUEDE mostrar "Oscuro" hasta que responde la API aunque el navegador tenga en caché el tema de su negocio, porque su código no se usa como clave de caché. Una dirección anterior de un negocio PUEDE mostrar "Oscuro" hasta que redirige a la vigente. Tras un cambio del dueño, una persona con caché PUEDE ver el tema anterior hasta que responde la API.
+- Cada tema DEBE declarar su esquema de color (claro u oscuro) para que los controles nativos (campo de fecha, `select` y barras de desplazamiento) coincidan.
+- En los cinco temas, el texto normal DEBE tener un contraste de al menos 4,5:1 contra su fondo; el texto grande (24 px o más, o 18,66 px o más en negrita), los bordes que delimitan controles y los elementos gráficos (incluidos los de ADM-042 y las líneas de estado de ADM-060), al menos 3:1. Los controles deshabilitados quedan exceptuados.
+
+Motivo: la paleta única de azul noche y verde neón se veía genérica y con contrastes que hoy fallan; el tema es parte de la imagen de cada negocio, así que lo elige su dueño y lo ven todos sus clientes.
+
+#### Escenario: Negocio sin tema elegido
+- Dado un negocio cuyo dueño nunca eligió un tema
+- Cuando un visitante abre su página de turnos
+- Entonces se muestra el tema "Oscuro"
+
+#### Escenario: Página de turnos con el tema del negocio
+- Dado un negocio con el tema "Lino"
+- Cuando un visitante sin sesión abre `/<slug>`
+- Entonces toda la página se muestra en "Lino"
+
+#### Escenario: Reserva de invitado con el tema del negocio
+- Dada una reserva de invitado de un negocio con el tema "Cacao"
+- Cuando se abre `/reserva/<código>`
+- Entonces la página se muestra en "Cacao"
+
+#### Escenario: Panel del dueño
+- Dado un dueño cuyo negocio tiene el tema "Bosque suave"
+- Cuando abre `/admin`
+- Entonces el panel se muestra en "Bosque suave"
+
+#### Escenario: El cambio del dueño llega a todos
+- Dado un negocio en "Oscuro" y un dueño que guarda "Claro" (ADM-061)
+- Cuando un visitante, un jugador y un invitado recargan la página de turnos y la reserva de invitado de ese negocio, y el dueño recarga su panel
+- Entonces todas esas páginas se muestran en "Claro"
+
+#### Escenario: Dirección anterior
+- Dado un negocio con el tema "Lino" cuyo slug cambió de `a` a `b`
+- Cuando se abre `/a`
+- Entonces la página se muestra en "Lino"
+
+#### Escenario: El tema sigue a la página y no al usuario
+- Dados un dueño del negocio A con el tema "Cacao" y un negocio B con el tema "Claro"
+- Cuando el dueño de A abre la página de turnos de B
+- Entonces la página se muestra en "Claro"
+
+#### Escenario: Pantallas sin negocio
+- Dado un navegador que visitó antes un negocio con el tema "Cacao"
+- Cuando se abren el ingreso, el registro y "Mis reservas", y la raíz mientras redirige
+- Entonces todas se muestran en "Oscuro" aunque la barra muestre el nombre del último negocio visitado
+
+#### Escenario: Cliente sin selector
+- Dados un visitante, un jugador, un invitado y un `SUPER_ADMIN`
+- Cuando recorren la barra, el menú y las páginas de un negocio
+- Entonces ninguno ve un selector ni una sección de tema
+
+#### Escenario: Negocio inexistente o con error
+- Dado un slug que responde 404 o una API que no responde
+- Cuando se abre la página
+- Entonces se muestra "Oscuro" y no aparece ningún error de tema
+
+#### Escenario: Primera visita a un negocio con otro tema
+- Dado un navegador sin caché de un negocio con el tema "Lino"
+- Cuando se abre su página de turnos
+- Entonces se muestra "Oscuro" hasta que responde la API y luego "Lino", y se guarda la caché
+
+#### Escenario: Sin parpadeo con caché
+- Dada la caché "Claro" del negocio de la página abierta, y la API con el tema "Claro"
+- Cuando se fuerza una recarga
+- Entonces desde el primer pintado la página usa "Claro", sin ningún fotograma con el fondo de otro tema
+
+#### Escenario: Caché desactualizada tras un cambio del dueño
+- Dada la caché "Claro" y un negocio que el dueño cambió a "Lino"
+- Cuando se abre la página
+- Entonces puede verse "Claro" hasta que responde la API; luego pasa a "Lino" y la caché queda en "Lino"
+
+#### Escenario: Caché desconocida
+- Dado un almacenamiento del navegador con un valor de tema que no es ninguno de los cinco identificadores
+- Cuando se abre la página de un negocio
+- Entonces se muestra "Oscuro" hasta que responde la API, luego el tema del negocio, y no aparece ningún error
+
+#### Escenario: Almacenamiento inaccesible
+- Dado un navegador que impide leer y escribir el almacenamiento local, y un negocio con el tema "Claro"
+- Cuando se abre su página de turnos
+- Entonces primero se muestra "Oscuro", luego "Claro", la aplicación funciona y no aparece ningún error
+
+#### Escenario: Sistema operativo en modo claro
+- Dado un negocio con el tema "Oscuro" y un navegador con `prefers-color-scheme: light`
+- Cuando se abre su página de turnos
+- Entonces se muestra el tema "Oscuro"
+
+#### Escenario: Controles nativos
+- Dado cada uno de los cinco temas
+- Cuando se abren el calendario de un campo de fecha y la lista de un `select`
+- Entonces su esquema es claro en "Claro" y "Lino" y oscuro en "Oscuro", "Bosque suave" y "Cacao"
+
+#### Escenario: Contraste en los cinco temas
+- Dada la lista declarada de pares de color de cada tema
+- Cuando se calcula la relación de contraste WCAG
+- Entonces todos los pares de texto normal dan al menos 4,5:1 y los de texto grande, bordes de controles y elementos gráficos al menos 3:1, en los cinco temas
+
+### ADM-060: Estilo visual común
+
+La interfaz DEBE presentar los elementos existentes con un estilo sobrio, igual en los cinco temas:
+
+- El estado de la reserva en "Todas las Reservas" (ADM-013), en "Mis reservas" (RES-021) y en la página de la reserva de invitado, y el chip de cobro de la tarjeta de la grilla (ADM-025), DEBEN mostrarse como la palabra o el texto vigente con una línea fina del color de estado que corresponda, sin fondo lleno. El chip de cobro DEBE usar aviso para "Pendiente de pago", información para "Saldo" y "Seña y saldo", y éxito para "Pagada". "Chip" sigue designando el bloque de una línea con el texto del cobro (ADM-025 y ADM-044), no una píldora con fondo.
+- Las demás insignias con fondo de color DEBEN pasar a la misma presentación de palabra con línea fina, sin fondo lleno y con el mismo texto: el estado de la seña del historial (aviso para "Seña pendiente", éxito para "Seña pagada" y "Cobrado en el lugar", devuelto para "Seña reembolsada"), el resumen de cobro de la ventana de detalle (ADM-045, con los mismos colores que el chip) y la insignia "Invitado" (neutro). El deporte de la cancha en la página de turnos no es un estado: se muestra como texto simple y tenue, sin fondo ni línea.
+- La línea de estado DEBE ser una marca vertical de 2 px junto a la palabra. Los demás bordes (tarjetas, tablas, separadores y controles) DEBEN ser de 1 px, salvo el borde propio del bloqueo. NO DEBE haber sombras marcadas ni degradados decorativos; el rayado de la celda "Fuera de horario" es un patrón y se conserva.
+- Los bordes que delimitan controles (campos, selectores y botones secundarios y destructivos) DEBEN usar el borde fuerte del tema, con el contraste de ADM-059; los bordes de tarjetas, tablas y separadores son decorativos y PUEDEN usar el borde suave.
+- Botones, campos y chips DEBEN tener un radio de 6 px; tarjetas, paneles y ventanas, un radio de 8 px como máximo.
+- El botón primario DEBE tener fondo de acento plano; el secundario, superficie y borde; el destructivo, texto y borde de error (un fondo lleno PUEDE usarse solo en la confirmación de una acción destructiva). Una pestaña, un filtro o un modo seleccionado PUEDE usar fondo lleno como marca de selección.
+- El bloqueo de turnos DEBE conservar un patrón o borde propio, distinto de la línea de estado, de modo que se distinga de una reserva y de una celda "Libre" sin depender del color (ADM-012).
+- El estilo cambia solo color, borde, radio, sombra y peso tipográfico. NO DEBE cambiar la disposición, el orden, la cantidad ni la ubicación de elementos, las dimensiones fijadas por otros requisitos (ADM-044 y ADM-056), los textos, los iconos, los flujos, el foco ni el teclado. La tarjeta de la grilla NO DEBE ganar una línea ni un color por el estado de la reserva.
+
+Motivo: las cajas de color llenas y el redondeo marcado daban un aspecto genérico; una palabra con línea fina informa el estado con menos ruido.
+
+#### Escenario: Estado en el historial
+- Dadas reservas `PENDING`, `CONFIRMED`, `CANCELLED`, `COMPLETED` y `EXPIRED`
+- Cuando se muestra "Todas las Reservas"
+- Entonces cada estado es su etiqueta de ADM-013 con una línea fina de su color y sin fondo lleno
+
+#### Escenario: Estado en la página del invitado
+- Dada una reserva de invitado `PENDING`
+- Cuando se muestra su página
+- Entonces el estado es la misma palabra de antes, con una línea fina del color de aviso y sin fondo lleno
+
+#### Escenario: Chip de cobro
+- Dadas tarjetas con "Pendiente de pago", "Seña $300 · Saldo $700" y "Pagada"
+- Cuando se muestra la grilla
+- Entonces cada chip conserva su texto en una sola línea, con una línea fina de aviso, información y éxito respectivamente, y sin fondo lleno
+
+#### Escenario: Insignias del detalle y del historial
+- Dada una reserva de invitado con la seña pagada y un saldo pendiente
+- Cuando se muestran su fila en "Todas las Reservas" y su ventana de detalle
+- Entonces "Invitado", "Seña pagada" y el resumen de cobro conservan su texto, cada uno con una línea fina de su color (neutro, éxito e información) y sin fondo lleno
+
+#### Escenario: Controles sobrios
+- Dado un formulario con un botón primario, uno secundario, uno destructivo y un campo
+- Cuando se inspeccionan
+- Entonces los cuatro tienen radio de 6 px y borde de a lo sumo 1 px, sin sombra marcada ni degradado, y solo el primario tiene el fondo lleno de acento
+
+#### Escenario: Borde de un campo
+- Dado un campo de texto sobre una tarjeta, en cada uno de los cinco temas
+- Cuando se mide el contraste de su borde contra el fondo del campo y contra el de la tarjeta
+- Entonces ambos dan al menos 3:1
+
+#### Escenario: Bloqueo distinguible en escala de grises
+- Dada la grilla en escala de grises con un bloqueo, una reserva y una celda "Libre", en cada uno de los cinco temas
+- Cuando se muestra
+- Entonces el bloqueo se distingue de ambas por su rótulo "Bloqueado" y su patrón o borde propio
+
+#### Escenario: Sin cambios de disposición
+- Dada la grilla con reservas de todas las variantes y la barra a 320, 360 y 412 px
+- Cuando se comparan con la versión anterior
+- Entonces las filas siguen iguales entre sí (tolerancia de 1 px), las columnas miden al menos 200 px, la barra no desborda y las áreas táctiles no se reducen
+
+### ADM-061: Edición del tema del negocio por el dueño
+
+El sistema DEBE permitir a un `DUENO` cambiar el tema de su negocio (NEG-034) con `PATCH /api/v1/admin/tema`. El cuerpo DEBE incluir `tema` con uno de los cinco identificadores (`oscuro`, `claro`, `lino`, `bosque-suave`, `cacao`); NO DEBE aceptar ningún otro valor, ni mayúsculas, espacios u otro tipo. DEBE responder 200 con el tema guardado, y la lectura del tema propio DEBE estar disponible con `GET /api/v1/admin/negocio` (ADM-052). Cualquier otro campo del cuerpo (por ejemplo `nombre`, `slug`, `activo`, `politicaCobro` o un identificador de negocio) NO DEBE tener ningún efecto.
+
+DEBE responder 400 con la lista `errors` (campo `tema`) y sin modificar nada ante un cuerpo sin `tema`, un valor fuera de la lista, vacío o que no sea texto. DEBE exigir token válido y rol `DUENO`: 401 sin token o con token inválido o vencido, y 403 con "No tienes los permisos necesarios para realizar esta acción" a un `JUGADOR` y a un `SUPER_ADMIN`, sin leer ni modificar nada. DEBE actuar siempre sobre el negocio del token: un dueño NO DEBE poder cambiar el tema de otro negocio, aunque el pedido incluya el identificador o el slug de otro negocio; ese dato simplemente no tiene efecto. Guardar el tema NO DEBE modificar el nombre, la dirección ni ninguna otra propiedad del negocio, y enviar el tema vigente no es un conflicto.
+
+Motivo: el tema es un dato del negocio (NEG-034); solo su dueño decide cómo lo ven sus clientes. Va en una ruta propia, como la política de cobro (ADM-023), para no mezclarlo con la edición del nombre y la dirección (ADM-053), que tiene su propia regla de campos.
+
+#### Escenario: Cambio válido
+- Dado un dueño con el negocio en "Oscuro"
+- Cuando envía `tema` "cacao"
+- Entonces responde 200 con "cacao" y la página pública del negocio informa "cacao" (NEG-006)
+
+#### Escenario: Los cinco identificadores
+- Dado un dueño autenticado
+- Cuando envía, en pedidos distintos, `oscuro`, `claro`, `lino`, `bosque-suave` y `cacao`
+- Entonces cada uno responde 200 y queda guardado
+
+#### Escenario: Mismo tema
+- Dado un negocio en "claro"
+- Cuando su dueño envía `tema` "claro"
+- Entonces responde 200 y no hay conflicto
+
+#### Escenario: Valor fuera de la lista
+- Dado un dueño autenticado
+- Cuando envía `tema` "azul", "Oscuro", "bosque suave", "" o un número
+- Entonces responde 400 con `errors` que incluye el campo `tema` y el tema no cambia
+
+#### Escenario: Cuerpo sin tema
+- Dado un dueño autenticado
+- Cuando envía un cuerpo vacío o solo con `nombre`
+- Entonces responde 400 con `errors` y no modifica nada
+
+#### Escenario: Campos ajenos ignorados
+- Dado un dueño del negocio A
+- Cuando envía `tema` "lino" junto con `nombre`, `slug`, `activo` falso y el identificador del negocio B
+- Entonces solo cambia el tema del negocio A; su nombre, su dirección, `activo` y el negocio B no se modifican
+
+#### Escenario: `PATCH /admin/negocio` ignora el tema
+- Dado un dueño autenticado
+- Cuando envía a `PATCH /api/v1/admin/negocio` `nombre` nuevo y `tema` "claro"
+- Entonces cambia solo el nombre y el tema no se modifica (ADM-053)
+
+#### Escenario: Sin token
+- Dado un pedido sin `Authorization` o con un token inválido
+- Cuando llama a `PATCH /api/v1/admin/tema`
+- Entonces responde 401 y no se modifica nada
+
+#### Escenario: Jugador y SUPER_ADMIN
+- Dado un token de `JUGADOR` o de `SUPER_ADMIN`
+- Cuando llama a `PATCH /api/v1/admin/tema`
+- Entonces responde 403 y no se modifica nada
+
+#### Escenario: Solo el propio negocio
+- Dados los negocios A y B con sus dueños
+- Cuando el dueño de A cambia el tema, incluso enviando el identificador o el slug de B en el cuerpo o en la consulta (la ruta no tiene parámetros)
+- Entonces solo cambia el tema de A y el de B queda igual
+
+#### Escenario: Lectura del tema propio
+- Dado un dueño cuyo negocio tiene el tema "lino"
+- Cuando llama a `GET /api/v1/admin/negocio`
+- Entonces la respuesta incluye `tema` "lino" (ADM-052)
+
+### ADM-062: Sección "Tema" del panel
+
+El panel DEBE mostrar, en la pestaña "Canchas", una sección "Tema" junto a "Datos del negocio" (ADM-055) y "Política de cobro" (ADM-024), con los cinco temas por nombre en este orden: "Oscuro", "Claro", "Lino", "Bosque suave" y "Cacao" (sin descripciones ni traducciones), con el tema vigente del negocio (`GET /admin/negocio`, ADM-052) seleccionado, y un botón "Guardar tema" deshabilitado mientras la selección sea igual al tema guardado. NO DEBE mostrarla en las pestañas "Estadísticas", "Grilla del Día", "Todas las Reservas" ni "Mercado Pago", ni a ningún otro rol, ni en ninguna página pública. Elegir una opción NO DEBE cambiar el tema del panel ni el del negocio: solo "Guardar tema" lo hace.
+
+Al guardar, DEBE enviar `PATCH /admin/tema` (ADM-061) solo con `tema`. Con éxito DEBE mostrar una confirmación, el panel DEBE cambiar de inmediato al tema guardado sin recargar la página y la caché del tema del panel DEBE actualizarse. Ante un error del servidor DEBE mostrar el `detail` o `message` recibido, conservar la selección escrita y mantener el tema anterior del panel. La sección NO DEBE modificar la barra, el menú ni el modo "Bloquear turnos" (ADM-048 a ADM-051, que viven en otra pestaña).
+
+Motivo: es el lugar donde el dueño ejerce ADM-061; sigue el patrón de "Política de cobro": elegir y confirmar con un botón explícito.
+
+#### Escenario: Visible solo en "Canchas"
+- Dado un dueño en el panel
+- Cuando abre la pestaña "Canchas"
+- Entonces ve la sección "Tema" con las cinco opciones y el tema actual de su negocio seleccionado; en las otras pestañas no la ve
+
+#### Escenario: Sin cambios
+- Dada la sección recién cargada
+- Cuando el dueño no cambia la selección
+- Entonces "Guardar tema" está deshabilitado
+
+#### Escenario: Elegir no publica
+- Dado un negocio en "Oscuro"
+- Cuando el dueño elige "Lino" sin guardar
+- Entonces el panel sigue en "Oscuro", la página pública sigue en "Oscuro" y "Guardar tema" está habilitado
+
+#### Escenario: Guardar
+- Dado un dueño con "Lino" elegido
+- Cuando pulsa "Guardar tema"
+- Entonces ve la confirmación, el panel pasa a "Lino" sin recargar, y al recargar la página de turnos del negocio un visitante la ve en "Lino"
+
+#### Escenario: Error del servidor
+- Dado que `PATCH /admin/tema` falla
+- Cuando el dueño pulsa "Guardar tema"
+- Entonces ve el mensaje recibido, la selección se conserva y el panel mantiene su tema anterior
+
+#### Escenario: Otros roles
+- Dado un jugador o un `SUPER_ADMIN`
+- Cuando recorre la aplicación
+- Entonces no ve la sección "Tema" en ningún lugar
+
 ## Fuera de alcance
 
 - Alta y modificación de canchas (`POST` y `PATCH /admin/courts`) y su pestaña en el panel: dominio `canchas` (CAN-009 a CAN-011 y CAN-014).
@@ -3458,7 +3734,8 @@ Motivo: ya existe un `Esc` global del modo "Bloquear turnos" y las dos acciones 
 - Mover o redimensionar un bloqueo ya creado y editar su nota o su serie.
 - Selección de turnos que abarque más de un día en la grilla.
 - Edición del negocio por el `SUPER_ADMIN`.
-- Logo, colores y otros datos de marca del negocio.
+- Logo y otros datos de marca del negocio; colores propios fuera de los cinco temas (ADM-059).
+- Selector de tema para clientes, preferencia de tema por persona y elección según `prefers-color-scheme`.
 - Mover el nombre del negocio a otra pestaña (la sección vive en "Canchas").
 
 ## Observaciones
@@ -3500,6 +3777,9 @@ Motivo: ya existe un `Esc` global del modo "Bloquear turnos" y las dos acciones 
 35. Si el dueño pierde el acceso a su cuenta, nadie puede corregir el nombre ni la dirección del negocio (NEG-008).
 36. `GET /admin/negocio` devuelve las direcciones anteriores solo para que la sección avise cuál se descartaría por el tope de 5; no hay operación para liberarlas a mano.
 37. El menú desplegable es un patrón de disclosure sin `role="menu"` y solo se verifica en el navegador (el frontend no tiene pruebas automáticas hasta `calidad-ci`).
+38. La caché del tema (ADM-059) se guarda completa desde el estado de cada pestaña del navegador: con dos pestañas abiertas, la última que escribe pisa las entradas de la otra, y la visita siguiente puede mostrar un instante "Oscuro".
+39. Si el dueño guarda el nombre o la dirección mientras el cambio de tema está en curso (ADM-062), la barra y la sección "Datos del negocio" muestran los datos anteriores hasta recargar; el servidor conserva los correctos.
+40. La verificación automática de contraste (`verificar:contraste`) no mide colores de fondo con opacidad; esos casos se midieron en el navegador (ADM-059).
 
 ## Evidencia
 
@@ -3541,3 +3821,7 @@ Motivo: ya existe un `Esc` global del modo "Bloquear turnos" y las dos acciones 
 - ADM-009 y ADM-056 a ADM-058: `frontend/src/components/Navbar.tsx` y `frontend/src/utils/opcionesNavegacion.ts`; sin pruebas automáticas (`calidad-ci`, N.º 23): guiones G1, G2 y G5.
 - ADM-010 y ADM-055: `frontend/src/components/SeccionDatosNegocio.tsx`, `frontend/src/utils/datosNegocio.ts` y el montaje en `frontend/src/pages/AdminDashboard.tsx`; guion G3.
 - ADM-052 a ADM-054: `backend/src/modules/admin/admin.routes.ts` y `backend/src/modules/negocios/` (`negocio.controller.ts`, `negocio.service.ts`, `negocio.dto.ts`); `backend/tests/edicionNegocio.test.ts` y `backend/tests/slugNegocio.test.ts`.
+- ADM-059: `frontend/src/index.css`, `frontend/index.html` (script del `<head>`), `frontend/src/utils/tema.ts` y `frontend/src/context/NegocioContext.tsx`; scripts `verificar:paleta`, `verificar:contraste` y `verificar:temas`; guiones G1 a G3, G5 y G7 en Chromium.
+- ADM-060: `frontend/src/utils/estilosEstado.ts` y los componentes que lo usan; guiones G4 y G6.
+- ADM-061 y ADM-052 (`tema`): `backend/src/modules/admin/` (`admin.routes.ts`, `admin.controller.ts`, `admin.service.ts`, `admin.dto.ts`) y `backend/src/modules/negocios/tema.ts`; `backend/tests/temaNegocioDueno.test.ts` y `backend/tests/temaNegocio.test.ts`.
+- ADM-062: `frontend/src/components/SeccionTema.tsx` y su montaje en `frontend/src/pages/AdminDashboard.tsx`; sin pruebas automáticas (`calidad-ci`, N.º 23): guion G5.
