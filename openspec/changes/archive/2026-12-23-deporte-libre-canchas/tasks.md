@@ -179,11 +179,11 @@ Implementa D14 a D18. Cubre CAN-014 y CAN-018.
 - [x] 6.3 En `.claude/skills/dominio-reservas/SKILL.md` documentar la regla de normalización, la copia del módulo y su prueba, los botones derivados y el combobox; frontmatter intacto. Criterio de hecho: sección agregada.
 - [x] 6.4 En `.claude/skills/prisma-migraciones/SKILL.md` agregar la migración `20261224120000_deporte_texto`, la restricción `courts_sport_normalizado` y la carpeta de reversas. Criterio de hecho: lista de migraciones al día.
 - [x] 6.5 En `docs/operacion/despliegue.md` documentar la reversa (D7 y sección "Migración y reversa" del diseño): respaldo, consulta de deportes libres, copiar el script antes del `git revert`, detener el backend, `psql -1` y `prisma generate`; indicar qué se ensayó en 3.18. Criterio de hecho: pasos en orden.
-- [ ] 6.6 (usuario) Commit: `docs: documentar el deporte libre de las canchas`. Criterio de hecho: commit registrado.
+- [x] 6.6 (usuario) Commit: `docs: documentar el deporte libre de las canchas`. Criterio de hecho: commit registrado. Hecho: `c2d36e5`.
 
 ## Fase 7: archivo (las ejecuta `sdd-archive`)
 
-- [ ] 7.1 Fusionar la delta en `openspec/specs/canchas/spec.md` con el puente de formato de los archivos anteriores: agregar CAN-023 y reemplazar CAN-002, 003, 009, 010, 012, 013, 014 y 018; el dominio pasa de 22 a 23 requisitos, sin IDs duplicados ni faltantes.
-- [ ] 7.2 Fusionar la delta en `openspec/specs/administracion/spec.md`: reemplazar ADM-013; el dominio queda en 65 requisitos.
-- [ ] 7.3 Marcar el N.º 19 como `hecho` en `docs/producto/hoja-de-ruta.md`, escribir `openspec/changes/deporte-libre-canchas/archive-report.md` con los pendientes y mover la carpeta a `openspec/changes/archive/`. Criterio de hecho: informe completo y casillas al día.
+- [x] 7.1 Fusionar la delta en `openspec/specs/canchas/spec.md` con el puente de formato de los archivos anteriores: agregar CAN-023 y reemplazar CAN-002, 003, 009, 010, 012, 013, 014 y 018; el dominio pasa de 22 a 23 requisitos, sin IDs duplicados ni faltantes. Hecho el 2026-12-23: CAN-023 agregado y ocho requisitos reemplazados; 23 requisitos, sin duplicados ni faltantes, los nueve iguales a la delta y los otros 14 sin cambios (comparación por script contra `HEAD`).
+- [x] 7.2 Fusionar la delta en `openspec/specs/administracion/spec.md`: reemplazar ADM-013; el dominio queda en 65 requisitos. Hecho el 2026-12-23: ADM-013 igual a la delta; 65 requisitos, los otros 64 sin cambios.
+- [x] 7.3 Marcar el N.º 19 como `hecho` en `docs/producto/hoja-de-ruta.md`, escribir `openspec/changes/deporte-libre-canchas/archive-report.md` con los pendientes y mover la carpeta a `openspec/changes/archive/`. Criterio de hecho: informe completo y casillas al día. Hecho el 2026-12-23: N.º 19 `hecho`, `archive-report.md` escrito y carpeta movida con `git mv` a `openspec/changes/archive/2026-12-23-deporte-libre-canchas/` (`diff -r` sin diferencias).
 - [ ] 7.4 (usuario) Commit: `docs(openspec): archivar deporte-libre-canchas y fusionar sus specs`. Criterio de hecho: commit registrado.

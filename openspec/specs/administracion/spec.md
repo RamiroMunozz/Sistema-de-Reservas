@@ -900,7 +900,7 @@ Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mo
 
 ### ADM-013: Historial de reservas del panel
 
-La pestaña "Todas las Reservas" DEBE pedir `GET /bookings/admin/all` al activarse y listar cada reserva con el nombre de la cancha, el estado, la fecha y la hora de inicio en UTC, el deporte, el usuario (nombre completo o correo) y el precio formateado `es-AR`. El estado DEBE mostrarse con su etiqueta en español: `PENDING` "Pendiente", `CONFIRMED` "Confirmada", `CANCELLED` "Cancelada", `COMPLETED` "Jugada" y `EXPIRED` "Vencida", con un color de estado propio del tema vigente (aviso para `PENDING`, éxito para `CONFIRMED`, error para `CANCELLED`, información para `COMPLETED` y neutro para `EXPIRED`), presentado según ADM-060. Cada reserva del historial DEBE mostrarse en una tarjeta con el fondo y el borde de su estado. Cada tema (ADM-059) DEBE definir ambos como valores opacos para los cinco estados: los de `PENDING`, `CONFIRMED` y `COMPLETED` son los de la tarjeta de la grilla (ADM-063), los de `CANCELLED` son del matiz de error y los de `EXPIRED`, del neutro. En los cinco temas, todos los textos de la tarjeta (datos, palabra de estado, insignias, precio y botones) DEBEN contrastar al menos 4,5:1 contra su fondo en reposo, salvo el texto de un botón con fondo propio, que contrasta contra ese fondo; el borde de la tarjeta, al menos 3:1 contra la superficie que la rodea, y los bordes de sus botones, al menos 3:1 contra el fondo de la tarjeta. La disposición y las acciones de la fila no cambian, y sus textos tampoco, salvo las etiquetas de pago.
+La pestaña "Todas las Reservas" DEBE pedir `GET /bookings/admin/all` al activarse y listar cada reserva con el nombre de la cancha, el estado, la fecha y la hora de inicio en UTC, el rótulo legible del deporte (CAN-023), el usuario (nombre completo o correo) y el precio formateado `es-AR`. El estado DEBE mostrarse con su etiqueta en español: `PENDING` "Pendiente", `CONFIRMED` "Confirmada", `CANCELLED` "Cancelada", `COMPLETED` "Jugada" y `EXPIRED` "Vencida", con un color de estado propio del tema vigente (aviso para `PENDING`, éxito para `CONFIRMED`, error para `CANCELLED`, información para `COMPLETED` y neutro para `EXPIRED`), presentado según ADM-060. Cada reserva del historial DEBE mostrarse en una tarjeta con el fondo y el borde de su estado. Cada tema (ADM-059) DEBE definir ambos como valores opacos para los cinco estados: los de `PENDING`, `CONFIRMED` y `COMPLETED` son los de la tarjeta de la grilla (ADM-063), los de `CANCELLED` son del matiz de error y los de `EXPIRED`, del neutro. En los cinco temas, todos los textos de la tarjeta (datos, palabra de estado, insignias, precio y botones) DEBEN contrastar al menos 4,5:1 contra su fondo en reposo, salvo el texto de un botón con fondo propio, que contrasta contra ese fondo; el borde de la tarjeta, al menos 3:1 contra la superficie que la rodea, y los bordes de sus botones, al menos 3:1 contra el fondo de la tarjeta. La disposición y las acciones de la fila no cambian, y sus textos tampoco, salvo las etiquetas de pago.
 
 Junto al estado, en la primera línea de la tarjeta, DEBE mostrarse una etiqueta rellena por cada situación de pago de la reserva:
 
@@ -922,14 +922,20 @@ Si el servidor no devuelve reservas DEBE mostrar un mensaje según el modo y la 
 
 Si falla el pedido de `GET /bookings/admin/all` (error de servidor, o el 404 de una cancha que ya no existe), la lista DEBE mostrar el aviso "No se pudieron cargar las reservas." y NO DEBE seguir mostrando las reservas del filtro anterior, para que no parezcan las del filtro nuevo. El aviso se quita al iniciar un pedido nuevo, y al volver a cambiar el filtro (modo, fecha, mes o cancha) el listado se vuelve a pedir.
 
-Motivo: los colores por estado estaban fijados como matices concretos (ámbar, verde, rojo y gris), que no valen para cinco temas; la reserva jugada se confundía con la vencida al compartir el neutro; y el dueño quiere reconocer cada estado con el mismo color que tiene en la grilla, y la situación de pago de un vistazo.
-(Previously: `COMPLETED` se rotulaba "Completada" y usaba el neutro, no había filtros por estado ni por pago y las filas no tenían color de fondo.)
+Motivo: con el deporte como texto libre normalizado, el historial debe mostrar su rótulo y no el valor guardado.
+(Previously: se mostraba "el deporte", sin precisar su forma, y se veía el valor interno.)
 
 #### Escenario: Listado con reservas
 
 - Dado un administrador con reservas en su negocio en distintos estados
 - Cuando abre la pestaña "Todas las Reservas"
 - Entonces se listan con su estado y solo las `PENDING` y `CONFIRMED` tienen el botón "Cancelar"
+
+#### Escenario: Rótulo del deporte
+
+- Dadas reservas de canchas con los deportes `pádel`, `fútbol 8` y `hockey`
+- Cuando se muestra el historial
+- Entonces figuran "Pádel", "Fútbol 8" y "Hockey"
 
 #### Escenario: Estados en español
 
