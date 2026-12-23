@@ -89,6 +89,13 @@ import {
 import CampoFecha from "../components/CampoFecha";
 import FiltroReservas from "../components/FiltroReservas";
 import SelectorCancha from "../components/SelectorCancha";
+import { FiltrosEstadoPago } from "../components/FiltrosEstadoPago";
+import {
+  MENSAJE_SIN_COINCIDENCIAS,
+  filtrarPorEstadoYPago,
+  type FiltroEstadoPanel,
+  type FiltroPago,
+} from "../utils/filtroEstadoPago";
 import {
   FILTRO_TODAS,
   consultaDelFiltro,
@@ -496,6 +503,9 @@ export const AdminDashboard: React.FC = () => {
     useState<FiltroHistorial>(FILTRO_TODAS);
   // Cancha elegida en el historial (ADM-013), aparte del filtro: "" = todas las canchas.
   const [canchaHistorial, setCanchaHistorial] = useState("");
+  // Filtros por estado y por pago (ADM-064): no piden datos y se conservan al cambiar de pestaña.
+  const [filtroEstado, setFiltroEstado] = useState<FiltroEstadoPanel>("TODAS");
+  const [filtroPago, setFiltroPago] = useState<FiltroPago>("TODOS");
   // Falló la carga de las canchas o la del historial (ADM-013).
   const [errorListaCanchas, setErrorListaCanchas] = useState(false);
   const [errorHistorial, setErrorHistorial] = useState(false);
@@ -1029,6 +1039,9 @@ export const AdminDashboard: React.FC = () => {
       alert("No se pudo cancelar el turno.");
     }
   };
+
+  // Se deriva en cada render (ADM-064): tras cancelar, cobrar o reembolsar, el filtro se reaplica solo.
+  const reservasFiltradas = filtrarPorEstadoYPago(allBookings, filtroEstado, filtroPago);
 
   const columnas = columnasDeLaGrilla(courts, dailyBookings);
   // Filas de la grilla (ADM-012): unión de los inicios de turno de las columnas y de las reservas del día.
@@ -1752,6 +1765,23 @@ export const AdminDashboard: React.FC = () => {
               />
             </div>
           )}
+          <FiltrosEstadoPago
+            estado={filtroEstado}
+            pago={filtroPago}
+            onEstado={setFiltroEstado}
+            onPago={setFiltroPago}
+          />
+          {/* Fuera de la lista: sigue visible aunque la fila reembolsada salga del filtro (ADM-064) */}
+          {avisoReembolso && (
+            <div
+              role={avisoReembolso.type === "success" ? "status" : "alert"}
+              className={`mb-3 p-3 rounded-panel text-xs ${clasesAviso(
+                avisoReembolso.type === "success" ? "exito" : "error",
+              )}`}
+            >
+              {avisoReembolso.message}
+            </div>
+          )}
           {loadingBookings ? (
             <div className="py-12 text-center text-texto-suave text-sm">
               Cargando reservas del complejo...
@@ -1767,18 +1797,13 @@ export const AdminDashboard: React.FC = () => {
             <div className="bg-superficie border border-borde rounded-panel p-8 text-center text-texto-suave text-sm">
               {mensajeSinReservas(filtroHistorial.modo, nombreCanchaHistorial)}
             </div>
+          ) : reservasFiltradas.length === 0 ? (
+            <div className="bg-superficie border border-borde rounded-panel p-8 text-center text-texto-suave text-sm">
+              {MENSAJE_SIN_COINCIDENCIAS}
+            </div>
           ) : (
             <div className="space-y-3">
-              {avisoReembolso && (
-                <div
-                  className={`p-3 rounded-panel text-xs ${clasesAviso(
-                    avisoReembolso.type === "success" ? "exito" : "error",
-                  )}`}
-                >
-                  {avisoReembolso.message}
-                </div>
-              )}
-              {allBookings.map((b) => {
+              {reservasFiltradas.map((b) => {
                 const startDate = new Date(b.startTime);
                 const dateStr = startDate.toLocaleDateString("es-AR", {
                   timeZone: "UTC",

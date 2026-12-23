@@ -115,21 +115,21 @@ Implementa D5 a D7. Requisito ADM-047.
 - [x] 2.5 Cierre técnico del tramo: lint, build, `verificar:paleta`, `verificar:contraste` y `verificar:temas`.
 - [x] 2.6 (orquestador) Guion G4: a 1280x720 los siete renglones sin desplazar; a 768 y 360 px sin desborde horizontal; árbol de accesibilidad (grupo "Viernes", control "Apertura"); orden de `Tab`; nota de medianoche y errores bajo su día; cuerpo del guardado igual al de 0.6; ancho de las demás ventanas igual (D5 a D7; ADM-047).
 - [x] 2.7 Medir las líneas del tramo y registrar en `apply-progress.md`; si pasa de 400, consultar.
-- [ ] 2.8 (usuario) Commit: `feat(panel): mostrar el editor de horarios con un renglón por día`.
+- [x] 2.8 (usuario) Commit: `feat(panel): mostrar el editor de horarios con un renglón por día`. Hecho: `ea35363`.
 
 ## Fase 3: T2, filtros de estado y pago (~200-280 líneas)
 
 Implementa D8 a D10. Requisitos ADM-064, ADM-013 y ADM-035.
 
-- [ ] 3.1 Crear `frontend/src/utils/filtroEstadoPago.ts` con los tipos, `OPCIONES_ESTADO`, `OPCIONES_PAGO`, `MENSAJE_SIN_COINCIDENCIAS` y `filtrarPorEstadoYPago` (función pura; pago con `muestraCobro` y `saldoPendiente`, devolución con `refundDue` no nulo) (D8; ADM-064).
-- [ ] 3.2 Crear `frontend/src/components/FiltrosEstadoPago.tsx` con dos grupos `role="group"` ("Estado" y "Pago"), botones `aria-pressed` de 44 px que se acomodan en varias líneas y `GrupoDeOpciones` interno (D9; ADM-064).
-- [ ] 3.3 En `frontend/src/pages/AdminDashboard.tsx` agregar `filtroEstado` y `filtroPago` con `useState` y montar el componente entre las tarjetas de estadísticas y la lista, visible también con lista vacía o error (D9; ADM-064, ADM-035).
-- [ ] 3.4 En `frontend/src/pages/AdminDashboard.tsx` derivar `reservasFiltradas` al renderizar, sin efectos, y ordenar los casos: cargando, error, lista vacía del servidor (mensajes actuales), sin coincidencias y filas; ningún filtro pide datos (D10; ADM-064, ADM-013).
-- [ ] 3.5 En `frontend/src/pages/AdminDashboard.tsx` sacar el aviso de reembolso de la rama con reservas, entre los filtros y la lista, con `role="status"` si es éxito y `role="alert"` si es error (D10; ADM-064 "Aviso de reembolso con la lista vacía").
-- [ ] 3.6 Cierre técnico del tramo: lint, build, `verificar:paleta`, `verificar:contraste` y `verificar:temas`.
-- [ ] 3.7 (orquestador) Guion G5: cada opción de estado y de pago, combinada entre sí y con día, mes y cancha; sin pedidos nuevos en la red; persistencia al cambiar de modo y pestaña, y reinicio al recargar; los dos mensajes vacíos; tarjetas sin cambios; `Enter` y `Espacio`; 360 px (D8 a D10; ADM-064, ADM-013, ADM-035).
-- [ ] 3.8 (orquestador) Guion G6: cancelar, registrar cobro y reembolsar con un filtro activo; aviso visible con la lista vacía. Sin Mercado Pago conectado, simular la respuesta del reembolso en el navegador y anotarlo (D10; ADM-064).
-- [ ] 3.9 Medir las líneas del tramo y registrar en `apply-progress.md`; si pasa de 400, consultar.
+- [x] 3.1 Crear `frontend/src/utils/filtroEstadoPago.ts` con los tipos, `OPCIONES_ESTADO`, `OPCIONES_PAGO`, `MENSAJE_SIN_COINCIDENCIAS` y `filtrarPorEstadoYPago` (función pura; pago con `muestraCobro` y `saldoPendiente`, devolución con `refundDue` no nulo) (D8; ADM-064).
+- [x] 3.2 Crear `frontend/src/components/FiltrosEstadoPago.tsx` con dos grupos `role="group"` ("Estado" y "Pago"), botones `aria-pressed` de 44 px que se acomodan en varias líneas y `GrupoDeOpciones` interno (D9; ADM-064).
+- [x] 3.3 En `frontend/src/pages/AdminDashboard.tsx` agregar `filtroEstado` y `filtroPago` con `useState` y montar el componente entre las tarjetas de estadísticas y la lista, visible también con lista vacía o error (D9; ADM-064, ADM-035).
+- [x] 3.4 En `frontend/src/pages/AdminDashboard.tsx` derivar `reservasFiltradas` al renderizar, sin efectos, y ordenar los casos: cargando, error, lista vacía del servidor (mensajes actuales), sin coincidencias y filas; ningún filtro pide datos (D10; ADM-064, ADM-013).
+- [x] 3.5 En `frontend/src/pages/AdminDashboard.tsx` sacar el aviso de reembolso de la rama con reservas, entre los filtros y la lista, con `role="status"` si es éxito y `role="alert"` si es error (D10; ADM-064 "Aviso de reembolso con la lista vacía").
+- [x] 3.6 Cierre técnico del tramo: lint, build, `verificar:paleta`, `verificar:contraste` y `verificar:temas`.
+- [x] 3.7 (orquestador) Guion G5: cada opción de estado y de pago, combinada entre sí y con día, mes y cancha; sin pedidos nuevos en la red; persistencia al cambiar de modo y pestaña, y reinicio al recargar; los dos mensajes vacíos; tarjetas sin cambios; `Enter` y `Espacio`; 360 px (D8 a D10; ADM-064, ADM-013, ADM-035).
+- [x] 3.8 (orquestador) Guion G6: cancelar, registrar cobro y reembolsar con un filtro activo; aviso visible con la lista vacía. Sin Mercado Pago conectado, simular la respuesta del reembolso en el navegador y anotarlo (D10; ADM-064).
+- [x] 3.9 Medir las líneas del tramo y registrar en `apply-progress.md`; si pasa de 400, consultar.
 - [ ] 3.10 (usuario) Commit: `feat(panel): filtrar el historial por estado y por pago`.
 
 ## Fase 4: T3, "Ingresos por día" y tonos (~190-260 líneas)

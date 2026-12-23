@@ -129,3 +129,49 @@ Total: 89 líneas (56 altas y 33 bajas), por debajo de la estimación de 120 a 1
 - **Accesibilidad:** controles con nombre "Cerrado", "Apertura", "Cierre" y "Turno" en orden de lectura, dentro del grupo etiquetado con el día.
 - **Otras ventanas:** detalle de reserva y turno manual siguen en 448 px.
 - **Sin comprobar:** lector de pantalla real y Firefox. Los selectores miden 35 px de alto, como antes.
+
+## T2: filtros de estado y pago
+
+Hechas: 3.1 a 3.6 y 3.9. Pendientes: 3.7 y 3.8 (orquestador, guiones G5 y G6) y 3.10 (commit del usuario). La 2.8 ya está hecha (`ea35363`).
+
+| Archivo | Líneas (+/-) | Contenido |
+|---|---|---|
+| `frontend/src/utils/filtroEstadoPago.ts` (nuevo) | 79 / 0 | Tipos, opciones, mensaje sin coincidencias y `filtrarPorEstadoYPago` |
+| `frontend/src/components/FiltrosEstadoPago.tsx` (nuevo) | 79 / 0 | Grupos "Estado" y "Pago" con botones `aria-pressed` de 44 px |
+| `frontend/src/pages/AdminDashboard.tsx` | 35 / 10 | Dos estados, lista derivada, caso sin coincidencias y aviso de reembolso fuera de la lista |
+
+Total: 203 líneas (193 altas y 10 bajas), dentro de la estimación de 200 a 280 y del presupuesto de 400.
+
+### Verificación (desde `frontend/`)
+
+| Comprobación | Resultado |
+|---|---|
+| `eslint .` | Sin errores |
+| `tsc -b` | Sin errores |
+| `vite build` sin `VITE_API_URL` | Correcto (CSS 41,06 kB, JS 462,81 kB) |
+| `node scripts/clases-paleta.mjs` | Total 0 |
+| `node scripts/contraste.mjs` | Todos los pares cumplen en 5 temas |
+| `node scripts/coherencia-temas.mjs` | Temas coherentes (5 temas, 4 rutas fijas, 22 casos) |
+| `git diff --check` | Sin avisos |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | Script temporal fuera del repositorio (empaquetado con `rolldown`, borrado después): 40 reservas (cinco estados, saldo 0 y 700, `refundDue` nulo, `REQUIRED`, `AT_DISCRETION` y ausente) por las 24 combinaciones de estado y pago contra la tabla de ADM-064: 0 fallos |
+| Verificación en ejecución | Pendiente: guiones G5 y G6 (orquestador) |
+| Reversa | `git revert` del commit del tramo (los tres archivos de la tabla) |
+
+### Desvíos y sin verificar
+
+- Sin desvíos de D8 a D10. El aviso de reembolso suma `mb-3`, porque dejó de estar dentro del contenedor con `space-y-3`.
+- Al quedar fuera de la lista, el aviso de reembolso también se ve mientras la lista carga o falla, hasta que otro reembolso lo reemplace.
+- `filtrarPorEstadoYPago` queda pura y lista para las pruebas de `calidad-ci` (N.º 23).
+- Sin verificar en el navegador: opciones combinadas con día, mes y cancha, ausencia de pedidos nuevos, persistencia y recarga, `Enter` y `Espacio`, 360 px y acciones con un filtro activo (G5 y G6).
+
+## Guiones G5 y G6 de T2 (orquestador, 2026-12-23, Chromium contra `reservas_prueba`)
+
+- **G5:** las 24 combinaciones de estado y pago dan los resultados esperados con 12 reservas de los cinco estados, sin pedidos nuevos en la red. Se combinan con cancha, día y mes; las tarjetas de estadísticas no cambian. La elección se conserva al cambiar de modo y de pestaña, y se reinicia al recargar. `Espacio` y `Enter` funcionan. A 360 px los botones se acomodan en varias líneas, sin desborde; miden 44 px de alto.
+- **G6:** con "Confirmadas" y "Con saldo", registrar un cobro y cancelar una reserva las saca de la lista (5, 4 y 3). Con "Devolución pendiente", el aviso "Pago N18B reembolsado." sigue visible con la lista vacía, con `role="status"`.
+- **Simulado:** la respuesta correcta del reembolso, porque la base de prueba no tiene Mercado Pago conectado.
+- **Sin comprobar:** el aviso de un reembolso fallido, Firefox y un lector de pantalla real.
