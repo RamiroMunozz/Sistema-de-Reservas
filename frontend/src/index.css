@@ -5,7 +5,8 @@
  * `color-scheme`; `@theme inline` las traduce a las utilidades de Tailwind (`bg-fondo`,
  * `text-texto-suave`, etc.), que resuelven en el elemento según el `data-theme` de `<html>`.
  * Sin atributo rige "oscuro". Valores de D3, verificados con `npm run verificar:contraste`.
- * Los `--tema-tarjeta-*` son el fondo y el borde opacos de la tarjeta de la grilla (ADM-063).
+ * Los `--tema-tarjeta-*` son el fondo y el borde opacos de cada estado de reserva: tarjetas de la
+ * grilla y de las listas, y botones de filtro (ADM-013, ADM-063 y ADM-064).
  */
 /* Oscuro */
 :root,
@@ -38,6 +39,10 @@
   --tema-tarjeta-pendiente-borde: #b8935a;
   --tema-tarjeta-jugada: #25344a;
   --tema-tarjeta-jugada-borde: #6f93c0;
+  --tema-tarjeta-cancelada: #442a2a;
+  --tema-tarjeta-cancelada-borde: #bd7672;
+  --tema-tarjeta-vencida: #2b2d31;
+  --tema-tarjeta-vencida-borde: #7d828a;
   --tema-velo: rgb(0 0 0 / 0.6);
 }
 
@@ -71,6 +76,10 @@
   --tema-tarjeta-pendiente-borde: #c26a08;
   --tema-tarjeta-jugada: #d5e5fc;
   --tema-tarjeta-jugada-borde: #2a6fc9;
+  --tema-tarjeta-cancelada: #fbdcda;
+  --tema-tarjeta-cancelada-borde: #c0403a;
+  --tema-tarjeta-vencida: #e9ebee;
+  --tema-tarjeta-vencida-borde: #747b85;
   --tema-velo: rgb(17 20 24 / 0.4);
 }
 
@@ -104,6 +113,10 @@
   --tema-tarjeta-pendiente-borde: #c0700f;
   --tema-tarjeta-jugada: #d3e2f2;
   --tema-tarjeta-jugada-borde: #3a74b0;
+  --tema-tarjeta-cancelada: #f8dad3;
+  --tema-tarjeta-cancelada-borde: #b8503f;
+  --tema-tarjeta-vencida: #ebe5d8;
+  --tema-tarjeta-vencida-borde: #85796a;
   --tema-velo: rgb(56 50 42 / 0.4);
 }
 
@@ -137,6 +150,10 @@
   --tema-tarjeta-pendiente-borde: #c9a566;
   --tema-tarjeta-jugada: #2c4459;
   --tema-tarjeta-jugada-borde: #7fa6cc;
+  --tema-tarjeta-cancelada: #523532;
+  --tema-tarjeta-cancelada-borde: #d08a80;
+  --tema-tarjeta-vencida: #36423d;
+  --tema-tarjeta-vencida-borde: #8b9a91;
   --tema-velo: rgb(0 0 0 / 0.55);
 }
 
@@ -170,6 +187,10 @@
   --tema-tarjeta-pendiente-borde: #cfa25e;
   --tema-tarjeta-jugada: #364556;
   --tema-tarjeta-jugada-borde: #86a8cc;
+  --tema-tarjeta-cancelada: #593631;
+  --tema-tarjeta-cancelada-borde: #d38c7e;
+  --tema-tarjeta-vencida: #463f39;
+  --tema-tarjeta-vencida-borde: #a09385;
   --tema-velo: rgb(0 0 0 / 0.55);
 }
 
@@ -212,6 +233,10 @@
   --color-tarjeta-pendiente-borde: var(--tema-tarjeta-pendiente-borde);
   --color-tarjeta-jugada: var(--tema-tarjeta-jugada);
   --color-tarjeta-jugada-borde: var(--tema-tarjeta-jugada-borde);
+  --color-tarjeta-cancelada: var(--tema-tarjeta-cancelada);
+  --color-tarjeta-cancelada-borde: var(--tema-tarjeta-cancelada-borde);
+  --color-tarjeta-vencida: var(--tema-tarjeta-vencida);
+  --color-tarjeta-vencida-borde: var(--tema-tarjeta-vencida-borde);
   /* Valor de respaldo: un velo oscuro neutro por si el `::backdrop` no heredara la variable. */
   --color-velo: var(--tema-velo, rgb(0 0 0 / 0.6));
 }

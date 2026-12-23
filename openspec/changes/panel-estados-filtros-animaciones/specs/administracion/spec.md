@@ -1,6 +1,6 @@
 # Delta spec: administracion (cambio `panel-estados-filtros-animaciones`)
 
-El panel del dueño muestra el estado de cada reserva con color y palabra en la grilla, filtra el historial por estado y por pago, ordena el editor de horarios en un renglón por día, reduce la tabla de "Ingresos por día" a los días con movimientos y anima la pestaña "Estadísticas". Es un cambio solo de frontend: no hay requisitos de API nuevos ni modificados. Al archivar el cambio, esta delta se fusiona en `openspec/specs/administracion/spec.md`. El dominio `reservas` no tiene delta: RES-021 remite el color de cada estado a ADM-013.
+El panel del dueño muestra el estado de cada reserva con color y palabra en la grilla y en el historial, filtra el historial por estado y por pago, ordena el editor de horarios en un renglón por día, reduce la tabla de "Ingresos por día" a los días con movimientos y anima la pestaña "Estadísticas". Es un cambio solo de frontend: no hay requisitos de API nuevos ni modificados. Al archivar el cambio, esta delta se fusiona en `openspec/specs/administracion/spec.md`. El color de cada estado en "Mis reservas" y en sus filtros se especifica en la delta de `reservas` (RES-021 y RES-046).
 
 En esta delta:
 
@@ -17,7 +17,7 @@ La tarjeta de reserva de la "Grilla del Día" (ADM-012) DEBE mostrar el estado d
 
 El estado NO DEBE depender solo del color: DEBE poder leerse en la palabra o en el chip. En los cinco temas (ADM-059), todos los textos de la tarjeta (titular, "Invitado", palabra de estado, chip y precio) DEBEN tener un contraste de al menos 4,5:1 contra el fondo de la tarjeta; sus iconos, al menos 3:1 contra ese fondo, y el borde, al menos 3:1 contra la superficie que rodea a la tarjeta.
 
-El fondo, el borde y la palabra de estado son propios de la tarjeta de reserva: las celdas "Libre", "No disponible", "En curso", "Fuera de horario" y "Bloqueado" NO cambian. Una reserva `CANCELLED` o `EXPIRED` no tiene tarjeta (ADM-012). La altura de la tarjeta y la visibilidad de sus acciones se rigen por ADM-044.
+El fondo, el borde y la palabra de estado son propios de la tarjeta de reserva: las celdas "Libre", "No disponible", "En curso", "Fuera de horario" y "Bloqueado" NO cambian. Una reserva `CANCELLED` o `EXPIRED` no tiene tarjeta en la grilla (ADM-012); sus colores de tarjeta rigen en las listas (ADM-013). La altura de la tarjeta y la visibilidad de sus acciones se rigen por ADM-044.
 
 Motivo: el dueño no distinguía el estado de las reservas de un vistazo; una jugada se diferenciaba de una confirmada solo por un atenuado y un icono.
 
@@ -77,6 +77,8 @@ El estado es el que informa el servidor (ADM-008): una `PENDING` vencida llega c
 
 Tras cancelar, registrar, cambiar o borrar un cobro, o reembolsar, los filtros DEBEN reaplicarse sobre la reserva que devuelve el servidor, de modo que la que deja de cumplirlos sale de la lista sin recargar la página. El aviso del resultado de un reembolso DEBE seguir visible aunque la lista filtrada quede vacía.
 
+Cada opción del grupo "Estado" que corresponde a un estado (todas menos "Todas") DEBE llevar el color de su estado (ADM-013). Sin elegir, el botón conserva el fondo de la página, con el borde del color del estado y un punto del mismo color antes del texto. Elegido, DEBE mostrar el fondo y el borde de la tarjeta de ese estado, el texto en el color de texto fuerte, una tilde en lugar del punto y un anillo interior del color del borde, de modo que la elección no dependa solo del color. El punto y la tilde son decorativos, ocupan el mismo espacio y el botón NO DEBE cambiar de ancho al elegirse. "Todas" y las opciones del grupo "Pago" no son estados y conservan el acento como marca de selección. Cada botón DEBE medir al menos 44 px de alto. El texto de cada botón DEBE contrastar al menos 4,5:1 contra su fondo, y el borde, el punto y la tilde al menos 3:1 contra la superficie sobre la que se apoyan.
+
 Cuando el servidor devuelve al menos una reserva y ninguna cumple los filtros, la lista DEBE mostrar "No hay reservas que coincidan con los filtros.". Cuando el servidor devuelve una lista vacía DEBE mostrar el mensaje de ADM-013 que corresponde al modo y a la cancha, también con filtros elegidos, y ante un pedido fallido, el aviso de ADM-013.
 
 Motivo: el historial solo se filtraba por período y cancha; el dueño necesita ver las reservas de un estado y las que tienen dinero pendiente de cobrar o de devolver.
@@ -85,6 +87,21 @@ Motivo: el historial solo se filtraba por período y cancha; el dueño necesita 
 - Dado el dueño que abre "Todas las Reservas" tras cargar la página
 - Cuando se muestran los filtros
 - Entonces el grupo "Estado" ofrece "Todas", "Pendientes", "Confirmadas", "Jugadas", "Canceladas" y "Vencidas" con solo "Todas" con `aria-pressed` verdadero, y el grupo "Pago" ofrece "Todos", "Pagadas", "Con saldo" y "Devolución pendiente" con solo "Todos" marcado
+
+#### Escenario: Color de las opciones de estado
+- Dado el grupo "Estado" con "Todas" elegida
+- Cuando se muestran los filtros
+- Entonces "Pendientes", "Confirmadas", "Jugadas", "Canceladas" y "Vencidas" tienen el borde y un punto de color naranja, verde, azul, rojo y gris respectivamente, y "Todas" y las opciones de "Pago" no tienen color de estado ni punto
+
+#### Escenario: Opción de estado elegida
+- Dado el botón "Canceladas" sin elegir
+- Cuando el dueño lo elige
+- Entonces muestra el fondo y el borde de cancelada, una tilde en lugar del punto y un anillo interior, `aria-pressed` pasa a verdadero y su ancho no cambia
+
+#### Escenario: Elección en escala de grises
+- Dada la pestaña en escala de grises con "Confirmadas" elegida
+- Cuando se muestran los filtros
+- Entonces la opción elegida se distingue de las demás por su tilde
 
 #### Escenario: Cada estado por separado
 - Dada una lista con una reserva de cada estado `PENDING`, `CONFIRMED`, `COMPLETED`, `CANCELLED` y `EXPIRED`
@@ -480,7 +497,7 @@ Motivo: la etiqueta "Transferencia" o "Efectivo" no reflejaba el cobro real y mo
 
 ### ADM-013: Historial de reservas del panel
 
-La pestaña "Todas las Reservas" DEBE pedir `GET /bookings/admin/all` al activarse y listar cada reserva con el nombre de la cancha, el estado, la fecha y la hora de inicio en UTC, el deporte, el usuario (nombre completo o correo) y el precio formateado `es-AR`. El estado DEBE mostrarse con su etiqueta en español: `PENDING` "Pendiente", `CONFIRMED` "Confirmada", `CANCELLED` "Cancelada", `COMPLETED` "Jugada" y `EXPIRED` "Vencida", con un color de estado propio del tema vigente (aviso para `PENDING`, éxito para `CONFIRMED`, error para `CANCELLED`, información para `COMPLETED` y neutro para `EXPIRED`), presentado según ADM-060. Las mismas etiquetas rigen en el estado de la ventana de detalle de la grilla (ADM-045), y los mismos colores en "Mis reservas" (RES-021) y en la página de la reserva de invitado. La interfaz NO DEBE mostrar "Completada". El historial no lista bloqueos de turnos (ADM-008); los estados mostrados siguen siendo los cinco anteriores. Los rótulos de reembolso de la reserva se rigen por ADM-017. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED`.
+La pestaña "Todas las Reservas" DEBE pedir `GET /bookings/admin/all` al activarse y listar cada reserva con el nombre de la cancha, el estado, la fecha y la hora de inicio en UTC, el deporte, el usuario (nombre completo o correo) y el precio formateado `es-AR`. El estado DEBE mostrarse con su etiqueta en español: `PENDING` "Pendiente", `CONFIRMED` "Confirmada", `CANCELLED` "Cancelada", `COMPLETED` "Jugada" y `EXPIRED` "Vencida", con un color de estado propio del tema vigente (aviso para `PENDING`, éxito para `CONFIRMED`, error para `CANCELLED`, información para `COMPLETED` y neutro para `EXPIRED`), presentado según ADM-060. Cada reserva del historial DEBE mostrarse en una tarjeta con el fondo y el borde de su estado. Cada tema (ADM-059) DEBE definir ambos como valores opacos para los cinco estados: los de `PENDING`, `CONFIRMED` y `COMPLETED` son los de la tarjeta de la grilla (ADM-063), los de `CANCELLED` son del matiz de error y los de `EXPIRED`, del neutro. En los cinco temas, todos los textos de la tarjeta (datos, palabra de estado, insignias, precio y botones) DEBEN contrastar al menos 4,5:1 contra su fondo en reposo, salvo el texto de un botón con fondo propio, que contrasta contra ese fondo; el borde de la tarjeta, al menos 3:1 contra la superficie que la rodea, y los bordes de sus botones, al menos 3:1 contra el fondo de la tarjeta. La disposición, los textos y las acciones de la fila no cambian. Las mismas etiquetas rigen en el estado de la ventana de detalle de la grilla (ADM-045), y los mismos colores en "Mis reservas" (RES-021) y en la página de la reserva de invitado. La interfaz NO DEBE mostrar "Completada". El historial no lista bloqueos de turnos (ADM-008); los estados mostrados siguen siendo los cinco anteriores. Los rótulos de reembolso de la reserva se rigen por ADM-017. DEBE ofrecer el botón "Cancelar" solo en las reservas `PENDING` o `CONFIRMED`.
 
 La pestaña DEBE ofrecer un filtro con tres modos: "Todas" (modo inicial, sin parámetros, con el listado completo), "Día" (con el campo de fecha de ADM-034, inicialmente el día actual del negocio) y "Mes" (con el selector de mes de ADM-031, inicialmente el mes actual del negocio, sin mes máximo). En los modos "Día" y "Mes" DEBE pedir el listado con `?date=` o `?month=` (ADM-008) y volver a pedirlo al cambiar la fecha o el mes; el filtro es por la fecha del turno y no por la de creación.
 
@@ -490,8 +507,8 @@ Si el servidor no devuelve reservas DEBE mostrar un mensaje según el modo y la 
 
 Si falla el pedido de `GET /bookings/admin/all` (error de servidor, o el 404 de una cancha que ya no existe), la lista DEBE mostrar el aviso "No se pudieron cargar las reservas." y NO DEBE seguir mostrando las reservas del filtro anterior, para que no parezcan las del filtro nuevo. El aviso se quita al iniciar un pedido nuevo, y al volver a cambiar el filtro (modo, fecha, mes o cancha) el listado se vuelve a pedir.
 
-Motivo: los colores por estado estaban fijados como matices concretos (ámbar, verde, rojo y gris), que no valen para cinco temas; y la reserva jugada se confundía con la vencida al compartir el neutro.
-(Previously: `COMPLETED` se rotulaba "Completada" y usaba el neutro, y no había filtros por estado ni por pago.)
+Motivo: los colores por estado estaban fijados como matices concretos (ámbar, verde, rojo y gris), que no valen para cinco temas; la reserva jugada se confundía con la vencida al compartir el neutro; y el dueño quiere reconocer cada estado con el mismo color que tiene en la grilla.
+(Previously: `COMPLETED` se rotulaba "Completada" y usaba el neutro, no había filtros por estado ni por pago y las filas no tenían color de fondo.)
 
 #### Escenario: Listado con reservas
 
@@ -509,7 +526,17 @@ Motivo: los colores por estado estaban fijados como matices concretos (ámbar, v
 
 - Dadas una reserva `PENDING`, una `CONFIRMED`, una `CANCELLED`, una `COMPLETED` y una `EXPIRED`
 - Cuando se muestra el historial
-- Entonces usan respectivamente aviso, éxito, error, información y neutro
+- Entonces usan respectivamente aviso, éxito, error, información y neutro, y cada tarjeta tiene el fondo y el borde de su estado (naranja, verde, rojo, azul y gris)
+
+#### Escenario: Mismo color que en la grilla
+- Dada una reserva `CONFIRMED` visible en la grilla y en el historial
+- Cuando se comparan sus dos tarjetas en el mismo tema
+- Entonces tienen el mismo fondo y el mismo borde
+
+#### Escenario: Contraste en las tarjetas del historial
+- Dado cada uno de los cinco temas y una reserva de cada estado, con insignias de seña y de reembolso, pagos y acciones
+- Cuando se miden los textos y los bordes en reposo
+- Entonces los textos dan al menos 4,5:1 y los bordes al menos 3:1
 
 #### Escenario: Jugada en las demás pantallas
 
@@ -1085,22 +1112,22 @@ Motivo: el modelo de horarios existía, pero el dueño solo podía dejar a todas
 
 La interfaz DEBE presentar los elementos existentes con un estilo sobrio, igual en los cinco temas:
 
-- El estado de la reserva en "Todas las Reservas" (ADM-013), en "Mis reservas" (RES-021) y en la página de la reserva de invitado, y el chip de cobro de la tarjeta de la grilla (ADM-025), DEBEN mostrarse como la palabra o el texto vigente con una línea fina del color de estado que corresponda, sin fondo lleno. El chip de cobro DEBE usar aviso para "Pendiente de pago", información para "Saldo" y "Seña y saldo", y éxito para "Pagada". "Chip" sigue designando el bloque de una línea con el texto del cobro (ADM-025 y ADM-044), no una píldora con fondo.
+- El estado de la reserva en "Todas las Reservas" (ADM-013), en "Mis reservas" (RES-021) y en la página de la reserva de invitado, y el chip de cobro de la tarjeta de la grilla (ADM-025), DEBEN mostrarse como la palabra o el texto vigente con una línea fina del color de estado que corresponda, sin fondo lleno propio; en la grilla, en "Todas las Reservas" y en "Mis reservas" se apoyan sobre el fondo de la tarjeta de su estado (ADM-013 y ADM-063). El chip de cobro DEBE usar aviso para "Pendiente de pago", información para "Saldo" y "Seña y saldo", y éxito para "Pagada". "Chip" sigue designando el bloque de una línea con el texto del cobro (ADM-025 y ADM-044), no una píldora con fondo.
 - Las demás insignias con fondo de color DEBEN pasar a la misma presentación de palabra con línea fina, sin fondo lleno y con el mismo texto: el estado de la seña del historial (aviso para "Seña pendiente", éxito para "Seña pagada" y "Cobrado en el lugar", devuelto para "Seña reembolsada"), el resumen de cobro de la ventana de detalle (ADM-045, con los mismos colores que el chip) y la insignia "Invitado" (neutro). El deporte de la cancha en la página de turnos no es un estado: se muestra como texto simple y tenue, sin fondo ni línea.
-- La línea de estado DEBE ser una marca vertical de 2 px junto a la palabra. Los demás bordes (tarjetas, tablas, separadores y controles) DEBEN ser de 1 px, salvo el borde propio del bloqueo. NO DEBE haber sombras marcadas ni degradados decorativos; el rayado de la celda "Fuera de horario" es un patrón y se conserva.
-- Los bordes que delimitan controles (campos, selectores y botones secundarios y destructivos) DEBEN usar el borde fuerte del tema, con el contraste de ADM-059; los bordes de tarjetas, tablas y separadores son decorativos y PUEDEN usar el borde suave.
+- La línea de estado DEBE ser una marca vertical de 2 px junto a la palabra. Los demás bordes (tarjetas, tablas, separadores y controles) DEBEN ser de 1 px, salvo el borde propio del bloqueo y el anillo interior de la opción de estado elegida (ADM-064 y RES-046). NO DEBE haber sombras marcadas ni degradados decorativos; el rayado de la celda "Fuera de horario" es un patrón y se conserva.
+- Los bordes que delimitan controles (campos, selectores y botones secundarios y destructivos) DEBEN usar el borde fuerte del tema, con el contraste de ADM-059; los bordes de tarjetas, tablas y separadores son decorativos y PUEDEN usar el borde suave. Las excepciones son las tarjetas de estado, que llevan el borde de su estado; sus botones secundarios, que usan el neutro del tema porque el borde fuerte no llega a 3:1 sobre esos fondos (también cuando el mismo botón aparece en el detalle de la reserva), y los botones de filtro de un estado, que usan el borde de ese estado.
 - Botones, campos y chips DEBEN tener un radio de 6 px; tarjetas, paneles y ventanas, un radio de 8 px como máximo.
-- El botón primario DEBE tener fondo de acento plano; el secundario, superficie y borde; el destructivo, texto y borde de error (un fondo lleno PUEDE usarse solo en la confirmación de una acción destructiva). Una pestaña, un filtro o un modo seleccionado PUEDE usar fondo lleno como marca de selección.
+- El botón primario DEBE tener fondo de acento plano; el secundario, superficie y borde; el destructivo, texto y borde de error (un fondo lleno PUEDE usarse solo en la confirmación de una acción destructiva). Una pestaña, un filtro o un modo seleccionado PUEDE usar fondo lleno como marca de selección; un filtro de estado elegido usa el fondo de la tarjeta de su estado.
 - El bloqueo de turnos DEBE conservar un patrón o borde propio, distinto de la línea de estado, de modo que se distinga de una reserva y de una celda "Libre" sin depender del color (ADM-012).
-- El estilo cambia solo color, borde, radio, sombra y peso tipográfico. NO DEBE cambiar la disposición, el orden, la cantidad ni la ubicación de elementos, las dimensiones fijadas por otros requisitos (ADM-044 y ADM-056), los textos, los iconos, los flujos, el foco ni el teclado. La única excepción por estado de la reserva es la tarjeta de la grilla, que lleva fondo y borde propios del estado y palabra de estado según ADM-063; en las demás pantallas el estado sigue sin fondo lleno.
+- El estilo cambia solo color, borde, radio, sombra y peso tipográfico. NO DEBE cambiar la disposición, el orden, la cantidad ni la ubicación de elementos, las dimensiones fijadas por otros requisitos (ADM-044 y ADM-056), los textos, los iconos, los flujos, el foco ni el teclado. Las excepciones por estado de la reserva son las tarjetas de la grilla (ADM-063), de "Todas las Reservas" (ADM-013) y de "Mis reservas" (RES-021), que llevan el fondo y el borde del estado, y los botones de filtro de un estado (ADM-064 y RES-046). La página de la reserva de invitado y las tarjetas de estadísticas no cambian.
 
-Motivo: las cajas de color llenas y el redondeo marcado daban un aspecto genérico; una palabra con línea fina informa el estado con menos ruido. En la grilla, el dueño necesita reconocer el estado de un vistazo.
-(Previously: la tarjeta de la grilla no podía ganar una línea ni un color por el estado de la reserva.)
+Motivo: las cajas de color llenas y el redondeo marcado daban un aspecto genérico; una palabra con línea fina informa el estado con menos ruido. El dueño y el jugador necesitan reconocer el estado de un vistazo, con el mismo color en la grilla, las listas y los filtros.
+(Previously: ninguna tarjeta ni filtro podía tomar un color por el estado de la reserva.)
 
 #### Escenario: Estado en el historial
 - Dadas reservas `PENDING`, `CONFIRMED`, `CANCELLED`, `COMPLETED` y `EXPIRED`
 - Cuando se muestra "Todas las Reservas"
-- Entonces cada estado es su etiqueta de ADM-013 con una línea fina de su color y sin fondo lleno
+- Entonces cada estado es su etiqueta de ADM-013 con una línea fina de su color, sin fondo lleno propio, sobre la tarjeta del color de su estado
 
 #### Escenario: Estado en la página del invitado
 - Dada una reserva de invitado `PENDING`

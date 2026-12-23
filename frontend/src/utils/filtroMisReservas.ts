@@ -15,11 +15,13 @@ export type FiltroEstado =
 export const OPCIONES_FILTRO_ESTADO: ReadonlyArray<{
   valor: FiltroEstado;
   rotulo: string;
+  /** Estado que da color al botón: el que la opción nombra, aunque agrupe varios. */
+  estado?: BookingStatus;
 }> = [
   { valor: "TODAS", rotulo: "Todas" },
-  { valor: "CONFIRMADAS", rotulo: "Confirmadas" },
-  { valor: "PENDIENTES", rotulo: "Pendientes" },
-  { valor: "CANCELADAS", rotulo: "Canceladas" },
+  { valor: "CONFIRMADAS", rotulo: "Confirmadas", estado: "CONFIRMED" },
+  { valor: "PENDIENTES", rotulo: "Pendientes", estado: "PENDING" },
+  { valor: "CANCELADAS", rotulo: "Canceladas", estado: "CANCELLED" },
   { valor: "CON_PAGO_EN_LINEA", rotulo: "Con pago en línea" },
 ];
 

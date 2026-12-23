@@ -40,6 +40,7 @@ El dueño reconoce el estado por color y palabra, encuentra reservas por estado 
 ### Dentro del alcance
 
 - Los cuatro tramos de "Comportamiento por tramo".
+- Ampliación del 2026-12-23 (T2b), a pedido del usuario: las tarjetas y los estados usan en los filtros, en "Mis reservas" y en "Todas las Reservas" el mismo color que en la "Grilla del Día". Suma colores de cancelada y vencida por tema, las opciones de filtro de estado con color y la delta spec de `reservas` (RES-021 y RES-046). No cambia la composición de ningún filtro, la página del invitado ni las tarjetas de estadísticas (D18).
 - Medición de contraste de los textos, iconos y bordes de las tarjetas en `frontend/scripts/contraste.mjs`.
 - Delta spec de `administracion`.
 - Al cerrar: skill `dominio-reservas`, glosario y hoja de ruta.
@@ -49,7 +50,7 @@ El dueño reconoce el estado por color y palabra, encuentra reservas por estado 
 - Backend, base de datos y API: los datos ya llegan (`vistaAdmin.ts:97-119`).
 - Cambiar la orientación de la "Grilla del Día" o la lista de turnos de `BookingsPage`.
 - Filtro en el servidor, paginación y guardar los filtros en la URL o el navegador.
-- Filtros de "Mis reservas" (RES-046 a RES-048), que conservan su agrupación.
+- La agrupación y el funcionamiento de los filtros de "Mis reservas" (RES-046 a RES-048); solo cambia su color.
 - La celda "Bloqueado", el modo "Bloquear turnos" y la barra flotante.
 - Que las tarjetas de estadísticas sigan los filtros de estado o pago (ADM-035).
 - Reglas, validaciones y guardado del editor de horarios.
@@ -120,7 +121,7 @@ Ninguna como dominio. La delta agrega ADM-063 (estado en la tarjeta de la grilla
 | ADM-047 | Contenido y reglas del editor, sin disposición (adm:2739-2743) | Fija un renglón por día en pantallas anchas y apilado en angostas |
 | ADM-060 | Prohíbe línea y color por estado en la tarjeta (adm:3582) | Admite el fondo de estado y la palabra solo en la tarjeta de la grilla; el resto sigue sin fondo lleno |
 
-`reservas`: sin delta. RES-021 remite el color a ADM-013 sin nombrar el gris (`openspec/specs/reservas/spec.md:1045`), RES-034 no fija color ni rótulo de la jugada (líneas 1603-1607) y RES-046 ya dice "Jugada" (líneas 2410 y 2422). El azul llega a esas pantallas por ADM-013.
+`reservas`: la ampliación T2b agrega una delta que modifica RES-021 y RES-046. Para el resto del cambio no hacía falta: RES-021 remite el color a ADM-013 sin nombrar el gris (`openspec/specs/reservas/spec.md:1045`), RES-034 no fija color ni rótulo de la jugada (líneas 1603-1607) y RES-046 ya dice "Jugada" (líneas 2410 y 2422). El azul llega a esas pantallas por ADM-013.
 
 Revisados sin cambios: ADM-035, ADM-039, ADM-043, ADM-045 y ADM-048 a ADM-051.
 

@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { BotonDeFiltro } from "./BotonDeFiltro";
 import {
   OPCIONES_ESTADO,
   OPCIONES_PAGO,
@@ -29,19 +30,13 @@ const GrupoDeOpciones = <T extends string>({
       </span>
       <div role="group" aria-labelledby={idRotulo} className="flex flex-wrap gap-2">
         {opciones.map((opcion) => (
-          <button
+          <BotonDeFiltro
             key={opcion.valor}
-            type="button"
-            aria-pressed={valor === opcion.valor}
-            onClick={() => onCambio(opcion.valor)}
-            className={`min-h-11 px-4 rounded-control border text-sm font-medium motion-safe:transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-acento ${
-              valor === opcion.valor
-                ? "bg-acento border-acento text-sobre-acento"
-                : "bg-fondo border-borde-fuerte text-texto-suave hover:text-texto-fuerte"
-            }`}
-          >
-            {opcion.rotulo}
-          </button>
+            rotulo={opcion.rotulo}
+            estado={opcion.estado}
+            elegido={valor === opcion.valor}
+            onElegir={() => onCambio(opcion.valor)}
+          />
         ))}
       </div>
     </div>

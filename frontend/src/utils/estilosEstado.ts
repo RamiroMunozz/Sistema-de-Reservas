@@ -2,7 +2,7 @@
  * Estilos de estado del sistema de temas (ADM-013 y ADM-060). Módulo puro: sin React.
  * Las clases van completas y literales: Tailwind solo detecta lo que ve escrito.
  */
-import type { EstadoAgenda } from "../types/index.js";
+import type { BookingStatus, EstadoAgenda } from "../types/index.js";
 import type { EstadoSenaPanel, TonoResumenCobro } from "./cobroPanel";
 
 export type TonoEstado =
@@ -75,17 +75,73 @@ const AVISO: Record<TonoEstado, string> = {
 };
 
 /**
- * ADM-063: fondo y borde de la tarjeta de la grilla. Cada tema define colores propios y opacos por
- * estado (`--tema-tarjeta-*` en `index.css`), medidos por `scripts/contraste.mjs`.
+ * ADM-013 y ADM-063: fondo y borde de la tarjeta de una reserva, en la grilla y en las listas. Cada
+ * tema define colores propios y opacos por estado (`--tema-tarjeta-*` en `index.css`), medidos por
+ * `scripts/contraste.mjs`.
  */
 const TARJETA: Partial<Record<EstadoAgenda, string>> = {
   PENDING: "border-tarjeta-pendiente-borde bg-tarjeta-pendiente",
   CONFIRMED: "border-tarjeta-confirmada-borde bg-tarjeta-confirmada",
   COMPLETED: "border-tarjeta-jugada-borde bg-tarjeta-jugada",
+  CANCELLED: "border-tarjeta-cancelada-borde bg-tarjeta-cancelada",
+  EXPIRED: "border-tarjeta-vencida-borde bg-tarjeta-vencida",
 };
 
 export const clasesTarjetaReserva = (estado: EstadoAgenda): string =>
   TARJETA[estado] ?? "border-borde bg-superficie";
+
+// Botón de filtro de un estado: borde y punto del color de su tarjeta. Elegido, suma el fondo de la
+// tarjeta y un anillo interior (`inset-ring`, independiente del anillo de foco).
+const FILTRO_DE_ESTADO: Record<BookingStatus, { borde: string; punto: string; anillo: string }> = {
+  PENDING: {
+    borde: "border-tarjeta-pendiente-borde",
+    punto: "bg-tarjeta-pendiente-borde",
+    anillo: "inset-ring inset-ring-tarjeta-pendiente-borde",
+  },
+  CONFIRMED: {
+    borde: "border-tarjeta-confirmada-borde",
+    punto: "bg-tarjeta-confirmada-borde",
+    anillo: "inset-ring inset-ring-tarjeta-confirmada-borde",
+  },
+  COMPLETED: {
+    borde: "border-tarjeta-jugada-borde",
+    punto: "bg-tarjeta-jugada-borde",
+    anillo: "inset-ring inset-ring-tarjeta-jugada-borde",
+  },
+  CANCELLED: {
+    borde: "border-tarjeta-cancelada-borde",
+    punto: "bg-tarjeta-cancelada-borde",
+    anillo: "inset-ring inset-ring-tarjeta-cancelada-borde",
+  },
+  EXPIRED: {
+    borde: "border-tarjeta-vencida-borde",
+    punto: "bg-tarjeta-vencida-borde",
+    anillo: "inset-ring inset-ring-tarjeta-vencida-borde",
+  },
+};
+
+/**
+ * ADM-064 y RES-046: colores de un botón de filtro. Con `estado` nulo (una opción que no es un
+ * estado) la selección se marca con el acento.
+ */
+export const clasesBotonDeFiltro = (
+  estado: BookingStatus | null,
+  elegido: boolean,
+): string => {
+  if (estado === null) {
+    return elegido
+      ? "bg-acento border-acento text-sobre-acento"
+      : "bg-fondo border-borde-fuerte text-texto-suave hover:text-texto-fuerte";
+  }
+  const { borde, anillo } = FILTRO_DE_ESTADO[estado];
+  return elegido
+    ? `${clasesTarjetaReserva(estado)} ${anillo} text-texto-fuerte`
+    : `bg-fondo ${borde} text-texto-suave hover:text-texto-fuerte`;
+};
+
+/** Punto del color del estado en un botón de filtro sin elegir. */
+export const clasesPuntoDeFiltro = (estado: BookingStatus): string =>
+  FILTRO_DE_ESTADO[estado].punto;
 
 /** Recuadro del icono de una tarjeta de estadística (ADM-060). */
 export const clasesIcono = (tono: TonoEstado): string => ICONO[tono];

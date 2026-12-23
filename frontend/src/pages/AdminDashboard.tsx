@@ -67,6 +67,7 @@ import {
   TONO_SENA,
   clasesAviso,
   clasesInsignia,
+  clasesTarjetaReserva,
 } from "../utils/estilosEstado";
 import { fechaDelNegocio, horaDelNegocio } from "../utils/horaNegocio";
 import { turnosDelDia, textoDeMinutos, type TurnoDelDia } from "../utils/horarios";
@@ -296,7 +297,7 @@ const BotonWhatsApp: React.FC<{
       href={enlace}
       target="_blank"
       rel="noopener noreferrer"
-      className="p-1 hover:bg-acento/10 text-acento-texto rounded-control transition inline-flex items-center gap-1"
+      className="p-1 hover:bg-acento/10 text-texto rounded-control transition inline-flex items-center gap-1"
       title="Contactar por WhatsApp"
     >
       <MessageCircle className="w-3.5 h-3.5" />
@@ -340,7 +341,7 @@ const ListaPagos: React.FC<ListaPagosProps> = ({
             <span className="font-semibold text-texto-fuerte">
               {formatearMonto(pago.amount)}
             </span>
-            <span className="text-texto-tenue">Pago MP {pago.mpPaymentId}</span>
+            <span className="text-texto-suave">Pago MP {pago.mpPaymentId}</span>
             {pago.refundedAt !== null ? (
               <span
                 className={`text-[10px] py-0.5 font-bold ${clasesInsignia("devuelto")}`}
@@ -367,7 +368,7 @@ const ListaPagos: React.FC<ListaPagosProps> = ({
                 type="button"
                 onClick={() => onReembolsar(pago)}
                 disabled={reembolsando !== null}
-                className="px-2 py-1 bg-superficie hover:bg-superficie-alta text-texto border border-borde-fuerte text-[11px] font-semibold rounded-control transition flex items-center gap-1 disabled:opacity-50"
+                className="px-2 py-1 bg-superficie hover:bg-superficie-alta text-texto border border-neutro text-[11px] font-semibold rounded-control transition flex items-center gap-1 disabled:opacity-50"
               >
                 <Undo2 className="w-3 h-3" />
                 {reembolsando === pago.id ? "Reembolsando..." : "Reembolsar"}
@@ -1821,7 +1822,7 @@ export const AdminDashboard: React.FC = () => {
                 return (
                   <div
                     key={b.id}
-                    className="bg-superficie border border-borde rounded-panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
+                    className={`border rounded-panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 ${clasesTarjetaReserva(b.status)}`}
                   >
                     <div>
                       <div className="flex items-center gap-2 mb-1">
@@ -1849,19 +1850,19 @@ export const AdminDashboard: React.FC = () => {
                       </div>
                       <div className="flex items-center gap-3 text-xs text-texto-suave">
                         <span className="flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-texto-tenue" />
+                          <Calendar className="w-3.5 h-3.5 text-texto-suave" />
                           {dateStr}
                         </span>
                         <span className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-texto-tenue" />
+                          <Clock className="w-3.5 h-3.5 text-texto-suave" />
                           {hours}:{minutes} hs
                         </span>
                         <span className="flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-texto-tenue" />
+                          <MapPin className="w-3.5 h-3.5 text-texto-suave" />
                           {b.court?.sport || "Deporte"}
                         </span>
                         {b.user?.email && (
-                          <span className="text-texto-tenue">
+                          <span className="text-texto-suave">
                             (
                             {`${b.user.firstName || ""} ${b.user.lastName || ""}`.trim() ||
                               b.user.email}
@@ -1872,16 +1873,16 @@ export const AdminDashboard: React.FC = () => {
                       {esInvitado(b) && (
                         <div className="flex flex-wrap items-center gap-3 text-xs text-texto mt-1">
                           <span className="flex items-center gap-1">
-                            <User className="w-3.5 h-3.5 text-texto-tenue" />
+                            <User className="w-3.5 h-3.5 text-texto-suave" />
                             {nombreDelInvitado(b)}
                           </span>
                           {contacto && <span>{contacto.telefono}</span>}
                           {b.guestEmail && (
-                            <span className="text-texto-tenue">
+                            <span className="text-texto-suave">
                               {b.guestEmail}
                             </span>
                           )}
-                          <span className="text-texto-tenue">
+                          <span className="text-texto-suave">
                             Turno: {formatearTurnoUTC(b.startTime)}
                           </span>
                         </div>
@@ -1902,7 +1903,7 @@ export const AdminDashboard: React.FC = () => {
                     </div>
 
                     <div className="flex items-center justify-between md:justify-end gap-4">
-                      <span className="font-bold text-acento-texto text-sm">
+                      <span className="font-bold text-texto-fuerte text-sm">
                         ${Number(b.totalPrice).toLocaleString("es-AR")}
                       </span>
 
@@ -1911,7 +1912,7 @@ export const AdminDashboard: React.FC = () => {
                       {sePuedeCancelar(b.status) && (
                         <button
                           onClick={() => handleCancelBooking(b.id)}
-                          className="px-2.5 py-1.5 border border-error text-error hover:bg-error/10 text-xs font-semibold rounded-control transition flex items-center gap-1"
+                          className="px-2.5 py-1.5 border border-error text-error hover:bg-fondo text-xs font-semibold rounded-control transition flex items-center gap-1"
                         >
                           <XCircle className="w-3.5 h-3.5" />
                           Cancelar

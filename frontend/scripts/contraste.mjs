@@ -1,6 +1,7 @@
 // Calcula el contraste de los pares de color de cada tema (sistema-de-temas, D4 y D13).
 // Lee `src/index.css`, extrae cada bloque `[data-theme="<id>"]` y evalúa los pares con la
-// fórmula de WCAG 2.x. Incluye el fondo y el borde de la tarjeta de la grilla (ADM-063).
+// fórmula de WCAG 2.x. Incluye el fondo y el borde de cada estado de reserva: tarjetas de la
+// grilla y de las listas, y botones de filtro (ADM-013, ADM-063 y ADM-064).
 // Termina con código 1 si algún par falla o si a un tema le falta un token.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -32,7 +33,10 @@ const TOKENS_COLOR = [
   "bloqueo",
   "devuelto",
   "neutro",
-  ...["confirmada", "pendiente", "jugada"].flatMap((e) => [`tarjeta-${e}`, `tarjeta-${e}-borde`]),
+  ...["confirmada", "pendiente", "jugada", "cancelada", "vencida"].flatMap((e) => [
+    `tarjeta-${e}`,
+    `tarjeta-${e}-borde`,
+  ]),
 ];
 // `velo` lleva alfa y está excluido del cálculo, pero debe estar declarado.
 const TOKENS_DECLARADOS = [...TOKENS_COLOR, "velo"];
@@ -40,14 +44,31 @@ const TOKENS_DECLARADOS = [...TOKENS_COLOR, "velo"];
 const ESTADOS = ["exito", "aviso", "error", "info", "bloqueo", "devuelto", "neutro"];
 const SUPERFICIES = ["fondo", "superficie", "superficie-alta"];
 
-// Textos posibles en la tarjeta de cada estado: palabra de estado y chips según su tono. Los
-// iconos (contacto, jugado, desmarcar y cancelar) se miden a 3, igual que el borde.
+// Textos posibles sobre el fondo de cada estado: en las listas, la palabra de estado, las insignias
+// (seña, reembolso, pago e "Invitado"), los datos y los botones; en la grilla, además, el chip de
+// cobro. Los botones de filtro elegidos usan `texto-fuerte` sobre el mismo fondo.
+const TEXTOS_COMUNES = [
+  "texto-fuerte",
+  "texto",
+  "texto-suave",
+  "neutro",
+  "exito",
+  "aviso",
+  "error",
+  "devuelto",
+];
 const TEXTOS_DE_TARJETA = {
-  confirmada: ["texto", "neutro", "exito", "info"],
-  pendiente: ["texto", "neutro", "aviso"],
-  jugada: ["texto", "neutro", "info", "exito"],
+  confirmada: [...TEXTOS_COMUNES, "info"],
+  pendiente: TEXTOS_COMUNES,
+  jugada: [...TEXTOS_COMUNES, "info"],
+  cancelada: TEXTOS_COMUNES,
+  vencida: TEXTOS_COMUNES,
 };
-const ICONOS_DE_TARJETA = ["acento-texto", "error", "texto"];
+// Elementos no textuales, a 3: el icono de contacto de la grilla y el relleno de "Pagar".
+const ELEMENTOS_DE_TARJETA = [
+  ...["confirmada", "pendiente", "jugada"].map((e) => ["acento-texto", e]),
+  ["acento", "pendiente"],
+];
 
 // Cada par es [color del texto o del elemento, fondo, mínimo].
 const PARES = [
@@ -63,9 +84,10 @@ const PARES = [
   ...["superficie", "fondo", "campo"].map((f) => ["acento", f, 3]),
   ...Object.entries(TEXTOS_DE_TARJETA).flatMap(([estado, textos]) => [
     ...textos.map((t) => [t, `tarjeta-${estado}`, 4.5]),
-    ...ICONOS_DE_TARJETA.map((t) => [t, `tarjeta-${estado}`, 3]),
-    [`tarjeta-${estado}-borde`, "superficie", 3],
+    // Borde de la tarjeta y del filtro, y punto del filtro sin elegir (sobre `fondo`).
+    ...["superficie", "fondo"].map((f) => [`tarjeta-${estado}-borde`, f, 3]),
   ]),
+  ...ELEMENTOS_DE_TARJETA.map(([color, estado]) => [color, `tarjeta-${estado}`, 3]),
 ];
 
 const linealizar = (v) => {

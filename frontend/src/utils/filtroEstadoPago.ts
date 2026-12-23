@@ -22,15 +22,17 @@ export type FiltroPago =
 export interface OpcionDeFiltro<T extends string> {
   valor: T;
   rotulo: string;
+  /** Estado que la opción nombra, si da color a su botón. */
+  estado?: BookingStatus;
 }
 
 export const OPCIONES_ESTADO: ReadonlyArray<OpcionDeFiltro<FiltroEstadoPanel>> = [
   { valor: "TODAS", rotulo: "Todas" },
-  { valor: "PENDING", rotulo: "Pendientes" },
-  { valor: "CONFIRMED", rotulo: "Confirmadas" },
-  { valor: "COMPLETED", rotulo: "Jugadas" },
-  { valor: "CANCELLED", rotulo: "Canceladas" },
-  { valor: "EXPIRED", rotulo: "Vencidas" },
+  { valor: "PENDING", rotulo: "Pendientes", estado: "PENDING" },
+  { valor: "CONFIRMED", rotulo: "Confirmadas", estado: "CONFIRMED" },
+  { valor: "COMPLETED", rotulo: "Jugadas", estado: "COMPLETED" },
+  { valor: "CANCELLED", rotulo: "Canceladas", estado: "CANCELLED" },
+  { valor: "EXPIRED", rotulo: "Vencidas", estado: "EXPIRED" },
 ];
 
 export const OPCIONES_PAGO: ReadonlyArray<OpcionDeFiltro<FiltroPago>> = [

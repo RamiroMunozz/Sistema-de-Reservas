@@ -175,3 +175,59 @@ Total: 203 líneas (193 altas y 10 bajas), dentro de la estimación de 200 a 280
 - **G6:** con "Confirmadas" y "Con saldo", registrar un cobro y cancelar una reserva las saca de la lista (5, 4 y 3). Con "Devolución pendiente", el aviso "Pago N18B reembolsado." sigue visible con la lista vacía, con `role="status"`.
 - **Simulado:** la respuesta correcta del reembolso, porque la base de prueba no tiene Mercado Pago conectado.
 - **Sin comprobar:** el aviso de un reembolso fallido, Firefox y un lector de pantalla real.
+
+## T2b: el mismo color por estado en listas y filtros
+
+Pedido del usuario (2026-12-23). "Vencida" queda en gris (neutro). Hechas: 3.11 a 3.16. Pendientes: 3.17 (orquestador, guion G11) y 3.18 (commit del usuario). La 3.10 ya está hecha (`7014dd1`).
+
+| Archivo | Líneas (+/-) | Contenido |
+|---|---|---|
+| `frontend/src/index.css` | 26 / 1 | Tokens de cancelada y vencida en los cinco temas y su puente `@theme inline` |
+| `frontend/src/utils/estilosEstado.ts` | 59 / 3 | `TARJETA` con los cinco estados, `clasesBotonDeFiltro` y `clasesPuntoDeFiltro` |
+| `frontend/src/components/BotonDeFiltro.tsx` (nuevo) | 41 / 0 | Botón de filtro compartido, con punto o tilde en el mismo hueco |
+| `frontend/src/components/FiltrosEstadoPago.tsx` | 7 / 12 | Usa `BotonDeFiltro` |
+| `frontend/src/utils/filtroEstadoPago.ts` | 7 / 5 | `estado` en las opciones de estado |
+| `frontend/src/utils/filtroMisReservas.ts` | 5 / 3 | `estado` en "Confirmadas", "Pendientes" y "Canceladas" |
+| `frontend/src/pages/MyBookingsPage.tsx` | 16 / 20 | Tarjetas por estado, `BotonDeFiltro` y textos que contrastan |
+| `frontend/src/pages/AdminDashboard.tsx` | 13 / 12 | Filas del historial por estado, textos, "Reembolsar" y WhatsApp |
+| `frontend/src/components/CobroReserva.tsx` | 3 / 3 | Borde `neutro` en los botones (también en el detalle) |
+| `frontend/scripts/contraste.mjs` | 32 / 10 | Tokens y pares de las listas y los filtros |
+
+Total del código: 278 líneas (209 altas y 69 bajas), dentro del presupuesto de 400.
+
+### Verificación (desde `frontend/`, binarios de `node_modules/.bin`)
+
+| Comprobación | Resultado |
+|---|---|
+| `eslint .` | Código 0 |
+| `tsc -b` | Código 0 |
+| `vite build` sin `VITE_API_URL` | Correcto (CSS 43,20 kB, JS 463,96 kB) |
+| `node scripts/clases-paleta.mjs` | Total 0 |
+| `node scripts/contraste.mjs` | Todos los pares cumplen en 5 temas; mínimo en tarjetas 4,55 (`texto-suave` sobre jugada, Lino) |
+| `node scripts/coherencia-temas.mjs` | Temas coherentes (5 temas, 4 rutas fijas, 22 casos) |
+| Fallo provocado (copia fuera del repositorio) | Fondo de vencida alterado en Lino: código 1; token de cancelada quitado en Cacao: código 1 |
+| CSS compilado | `bg-tarjeta-*`, `border-tarjeta-*-borde` e `inset-ring-tarjeta-*-borde` emitidas con las variables del tema; `inset-ring` usa `--tw-inset-ring-shadow`, aparte del anillo de foco; los cinco temas declaran los cuatro tokens |
+| `git diff --check` | Sin avisos |
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `node scripts/contraste.mjs`: código 0; con fallo provocado, código 1 |
+| Verificación en ejecución | Pendiente: guion G11 (orquestador) |
+| Reversa | `git revert` del commit del tramo (los diez archivos de la tabla) |
+
+### Desvíos, riesgos y sin verificar
+
+- El texto de "Cancelar" y "Borrar cobro" con el puntero encima (`error/10` sobre la tarjeta) da menos de 4,5:1 en algunos temas: 3,86 en Cacao (pendiente), 4,07 en Bosque suave (confirmada), 4,21 en Oscuro (pendiente) y 4,39 en Lino (jugada). No se cambió; en reposo cumple. A revisar en G11.
+- El anillo interior de la opción elegida contra el fondo de su propio botón da 2,93:1 en la pendiente de "Lino"; el borde contra la página cumple 3:1 y la tilde marca la elección. El script no lo mide.
+- El borde `neutro` de los botones de `CobroReserva` también rige en el detalle de la reserva, donde queda más marcado que antes.
+- Sin verificar en el navegador: todo lo visual (G11).
+
+## Guion G11 de T2b (orquestador, 2026-12-23, Chromium contra `reservas_prueba`)
+
+- **"Todas las Reservas":** los cinco estados con su fondo y su borde. Contraste medido en los cinco temas: texto mínimo 4,55 (Lino) y borde de botones mínimo 4,55.
+- **Filtros:** cada estado con su color, punto o tilde; los botones no cambian de ancho al elegirse.
+- **"Mis reservas":** tema Oscuro, cada tarjeta con el color de su palabra, y los cuatro filtros muestran las reservas correctas. A 360 px, sin desborde.
+- **Arreglo durante G11:** el fondo al pasar el puntero de "Cancelar" y "Borrar cobro" pasa de `error/10` a `fondo`; el texto rojo queda en 5,34 como mínimo (era 3,86).
+- **Sin comprobar:** Firefox y lector de pantalla real.

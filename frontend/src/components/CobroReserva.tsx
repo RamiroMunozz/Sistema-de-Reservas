@@ -87,7 +87,7 @@ export const CobroReserva: React.FC<CobroReservaProps> = ({
                 type="button"
                 onClick={() => registrar(medio)}
                 disabled={ocupado}
-                className={`${CLASE_BOTON} border-borde-fuerte bg-superficie text-texto hover:bg-superficie-alta`}
+                className={`${CLASE_BOTON} border-neutro bg-superficie text-texto hover:bg-superficie-alta`}
               >
                 {ETIQUETAS_MEDIO_COBRO[medio]}
               </button>
@@ -107,7 +107,7 @@ export const CobroReserva: React.FC<CobroReservaProps> = ({
             type="button"
             onClick={() => setEligiendoMedio(true)}
             disabled={ocupado}
-            className={`${CLASE_BOTON} self-start border-borde-fuerte bg-superficie text-texto hover:bg-superficie-alta`}
+            className={`${CLASE_BOTON} self-start border-neutro bg-superficie text-texto hover:bg-superficie-alta`}
           >
             <Wallet className="w-3 h-3" />
             {procesando ? "Registrando..." : "Registrar cobro"}
@@ -120,7 +120,7 @@ export const CobroReserva: React.FC<CobroReservaProps> = ({
             type="button"
             onClick={() => onRegistrar(otroMedio(medioLugar))}
             disabled={ocupado}
-            className={`${CLASE_BOTON} border-borde-fuerte bg-superficie text-texto hover:bg-superficie-alta`}
+            className={`${CLASE_BOTON} border-neutro bg-superficie text-texto hover:bg-superficie-alta`}
           >
             <Repeat className="w-3 h-3" />
             Cambiar a {ETIQUETAS_MEDIO_COBRO[otroMedio(medioLugar)]}
@@ -129,7 +129,7 @@ export const CobroReserva: React.FC<CobroReservaProps> = ({
             type="button"
             onClick={onBorrar}
             disabled={ocupado}
-            className={`${CLASE_BOTON} border-error text-error hover:bg-error/10`}
+            className={`${CLASE_BOTON} border-error text-error hover:bg-fondo`}
           >
             <Trash2 className="w-3 h-3" />
             Borrar cobro

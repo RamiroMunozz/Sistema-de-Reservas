@@ -1,6 +1,6 @@
 # Diseño: panel-estados-filtros-animaciones (N.º 18)
 
-Fuente: `proposal.md`, `exploration.md` y `specs/administracion/spec.md` de esta carpeta; la delta spec es el contrato. Base leída: `desarrollo` en `1a4cead`. Solo frontend: ningún archivo de `backend/` cambia.
+Fuente: `proposal.md`, `exploration.md`, `specs/administracion/spec.md` y `specs/reservas/spec.md` de esta carpeta; las delta specs son el contrato. Base leída: `desarrollo` en `1a4cead`. Solo frontend: ningún archivo de `backend/` cambia.
 
 - AD = `frontend/src/pages/AdminDashboard.tsx`. Las demás rutas son relativas a `frontend/`, salvo indicación.
 - No se ejecutó nada: los contrastes están calculados a mano con las fórmulas de `scripts/contraste.mjs:55-70`, y las medidas, sobre las clases. Lo que depende del navegador o de documentación externa figura en "Sin verificar".
@@ -270,6 +270,43 @@ const reservasFiltradas = filtrarPorEstadoYPago(allBookings, filtroEstado, filtr
 - Ningún filtro toca `loadingBookings` ni `consultaHistorial`, así que no hay pedidos nuevos.
 
 **Alternativa descartada**: guardar la lista filtrada en estado. Obliga a sincronizarla en cada acción.
+
+## T2b: el mismo color por estado en listas y filtros
+
+### D18. Cancelada y vencida, tarjetas de las listas y filtros de estado
+
+**Requisitos**: ADM-013, ADM-060, ADM-063, ADM-064, RES-021, RES-046.
+
+**Pedido del usuario (2026-12-23)**: las tarjetas y sus estados usan también en los filtros, en "Mis reservas" y en "Todas las Reservas" el color que tienen en la "Grilla del Día".
+
+**Tokens nuevos** (fondo y borde), junto a los de D1 y con su puente `@theme inline`:
+
+| Tema | Cancelada | Vencida |
+|---|---|---|
+| Oscuro | `#442a2a`, `#bd7672` | `#2b2d31`, `#7d828a` |
+| Claro | `#fbdcda`, `#c0403a` | `#e9ebee`, `#747b85` |
+| Lino | `#f8dad3`, `#b8503f` | `#ebe5d8`, `#85796a` |
+| Bosque suave | `#523532`, `#d08a80` | `#36423d`, `#8b9a91` |
+| Cacao | `#593631`, `#d38c7e` | `#463f39`, `#a09385` |
+
+**Tarjetas**: las filas del historial y las tarjetas de "Mis reservas" usan `clasesTarjetaReserva(estado)`, la misma tabla de D1 ampliada con `CANCELLED` y `EXPIRED`.
+
+**Contraste dentro de las tarjetas**: sobre esos fondos, `texto-tenue` queda bajo 4,5:1 en varios temas, `acento-texto` como texto da 4,33 a 4,43 en "Lino" y `borde-fuerte` queda bajo 3:1. Por eso, dentro de ellas: `texto-tenue` pasa a `texto-suave`; el precio pasa a `texto-fuerte`; el nombre del negocio y el botón de WhatsApp, a `texto`; y los bordes de "Registrar cobro", de sus medios, de "Cambiar a" y de "Reembolsar", a `neutro`. `CobroReserva` y el botón de WhatsApp se comparten con el detalle de la reserva, sobre `superficie`, donde `neutro` y `texto` también cumplen.
+
+**Filtros**: un componente `BotonDeFiltro` sirve a `FiltrosEstadoPago` y a `MyBookingsPage`; las clases viven en `estilosEstado.ts` (`clasesBotonDeFiltro`, `clasesPuntoDeFiltro`). Cada opción declara el estado que nombra (`estado?: BookingStatus`); sin él, conserva el estilo de acento.
+
+| Situación | Estilo |
+|---|---|
+| Sin elegir | `bg-fondo`, borde del estado y punto del mismo color antes del texto |
+| Elegida | Fondo y borde de la tarjeta, `text-texto-fuerte`, tilde en el hueco del punto e `inset-ring` del color del borde |
+
+El anillo usa `inset-ring` y no `ring-inset`: así el anillo de foco (`focus-visible:ring-2`) sigue por fuera. El punto y la tilde ocupan el mismo hueco de 14 px, así que el ancho no cambia.
+
+**Medición**: `contraste.mjs` suma los cuatro tokens y mide, sobre los cinco fondos, los textos que aparecen en las tarjetas; los bordes de estado contra `superficie` y `fondo`; y el relleno de "Pagar" contra la tarjeta pendiente. No mide el estado con el puntero encima ni el anillo interior contra el fondo de su propio botón (2,93:1 en la pendiente de "Lino"; la elección la marca además la tilde).
+
+**Sin cambios**: la página de la reserva de invitado y las tarjetas de estadísticas.
+
+**Alternativas descartadas**: una segunda tabla de colores para las listas (duplica D1); aclarar `texto-tenue`, `acento-texto` o `borde-fuerte` en los temas (alcanzaría a toda la aplicación).
 
 ## T3: "Ingresos por día"
 
