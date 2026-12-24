@@ -282,7 +282,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones de empleados (base descartable
     });
   });
 
-  it("deja en public la columna, las tres restricciones y el índice", async () => {
+  it("deja en public la columna, las cinco restricciones y el índice", async () => {
     const columnas = await prisma.$queryRaw<
       { data_type: string; is_nullable: string; column_default: string }[]
     >`
@@ -299,8 +299,10 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Migraciones de empleados (base descartable
 
     expect(columnas).toEqual([{ data_type: "boolean", is_nullable: "NO", column_default: "true" }]);
     expect(restricciones.map((fila) => fila.conname)).toEqual([
+      "users_eliminado_solo_empleado_inactivo",
       "users_inactivo_solo_empleado",
       "users_negocio_segun_rol",
+      "users_permisos_solo_empleado",
       "users_un_dueno_por_negocio",
     ]);
     expect(indices).toEqual([{ indexname: "users_negocio_id_idx" }]);

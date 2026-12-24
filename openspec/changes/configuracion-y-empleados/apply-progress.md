@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto) y de T5a (servidor) las tareas 10.1 a 10.4 y 10.14: 117 de 155 tareas.
-- Pendientes: commit del usuario de T5a, T5b (pantalla, 10.5 a 10.14) y lo que sigue de `tasks.md`. T5 se divide en T5a (servidor) y T5b (pantalla), el corte previsto en 10.15 y 10.16.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440.
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) y de T5b1 las tareas 10b.2 a 10b.10: 128 de 231 tareas.
+- Pendientes: commit del usuario de T5b1 (10b.11), la fase 10c (base de desarrollo, con autorización expresa nueva) y de la fase 10d en adelante. Desde T5b1 el backend de desarrollo falla hasta la 10c.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400.
 
 ## Fase 0
 
@@ -846,3 +846,66 @@ Sin `openspec/`: producción 45 (40 agregadas y 5 borradas) y pruebas 370 (332 d
 Mutaciones: devolver `user` nulo para el personal y exceptuar los bloqueos de la regla fallan; la restauración quedó idéntica.
 
 Cierre repetido después del cambio: `tsc` código 0; `unit` 1979 de 1979 en 67 archivos; `db` 861 de 861 en 46 archivos; 2840 pruebas, sin omitidas. Semilla recargada. **T5a mide 440 líneas** (45 de producción y 395 de pruebas).
+
+## T5b1: accesos y eliminación en la base (2026-12-24)
+
+Hechas 10b.2 a 10b.10. Pendiente 10b.11 (commit del usuario). Sin cambios en `backend/src` ni en el frontend.
+
+### Archivos
+
+- Nuevos: `backend/prisma/migrations/20261226120000_permisos_y_eliminacion/migration.sql` (D27), `backend/prisma/reversas/20261226120000_permisos_y_eliminacion.sql` (D28) y `backend/tests/migracionPermisos.test.ts` (13, `db`).
+- Modificados: `backend/prisma/schema.prisma` (`PermisoEmpleado`, `permisos`, `eliminadoEn` y el comentario de las cinco restricciones), `backend/tests/migracionEmpleados.test.ts` (suma las dos restricciones; el título pasa de "tres" a "cinco") y `backend/tests/clasificacion/archivosConBase.ts`.
+
+### Evidencia TDD
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 10b.2 a 10b.5 | `migracionPermisos.test.ts` | Base | Archivo nuevo | 13 de 13 fallan: `ENOENT` de los SQL y, en la comprobación de `public`, sin columnas | 13 de 13 | Cada rol, seis valores, marca, lista nula, reversa sola, dos en orden y en orden equivocado | Dos ayudantes de la prueba unidos en uno |
+| 10b.3 | `tsc` | Estructural | No aplica | No aplica: cambio de esquema | `tsc` en 0; no hubo fixtures que completar | Omitida: cambio estructural | Sin cambios necesarios |
+| 10b.6 | `migracionEmpleados.test.ts` | Base | 12 de 12 | 1 falla (faltan las dos restricciones), 11 pasan | 12 de 12 | No aplica | Sin cambios necesarios |
+
+### 10b.7: bases temporales en el contenedor `reservas_prueba`
+
+| Comprobación | Resultado |
+|---|---|
+| `migrate deploy` desde cero | 18 migraciones aplicadas; `migrate diff --exit-code` = 0 |
+| `migrate deploy` sobre 17 migraciones con la semilla, un empleado activo con sesión y otro inactivo | 1 migración; 5 usuarios, 1 negocio, 3 canchas y 21 horarios antes y después; los dos empleados con los cuatro accesos, los demás roles con la lista vacía; diff = 0 |
+| Orden equivocado (reversa de cuentas primero), `psql -1 -v ON_ERROR_STOP=1` | Código 3 por `users_permisos_solo_empleado`; sin daño: 2 empleados, ninguna contraseña `!`, la sesión sigue vigente y 18 filas de migración |
+| Reversa de permisos y después la de cuentas | Código 0 las dos; 17 y luego 15 filas de migración; sin tipo ni columnas; restricciones iniciales; empleados convertidos a `JUGADOR`, sin negocio y con la sesión revocada |
+| Reversa de permisos sola contra el esquema de `HEAD` | diff = 0 |
+| Nuevo `migrate deploy` tras las dos reversas | 3 migraciones; diff = 0 |
+
+La lista `NOT NULL` con `ARRAY[]` por defecto no genera deriva en Prisma 5.22, y `CREATE TYPE` con su uso funciona en un solo archivo: no hizo falta dividir la migración. Las bases `tmp_t5b1_*` se borraron. Los datos previos se sembraron antes de cambiar el esquema.
+
+### 10b.8: mutación temporal
+
+Sin `NOT NULL` en `permisos`: falla "rechaza una lista de accesos nula" y pasan 12. Restaurado con la misma suma SHA-256; 13 de 13.
+
+### 10b.9: cierre del backend
+
+Dos variables en 5434, `migrate deploy` sin pendientes (18) y semilla recargada; `tsc`, `unit` y `db` en paralelo.
+
+- `tsc --noEmit`: código 0.
+- `unit`: 1979 de 1979 (67 archivos), código 0, sin omitidas.
+- `db`: 874 de 874 (47 archivos), código 0, sin omitidas.
+- Total: 2853 en 114 archivos. `reservas_prueba` queda con las 18 migraciones, la semilla recargada y `migrate diff` = 0.
+
+### 10b.10: líneas
+
+Sin `openspec/` ni `docs/`: 22 en archivos seguidos (20 agregadas y 2 borradas) y 378 nuevas (341 de la prueba, 23 de la migración y 14 de la reversa). **Total: 400**, dentro del presupuesto.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm run test:db -- tests/migracionPermisos.test.ts` (ejecutada con `vitest run --project db`): 13 de 13, código 0 |
+| Verificación en ejecución | 10b.7 |
+| Límite de reversa | Script de D28 y los seis archivos del tramo |
+
+### Desvíos y pendientes
+
+- Sin desvíos del diseño. La cabecera de la reversa suma la referencia a `despliegue.md` y el aviso de que devuelve el acceso operativo completo.
+- `prisma generate` dio `EPERM` al renombrar la DLL (otro proceso la tiene abierta); el cliente y los tipos quedaron actualizados (comprobado leyendo `permisos` y `eliminadoEn`). Se borró solo el temporal de esa corrida.
+- La base de desarrollo no se tocó: su backend falla con el cliente nuevo hasta la fase 10c.
+- No verificado: PostgreSQL 15 (la CI), `unit` con `DATABASE_URL` inalcanzable en este tramo y la base de desarrollo.
+- Para la fase 13: `docs/operacion/despliegue.md` y el skill `prisma-migraciones` todavía no nombran esta migración ni sus restricciones.

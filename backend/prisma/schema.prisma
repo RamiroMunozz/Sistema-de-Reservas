@@ -19,6 +19,16 @@ enum Role {
   SUPER_ADMIN
 }
 
+// Accesos de un empleado (AUT-042). El orden es el de la tabla de la spec.
+enum PermisoEmpleado {
+  COBRAR
+  BLOQUEAR_TURNOS
+  VER_RESERVAS
+  ADMINISTRAR_CANCHAS
+  VER_ESTADISTICAS
+  REEMBOLSAR
+}
+
 enum Surface {
   SINTETICO
   CEMENTO
@@ -72,10 +82,13 @@ enum MedioCobro {
 // MODELOS
 // ------------------------------------
 
-// Restricciones que Prisma no representa (20261225120100_empleados_y_cuenta_activa):
+// Restricciones que Prisma no representa (20261225120100_empleados_y_cuenta_activa y
+// 20261226120000_permisos_y_eliminacion):
 // - users_un_dueno_por_negocio: EXCLUDE parcial, a lo sumo un DUENO por negocio.
 // - users_negocio_segun_rol: CHECK, tienen negocio el DUENO y el EMPLEADO, y solo ellos.
 // - users_inactivo_solo_empleado: CHECK, solo un EMPLEADO puede estar inactivo (NEG-037).
+// - users_permisos_solo_empleado: CHECK, solo un EMPLEADO puede tener accesos (AUT-042).
+// - users_eliminado_solo_empleado_inactivo: CHECK, solo se elimina un EMPLEADO inactivo (NEG-040).
 model User {
   id           String    @id @default(uuid()) @db.Uuid
   email        String    @unique @db.VarChar(255)
@@ -86,6 +99,8 @@ model User {
   role         Role      @default(JUGADOR)
   negocioId    String?   @map("negocio_id") @db.Uuid
   activo       Boolean   @default(true)
+  permisos     PermisoEmpleado[] @default([])
+  eliminadoEn  DateTime? @map("eliminado_en") @db.Timestamptz()
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
 
