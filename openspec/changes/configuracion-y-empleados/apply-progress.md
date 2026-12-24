@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11) y de T4a las tareas 8.1 a 8.6: 87 de 155 tareas.
-- Pendientes: 8.7 (commit del usuario) y la fase 9 en adelante.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358.
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto) y de T4b las tareas 9.1 a 9.9: 97 de 155 tareas.
+- Pendientes: 9.10 (commit del usuario) y la fase 9b en adelante.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (3 sobre el presupuesto: consultar antes del commit).
 
 ## Fase 0
 
@@ -561,3 +561,78 @@ Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas
 Además: el alta creó la cancha en el complejo de su propio selector (comprobado en la base); sin desplazamiento horizontal a 320, 360 y 768 px; sin formularios anidados. Servidores detenidos y semilla recargada.
 
 No probado: guardar y cambiar de complejo o de pestaña con la respuesta en curso.
+
+## T4b: pestaña "Configuración" (2026-12-24)
+
+Estado: hechas 9.1 a 9.7 y 9.9. Pendientes: 9.8 (guiones G1 y G2, orquestador) y 9.10 (usuario). Sin cambios en el backend.
+
+### Archivos
+
+- Nuevos: `frontend/src/utils/pestanasPanel.ts`, `frontend/src/utils/seccionesConfiguracion.ts`, `frontend/src/components/BarraPestanas.tsx`, `frontend/src/components/EncabezadoSeccion.tsx` y `frontend/src/components/SeccionConfiguracion.tsx`.
+- Modificados: `frontend/src/pages/AdminDashboard.tsx`, `SeccionMercadoPago.tsx` (rol del aviso, sin título), `SeccionPoliticaCobro.tsx`, `SeccionDatosNegocio.tsx`, `SeccionTema.tsx` (sin título) y `PorcentajeSena.tsx` (título de `h2` a `h3`).
+- Mudanzas: los cinco botones de pestaña a `BarraPestanas`; la elección de la pestaña inicial a `pestanaInicial`; datos, política, seña, tema y Mercado Pago, con `versionConexion`, a `SeccionConfiguracion`.
+
+### Diferencias de comportamiento (deducidas del código; sin ver en el navegador)
+
+- La pestaña "Mercado Pago" se reemplaza por "Configuración" (ícono de engranaje). "Canchas" queda solo con canchas y ya no pide la política, Mercado Pago ni la seña.
+- Al entrar en "Configuración" se montan las cuatro secciones: política, Mercado Pago (dos consultas, una por sección) y seña. Antes "Mercado Pago" pedía una.
+- Lo escrito y los avisos se conservan al cambiar de sección y se pierden al salir de la pestaña. Al volver se abre "Datos del negocio".
+- Las tarjetas pierden su título y su ícono (datos, política, tema y Mercado Pago): el título y una descripción quedan en el encabezado de la sección.
+- Aviso nuevo en "Política de cobro" si falla la carga de los complejos: "No se pudo cargar el porcentaje de seña." (antes el campo quedaba deshabilitado sin explicación).
+- La barra mueve su desplazamiento interno para dejar a la vista la pestaña activa. El aviso de retorno de Mercado Pago tiene `role="status"` o `role="alert"`.
+- La tarjeta de Mercado Pago conserva `max-w-2xl`, más angosta que las demás (tope de 820 px).
+
+### Cierre del frontend (9.1 y 9.7)
+
+Guion descartable de `pestanaInicial` (fuera del repositorio): 8 casos, 0 fallos; `conectado` y `error` dan "configuracion" y el resto "grid".
+
+La primera corrida de `lint` y `build` falló por dos importaciones sin uso (`Layers`, `LayoutGrid`); se quitaron y se repitieron.
+
+| Comando | Resultado |
+|---|---|
+| `eslint .` | Código 0 |
+| `tsc -b` y `vite build` | Código 0; 1954 módulos |
+| `verificar:paleta` | Código 0; total 0 |
+| `verificar:contraste` | Código 0; todos los pares cumplen en 5 temas |
+| `verificar:temas` | Código 0; 5 temas, 5 rutas fijas y 39 casos |
+
+CSS compilado: existe `.lg\:grid-cols-\[13rem_minmax\(0\,1fr\)\]{grid-template-columns:13rem minmax(0,1fr)}` y la regla `[hidden]:where(:not([hidden=until-found])){display:none!important}`.
+
+El frontend no tiene ejecutor de pruebas: no hay evidencia RED y GREEN.
+
+### 9.9: líneas
+
+Sin `openspec/`: 148 en archivos seguidos (25 agregadas y 123 borradas) más 255 de los archivos nuevos. **Total: 403**, 3 sobre 400. No se recortó nada.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm run build`: código 0 |
+| Verificación en ejecución | Pendiente: guiones G1 y G2 (9.8) |
+| Límite de reversa | Los once archivos del frontend; sin datos |
+
+### Desvíos y pendientes
+
+- Sin desvíos del diseño. Las descripciones de las cuatro secciones se redactaron en este tramo: ni las specs ni el diseño las fijan. No verificado: nada en el navegador.
+
+### 9.8: guiones G1 y G2 (orquestador)
+
+Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas_prueba`, con dos complejos y una conexión de Mercado Pago simulada en la base. Las fallas se inyectaron desviando el pedido a una ruta inexistente.
+
+| Guion | Resultado |
+|---|---|
+| G1.1 y G1.2 | "Grilla del Día" activa; cinco pestañas en el orden de ADM-010 |
+| G1.3 | Cuatro secciones, una visible, `aria-current` y foco en el botón usado; el nombre sin guardar se conserva y cambiar de sección no pide nada. Menú con Tab y Enter, y selector con flechas (a 768 px) |
+| G1.4 | "Canchas" solo con canchas y sin pedidos al entrar |
+| G1.5 y G1.6 | Nombre en la barra y en el título sin recargar; los cinco temas se guardan y se aplican, sin desborde |
+| G1.7 | Con Mercado Pago caído, esa sección muestra su error y "Política de cobro" avisa que no pudo verificar la conexión, pero sigue utilizable. Con la consulta del negocio caída fallan "Datos del negocio" y "Tema"; "Reintentar" desde "Tema" recupera las dos |
+| G2.1 y G2.2 | `conectado` con cada pedido demorado 2,5 s: "Mercado Pago" y el aviso (`status`) a la vista desde el principio. `error`: aviso de error, sin demora |
+| G2.3 a G2.5 | Valor desconocido: grilla sin aviso. "Cerrar" quita el parámetro. Al volver a la pestaña, "Datos del negocio" |
+| G2.6 | Al desconectar, la política vuelve a consultar y muestra el aviso |
+
+Anchos 320, 360, 768, 1024 y 1400 px: sin desplazamiento horizontal de la página y la pestaña activa a la vista al cargar (a 1400 px solo se midió el ancho).
+
+Observaciones menores, sin corregir: si el ancho cambia con el panel ya abierto (por ejemplo, al girar el teléfono), la pestaña activa puede quedar cortada hasta elegir otra; ADM-066 solo lo pide al abrir o cambiar de pestaña. "Bosque suave" ocupa dos líneas a 1024 px; T4d rehace esas opciones.
+
+No probado: `error` con la API demorada, los cinco temas a anchos de celular, Firefox, lector de pantalla y teléfono real. Servidores detenidos y semilla recargada.

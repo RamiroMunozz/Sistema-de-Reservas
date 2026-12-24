@@ -10,8 +10,6 @@ import {
   Clock,
   MapPin,
   XCircle,
-  Layers,
-  LayoutGrid,
   Plus,
   RefreshCw,
   User,
@@ -19,14 +17,10 @@ import {
   ShieldAlert,
   MessageCircle,
   Undo2,
-  CreditCard,
-  ChartColumn,
   Lock,
 } from "lucide-react";
-import { SeccionMercadoPago } from "../components/SeccionMercadoPago";
-import { SeccionDatosNegocio } from "../components/SeccionDatosNegocio";
-import { SeccionPoliticaCobro } from "../components/SeccionPoliticaCobro";
-import { SeccionTema } from "../components/SeccionTema";
+import { BarraPestanas } from "../components/BarraPestanas";
+import { SeccionConfiguracion } from "../components/SeccionConfiguracion";
 import { CobroReserva } from "../components/CobroReserva";
 import { DetalleReserva } from "../components/DetalleReserva";
 import { VentanaDialogo } from "../components/VentanaDialogo";
@@ -74,6 +68,8 @@ import { fechaDelNegocio, horaDelNegocio } from "../utils/horaNegocio";
 import { rotuloDeporte } from "../utils/rotuloDeporte";
 import { turnosDelDia, textoDeMinutos, type TurnoDelDia } from "../utils/horarios";
 import { celdaDeLaGrilla, filasDeLaGrilla } from "../utils/grillaDelDia";
+import { PESTANAS, pestanaInicial, type IdPestana } from "../utils/pestanasPanel";
+import type { IdSeccion } from "../utils/seccionesConfiguracion";
 import { etiquetaDelDia } from "../utils/meses";
 import {
   SELECCION_VACIA,
@@ -399,20 +395,13 @@ const ListaPagos: React.FC<ListaPagosProps> = ({
 export const AdminDashboard: React.FC = () => {
   const { user: usuarioActual } = useAuth();
 
-  // Al volver de Mercado Pago (`?mercadopago=conectado|error`) abre esa pestaña (ADM-022).
-  const [activeTab, setActiveTab] = useState<
-    "estadisticas" | "grid" | "courts" | "bookings" | "mercadopago"
-  >(() => {
-    const resultado = new URLSearchParams(window.location.search).get(
-      "mercadopago",
-    );
-    return resultado === "conectado" || resultado === "error"
-      ? "mercadopago"
-      : "grid";
-  });
-
-  // Política de cobro (ADM-024): vuelve a consultar Mercado Pago si la pestaña lo desconecta.
-  const [versionConexion, setVersionConexion] = useState(0);
+  const [activeTab, setActiveTab] = useState<IdPestana>(() =>
+    pestanaInicial(window.location.search),
+  );
+  // Sección con la que se abre "Configuración": "Mercado Pago" solo al volver de allí (D18).
+  const [seccionInicial, setSeccionInicial] = useState<IdSeccion>(() =>
+    pestanaInicial(window.location.search) === "configuracion" ? "mercadopago" : "negocio",
+  );
 
   // Estadísticas (ADM-033): sube tras una acción que mueve dinero o estados y lo vuelve a pedir.
   const [versionResumen, setVersionResumen] = useState(0);
@@ -1087,7 +1076,8 @@ export const AdminDashboard: React.FC = () => {
       ) ?? null)
     : null;
 
-  const irAPestana = (pestana: typeof activeTab) => {
+  const irAPestana = (pestana: IdPestana) => {
+    setSeccionInicial("negocio");
     setIdReservaDetalle(null);
     setIdBloqueoDetalle(null);
     setAvisoGrilla(null);
@@ -1113,64 +1103,7 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Pestañas */}
-        <div className="flex min-w-0 max-w-full overflow-x-auto bg-superficie border border-borde p-1 rounded-panel">
-          <button
-            onClick={() => irAPestana("estadisticas")}
-            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-control text-xs font-bold transition flex items-center gap-2 ${
-              activeTab === "estadisticas"
-                ? "bg-acento text-sobre-acento"
-                : "text-texto-suave hover:text-texto-fuerte"
-            }`}
-          >
-            <ChartColumn className="w-4 h-4" />
-            Estadísticas
-          </button>
-          <button
-            onClick={() => irAPestana("grid")}
-            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-control text-xs font-bold transition flex items-center gap-2 ${
-              activeTab === "grid"
-                ? "bg-acento text-sobre-acento"
-                : "text-texto-suave hover:text-texto-fuerte"
-            }`}
-          >
-            <LayoutGrid className="w-4 h-4" />
-            Grilla del Día
-          </button>
-          <button
-            onClick={() => irAPestana("courts")}
-            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-control text-xs font-bold transition flex items-center gap-2 ${
-              activeTab === "courts"
-                ? "bg-acento text-sobre-acento"
-                : "text-texto-suave hover:text-texto-fuerte"
-            }`}
-          >
-            <Layers className="w-4 h-4" />
-            Canchas
-          </button>
-          <button
-            onClick={() => irAPestana("bookings")}
-            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-control text-xs font-bold transition flex items-center gap-2 ${
-              activeTab === "bookings"
-                ? "bg-acento text-sobre-acento"
-                : "text-texto-suave hover:text-texto-fuerte"
-            }`}
-          >
-            <Calendar className="w-4 h-4" />
-            Todas las Reservas
-          </button>
-          <button
-            onClick={() => irAPestana("mercadopago")}
-            className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-control text-xs font-bold transition flex items-center gap-2 ${
-              activeTab === "mercadopago"
-                ? "bg-acento text-sobre-acento"
-                : "text-texto-suave hover:text-texto-fuerte"
-            }`}
-          >
-            <CreditCard className="w-4 h-4" />
-            Mercado Pago
-          </button>
-        </div>
+        <BarraPestanas pestanas={PESTANAS} activa={activeTab} onElegir={irAPestana} />
       </div>
 
       {/* Tablero de estadísticas: un filtro de día o mes, tarjetas y gráficos (ADM-039); no hay resumen sobre las pestañas (ADM-011) */}
@@ -1180,22 +1113,6 @@ export const AdminDashboard: React.FC = () => {
           onCambioFiltro={setFiltroTablero}
           version={versionResumen}
         />
-      )}
-
-      {/* Datos del negocio (ADM-055), política de cobro con su aviso de Mercado Pago (ADM-024) y la seña (ADM-018), y tema (ADM-062), solo en la pestaña "Canchas" */}
-      {activeTab === "courts" && (
-        <div className="mb-10">
-          <div className="mb-10">
-            <SeccionDatosNegocio />
-          </div>
-          <div className="mb-10">
-            <SeccionPoliticaCobro
-              versionConexion={versionConexion}
-              complejos={complejos}
-            />
-          </div>
-          <SeccionTema />
-        </div>
       )}
 
       {/* Aviso del alta de cancha */}
@@ -1837,10 +1754,12 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* 4. PESTAÑA: MERCADO PAGO */}
-      {activeTab === "mercadopago" && (
-        <SeccionMercadoPago
-          onDesconectado={() => setVersionConexion((version) => version + 1)}
+      {/* 4. PESTAÑA: CONFIGURACIÓN (ADM-066): sus secciones se montan solo al entrar */}
+      {activeTab === "configuracion" && (
+        <SeccionConfiguracion
+          complejos={complejos}
+          errorComplejos={errorListaCanchas}
+          seccionInicial={seccionInicial}
         />
       )}
 

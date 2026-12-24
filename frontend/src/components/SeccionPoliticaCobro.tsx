@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, Wallet } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import api from "../api/axios";
 import type {
   ComplejoAdmin,
@@ -97,7 +97,7 @@ const TarjetaPoliticaCobro: React.FC<TarjetaPoliticaCobroProps> = ({
     };
   }, []);
 
-  // Misma consulta que la pestaña Mercado Pago (NEG-018); la ruta de la política no la incluye (D15).
+  // Misma consulta que la sección Mercado Pago (NEG-018); la ruta de la política no la incluye (D15).
   useEffect(() => {
     let isMounted = true;
 
@@ -159,10 +159,6 @@ const TarjetaPoliticaCobro: React.FC<TarjetaPoliticaCobroProps> = ({
 
   return (
     <div className="bg-superficie border border-borde rounded-panel p-6 space-y-4">
-      <div className="flex items-center gap-2">
-        <Wallet className="w-5 h-5 text-acento-texto" />
-        <h2 className="text-lg font-bold text-texto-fuerte">Política de cobro</h2>
-      </div>
       <p className="text-texto-suave text-xs">
         Define cómo se pagan las reservas públicas nuevas. Las reservas ya
         hechas no cambian.

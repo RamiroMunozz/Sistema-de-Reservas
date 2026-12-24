@@ -154,6 +154,7 @@ export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
     <div className="max-w-2xl space-y-4">
       {avisoResultado && (
         <div
+          role={avisoResultado.tipo === "success" ? "status" : "alert"}
           className={`p-4 rounded-panel flex items-center gap-3 text-sm ${claseAviso(avisoResultado.tipo)}`}
         >
           {avisoResultado.tipo === "success" ? (
@@ -174,8 +175,6 @@ export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
       )}
 
       <div className="bg-superficie border border-borde rounded-panel p-6 space-y-4">
-        <h2 className="text-lg font-bold text-texto-fuerte">Mercado Pago</h2>
-
         {avisoAccion && (
           <div
             className={`p-3 rounded-panel text-xs ${claseAviso(avisoAccion.tipo)}`}

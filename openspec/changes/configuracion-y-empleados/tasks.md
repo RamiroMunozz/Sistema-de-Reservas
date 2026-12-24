@@ -254,21 +254,21 @@ Implementa D19. Cubre ADM-018 y ADM-024. La tarjeta sigue en "Canchas" hasta T4b
 - [x] 8.4 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
 - [x] 8.5 Guion G0 (orquestador). Criterio de hecho: cada paso registrado.
 - [x] 8.6 Medir las líneas de T4a. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
-- [ ] 8.7 (usuario) Commit: `refactor(frontend): mover la seña a la política de cobro`.
+- [x] 8.7 (usuario) Commit: `refactor(frontend): mover la seña a la política de cobro`.
 
 ## Fase 9: T4b, pestaña "Configuración" (290-350 líneas)
 
 Implementa D16 a D18. Cubre ADM-010, ADM-018, ADM-020 a ADM-022, ADM-024, ADM-039, ADM-055, ADM-062 y ADM-066.
 
-- [ ] 9.1 Crear `frontend/src/utils/pestanasPanel.ts` con `IdPestana`, `PESTANAS` y `pestanaInicial` (D16). Comprobar `pestanaInicial` con un guion descartable fuera del repositorio. Criterio de hecho: `conectado` y `error` dan "configuracion"; el resto, "grid".
-- [ ] 9.2 Crear `frontend/src/components/BarraPestanas.tsx` con las clases actuales, el desplazamiento interno de la barra y la pestaña activa a la vista (D18). Criterio de hecho: sin botones repetidos en el panel y sin desplazar la página.
-- [ ] 9.3 Crear `frontend/src/utils/seccionesConfiguracion.ts` y `frontend/src/components/EncabezadoSeccion.tsx` (D17). Criterio de hecho: orden y rótulos de ADM-066.
-- [ ] 9.4 Crear `frontend/src/components/SeccionConfiguracion.tsx` (D17): cuatro secciones montadas con una visible, menú lateral desde `lg`, selector "Sección" por debajo y `versionConexion`. Criterio de hecho: lo escrito se conserva al cambiar de sección; "Empleados" queda para T6, sin contenido provisorio.
-- [ ] 9.5 En `frontend/src/pages/AdminDashboard.tsx` usar la barra nueva, quitar de "Canchas" los datos del negocio, la política con la seña y el tema, reemplazar la pestaña "Mercado Pago" y pasar `seccionInicial` (D16, D18). Criterio de hecho: al volver a la pestaña se abre "Datos del negocio".
-- [ ] 9.6 En `frontend/src/components/SeccionMercadoPago.tsx` sumar `role="status"` o `role="alert"` al aviso, y en `frontend/src/components/SeccionPoliticaCobro.tsx` actualizar el comentario que nombra la pestaña anterior. Criterio de hecho: sin textos visibles que remitan a "Canchas" o a la pestaña "Mercado Pago".
-- [ ] 9.7 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde; la columna presente en el CSS compilado.
-- [ ] 9.8 Guiones G1 y G2 (orquestador). Criterio de hecho: cada paso registrado.
-- [ ] 9.9 Medir las líneas de T4b. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 9.1 Crear `frontend/src/utils/pestanasPanel.ts` con `IdPestana`, `PESTANAS` y `pestanaInicial` (D16). Comprobar `pestanaInicial` con un guion descartable fuera del repositorio. Criterio de hecho: `conectado` y `error` dan "configuracion"; el resto, "grid".
+- [x] 9.2 Crear `frontend/src/components/BarraPestanas.tsx` con las clases actuales, el desplazamiento interno de la barra y la pestaña activa a la vista (D18). Criterio de hecho: sin botones repetidos en el panel y sin desplazar la página.
+- [x] 9.3 Crear `frontend/src/utils/seccionesConfiguracion.ts` y `frontend/src/components/EncabezadoSeccion.tsx` (D17). Criterio de hecho: orden y rótulos de ADM-066.
+- [x] 9.4 Crear `frontend/src/components/SeccionConfiguracion.tsx` (D17): cuatro secciones montadas con una visible, menú lateral desde `lg`, selector "Sección" por debajo y `versionConexion`. Criterio de hecho: lo escrito se conserva al cambiar de sección; "Empleados" queda para T6, sin contenido provisorio.
+- [x] 9.5 En `frontend/src/pages/AdminDashboard.tsx` usar la barra nueva, quitar de "Canchas" los datos del negocio, la política con la seña y el tema, reemplazar la pestaña "Mercado Pago" y pasar `seccionInicial` (D16, D18). Criterio de hecho: al volver a la pestaña se abre "Datos del negocio".
+- [x] 9.6 En `frontend/src/components/SeccionMercadoPago.tsx` sumar `role="status"` o `role="alert"` al aviso, y en `frontend/src/components/SeccionPoliticaCobro.tsx` actualizar el comentario que nombra la pestaña anterior. Criterio de hecho: sin textos visibles que remitan a "Canchas" o a la pestaña "Mercado Pago".
+- [x] 9.7 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde; la columna presente en el CSS compilado.
+- [x] 9.8 Guiones G1 y G2 (orquestador). Criterio de hecho: cada paso registrado.
+- [x] 9.9 Medir las líneas de T4b. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [ ] 9.10 (usuario) Commit: `feat(frontend): reunir la configuración en una pestaña`.
 
 ## Fase 9b: T4c, pie común y secciones existentes (300-400 líneas)

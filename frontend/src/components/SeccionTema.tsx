@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { Palette } from "lucide-react";
 import { cambiarTemaDelNegocio } from "../api/negocios";
 import { useNegocio } from "../context/useNegocio";
 import { clasesAviso } from "../utils/estilosEstado";
@@ -122,11 +121,6 @@ export const SeccionTema: React.FC = () => {
 
   return (
     <div className="bg-superficie border border-borde rounded-panel p-6 space-y-4">
-      <div className="flex items-center gap-2">
-        <Palette className="w-5 h-5 text-acento-texto" />
-        <h2 className="text-lg font-bold text-texto-fuerte">Tema</h2>
-      </div>
-
       {negocioDelDueno.estado === "listo" ? (
         <FormularioTema
           vigente={negocioDelDueno.datos}

@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { Store } from "lucide-react";
 import { editarNegocioDelDueno } from "../api/negocios";
 import { useNegocio } from "../context/useNegocio";
 import { clasesAviso } from "../utils/estilosEstado";
@@ -188,11 +187,6 @@ export const SeccionDatosNegocio: React.FC = () => {
 
   return (
     <div className="bg-superficie border border-borde rounded-panel p-6 space-y-4">
-      <div className="flex items-center gap-2">
-        <Store className="w-5 h-5 text-acento-texto" />
-        <h2 className="text-lg font-bold text-texto-fuerte">Datos del negocio</h2>
-      </div>
-
       {negocioDelDueno.estado === "listo" ? (
         <FormularioDatosNegocio
           vigente={negocioDelDueno.datos}

@@ -153,10 +153,10 @@ export const PorcentajeSena: React.FC<PorcentajeSenaProps> = ({
 
   return (
     <div className="bg-superficie border border-borde rounded-panel p-6 space-y-3">
-      <h2 className="text-lg font-bold text-texto-fuerte flex items-center gap-2">
+      <h3 className="text-lg font-bold text-texto-fuerte flex items-center gap-2">
         <Percent className="w-5 h-5 text-acento-texto" />
         Porcentaje de seña
-      </h2>
+      </h3>
 
       {complejos.length > 1 && (
         <div className="max-w-sm">
