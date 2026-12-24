@@ -3,6 +3,7 @@ import { prisma } from "../../core/config/prisma.js";
 import { hashPassword } from "../../core/config/security.js";
 import { ConflictError, NotFoundError } from "../../core/errors/AppError.js";
 import { violaUnicidadDe } from "../../core/errors/unicidad.js";
+import { MENSAJE_CORREO_EN_USO } from "../auth/mensajes.js";
 import { conBloqueoDeSlugs, descartarExcedentes, slugOcupadoPorOtro } from "./direcciones.js";
 import type { AltaNegocioDTO, EdicionNegocioDTO } from "./negocio.dto.js";
 import { temaDeLaBase, type TemaNegocio } from "./tema.js";
@@ -11,8 +12,6 @@ const MENSAJE_SLUG_EN_USO = "El slug ya está en uso.";
 // El cambio del dueño usa su propio mensaje y no revela si la dirección es vigente o anterior (NEG-027).
 const MENSAJE_DIRECCION_EN_USO = "Esa dirección ya está en uso.";
 const MENSAJE_NEGOCIO_NO_ENCONTRADO = "Negocio no encontrado.";
-// Mismo mensaje que el registro (AUT-015).
-const MENSAJE_CORREO_EN_USO = "El correo electrónico ya se encuentra en uso";
 
 export interface NegocioPublico {
   id: string;

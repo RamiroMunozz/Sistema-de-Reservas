@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (3.1 a 3.11, en `59383d0`) y T2b (4.1 a 4.8).
-- Pendientes: 4.9 (commit del usuario) y T3a en adelante.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614 (supera 400: consultar antes del commit).
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas) y T3a (5.1 a 5.11): 57 de 155 tareas.
+- Pendientes: 5.12 (commit del usuario) y T3b1 en adelante.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481 (supera 400: consultar antes del commit).
 
 ## Fase 0
 
@@ -249,3 +249,80 @@ Agente `revisor-multitenant`, lectura estática, sin ejecutar pruebas. **Sin hal
 - `GET /admin/complexes` incluye `depositPercent`. No es una fuga: el dato ya es público en los complejos del negocio.
 - El historial y la agenda muestran al empleado nombre y correo de quien cargó el turno, incluido el dueño. RES-049 (T5) solo trata el teléfono.
 - Corrección posterior en la prueba: un comentario decía "martes" y el 2033-03-07 es lunes.
+
+## T3a: alta y listado de empleados (2026-12-24)
+
+Estado: hechas 5.1 a 5.11. Sin `PATCH` de empleados ni rechazo de cuentas inactivas (T3b1 y T3b2).
+
+### Archivos
+
+- Nuevos: `backend/src/modules/empleados/empleados.dto.ts`, `empleados.service.ts`, `empleados.controller.ts` y `backend/tests/empleados.test.ts` (23 pruebas, proyecto `db`).
+- Modificados: `backend/src/modules/admin/admin.routes.ts` (`GET` y `POST` debajo de `router.use(soloDueno)`), `backend/src/modules/auth/mensajes.ts`, `auth.service.ts`, `backend/src/modules/negocios/negocio.service.ts`, `backend/tests/matrizDePermisos.test.ts` y `backend/tests/clasificacion/archivosConBase.ts`.
+
+### Respuestas
+
+| Ruta | Respuesta |
+|---|---|
+| `GET /api/v1/admin/empleados` | 200 con `[{ id, firstName, lastName, email, phone, activo }]`, de la cuenta más antigua a la más nueva; `[]` sin empleados |
+| `POST /api/v1/admin/empleados` | 201 con `{ id, firstName, lastName, email, phone, activo }`; 400 con `errors`; 409 "El correo electrónico ya se encuentra en uso" |
+
+`phone` es `string | null` en el tipo (la columna es opcional); el alta siempre lo exige.
+
+### Evidencia TDD
+
+Red de seguridad antes de modificar: `matrizDePermisos`, `altaNegocio`, `registroConcurrente`, `registroJugador` y `empleadoOperacion`, 258 de 258.
+
+| Tarea | Prueba | Capa | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|
+| 5.1 | `empleados.test.ts` | Base | 22 de 23 fallan (404 en lugar de 201, 200, 400 y 409; sin línea de log). Pasa el 403 del empleado, que ya lo daba `router.use(soloDueno)` | 23 de 23 | 10 cuerpos inválidos, 4 titulares del correo, 1 y 3 empleados, lista con datos y vacía | Sin cambios necesarios |
+| 5.2 | `matrizDePermisos.test.ts` | Unit | 1 falla: las dos filas no existen en la aplicación | En verde | 2 filas por 4 roles y sin token (10 casos) | Sin cambios necesarios |
+| 5.3 | `altaNegocio`, `registroConcurrente`, `registroJugador` | Base | Refactor: pruebas de aprobación en verde antes | En verde después | No aplica: mudanza de una constante | Sin copias del mensaje en `src` |
+| 5.4 a 5.6 | Las de 5.1 y 5.2 | Base y unit | Las de 5.1 y 5.2 | 268 de 268 (cinco archivos afectados) y `tsc` en 0 | La de 5.1 | Sin `any`; Prisma solo en el servicio |
+
+Mutaciones temporales sobre `empleados.service.ts` (restaurado al terminar): sin la traducción de `P2002` falla "dos altas simultáneas"; el listado sin filtro de negocio o sin filtro de rol hace fallar "activos e inactivos" y "lista vacía".
+
+### 5.8: igualdad de correos
+
+Sale de la normalización del registro: `registerSchema.email` aplica `.trim().toLowerCase()` (`backend/src/modules/auth/auth.dto.ts`, líneas 33 a 42) y `altaEmpleadoSchema = registerSchema` (`empleados.dto.ts`, línea 6). El servicio no suma ninguna regla. El alta de negocio también guarda el correo del dueño en minúsculas (`negocio.dto.ts`).
+
+### 5.9: cierre del backend
+
+Dos variables en 5434, `migrate deploy` sin pendientes (17 migraciones) y semilla recargada antes y después; `tsc`, `unit` y `db` en paralelo.
+
+- `tsc --noEmit`: código 0.
+- `unit`: 1931 de 1931 (67 archivos), código 0, sin omitidas.
+- `db`: 811 de 811 (43 archivos), código 0, sin omitidas.
+- Total: 2742 en 110 archivos, los 110 de `backend/tests` (frente a T2b: 10 de la matriz y 23 nuevas).
+- El frontend no se tocó.
+
+### 5.10: HTTP real
+
+Backend propio en el puerto 3103 contra `reservas_prueba`, con un `JWT_SECRET` descartable; se detuvo solo ese proceso.
+
+| Paso | Código |
+|---|---|
+| Ingreso del dueño | 200 |
+| Alta del empleado | 201 |
+| Listado (incluye el creado) | 200 |
+| Ingreso del empleado (`role` `EMPLEADO`) | 200 |
+| Extra: mismo correo en mayúsculas | 409 |
+| Extra: listado con el token del empleado | 403 |
+
+Una sola línea `[EMPLEADOS]`, sin correo, teléfono ni contraseña. El empleado de prueba se borró y la semilla se recargó.
+
+### 5.11: líneas
+
+Sin `openspec/`: 15 en archivos seguidos más 466 en archivos nuevos. **Total: 481** (producción 136, pruebas 345), por encima de 400 (estimado: 380 a 450). No se recortaron pruebas. Se recomienda `size:exception`; decide el usuario antes del commit.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm run test:db -- tests/empleados.test.ts`: 23 de 23 |
+| Verificación en ejecución | 5.10: HTTP real contra `reservas_prueba` |
+| Límite de reversa | El módulo `empleados`, sus dos rutas, las pruebas y la mudanza del mensaje; las cuentas creadas quedan sin pantalla |
+
+### Desvíos y pendientes
+
+- Sin desvíos del diseño; el tramo supera la estimación y el límite de 400 líneas.
+- No verificado: rechazo del empleado desactivado (T3b1), `PATCH` (T3b2), revisión multi-tenant (7.11) y la CI con PostgreSQL 15. El frontend todavía descarta la sesión de un empleado (T5).

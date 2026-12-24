@@ -56,6 +56,8 @@ const MATRIZ: Record<string, Clase> = {
   "GET /api/v1/admin/metrics": "dueno",
   "GET /api/v1/admin/recaudacion": "dueno",
   "GET /api/v1/admin/ocupacion": "dueno",
+  "GET /api/v1/admin/empleados": "dueno",
+  "POST /api/v1/admin/empleados": "dueno",
   "POST /api/v1/payments/admin/payments/:paymentId/refund": "dueno",
   "GET /api/v1/negocio/mercadopago": "dueno",
   "POST /api/v1/negocio/mercadopago/conectar": "dueno",

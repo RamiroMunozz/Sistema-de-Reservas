@@ -2,10 +2,12 @@ import { Router } from "express";
 import { AdminController } from "./admin.controller.js";
 import { personalDelNegocio, soloDueno } from "../../core/middlewares/negocio.js";
 import { NegocioController } from "../negocios/negocio.controller.js";
+import { EmpleadosController } from "../empleados/empleados.controller.js";
 
 const router = Router();
 const controller = new AdminController();
 const negocioController = new NegocioController();
+const empleadosController = new EmpleadosController();
 
 // 1. Rutas del personal (dueño o empleado, AUT-040): cada una declara su permiso.
 router.post("/courts", personalDelNegocio, controller.createCourt);
@@ -26,5 +28,7 @@ router.patch("/tema", controller.cambiarTema);
 router.patch("/negocio", negocioController.editarDelDueno);
 router.get("/complexes/:id/deposit-percent", controller.getDepositPercent);
 router.patch("/complexes/:id/deposit-percent", controller.updateDepositPercent);
+router.get("/empleados", empleadosController.listar);
+router.post("/empleados", empleadosController.crear);
 
 export { router as adminRoutes };

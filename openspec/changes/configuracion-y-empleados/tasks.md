@@ -192,23 +192,23 @@ Cubre AUT-040, CAN-011, CAN-016, RES-013, RES-014, RES-016, RES-017, RES-041 a R
 - [x] 4.6 REFACTOR y comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
 - [x] 4.7 Revisar fugas entre negocios de T2a y T2b con el agente `revisor-multitenant` (lo lanza el orquestador). Criterio de hecho: informe registrado y hallazgos corregidos o consultados.
 - [x] 4.8 Medir las líneas de T2b. Criterio de hecho: número anotado.
-- [ ] 4.9 (usuario) Commit: `test(permisos): cubrir la operación del empleado en su negocio`.
+- [x] 4.9 (usuario) Commit: `test(permisos): cubrir la operación del empleado en su negocio`.
 
 ## Fase 5: T3a, API de empleados (380-450 líneas)
 
 Implementa D8 y D9. Cubre NEG-035, NEG-036, NEG-038, AUT-004, AUT-006, AUT-015 y AUT-040.
 
-- [ ] 5.1 RED: crear `backend/tests/empleados.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: alta válida e ingreso con `role` `EMPLEADO`, inválidos por campo, correo de cliente, dueño y empleado de B con otras mayúsculas (409 sin modificar), `role`, `negocioId` y `activo` ignorados, tres empleados, dos altas simultáneas con el mismo correo, listado de activos e inactivos solo del propio negocio, lista vacía, empleado 403 y log sin correo, teléfono ni contraseña. Criterio de hecho: falla porque las rutas no existen.
-- [ ] 5.2 RED: en `backend/tests/matrizDePermisos.test.ts` agregar las filas `GET` y `POST` de empleados. Criterio de hecho: falla la igualdad de conjuntos.
-- [ ] 5.3 GREEN: mover `MENSAJE_CORREO_EN_USO` a `backend/src/modules/auth/mensajes.ts` y usarlo en `backend/src/modules/auth/auth.service.ts` y `backend/src/modules/negocios/negocio.service.ts`. Criterio de hecho: sin copias y pruebas existentes en verde.
-- [ ] 5.4 GREEN: crear `backend/src/modules/empleados/empleados.dto.ts` con `altaEmpleadoSchema` igual a `registerSchema` (D8). Criterio de hecho: reglas reutilizadas.
-- [ ] 5.5 GREEN: crear `backend/src/modules/empleados/empleados.service.ts` con `listar` y `crear`, `CAMPOS_DE_EMPLEADO`, traducción de `P2002` a 409 y la línea `[EMPLEADOS]` después de confirmar (D9). Criterio de hecho: no crea sesión ni toca cuentas existentes.
-- [ ] 5.6 GREEN: crear `backend/src/modules/empleados/empleados.controller.ts` y declarar `GET` y `POST` en `backend/src/modules/admin/admin.routes.ts`, debajo de `router.use(soloDueno)`. Criterio de hecho: 5.1 y 5.2 en verde; sin `PATCH`.
-- [ ] 5.7 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any`; Prisma solo en el servicio.
-- [ ] 5.8 Comprobar que la igualdad de correos con otras mayúsculas sale de la normalización del registro, no de una regla nueva. Criterio de hecho: anotado con la línea del DTO.
-- [ ] 5.9 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
-- [ ] 5.10 Con HTTP real contra `reservas_prueba`: ingresar como dueño, crear un empleado, listarlo e ingresar como él. Criterio de hecho: códigos 200, 201, 200 y 200 registrados sin tokens ni contraseñas.
-- [ ] 5.11 Medir las líneas de T3a. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 5.1 RED: crear `backend/tests/empleados.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: alta válida e ingreso con `role` `EMPLEADO`, inválidos por campo, correo de cliente, dueño y empleado de B con otras mayúsculas (409 sin modificar), `role`, `negocioId` y `activo` ignorados, tres empleados, dos altas simultáneas con el mismo correo, listado de activos e inactivos solo del propio negocio, lista vacía, empleado 403 y log sin correo, teléfono ni contraseña. Criterio de hecho: falla porque las rutas no existen.
+- [x] 5.2 RED: en `backend/tests/matrizDePermisos.test.ts` agregar las filas `GET` y `POST` de empleados. Criterio de hecho: falla la igualdad de conjuntos.
+- [x] 5.3 GREEN: mover `MENSAJE_CORREO_EN_USO` a `backend/src/modules/auth/mensajes.ts` y usarlo en `backend/src/modules/auth/auth.service.ts` y `backend/src/modules/negocios/negocio.service.ts`. Criterio de hecho: sin copias y pruebas existentes en verde.
+- [x] 5.4 GREEN: crear `backend/src/modules/empleados/empleados.dto.ts` con `altaEmpleadoSchema` igual a `registerSchema` (D8). Criterio de hecho: reglas reutilizadas.
+- [x] 5.5 GREEN: crear `backend/src/modules/empleados/empleados.service.ts` con `listar` y `crear`, `CAMPOS_DE_EMPLEADO`, traducción de `P2002` a 409 y la línea `[EMPLEADOS]` después de confirmar (D9). Criterio de hecho: no crea sesión ni toca cuentas existentes.
+- [x] 5.6 GREEN: crear `backend/src/modules/empleados/empleados.controller.ts` y declarar `GET` y `POST` en `backend/src/modules/admin/admin.routes.ts`, debajo de `router.use(soloDueno)`. Criterio de hecho: 5.1 y 5.2 en verde; sin `PATCH`.
+- [x] 5.7 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any`; Prisma solo en el servicio.
+- [x] 5.8 Comprobar que la igualdad de correos con otras mayúsculas sale de la normalización del registro, no de una regla nueva. Criterio de hecho: anotado con la línea del DTO.
+- [x] 5.9 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
+- [x] 5.10 Con HTTP real contra `reservas_prueba`: ingresar como dueño, crear un empleado, listarlo e ingresar como él. Criterio de hecho: códigos 200, 201, 200 y 200 registrados sin tokens ni contraseñas.
+- [x] 5.11 Medir las líneas de T3a. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [ ] 5.12 (usuario) Commit: `feat(empleados): crear y listar empleados del negocio`.
 
 ## Fase 6: T3b1, protecciones de la cuenta inactiva (250-310 líneas)

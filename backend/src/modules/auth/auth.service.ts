@@ -13,9 +13,9 @@ import {
 import { violaUnicidadDe } from "../../core/errors/unicidad.js";
 import { RegisterDTO, LoginDTO } from "./auth.dto.js";
 import { bloquearUsuario } from "./bloqueoUsuario.js";
+import { MENSAJE_CORREO_EN_USO } from "./mensajes.js";
 import { OPCIONES_DE_TRANSACCION, SesionService } from "./sesion.service.js";
 
-const MENSAJE_CORREO_EN_USO = "El correo electrónico ya se encuentra en uso";
 const MENSAJE_CREDENCIALES_INVALIDAS = "Credenciales inválidas";
 
 export class AuthService {
