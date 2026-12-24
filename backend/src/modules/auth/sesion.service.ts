@@ -162,6 +162,21 @@ export class SesionService {
     return count;
   }
 
+  /**
+   * Revoca todas las sesiones activas del usuario y devuelve cuántas cerró. Exige su fila ya
+   * bloqueada en la misma transacción.
+   */
+  async cerrarTodas(tx: Prisma.TransactionClient, usuarioId: string): Promise<number> {
+    // Primero bloquear: se espera a las renovaciones y cierres en curso.
+    await tx.$queryRaw`SELECT id FROM sesiones_usuario WHERE usuario_id = ${usuarioId}::uuid FOR UPDATE`;
+    const ahora = this.reloj();
+    const { count } = await tx.sesionUsuario.updateMany({
+      where: { usuarioId, revocadaEn: null, venceEn: { gt: ahora } },
+      data: { revocadaEn: ahora },
+    });
+    return count;
+  }
+
   private async rotar(
     tx: Prisma.TransactionClient,
     hashToken: string,

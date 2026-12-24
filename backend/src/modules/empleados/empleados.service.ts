@@ -1,9 +1,10 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { hashPassword } from "../../core/config/security.js";
-import { ConflictError } from "../../core/errors/AppError.js";
+import { ConflictError, NotFoundError } from "../../core/errors/AppError.js";
 import { violaUnicidadDe } from "../../core/errors/unicidad.js";
 import { MENSAJE_CORREO_EN_USO } from "../auth/mensajes.js";
+import { OPCIONES_DE_TRANSACCION, SesionService } from "../auth/sesion.service.js";
 import type { AltaEmpleadoDTO } from "./empleados.dto.js";
 
 // Lo único que sale de una cuenta de empleado: sin hash, rol, negocio ni sesiones (NEG-036).
@@ -20,6 +21,8 @@ export type Empleado = Prisma.UserGetPayload<{ select: typeof CAMPOS_DE_EMPLEADO
 
 // El negocio sale siempre del token del dueño: ningún método lo recibe del cliente.
 export class EmpleadosService {
+  constructor(private readonly sesionService = new SesionService()) {}
+
   // Activos e inactivos, del más antiguo al más nuevo.
   async listar(idNegocio: string): Promise<Empleado[]> {
     return prisma.user.findMany({
@@ -45,6 +48,53 @@ export class EmpleadosService {
 
     // Sin correo, teléfono ni contraseña.
     console.info(`[EMPLEADOS] El dueño ${idDueno} creó la cuenta de empleado ${empleado.id}.`);
+    return empleado;
+  }
+
+  /**
+   * Desactiva o reactiva a un empleado propio; al desactivar cierra sus sesiones, todo o nada
+   * (NEG-037). Repetir el estado no escribe. Reactivar no revive sesiones.
+   */
+  async cambiarEstado(
+    idNegocio: string,
+    idDueno: string,
+    id: string,
+    activo: boolean,
+  ): Promise<Empleado> {
+    const { empleado, sesionesCerradas } = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SET LOCAL lock_timeout = '5s'`;
+      // Id, negocio y rol en la misma consulta: una cuenta ajena no se bloquea ni se revela (NEG-038).
+      // La fila del usuario va siempre antes que sus sesiones.
+      const [actual] = await tx.$queryRaw<{ activo: boolean }[]>`
+        SELECT activo FROM users
+        WHERE id = ${id}::uuid AND negocio_id = ${idNegocio}::uuid AND role = 'EMPLEADO'
+        FOR NO KEY UPDATE`;
+      if (!actual) {
+        throw new NotFoundError("Empleado no encontrado.");
+      }
+
+      // Las escrituras y lecturas siguientes repiten las tres condiciones: no dependen de la anterior.
+      const where = { id, negocioId: idNegocio, role: "EMPLEADO" } satisfies Prisma.UserWhereUniqueInput;
+      // `null`: ya estaba en el estado pedido y no hay nada que escribir ni registrar.
+      let sesionesCerradas: number | null = null;
+      if (actual.activo !== activo) {
+        await tx.user.update({ where, data: { activo }, select: { id: true } });
+        sesionesCerradas = activo ? 0 : await this.sesionService.cerrarTodas(tx, id);
+      }
+
+      const empleado = await tx.user.findUniqueOrThrow({
+        where,
+        select: CAMPOS_DE_EMPLEADO,
+      });
+      return { empleado, sesionesCerradas };
+    }, OPCIONES_DE_TRANSACCION);
+
+    // Después de confirmar y sin datos personales.
+    if (sesionesCerradas !== null) {
+      console.info(
+        `[EMPLEADOS] El dueño ${idDueno} ${activo ? "reactivó" : "desactivó"} la cuenta de empleado ${id}. Sesiones cerradas: ${sesionesCerradas}.`,
+      );
+    }
     return empleado;
   }
 

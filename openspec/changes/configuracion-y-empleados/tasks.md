@@ -224,24 +224,24 @@ Implementa D10, D11 y la parte de `rotar` de D12. Cubre AUT-004, AUT-005, AUT-00
 - [x] 6.7 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any` ni caché del estado.
 - [x] 6.8 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
 - [x] 6.9 Medir las líneas de T3b1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
-- [ ] 6.10 (usuario) Commit: `feat(auth): rechazar a un empleado desactivado`.
+- [x] 6.10 (usuario) Commit: `feat(auth): rechazar a un empleado desactivado`.
 
 ## Fase 7: T3b2, desactivación, sesiones y carreras (250-310 líneas)
 
 Implementa D12 a D14. Cubre NEG-037, NEG-038, AUT-016, AUT-039 y AUT-040.
 
-- [ ] 7.1 RED: en `backend/tests/empleadoDesactivado.test.ts` agregar por HTTP: desactivar con dos sesiones y reservas cargadas, reactivar (las sesiones anteriores siguen en 401), repetir el estado, campos ajenos sin efecto, `id` no UUID y `activo` inválido (400), mismo 404 para inexistente, empleado de B, dueño propio, dueño ajeno y cliente sin modificar, empleado 403, falla inyectada en `cerrarTodas` (500 y nada cambia) y log solo ante un cambio. Criterio de hecho: falla porque la ruta no existe.
-- [ ] 7.2 RED: en `backend/tests/matrizDePermisos.test.ts` agregar la fila `PATCH` de empleados. Criterio de hecho: falla la igualdad de conjuntos.
-- [ ] 7.3 RED: crear `backend/tests/concurrenciaDesactivacion.test.ts` (proyecto `db`), agregarlo en `backend/tests/clasificacion/archivosConBase.ts` y cubrir con `enOrden` de `backend/tests/ayudantes/retencionDeFilas.ts` (read-only) las carreras de D14 en los dos órdenes: ingreso, renovación, cambio de contraseña y reactivación contra la desactivación. Criterio de hecho: falla porque no hay operación; sin esperas fijas.
-- [ ] 7.4 GREEN: agregar `cerrarTodas` en `backend/src/modules/auth/sesion.service.ts` (D12). Criterio de hecho: revoca solo las activas y devuelve la cantidad.
-- [ ] 7.5 GREEN: agregar `cambioDeEstadoSchema` en `backend/src/modules/empleados/empleados.dto.ts` y `cambiarEstado` en `backend/src/modules/empleados/empleados.service.ts`, con una transacción y búsqueda por id, negocio y rol a la vez; `SesionService` inyectable (D13). Criterio de hecho: `NotFoundError` con "Empleado no encontrado."; registro después de confirmar.
-- [ ] 7.6 GREEN: agregar la ruta en `backend/src/modules/admin/admin.routes.ts` y su método en `backend/src/modules/empleados/empleados.controller.ts`. Criterio de hecho: 7.1 a 7.3 en verde.
-- [ ] 7.7 Observar por mutación temporal qué carrera falla sin el bloqueo de la fila y sin la lectura de `activo` en el ingreso; deshacer y correr el archivo tres veces seguidas. Criterio de hecho: resultados registrados, sin cambios de producción y tres ejecuciones en verde.
-- [ ] 7.8 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any` ni modos de prueba en producción.
-- [ ] 7.9 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
-- [ ] 7.10 Con HTTP real contra `reservas_prueba`: desactivar un empleado con sesión abierta, comprobar su 401 en el siguiente pedido y en la renovación, reactivar e ingresar. Criterio de hecho: códigos registrados sin tokens.
-- [ ] 7.11 Revisar fugas entre negocios de T3a, T3b1 y T3b2 con el agente `revisor-multitenant` (lo lanza el orquestador). Criterio de hecho: informe registrado y hallazgos corregidos o consultados.
-- [ ] 7.12 Medir las líneas de T3b2. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 7.1 RED: en `backend/tests/empleadoDesactivado.test.ts` agregar por HTTP: desactivar con dos sesiones y reservas cargadas, reactivar (las sesiones anteriores siguen en 401), repetir el estado, campos ajenos sin efecto, `id` no UUID y `activo` inválido (400), mismo 404 para inexistente, empleado de B, dueño propio, dueño ajeno y cliente sin modificar, empleado 403, falla inyectada en `cerrarTodas` (500 y nada cambia) y log solo ante un cambio. Criterio de hecho: falla porque la ruta no existe.
+- [x] 7.2 RED: en `backend/tests/matrizDePermisos.test.ts` agregar la fila `PATCH` de empleados. Criterio de hecho: falla la igualdad de conjuntos.
+- [x] 7.3 RED: crear `backend/tests/concurrenciaDesactivacion.test.ts` (proyecto `db`), agregarlo en `backend/tests/clasificacion/archivosConBase.ts` y cubrir con `enOrden` de `backend/tests/ayudantes/retencionDeFilas.ts` (read-only) las carreras de D14 en los dos órdenes: ingreso, renovación, cambio de contraseña y reactivación contra la desactivación. Criterio de hecho: falla porque no hay operación; sin esperas fijas.
+- [x] 7.4 GREEN: agregar `cerrarTodas` en `backend/src/modules/auth/sesion.service.ts` (D12). Criterio de hecho: revoca solo las activas y devuelve la cantidad.
+- [x] 7.5 GREEN: agregar `cambioDeEstadoSchema` en `backend/src/modules/empleados/empleados.dto.ts` y `cambiarEstado` en `backend/src/modules/empleados/empleados.service.ts`, con una transacción y búsqueda por id, negocio y rol a la vez; `SesionService` inyectable (D13). Criterio de hecho: `NotFoundError` con "Empleado no encontrado."; registro después de confirmar.
+- [x] 7.6 GREEN: agregar la ruta en `backend/src/modules/admin/admin.routes.ts` y su método en `backend/src/modules/empleados/empleados.controller.ts`. Criterio de hecho: 7.1 a 7.3 en verde.
+- [x] 7.7 Observar por mutación temporal qué carrera falla sin el bloqueo de la fila y sin la lectura de `activo` en el ingreso; deshacer y correr el archivo tres veces seguidas. Criterio de hecho: resultados registrados, sin cambios de producción y tres ejecuciones en verde.
+- [x] 7.8 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any` ni modos de prueba en producción.
+- [x] 7.9 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
+- [x] 7.10 Con HTTP real contra `reservas_prueba`: desactivar un empleado con sesión abierta, comprobar su 401 en el siguiente pedido y en la renovación, reactivar e ingresar. Criterio de hecho: códigos registrados sin tokens.
+- [x] 7.11 Revisar fugas entre negocios de T3a, T3b1 y T3b2 con el agente `revisor-multitenant` (lo lanza el orquestador). Criterio de hecho: informe registrado y hallazgos corregidos o consultados.
+- [x] 7.12 Medir las líneas de T3b2. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [ ] 7.13 (usuario) Commit: `feat(empleados): desactivar y reactivar con cierre de sesiones`.
 
 ## Fase 8: T4a, la seña pasa a la política de cobro (300-350 líneas)

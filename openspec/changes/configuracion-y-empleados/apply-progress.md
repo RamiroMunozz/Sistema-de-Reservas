@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas) y T3b1 (6.1 a 6.9): 67 de 155 tareas.
-- Pendientes: 6.10 (commit del usuario) y T3b2 en adelante.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515 (supera 400: consultar antes del commit).
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas) y T3b2 (7.1 a 7.12): 80 de 155 tareas.
+- Pendientes: 7.13 (commit del usuario) y la fase 8 en adelante.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603 (supera 400: consultar antes del commit).
 
 ## Fase 0
 
@@ -400,3 +400,102 @@ Sin `openspec/`: 170 en archivos seguidos más 345 en archivos nuevos. **Total: 
 - Sin desvíos del diseño; el tramo supera la estimación y el límite de 400 líneas. Los casos del mismo turno van en la matriz (`unit`, Prisma simulado) y no en `empleadoDesactivado.test.ts`.
 - Hasta T3b2, el rechazo de la renovación no revoca la sesión: si la cuenta se reactiva directamente en la base, el token anterior vuelve a servir. El cierre de sesiones al desactivar es T3b2.
 - No verificado: `unit` con `DATABASE_URL` inalcanzable (el control de la CI), la CI con PostgreSQL 15, HTTP real (7.10), las carreras de D14 en los dos órdenes (7.3) y la revisión multi-tenant (7.11).
+
+## T3b2: desactivación, sesiones y carreras (2026-12-24)
+
+Estado: hechas 7.1 a 7.12. Pendiente: 7.13 (usuario). Las cantidades finales están en "7.11" al cierre de esta sección.
+
+### Archivos
+
+- Nuevo: `backend/tests/concurrenciaDesactivacion.test.ts` (8 pruebas, proyecto `db`).
+- Producción: `backend/src/modules/auth/sesion.service.ts` (`cerrarTodas`), `backend/src/modules/empleados/empleados.dto.ts` (`idEmpleadoSchema`, `cambioDeEstadoSchema`), `empleados.service.ts` (`cambiarEstado`, `SesionService` inyectable), `empleados.controller.ts` y `backend/src/modules/admin/admin.routes.ts` (`PATCH` debajo de `router.use(soloDueno)`).
+- Pruebas: `backend/tests/empleadoDesactivado.test.ts` (12 casos nuevos), `matrizDePermisos.test.ts` (una fila) y `clasificacion/archivosConBase.ts`.
+
+### Respuestas
+
+`PATCH /api/v1/admin/empleados/:id` con `{ activo }`: 200 con `{ id, firstName, lastName, email, phone, activo }`; 400 con `errors` (`id` o `activo`); 404 "Empleado no encontrado.". Registro, solo ante un cambio: `[EMPLEADOS] El dueño <id> desactivó|reactivó la cuenta de empleado <id>. Sesiones cerradas: <n>.`
+
+### Evidencia TDD
+
+Red de seguridad antes de modificar: 362 de 362 en seis archivos afectados.
+
+| Tarea | Prueba | Capa | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|
+| 7.1 | `empleadoDesactivado.test.ts` | Base | 11 de 12 nuevas fallan (404 en lugar de 200 y 400, sin mensaje de 404, `cerrarTodas` no definida); pasa el 403 del empleado, que ya lo daba `router.use(soloDueno)` | 12 de 12 | Desactivar, reactivar, repetir, campos ajenos, 400, cuatro cuentas ajenas, 403 y falla inyectada | Sin cambios necesarios |
+| 7.2 | `matrizDePermisos.test.ts` | Unit | 1 falla: la fila no existe en la aplicación | En verde | 4 roles, sin token y desactivado | Sin cambios necesarios |
+| 7.3 | `concurrenciaDesactivacion.test.ts` | Base | 8 de 8 fallan (no hay operación) | 8 de 8 | Los dos órdenes de ingreso, renovación, cambio de contraseña y reactivación | Importaciones partidas en líneas |
+| 7.4 a 7.6 | Las anteriores | Base y unit | El de 7.1 a 7.3 | 388 de 388 (siete archivos) y `tsc` en 0 | La de 7.1 y 7.3 | Sin `any`; Prisma solo en el servicio |
+
+En el primer RED falló además "el DUENO sigue operando su cuenta": el bloque nuevo dejaba un dueño en el negocio de la prueba. Se corrigió con su propio `afterAll` y el RED se volvió a observar (20 fallan y 254 pasan en los tres archivos).
+
+### 7.7: mutaciones temporales
+
+| Mutación | Resultado | Qué falla |
+|---|---|---|
+| `cambiarEstado` sin `FOR NO KEY UPDATE` | 2 de 8 | Los dos órdenes de la reactivación (la cola no se forma) |
+| Ingreso sin leer `activo` | 1 de 8 | "ingreso ... detrás de la desactivación" |
+| `bloquearUsuario` sin `FOR NO KEY UPDATE` | 3 de 8 | Los dos órdenes del ingreso y el cambio de contraseña detrás de la desactivación |
+
+Las carreras de renovación retienen la fila de la sesión y no dependen del bloqueo del usuario. Cada archivo se restauró idéntico (`cmp`). Después: tres corridas seguidas, 8 de 8 cada una.
+
+### 7.9: cierre del backend
+
+Dos variables en 5434, `migrate deploy` sin pendientes y semilla recargada; `tsc`, `unit` y `db` en paralelo.
+
+- `tsc --noEmit`: código 0.
+- `unit`: 1978 de 1978 (67 archivos), código 0, sin omitidas.
+- `db`: 844 de 844 (45 archivos), código 0, sin omitidas.
+- Total: 2822 en 112 archivos, los 112 de `backend/tests` (frente a T3b1: 6 de la matriz y 20 nuevas).
+- El frontend no se tocó.
+
+### 7.10: HTTP real
+
+Backend propio en el puerto 3104 contra `reservas_prueba`, con un `JWT_SECRET` descartable; se detuvo solo ese proceso.
+
+| Paso | Código |
+|---|---|
+| Ingreso del dueño, alta e ingreso del empleado | 200, 201, 200 |
+| Panel del empleado | 200 |
+| Desactivar (`activo` falso) | 200 |
+| Panel con el mismo token y renovación | 401, 401 |
+| Ingreso desactivado (mensaje de cuenta desactivada) | 401 |
+| Reactivar (`activo` verdadero) | 200 |
+| Renovación con el token anterior | 401 |
+| Ingreso y panel tras reactivar | 200, 200 |
+
+Tres líneas `[EMPLEADOS]`, sin correo, teléfono ni nombre. La cuenta de prueba se borró y la semilla se recargó.
+
+### 7.12: líneas
+
+Sin `openspec/`: 323 en archivos seguidos (321 agregadas y 2 borradas) más 232 del archivo nuevo. **Total: 556** (producción 97, pruebas 459), por encima de 400 (estimado: 250 a 310). No se recortaron pruebas. Se recomienda `size:exception`; decide el usuario antes del commit.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm run test:db -- tests/concurrenciaDesactivacion.test.ts`: 8 de 8 |
+| Verificación en ejecución | 7.10: HTTP real contra `reservas_prueba` |
+| Límite de reversa | Los archivos de T3b2; sin migraciones. Se revierte antes que T3b1 |
+
+### Desvíos y pendientes
+
+- Sin desvíos del diseño; el tramo supera la estimación y el límite de 400 líneas.
+- No verificado: `unit` con `DATABASE_URL` inalcanzable (el control de la CI), la CI con PostgreSQL 15 y la revisión multi-tenant (7.11). El frontend todavía no usa la ruta (T6) y descarta la sesión de un empleado (T5).
+
+### 7.11: revisión multi-tenant de T3a, T3b1 y T3b2 (orquestador)
+
+El agente `revisor-multitenant` no encontró fugas en producción (lectura estática). Señaló un hueco de cobertura medio y cuatro puntos bajos, todos corregidos:
+
+- M1: ninguna prueba aislaba el negocio ni el rol firmados. Dos casos nuevos cambian un solo dato de la cuenta y esperan 401.
+- B1: el `update` y la relectura de `cambiarEstado` filtran también por negocio y rol, además del bloqueo inicial.
+- B2: el caso de los campos ajenos ahora desactiva de verdad; antes no había nada que escribir y pasaba siempre.
+- B3: caso nuevo que comprueba que las sesiones de otras cuentas no se cierran.
+- B4: reactivar a un empleado ajeno da el mismo 404, sin cambios.
+
+Son pruebas de comportamiento ya correcto, sin RED previo. Se comprobó por mutación que detectan la fuga: sin la comparación de negocio falla 1, sin la de rol 1, `cerrarTodas` sin `usuarioId` 2 y el cuerpo completo aplicado al `update` 2. Producción quedó idéntica después (misma suma del diff).
+
+Cierre repetido: `tsc` 0; `unit` 1978 de 1978 en 67 archivos (también con la base inalcanzable, antes de estas correcciones); `db` 847 de 847 en 45. Total: 2825 en 112, sin omitidas; semilla recargada.
+
+Líneas finales de T3b2: **603** (producción 99, pruebas 504).
+
+Preexistente, sin verificar: `errorHandler.ts` registra el error completo en los 500; falta comprobar si un error de Prisma podría incluir datos personales.

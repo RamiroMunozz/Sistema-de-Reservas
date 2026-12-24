@@ -30,5 +30,6 @@ router.get("/complexes/:id/deposit-percent", controller.getDepositPercent);
 router.patch("/complexes/:id/deposit-percent", controller.updateDepositPercent);
 router.get("/empleados", empleadosController.listar);
 router.post("/empleados", empleadosController.crear);
+router.patch("/empleados/:id", empleadosController.cambiarEstado);
 
 export { router as adminRoutes };

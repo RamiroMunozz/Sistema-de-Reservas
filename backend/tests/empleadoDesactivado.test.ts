@@ -4,6 +4,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
+import { SesionService } from "../src/modules/auth/sesion.service.js";
 import { generarToken, hashearToken } from "../src/modules/public/tokenAcceso.js";
 import {
   borrarNegocioDePrueba,
@@ -26,6 +27,7 @@ const RUTA_INGRESO = "/api/v1/auth/login";
 const RUTA_RENOVACION = "/api/v1/auth/refresh";
 const RUTA_PERFIL = "/api/v1/perfil";
 const RUTA_CONTRASENA = `${RUTA_PERFIL}/contrasena`;
+const RUTA_EMPLEADOS = "/api/v1/admin/empleados";
 const RUTA_AGENDA = "/api/v1/bookings/admin/daily?date=2033-03-07";
 
 const MENSAJE_SESION_INVALIDA = "La sesión no es válida. Iniciá sesión de nuevo.";
@@ -187,6 +189,28 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleado desactivado sin acceso (AUT-039)"
       expect(respuesta.body).toEqual({ message: MENSAJE_SESION_INVALIDA });
     });
 
+    // Cada caso cambia un solo dato de la cuenta, para que ninguna comprobación tape a la otra.
+    it.each(["el negocio", "el rol"])("responde 401 si solo cambió %s de la cuenta", async (dato) => {
+      const empleado = await crearCuenta("EMPLEADO");
+      const otro = await crearNegocioDePrueba();
+
+      try {
+        await prisma.user.update({
+          where: { id: empleado.id },
+          data: dato === "el negocio" ? { negocioId: otro.id } : { role: "DUENO" },
+        });
+
+        for (const ruta of [RUTA_PERFIL, RUTA_AGENDA]) {
+          const respuesta = await request(app).get(ruta).set(empleado.token);
+          expect(respuesta.status).toBe(401);
+          expect(respuesta.body).toEqual({ message: MENSAJE_SESION_INVALIDA });
+        }
+      } finally {
+        await prisma.user.delete({ where: { id: empleado.id } });
+        await borrarNegocioDePrueba(otro.id);
+      }
+    });
+
     it("responde 500, sin leer el panel, si la base falla al confirmar la cuenta", async () => {
       const empleado = await crearCuenta("EMPLEADO");
       const registro = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -319,6 +343,252 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleado desactivado sin acceso (AUT-039)"
         value: { status: 401, body: { detail: MENSAJE_SESION_INVALIDA } },
       });
       expect(await hashDe()).toBe(anterior);
+    });
+  });
+
+  describe("desactivar y reactivar (NEG-037, NEG-038)", () => {
+    let dueno: Cuenta;
+
+    beforeAll(async () => {
+      dueno = await crearCuenta("DUENO");
+    });
+
+    // Un negocio tiene un solo dueño: los casos de abajo crean el suyo.
+    afterAll(async () => {
+      await prisma.user.delete({ where: { id: dueno.id } });
+    });
+
+    const cambiarEstado = (id: string, cuerpo: object, cuenta: Cuenta = dueno) =>
+      request(app).patch(`${RUTA_EMPLEADOS}/${id}`).set(cuenta.token).send(cuerpo);
+
+    const cuentaDe = (id: string) => prisma.user.findUniqueOrThrow({ where: { id } });
+
+    const fotoDe = async (id: string) => ({
+      cuenta: await cuentaDe(id),
+      sesiones: await sesionesDe(id),
+    });
+
+    const lineasDeEmpleados = () =>
+      vi.mocked(console.info).mock.calls
+        .map(([linea]) => String(linea))
+        .filter((linea) => linea.startsWith("[EMPLEADOS]"));
+
+    const renovar = (refreshToken: string) =>
+      request(app).post(RUTA_RENOVACION).send({ refreshToken });
+
+    it("cierra sus sesiones, conserva sus reservas y responde sin datos internos", async () => {
+      const empleado = await crearCuenta("EMPLEADO");
+      const tokens = [await abrirSesion(empleado.id), await abrirSesion(empleado.id)];
+      const reserva = await prisma.booking.create({
+        data: {
+          userId: empleado.id,
+          negocioId: negocio.id,
+          courtId: idCancha,
+          startTime: new Date("2033-03-08T10:00:00.000Z"),
+          endTime: new Date("2033-03-08T11:00:00.000Z"),
+          totalPrice: 1000,
+          status: "CONFIRMED",
+        },
+      });
+      vi.mocked(console.info).mockClear();
+
+      const respuesta = await cambiarEstado(empleado.id, { activo: false });
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body).toStrictEqual({
+        id: empleado.id,
+        firstName: "Cuenta",
+        lastName: "Prueba",
+        email: empleado.email,
+        phone: "1155550000",
+        activo: false,
+      });
+      expect((await sesionesDe(empleado.id)).map((sesion) => sesion.revocadaEn)).toEqual([
+        expect.any(Date),
+        expect.any(Date),
+      ]);
+      expect((await request(app).get(RUTA_PERFIL).set(empleado.token)).status).toBe(401);
+      for (const token of tokens) {
+        expect((await renovar(token)).status).toBe(401);
+      }
+      expect(await prisma.booking.findUnique({ where: { id: reserva.id } })).toStrictEqual(reserva);
+      expect(lineasDeEmpleados()).toEqual([
+        `[EMPLEADOS] El dueño ${dueno.id} desactivó la cuenta de empleado ${empleado.id}. Sesiones cerradas: 2.`,
+      ]);
+    });
+
+    it("al reactivar deja ingresar y las sesiones cerradas siguen sin servir", async () => {
+      const empleado = await crearCuenta("EMPLEADO");
+      const anterior = await abrirSesion(empleado.id);
+      await cambiarEstado(empleado.id, { activo: false });
+      vi.mocked(console.info).mockClear();
+
+      const respuesta = await cambiarEstado(empleado.id, { activo: true });
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.activo).toBe(true);
+      expect((await renovar(anterior)).status).toBe(401);
+      expect((await ingresar(empleado.email)).status).toBe(200);
+      expect(lineasDeEmpleados()).toEqual([
+        `[EMPLEADOS] El dueño ${dueno.id} reactivó la cuenta de empleado ${empleado.id}. Sesiones cerradas: 0.`,
+      ]);
+    });
+
+    it.each([true, false])("repetir `activo` %s responde 200 sin escribir ni registrar", async (activo) => {
+      const empleado = await crearCuenta("EMPLEADO", activo);
+      await abrirSesion(empleado.id);
+      const antes = await fotoDe(empleado.id);
+      vi.mocked(console.info).mockClear();
+
+      const respuesta = await cambiarEstado(empleado.id, { activo });
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body.activo).toBe(activo);
+      expect(await fotoDe(empleado.id)).toStrictEqual(antes);
+      expect(lineasDeEmpleados()).toEqual([]);
+    });
+
+    it("los demás campos del cuerpo no tienen efecto", async () => {
+      const empleado = await crearCuenta("EMPLEADO");
+      const { updatedAt: _antes, ...antes } = await cuentaDe(empleado.id);
+
+      // Con un cambio de estado real: si no hubiera nada que escribir, el caso pasaría siempre.
+      const respuesta = await cambiarEstado(empleado.id, {
+        activo: false,
+        email: "otro@prueba.test",
+        password: "nueva12345",
+        firstName: "Otro",
+        role: "DUENO",
+        negocioId: randomUUID(),
+      });
+
+      expect(respuesta.status).toBe(200);
+      const { updatedAt: _despues, ...despues } = await cuentaDe(empleado.id);
+      expect(despues).toStrictEqual({ ...antes, activo: false });
+    });
+
+    it("no cierra las sesiones de las demás cuentas", async () => {
+      const empleado = await crearCuenta("EMPLEADO");
+      const demas = [await crearCuenta("EMPLEADO"), await crearCuenta("JUGADOR"), dueno];
+      for (const { id } of [empleado, ...demas]) {
+        await abrirSesion(id);
+      }
+      const antes = await Promise.all(demas.map(({ id }) => sesionesDe(id)));
+
+      expect((await cambiarEstado(empleado.id, { activo: false })).status).toBe(200);
+
+      expect(await Promise.all(demas.map(({ id }) => sesionesDe(id)))).toStrictEqual(antes);
+    });
+
+    it.each([
+      ["sin `activo`", {}],
+      ["con `activo` como texto", { activo: "false" }],
+      ["con `activo` nulo", { activo: null }],
+    ])("responde 400 %s y no cambia nada", async (_caso, cuerpo) => {
+      const empleado = await crearCuenta("EMPLEADO");
+      const antes = await fotoDe(empleado.id);
+
+      const respuesta = await cambiarEstado(empleado.id, cuerpo);
+
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body.errors).toEqual([expect.objectContaining({ field: "activo" })]);
+      expect(await fotoDe(empleado.id)).toStrictEqual(antes);
+    });
+
+    it("responde 400 si el id no es un UUID", async () => {
+      const respuesta = await cambiarEstado("no-es-un-uuid", { activo: false });
+
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body.errors).toEqual([expect.objectContaining({ field: "id" })]);
+    });
+
+    it("responde el mismo 404 ante toda cuenta que no es un empleado propio, sin tocarla", async () => {
+      const otro = await crearNegocioDePrueba();
+      const crearEnOtro = async (role: "DUENO" | "EMPLEADO") =>
+        prisma.user.create({
+          data: {
+            email: `${randomUUID()}@prueba.test`,
+            passwordHash: "!",
+            firstName: "Ajena",
+            lastName: "Prueba",
+            role,
+            negocioId: otro.id,
+          },
+        });
+
+      try {
+        const ajenas = [
+          (await crearEnOtro("EMPLEADO")).id,
+          (await crearEnOtro("DUENO")).id,
+          dueno.id,
+          (await crearCuenta("JUGADOR")).id,
+        ];
+        for (const id of ajenas) {
+          await abrirSesion(id);
+        }
+        vi.mocked(console.info).mockClear();
+        const inexistente = await cambiarEstado(randomUUID(), { activo: false });
+        const sinRuta = ({ instance: _instance, ...cuerpo }: Record<string, unknown>) => cuerpo;
+
+        expect(inexistente.status).toBe(404);
+        expect(inexistente.body.detail).toBe("Empleado no encontrado.");
+        for (const id of ajenas) {
+          const antes = await fotoDe(id);
+          const respuesta = await cambiarEstado(id, { activo: false });
+
+          expect(respuesta.status).toBe(404);
+          expect(sinRuta(respuesta.body)).toStrictEqual(sinRuta(inexistente.body));
+          expect(await fotoDe(id)).toStrictEqual(antes);
+        }
+
+        // Tampoco se reactiva a un empleado ajeno.
+        await cambiarActivo(ajenas[0], false);
+        const desactivado = await fotoDe(ajenas[0]);
+        const reactivacion = await cambiarEstado(ajenas[0], { activo: true });
+        expect(reactivacion.status).toBe(404);
+        expect(sinRuta(reactivacion.body)).toStrictEqual(sinRuta(inexistente.body));
+        expect(await fotoDe(ajenas[0])).toStrictEqual(desactivado);
+        expect(lineasDeEmpleados()).toEqual([]);
+      } finally {
+        await borrarNegocioDePrueba(otro.id);
+      }
+    });
+
+    it("el empleado recibe 403 y nada cambia", async () => {
+      const [empleado, colega] = [await crearCuenta("EMPLEADO"), await crearCuenta("EMPLEADO")];
+      const antes = await fotoDe(colega.id);
+
+      const respuesta = await cambiarEstado(colega.id, { activo: false }, empleado);
+
+      expect(respuesta.status).toBe(403);
+      expect(await fotoDe(colega.id)).toStrictEqual(antes);
+    });
+
+    it("si falla el cierre de sesiones responde 500 y deshace todo", async () => {
+      const empleado = await crearCuenta("EMPLEADO");
+      await abrirSesion(empleado.id);
+      const antes = await fotoDe(empleado.id);
+      vi.mocked(console.info).mockClear();
+      const errores = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const cerrarTodas = SesionService.prototype.cerrarTodas;
+      // Cierra de verdad y recién después falla: lo escrito tiene que deshacerse.
+      const falla = vi
+        .spyOn(SesionService.prototype, "cerrarTodas")
+        .mockImplementationOnce(async function (this: SesionService, tx, idUsuario) {
+          await cerrarTodas.call(this, tx, idUsuario);
+          throw new Error("falla inyectada");
+        });
+
+      try {
+        const respuesta = await cambiarEstado(empleado.id, { activo: false });
+
+        expect(respuesta.status).toBe(500);
+        expect(await fotoDe(empleado.id)).toStrictEqual(antes);
+        expect(lineasDeEmpleados()).toEqual([]);
+      } finally {
+        falla.mockRestore();
+        errores.mockRestore();
+      }
     });
   });
 

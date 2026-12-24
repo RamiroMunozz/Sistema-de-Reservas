@@ -1,7 +1,11 @@
 import { Request, Response, NextFunction } from "express";
 import { UnauthorizedError } from "../../core/errors/AppError.js";
 import { obtenerIdNegocio } from "../../core/middlewares/negocio.js";
-import { altaEmpleadoSchema } from "./empleados.dto.js";
+import {
+  altaEmpleadoSchema,
+  cambioDeEstadoSchema,
+  idEmpleadoSchema,
+} from "./empleados.dto.js";
 import { EmpleadosService } from "./empleados.service.js";
 
 export class EmpleadosController {
@@ -28,6 +32,25 @@ export class EmpleadosController {
         datos,
       );
       res.status(201).json(empleado);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  cambiarEstado = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError("Usuario no autenticado");
+      }
+      const { id } = idEmpleadoSchema.parse(req.params);
+      const { activo } = cambioDeEstadoSchema.parse(req.body);
+      const empleado = await this.empleadosService.cambiarEstado(
+        obtenerIdNegocio(req),
+        req.user.userId,
+        id,
+        activo,
+      );
+      res.status(200).json(empleado);
     } catch (error) {
       next(error);
     }
