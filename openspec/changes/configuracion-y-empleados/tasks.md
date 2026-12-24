@@ -209,21 +209,21 @@ Implementa D8 y D9. Cubre NEG-035, NEG-036, NEG-038, AUT-004, AUT-006, AUT-015 y
 - [x] 5.9 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
 - [x] 5.10 Con HTTP real contra `reservas_prueba`: ingresar como dueño, crear un empleado, listarlo e ingresar como él. Criterio de hecho: códigos 200, 201, 200 y 200 registrados sin tokens ni contraseñas.
 - [x] 5.11 Medir las líneas de T3a. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
-- [ ] 5.12 (usuario) Commit: `feat(empleados): crear y listar empleados del negocio`.
+- [x] 5.12 (usuario) Commit: `feat(empleados): crear y listar empleados del negocio`.
 
 ## Fase 6: T3b1, protecciones de la cuenta inactiva (250-310 líneas)
 
 Implementa D10, D11 y la parte de `rotar` de D12. Cubre AUT-004, AUT-005, AUT-008, AUT-017, AUT-032 y AUT-039. Las pruebas fijan `activo` directamente en la base.
 
-- [ ] 6.1 RED: crear `backend/tests/empleadoDesactivado.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: token vigente 401 en panel y cuenta propia sin escribir, cuenta borrada 401, renovación 401, ingreso con contraseña correcta (mensaje de cuenta desactivada, sin sesión) e incorrecta ("Credenciales inválidas"), cambio de contraseña 401, reactivación que permite ingresar, otros roles sin cambios y error de base en `authenticate` que responde 500. Criterio de hecho: falla porque el desactivado conserva el acceso.
-- [ ] 6.2 RED: en `backend/tests/matrizDePermisos.test.ts` agregar la columna del empleado desactivado (401 en todas las filas) y simular la lectura de la cuenta activa para el empleado activo. Criterio de hecho: la columna nueva falla.
-- [ ] 6.3 GREEN: crear `backend/src/modules/auth/estadoEmpleado.ts` con `empleadoHabilitado` y aplicarlo en `backend/src/core/middlewares/auth.ts` solo para `EMPLEADO`, con `next()` fuera del `try` y error de base a `next(error)` (D10). Criterio de hecho: los demás roles no consultan y siguen en el mismo turno.
-- [ ] 6.4 GREEN: en `backend/src/modules/auth/bloqueoUsuario.ts` devolver `passwordHash` y `activo`; ajustar `backend/src/modules/auth/auth.service.ts` (hash primero, después estado), agregar el mensaje en `backend/src/modules/auth/mensajes.ts` y tratar nulo o inactivo como 401 en `backend/src/modules/perfil/cambioContrasena.service.ts` (D11). Criterio de hecho: la decisión se toma bajo el bloqueo.
-- [ ] 6.5 GREEN: en `backend/src/modules/auth/sesion.service.ts` agregar `activo` al `select` de `rotar`, rechazar la cuenta inactiva y no incluir `activo` en el `user` de la respuesta (D12). Criterio de hecho: 6.1 y 6.2 en verde.
-- [ ] 6.6 Actualizar por la forma nueva `backend/tests/guardaIngreso.test.ts`, `backend/tests/rutasSesion.test.ts`, `backend/tests/authRoles.test.ts`, `backend/tests/concurrenciaCambioContrasena.test.ts` y `backend/tests/payloadJwt.test.ts`, solo en lo que lo exija. Criterio de hecho: ninguna aserción de comportamiento debilitada.
-- [ ] 6.7 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any` ni caché del estado.
-- [ ] 6.8 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
-- [ ] 6.9 Medir las líneas de T3b1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 6.1 RED: crear `backend/tests/empleadoDesactivado.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: token vigente 401 en panel y cuenta propia sin escribir, cuenta borrada 401, renovación 401, ingreso con contraseña correcta (mensaje de cuenta desactivada, sin sesión) e incorrecta ("Credenciales inválidas"), cambio de contraseña 401, reactivación que permite ingresar, otros roles sin cambios y error de base en `authenticate` que responde 500. Criterio de hecho: falla porque el desactivado conserva el acceso.
+- [x] 6.2 RED: en `backend/tests/matrizDePermisos.test.ts` agregar la columna del empleado desactivado (401 en todas las filas) y simular la lectura de la cuenta activa para el empleado activo. Criterio de hecho: la columna nueva falla.
+- [x] 6.3 GREEN: crear `backend/src/modules/auth/estadoEmpleado.ts` con `empleadoHabilitado` y aplicarlo en `backend/src/core/middlewares/auth.ts` solo para `EMPLEADO`, con `next()` fuera del `try` y error de base a `next(error)` (D10). Criterio de hecho: los demás roles no consultan y siguen en el mismo turno.
+- [x] 6.4 GREEN: en `backend/src/modules/auth/bloqueoUsuario.ts` devolver `passwordHash` y `activo`; ajustar `backend/src/modules/auth/auth.service.ts` (hash primero, después estado), agregar el mensaje en `backend/src/modules/auth/mensajes.ts` y tratar nulo o inactivo como 401 en `backend/src/modules/perfil/cambioContrasena.service.ts` (D11). Criterio de hecho: la decisión se toma bajo el bloqueo.
+- [x] 6.5 GREEN: en `backend/src/modules/auth/sesion.service.ts` agregar `activo` al `select` de `rotar`, rechazar la cuenta inactiva y no incluir `activo` en el `user` de la respuesta (D12). Criterio de hecho: 6.1 y 6.2 en verde.
+- [x] 6.6 Actualizar por la forma nueva `backend/tests/guardaIngreso.test.ts`, `backend/tests/rutasSesion.test.ts`, `backend/tests/authRoles.test.ts`, `backend/tests/concurrenciaCambioContrasena.test.ts` y `backend/tests/payloadJwt.test.ts`, solo en lo que lo exija. Criterio de hecho: ninguna aserción de comportamiento debilitada.
+- [x] 6.7 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any` ni caché del estado.
+- [x] 6.8 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
+- [x] 6.9 Medir las líneas de T3b1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [ ] 6.10 (usuario) Commit: `feat(auth): rechazar a un empleado desactivado`.
 
 ## Fase 7: T3b2, desactivación, sesiones y carreras (250-310 líneas)

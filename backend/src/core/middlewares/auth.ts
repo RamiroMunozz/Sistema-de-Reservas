@@ -1,27 +1,45 @@
 import { Request, Response, NextFunction } from "express";
-import { verifyAccessToken } from "../config/security.js";
+import { verifyAccessToken, type JwtPayload } from "../config/security.js";
+import { empleadoHabilitado } from "../../modules/auth/estadoEmpleado.js";
+import { MENSAJE_SESION_INVALIDA } from "../../modules/auth/mensajes.js";
 
-export const authenticate = (
+export const authenticate = async (
   req: Request,
   res: Response,
   next: NextFunction,
-) => {
+): Promise<void> => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return res
-      .status(401)
-      .json({ message: "Token no proporcionado o inválido." });
+    res.status(401).json({ message: "Token no proporcionado o inválido." });
+    return;
   }
 
   const token = authHeader.split(" ")[1];
 
+  let usuario: JwtPayload;
   try {
-    // Asignar el usuario decodificado a req.user
-    req.user = verifyAccessToken(token);
-
-    next();
+    usuario = verifyAccessToken(token);
   } catch {
-    return res.status(401).json({ message: "Token inválido o expirado." });
+    res.status(401).json({ message: "Token inválido o expirado." });
+    return;
   }
+
+  // Solo el empleado se confirma en la base: los demás roles siguen en el mismo turno (AUT-039).
+  if (usuario.role === "EMPLEADO") {
+    try {
+      if (!(await empleadoHabilitado(usuario.userId, usuario.negocioId))) {
+        res.status(401).json({ message: MENSAJE_SESION_INVALIDA });
+        return;
+      }
+    } catch (error) {
+      // Sin poder confirmar la cuenta nadie pasa: 500, no 401, para no cerrar la sesión por una caída.
+      next(error);
+      return;
+    }
+  }
+
+  // Asignar el usuario confirmado a req.user
+  req.user = usuario;
+  next();
 };

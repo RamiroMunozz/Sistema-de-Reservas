@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas) y T3a (5.1 a 5.11): 57 de 155 tareas.
-- Pendientes: 5.12 (commit del usuario) y T3b1 en adelante.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481 (supera 400: consultar antes del commit).
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas) y T3b1 (6.1 a 6.9): 67 de 155 tareas.
+- Pendientes: 6.10 (commit del usuario) y T3b2 en adelante.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515 (supera 400: consultar antes del commit).
 
 ## Fase 0
 
@@ -326,3 +326,77 @@ Sin `openspec/`: 15 en archivos seguidos más 466 en archivos nuevos. **Total: 4
 
 - Sin desvíos del diseño; el tramo supera la estimación y el límite de 400 líneas.
 - No verificado: rechazo del empleado desactivado (T3b1), `PATCH` (T3b2), revisión multi-tenant (7.11) y la CI con PostgreSQL 15. El frontend todavía descarta la sesión de un empleado (T5).
+
+## T3b1: protecciones de la cuenta inactiva (2026-12-24)
+
+Estado: hechas 6.1 a 6.9. Sin `PATCH` de empleados, `cerrarTodas` ni `cambiarEstado` (T3b2). De D12 solo la parte de `rotar`.
+
+### Archivos
+
+- Nuevos: `backend/src/modules/auth/estadoEmpleado.ts` y `backend/tests/empleadoDesactivado.test.ts` (13 pruebas, proyecto `db`).
+- Producción: `backend/src/core/middlewares/auth.ts`, `backend/src/modules/auth/bloqueoUsuario.ts` (devuelve `{ passwordHash, activo }`), `auth.service.ts`, `mensajes.ts` (`MENSAJE_CUENTA_DESACTIVADA`), `sesion.service.ts` (`rotar`) y `backend/src/modules/perfil/cambioContrasena.service.ts`.
+- Pruebas: `backend/tests/matrizDePermisos.test.ts`, `guardaIngreso.test.ts`, `rutasSesion.test.ts`, `authRoles.test.ts`, `payloadJwt.test.ts` y `clasificacion/archivosConBase.ts`.
+
+### Evidencia TDD
+
+Red de seguridad antes de modificar: 454 de 454 en los 11 archivos afectados.
+
+| Tarea | Prueba | Capa | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|
+| 6.1 | `empleadoDesactivado.test.ts` | Base | 8 fallan y 5 pasan, sobre el código original | 13 de 13 | Desactivada, borrada y cambio de rol; ingreso correcto, incorrecto y en espera; dueño y jugador | La falla inyectada se restaura en `finally` |
+| 6.2 | `matrizDePermisos.test.ts` | Unit | 38 fallan y 197 pasan: las 38 filas del empleado desactivado | 235 de 235 | 38 rutas, más 3 roles en el mismo turno | Sin cambios necesarios |
+| 6.3 a 6.5 | Las de 6.1 y 6.2 | Base y unit | El de 6.1 y 6.2 | 248 de 248 y `tsc` en 0 | La de 6.1 | Sin `any` ni caché del estado |
+| 6.6 | Cuatro archivos existentes | Ambas | 9 fallan y 251 pasan, por la forma nueva | 508 de 508 en 12 archivos | No aplica | Sin aserciones debilitadas |
+
+En el primer RED, la falla inyectada sin consumir pasó al caso siguiente (500 en el ingreso). Se corrigió la prueba y el RED se volvió a observar con los seis archivos de producción restaurados a `HEAD`: 8 fallan por el motivo correcto.
+
+Los 5 casos que ya pasaban antes (renovación activa sin `activo`, contraseña incorrecta, reactivación, dueño y jugador) quedan como regresión, igual que los 3 del mismo turno.
+
+### Pruebas existentes modificadas (6.6)
+
+| Archivo | Cambio | Motivo |
+|---|---|---|
+| `guardaIngreso.test.ts` | Los tres valores esperados del bloqueo pasan a `{ passwordHash, activo: true }` | D11 |
+| `authRoles.test.ts` | La fila simulada de `$queryRaw` suma `activo: true` | D11 |
+| `rutasSesion.test.ts` | Los tres retornos simulados de `bloquearUsuario` pasan a la forma nueva | D11; el caso del hash distinto pasaba por la razón equivocada con un texto |
+| `payloadJwt.test.ts` | Simula `user.findUnique` y el empleado usa el negocio de esa cuenta | D10 (daba 500 en lugar de 403) |
+| `matrizDePermisos.test.ts` | Simula la lectura de la cuenta, agrega la columna del desactivado y 3 casos del mismo turno | 6.2 |
+
+`concurrenciaCambioContrasena.test.ts` no necesitó cambios. `empleadoOperacion` y `empleados` siguen en verde sin cambios: sus empleados existen y están activos.
+
+### Mutaciones temporales
+
+| Mutación | Fallo observado |
+|---|---|
+| El ingreso decide con `activo` leído antes del bloqueo | "decide con el estado leído bajo el bloqueo de la fila" |
+| `authenticate` cede el turno antes de `next()` | Los 3 casos del mismo turno |
+
+Deshechas: `git diff -- src` quedó igual al anterior (`cmp`).
+
+### 6.8: cierre del backend
+
+Dos variables en 5434, `migrate deploy` sin pendientes (17 migraciones) y semilla recargada antes y después; `tsc`, `unit` y `db` en paralelo.
+
+- `tsc --noEmit`: código 0.
+- `unit`: 1972 de 1972 (67 archivos), código 0, sin omitidas.
+- `db`: 824 de 824 (44 archivos), código 0, sin omitidas.
+- Total: 2796 en 111 archivos, los 111 de `backend/tests` (frente a T3a: 41 de la matriz y 13 nuevas).
+- El frontend no se tocó.
+
+### 6.9: líneas
+
+Sin `openspec/`: 170 en archivos seguidos más 345 en archivos nuevos. **Total: 515** (producción 100, pruebas 415), por encima de 400 (estimado: 250 a 310). No se recortaron pruebas. Se recomienda `size:exception`; decide el usuario antes del commit.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm run test:db -- tests/empleadoDesactivado.test.ts`: 13 de 13 |
+| Verificación en ejecución | N/A: todavía no hay ruta para desactivar; las pruebas recorren la aplicación con supertest sobre `reservas_prueba` |
+| Límite de reversa | Los archivos de T3b1; sin migraciones ni datos. Se revierte después de T3b2 |
+
+### Desvíos y pendientes
+
+- Sin desvíos del diseño; el tramo supera la estimación y el límite de 400 líneas. Los casos del mismo turno van en la matriz (`unit`, Prisma simulado) y no en `empleadoDesactivado.test.ts`.
+- Hasta T3b2, el rechazo de la renovación no revoca la sesión: si la cuenta se reactiva directamente en la base, el token anterior vuelve a servir. El cierre de sesiones al desactivar es T3b2.
+- No verificado: `unit` con `DATABASE_URL` inalcanzable (el control de la CI), la CI con PostgreSQL 15, HTTP real (7.10), las carreras de D14 en los dos órdenes (7.3) y la revisión multi-tenant (7.11).

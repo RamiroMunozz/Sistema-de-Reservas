@@ -61,7 +61,10 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Guarda del ingreso y revocación (base des
         [() => prisma.$transaction((tx) => bloquearUsuario(tx, usuario.id), OPCIONES_DE_TRANSACCION)],
       );
 
-      expect(lectura).toStrictEqual({ status: "fulfilled", value: "hash-nuevo" });
+      expect(lectura).toStrictEqual({
+        status: "fulfilled",
+        value: { passwordHash: "hash-nuevo", activo: true },
+      });
     });
 
     it("dos esperas se atienden en el orden en que entraron a la cola", async () => {
@@ -84,8 +87,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Guarda del ingreso y revocación (base des
       );
 
       expect(resultados).toStrictEqual([
-        { status: "fulfilled", value: "retenido" },
-        { status: "fulfilled", value: "primera" },
+        { status: "fulfilled", value: { passwordHash: "retenido", activo: true } },
+        { status: "fulfilled", value: { passwordHash: "primera", activo: true } },
       ]);
     });
 

@@ -201,6 +201,7 @@ export class SesionService {
                 lastName: true,
                 role: true,
                 negocioId: true,
+                activo: true,
               },
             },
           },
@@ -208,7 +209,8 @@ export class SesionService {
       },
     });
 
-    if (!token) {
+    // Una cuenta desactivada no renueva, aunque su sesión siga abierta (AUT-017, AUT-039).
+    if (!token || !token.sesion.usuario.activo) {
       return { tipo: "rechazada" };
     }
 
@@ -290,7 +292,7 @@ export class SesionService {
       },
     });
 
-    const { negocioId: _negocioId, ...user } = token.sesion.usuario;
+    const { negocioId: _negocioId, activo: _activo, ...user } = token.sesion.usuario;
 
     return {
       tipo: "emitida",

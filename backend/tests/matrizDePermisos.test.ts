@@ -8,15 +8,23 @@ import { ID_NEGOCIO_DE_PRUEBA, payloadDePrueba, type RolDePrueba } from "./ayuda
 // Recorre las rutas registradas y comprueba la matriz de permisos (AUT-040, decisión D7). Verifica la
 // autorización, no el resultado: con Prisma simulado, un pedido autorizado puede responder 400, 404 o 500.
 
-vi.mock("../src/core/config/prisma.js", () => ({ prisma: {} }));
+const { buscarCuenta } = vi.hoisted(() => ({ buscarCuenta: vi.fn() }));
+
+// Solo se simula la lectura que confirma la cuenta del empleado (AUT-039).
+vi.mock("../src/core/config/prisma.js", () => ({
+  prisma: { user: { findUnique: buscarCuenta } },
+}));
 
 const { default: app } = await import("../src/app.js");
 const { obtenerIdNegocio, personalDelNegocio } = await import("../src/core/middlewares/negocio.js");
 const { errorHandler } = await import("../src/core/middlewares/errorHandler.js");
+const { authenticate } = await import("../src/core/middlewares/auth.js");
 
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const MENSAJE_SIN_TOKEN = "Token no proporcionado o inválido.";
 const MENSAJE_PROHIBIDO = "No tienes los permisos necesarios para realizar esta acción";
+const MENSAJE_SESION_INVALIDA = "La sesión no es válida. Iniciá sesión de nuevo.";
+const ID_DESACTIVADO = randomUUID();
 
 type Clase = "personal" | "dueno" | "cuenta" | "plataforma";
 type Metodo = "get" | "post" | "put" | "patch" | "delete";
@@ -143,8 +151,8 @@ const inventariar = (capas: readonly Capa[], base = ""): string[] =>
 const rutasRegistradas = (): string[] =>
   inventariar((app as unknown as { router: { stack: Capa[] } }).router.stack);
 
-const conToken = (rol: RolDePrueba) => ({
-  Authorization: `Bearer ${jwt.sign(payloadDePrueba(rol, randomUUID()), SECRETO_DE_PRUEBA)}`,
+const conToken = (rol: RolDePrueba, idUsuario: string = randomUUID()) => ({
+  Authorization: `Bearer ${jwt.sign(payloadDePrueba(rol, idUsuario), SECRETO_DE_PRUEBA)}`,
 });
 
 const pedir = (fila: string, cabeceras: Record<string, string> = {}) => {
@@ -159,6 +167,11 @@ describe("Matriz de permisos por ruta (AUT-009, AUT-040, ADM-001, ADM-052, ADM-0
     vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
     // Con Prisma simulado, los pedidos autorizados fallan más adelante y el manejador lo registra.
     vi.spyOn(console, "error").mockImplementation(() => undefined);
+    buscarCuenta.mockImplementation(async ({ where }: { where: { id: string } }) => ({
+      activo: where.id !== ID_DESACTIVADO,
+      role: "EMPLEADO",
+      negocioId: ID_NEGOCIO_DE_PRUEBA,
+    }));
   });
 
   afterAll(() => {
@@ -199,6 +212,31 @@ describe("Matriz de permisos por ruta (AUT-009, AUT-040, ADM-001, ADM-052, ADM-0
         expect(respuesta.body.detail).toBe(MENSAJE_PROHIBIDO);
       }
     });
+  });
+
+  describe.each(Object.keys(MATRIZ))("%s con el empleado desactivado (AUT-039)", (fila) => {
+    it("responde 401", async () => {
+      const respuesta = await pedir(fila, conToken("EMPLEADO", ID_DESACTIVADO));
+
+      expect(respuesta.status).toBe(401);
+      expect(respuesta.body).toEqual({ message: MENSAJE_SESION_INVALIDA });
+    });
+  });
+
+  describe("authenticate con los demás roles", () => {
+    it.each(["DUENO", "JUGADOR", "SUPER_ADMIN"] as const)(
+      "deja pasar al %s en el mismo turno, sin consultar la base",
+      (rol) => {
+        const pedido = { headers: { authorization: conToken(rol).Authorization } };
+        const siguiente = vi.fn();
+        buscarCuenta.mockClear();
+
+        void authenticate(pedido as express.Request, {} as express.Response, siguiente);
+
+        expect(siguiente).toHaveBeenCalledExactlyOnceWith();
+        expect(buscarCuenta).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe("personalDelNegocio", () => {

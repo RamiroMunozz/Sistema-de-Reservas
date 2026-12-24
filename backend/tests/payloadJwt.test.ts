@@ -4,7 +4,22 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/core/config/prisma.js", () => ({ prisma: {} }));
+// Negocio de la cuenta simulada con la que se confirma al empleado (AUT-039).
+const { ID_NEGOCIO_DEL_EMPLEADO } = vi.hoisted(() => ({
+  ID_NEGOCIO_DEL_EMPLEADO: "3b2f6c1a-9d4e-4f7a-8c25-1e0a6b7d9f42",
+}));
+
+vi.mock("../src/core/config/prisma.js", () => ({
+  prisma: {
+    user: {
+      findUnique: async () => ({
+        activo: true,
+        role: "EMPLEADO",
+        negocioId: ID_NEGOCIO_DEL_EMPLEADO,
+      }),
+    },
+  },
+}));
 
 const { default: app } = await import("../src/app.js");
 const { armarPayloadJwt, verifyAccessToken } = await import(
@@ -142,7 +157,7 @@ describe("Payload del JWT y roles (AUT-001, AUT-006, AUT-009, AUT-012, AUT-014, 
     for (const { metodo, ruta } of RUTAS_RESTRINGIDAS.filter(({ delPersonal }) => !delPersonal)) {
       it(`EMPLEADO recibe 403 en ${metodo.toUpperCase()} ${ruta}`, async () => {
         const respuesta = await request(app)[metodo](ruta).set(
-          conToken({ userId: randomUUID(), role: "EMPLEADO", negocioId: randomUUID() }),
+          conToken({ userId: randomUUID(), role: "EMPLEADO", negocioId: ID_NEGOCIO_DEL_EMPLEADO }),
         );
 
         expect(respuesta.status).toBe(403);

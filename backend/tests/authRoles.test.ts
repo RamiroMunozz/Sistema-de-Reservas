@@ -18,7 +18,7 @@ vi.mock("../src/core/config/prisma.js", () => {
     // La guarda del ingreso compara el hash leído bajo el bloqueo: el del usuario simulado.
     $queryRaw: async () => {
       const usuario = await buscarUsuario.mock.results.at(-1)?.value;
-      return usuario ? [{ passwordHash: usuario.passwordHash }] : [];
+      return usuario ? [{ passwordHash: usuario.passwordHash, activo: true }] : [];
     },
     user: { findUnique: buscarUsuario, create: crearUsuario },
     sesionUsuario: {

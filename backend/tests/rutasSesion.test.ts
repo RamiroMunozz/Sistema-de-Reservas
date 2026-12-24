@@ -222,7 +222,7 @@ describe("Rutas de renovación y cierre de la sesión", () => {
       bloquearUsuario.mockReset();
       bloquearUsuario.mockImplementation(async () => {
         const hallado = await buscarUsuario.mock.results.at(-1)?.value;
-        return hallado?.passwordHash ?? null;
+        return hallado ? { passwordHash: hallado.passwordHash, activo: true } : null;
       });
     });
 
@@ -277,7 +277,7 @@ describe("Rutas de renovación y cierre de la sesión", () => {
       const { default: jwt } = await import("jsonwebtoken");
       const firmar = vi.spyOn(jwt, "sign");
       buscarUsuario.mockResolvedValue({ ...usuario, passwordHash: await hashPassword(CONTRASENA) });
-      bloquearUsuario.mockResolvedValue("hash-de-otra-contrasena");
+      bloquearUsuario.mockResolvedValue({ passwordHash: "hash-de-otra-contrasena", activo: true });
 
       const respuesta = await request(app)
         .post(RUTA_INGRESO)
@@ -352,7 +352,7 @@ describe("Rutas de renovación y cierre de la sesión", () => {
       buscarUsuario.mockReset();
       const passwordHash = await hashPassword(contrasena);
       buscarUsuario.mockResolvedValue({ ...usuario, passwordHash });
-      bloquearUsuario.mockResolvedValue(passwordHash);
+      bloquearUsuario.mockResolvedValue({ passwordHash, activo: true });
       crearSesion.mockReset();
       crearSesion.mockResolvedValue(emitida.refreshToken);
       await agotarLimite();

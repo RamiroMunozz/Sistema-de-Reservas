@@ -20,7 +20,8 @@ export class CambioContrasenaService {
 
   /**
    * Cambia la contraseña y cierra las demás sesiones, todo o nada (AUT-034, AUT-035). Lanza
-   * UnauthorizedError si el usuario ya no existe y un AppError 400 ante los demás rechazos.
+   * UnauthorizedError si el usuario ya no existe o está desactivado y un AppError 400 ante los demás
+   * rechazos.
    */
   async cambiar(idUsuario: string, datos: DatosDeCambio): Promise<void> {
     const usuario = await prisma.user.findUnique({
@@ -43,12 +44,13 @@ export class CambioContrasenaService {
 
     // Los errores se lanzan dentro de la transacción: deshacen todo lo escrito.
     const sesionesCerradas = await prisma.$transaction(async (tx) => {
-      const hashVigente = await bloquearUsuario(tx, idUsuario);
-      if (hashVigente === null) {
+      const vigente = await bloquearUsuario(tx, idUsuario);
+      // La cuenta se borró o se desactivó mientras se esperaba (AUT-039).
+      if (!vigente?.activo) {
         throw new UnauthorizedError(MENSAJE_SESION_INVALIDA);
       }
       // Otro cambio se confirmó mientras se esperaba: la contraseña enviada ya no es la actual.
-      if (hashVigente !== usuario.passwordHash) {
+      if (vigente.passwordHash !== usuario.passwordHash) {
         throw new AppError(MENSAJE_ACTUAL_INCORRECTA, 400);
       }
       const cerradas = await this.sesionService.cerrarDemas(tx, idUsuario, datos.refreshToken);

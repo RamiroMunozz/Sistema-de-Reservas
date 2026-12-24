@@ -13,7 +13,7 @@ import {
 import { violaUnicidadDe } from "../../core/errors/unicidad.js";
 import { RegisterDTO, LoginDTO } from "./auth.dto.js";
 import { bloquearUsuario } from "./bloqueoUsuario.js";
-import { MENSAJE_CORREO_EN_USO } from "./mensajes.js";
+import { MENSAJE_CORREO_EN_USO, MENSAJE_CUENTA_DESACTIVADA } from "./mensajes.js";
 import { OPCIONES_DE_TRANSACCION, SesionService } from "./sesion.service.js";
 
 const MENSAJE_CREDENCIALES_INVALIDAS = "Credenciales inválidas";
@@ -100,10 +100,14 @@ export class AuthService {
     }
 
     const refreshToken = await prisma.$transaction(async (transaccion) => {
-      const hashVigente = await bloquearUsuario(transaccion, user.id);
+      const vigente = await bloquearUsuario(transaccion, user.id);
       // La contraseña cambió después de verificarla: este ingreso ya no vale (AUT-035).
-      if (hashVigente !== user.passwordHash) {
+      if (vigente?.passwordHash !== user.passwordHash) {
         throw new UnauthorizedError(MENSAJE_CREDENCIALES_INVALIDAS);
+      }
+      // Se decide bajo el bloqueo: una desactivación simultánea no deja una sesión (AUT-039).
+      if (!vigente.activo) {
+        throw new UnauthorizedError(MENSAJE_CUENTA_DESACTIVADA);
       }
       return this.sesionService.crearSesion(transaccion, user.id);
     }, OPCIONES_DE_TRANSACCION);
