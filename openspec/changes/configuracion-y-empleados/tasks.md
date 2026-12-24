@@ -382,22 +382,22 @@ Implementa D32 y D33. Cubre AUT-032, AUT-033, AUT-042, NEG-035, NEG-036 y NEG-03
 - [x] 10e.5b Endurecer el inventario de `backend/tests/matrizDePermisos.test.ts` (hallazgo de 10d.10): una capa sin `route` ni `stack` que no esté en una lista explícita de middlewares conocidos hace fallar la prueba. Criterio de hecho: un `router.use("/x", manejador)` temporal por encima de `router.use(soloDueno)` la hace fallar y se deshace.
 - [x] 10e.6 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
 - [x] 10e.7 Medir las líneas de T5c1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
-- [ ] 10e.8 (usuario) Commit: `feat(empleados): asignar accesos en el alta y mostrarlos en el perfil`.
+- [x] 10e.8 (usuario) Commit: `feat(empleados): asignar accesos en el alta y mostrarlos en el perfil`. Hecho: `2d079ca` (342 líneas).
 
 ## Fase 10f: T5c2, edición de la cuenta (400-500 líneas)
 
 Implementa D34, el bloqueo compartido de D35 y las carreras de edición de D36. Cubre NEG-038, NEG-039, AUT-016, AUT-040 y AUT-042.
 
-- [ ] 10f.1 RED: crear `backend/tests/edicionEmpleado.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: escenarios de NEG-039; mismo 404 para inexistente, empleado de B, dueño propio y ajeno, cliente y cuenta marcada como eliminada, sin cambios; `id` no UUID 400; empleado 403; sin cambios, sin escritura ni log; 409 y falla de `cerrarTodas` (inyectada) sin ningún cambio; log `[EMPLEADOS]` sin datos personales ni contraseña; `PATCH` de una eliminada responde 404. Criterio de hecho: falla porque la ruta no existe.
-- [ ] 10f.2 RED: agregar la fila `PUT` de empleados en `backend/tests/matrizDePermisos.test.ts`. Criterio de hecho: falla la igualdad de conjuntos.
-- [ ] 10f.3 RED: crear `backend/tests/concurrenciaEmpleados.test.ts` (proyecto `db`), agregarlo en `backend/tests/clasificacion/archivosConBase.ts` y cubrir con `enOrden`, en los dos órdenes, ingreso y cambio de contraseña propio contra la edición; dos ediciones al mismo correo con `Promise.all` (una 200 y otra 409). Criterio de hecho: falla porque no hay operación; sin esperas fijas.
-- [ ] 10f.4 GREEN: en `backend/src/modules/empleados/empleados.service.ts` extraer `bloquearEmpleado` (con `eliminado_en IS NULL`, usado por `cambiarEstado`) y crear `editar` (D34, D35, `FOR UPDATE`, hash fuera de la transacción). Criterio de hecho: registro después de confirmar, solo con nombres de campos.
-- [ ] 10f.5 GREEN: agregar `editar` en `backend/src/modules/empleados/empleados.controller.ts` y `PUT` en `backend/src/modules/admin/admin.routes.ts`, debajo de `router.use(soloDueno)`. Criterio de hecho: 10f.1 a 10f.3 en verde.
-- [ ] 10f.6 Comprobaciones sin verificar: que `violaUnicidadDe(error, "email")` reconozca el `P2002` de `update` (Prisma 5.22) y el nivel de bloqueo que pide cambiar `email` (PostgreSQL 15 y 16). Criterio de hecho: observado y registrado; si no lo reconoce, se amplía el ayudante.
-- [ ] 10f.7 Mutaciones temporales: quitar `eliminado_en IS NULL` de `bloquearEmpleado` y quitar `cerrarTodas` de la edición. Criterio de hecho: cada una hace fallar una prueba, se deshace y la concurrencia corre tres veces en verde.
-- [ ] 10f.8 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
-- [ ] 10f.9 Con HTTP real contra `reservas_prueba`: editar datos, accesos y contraseña de un empleado con sesión, ingresar con la nueva y renovar con la sesión anterior. Criterio de hecho: 200, 200 y 401 registrados sin tokens ni contraseñas.
-- [ ] 10f.10 Medir las líneas de T5c2. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 10f.1 RED: crear `backend/tests/edicionEmpleado.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: escenarios de NEG-039; mismo 404 para inexistente, empleado de B, dueño propio y ajeno, cliente y cuenta marcada como eliminada, sin cambios; `id` no UUID 400; empleado 403; sin cambios, sin escritura ni log; 409 y falla de `cerrarTodas` (inyectada) sin ningún cambio; log `[EMPLEADOS]` sin datos personales ni contraseña; `PATCH` de una eliminada responde 404. Criterio de hecho: falla porque la ruta no existe.
+- [x] 10f.2 RED: agregar la fila `PUT` de empleados en `backend/tests/matrizDePermisos.test.ts`. Criterio de hecho: falla la igualdad de conjuntos.
+- [x] 10f.3 RED: crear `backend/tests/concurrenciaEmpleados.test.ts` (proyecto `db`), agregarlo en `backend/tests/clasificacion/archivosConBase.ts` y cubrir con `enOrden`, en los dos órdenes, ingreso y cambio de contraseña propio contra la edición; dos ediciones al mismo correo con `Promise.all` (una 200 y otra 409). Criterio de hecho: falla porque no hay operación; sin esperas fijas.
+- [x] 10f.4 GREEN: en `backend/src/modules/empleados/empleados.service.ts` extraer `bloquearEmpleado` (con `eliminado_en IS NULL`, usado por `cambiarEstado`) y crear `editar` (D34, D35, `FOR UPDATE`, hash fuera de la transacción). Criterio de hecho: registro después de confirmar, solo con nombres de campos.
+- [x] 10f.5 GREEN: agregar `editar` en `backend/src/modules/empleados/empleados.controller.ts` y `PUT` en `backend/src/modules/admin/admin.routes.ts`, debajo de `router.use(soloDueno)`. Criterio de hecho: 10f.1 a 10f.3 en verde.
+- [x] 10f.6 Comprobaciones sin verificar: que `violaUnicidadDe(error, "email")` reconozca el `P2002` de `update` (Prisma 5.22) y el nivel de bloqueo que pide cambiar `email` (PostgreSQL 15 y 16). Criterio de hecho: observado y registrado; si no lo reconoce, se amplía el ayudante.
+- [x] 10f.7 Mutaciones temporales: quitar `eliminado_en IS NULL` de `bloquearEmpleado` y quitar `cerrarTodas` de la edición. Criterio de hecho: cada una hace fallar una prueba, se deshace y la concurrencia corre tres veces en verde.
+- [x] 10f.8 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
+- [x] 10f.9 Con HTTP real contra `reservas_prueba`: editar datos, accesos y contraseña de un empleado con sesión, ingresar con la nueva y renovar con la sesión anterior. Criterio de hecho: 200, 200 y 401 registrados sin tokens ni contraseñas.
+- [x] 10f.10 Medir las líneas de T5c2. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit. Medido: 911 (producción 180, pruebas 731); falta la decisión del usuario.
 - [ ] 10f.11 (usuario) Commit: `feat(empleados): editar la cuenta de un empleado`.
 
 ## Fase 10g: T5c3, eliminación de la cuenta (400-500 líneas)

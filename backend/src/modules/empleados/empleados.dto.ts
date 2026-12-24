@@ -20,7 +20,7 @@ const permisosSchema = z
 // `negocioId` y `activo` del cuerpo no llegan al servicio (NEG-035).
 export const altaEmpleadoSchema = registerSchema.extend({ permisos: permisosSchema });
 
-// Todavía sin ruta. La contraseña vacía equivale a ausente (NEG-039).
+// La contraseña vacía equivale a ausente (NEG-039).
 export const edicionEmpleadoSchema = altaEmpleadoSchema.extend({
   password: z
     .preprocess((valor) => (valor === "" ? undefined : valor), contrasenaSchema.optional())
@@ -28,6 +28,7 @@ export const edicionEmpleadoSchema = altaEmpleadoSchema.extend({
 });
 
 export type AltaEmpleadoDTO = z.infer<typeof altaEmpleadoSchema>;
+export type EdicionEmpleadoDTO = z.infer<typeof edicionEmpleadoSchema>;
 
 export const idEmpleadoSchema = z.object({ id: uuidSchema("El ID del empleado") });
 

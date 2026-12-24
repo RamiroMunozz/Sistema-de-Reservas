@@ -4,6 +4,7 @@ import { obtenerIdNegocio } from "../../core/middlewares/negocio.js";
 import {
   altaEmpleadoSchema,
   cambioDeEstadoSchema,
+  edicionEmpleadoSchema,
   idEmpleadoSchema,
 } from "./empleados.dto.js";
 import { EmpleadosService } from "./empleados.service.js";
@@ -32,6 +33,25 @@ export class EmpleadosController {
         datos,
       );
       res.status(201).json(empleado);
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  editar = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError("Usuario no autenticado");
+      }
+      const { id } = idEmpleadoSchema.parse(req.params);
+      const datos = edicionEmpleadoSchema.parse(req.body);
+      const empleado = await this.empleadosService.editar(
+        obtenerIdNegocio(req),
+        req.user.userId,
+        id,
+        datos,
+      );
+      res.status(200).json(empleado);
     } catch (error) {
       next(error);
     }

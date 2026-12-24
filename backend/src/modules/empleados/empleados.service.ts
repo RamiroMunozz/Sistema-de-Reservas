@@ -5,7 +5,7 @@ import { ConflictError, NotFoundError } from "../../core/errors/AppError.js";
 import { violaUnicidadDe } from "../../core/errors/unicidad.js";
 import { MENSAJE_CORREO_EN_USO } from "../auth/mensajes.js";
 import { OPCIONES_DE_TRANSACCION, SesionService } from "../auth/sesion.service.js";
-import type { AltaEmpleadoDTO } from "./empleados.dto.js";
+import type { AltaEmpleadoDTO, EdicionEmpleadoDTO } from "./empleados.dto.js";
 
 // Lo único que sale de una cuenta de empleado: sin hash, rol, negocio ni sesiones (NEG-036).
 const CAMPOS_DE_EMPLEADO = {
@@ -18,7 +18,86 @@ const CAMPOS_DE_EMPLEADO = {
   permisos: true,
 } satisfies Prisma.UserSelect;
 
+const MENSAJE_EMPLEADO_NO_ENCONTRADO = "Empleado no encontrado.";
+
 export type Empleado = Prisma.UserGetPayload<{ select: typeof CAMPOS_DE_EMPLEADO }>;
+
+// Las condiciones que hacen propio y vigente a un empleado: se repiten en cada lectura y escritura.
+const empleadoPropio = (idNegocio: string, id: string) =>
+  ({
+    id,
+    negocioId: idNegocio,
+    role: "EMPLEADO",
+    eliminadoEn: null,
+  }) satisfies Prisma.UserWhereUniqueInput;
+
+/**
+ * Bloquea la fila de un empleado propio y no eliminado hasta el fin de la transacción y devuelve su
+ * estado. Id, negocio y rol van en la misma consulta: una cuenta ajena no se bloquea ni se revela
+ * (NEG-038). La fila del usuario va siempre antes que sus sesiones.
+ */
+const bloquearEmpleado = async (
+  tx: Prisma.TransactionClient,
+  idNegocio: string,
+  id: string,
+  bloqueo: Prisma.Sql,
+): Promise<{ activo: boolean }> => {
+  await tx.$executeRaw`SET LOCAL lock_timeout = '5s'`;
+  const [actual] = await tx.$queryRaw<{ activo: boolean }[]>`
+    SELECT activo FROM users
+    WHERE id = ${id}::uuid AND negocio_id = ${idNegocio}::uuid AND role = 'EMPLEADO'
+      AND eliminado_en IS NULL
+    ${bloqueo}`;
+  if (!actual) {
+    throw new NotFoundError(MENSAJE_EMPLEADO_NO_ENCONTRADO);
+  }
+  return actual;
+};
+
+// Qué cambia de la cuenta y cómo se nombra en el registro: solo campos, nunca valores.
+const calcularCambios = (
+  actual: Empleado,
+  datos: EdicionEmpleadoDTO,
+  passwordHash: string | undefined,
+): { data: Prisma.UserUpdateInput; campos: string[] } => {
+  const data: Prisma.UserUpdateInput = {};
+  const campos: string[] = [];
+  if (datos.firstName !== actual.firstName) {
+    data.firstName = datos.firstName;
+    campos.push("nombre");
+  }
+  if (datos.lastName !== actual.lastName) {
+    data.lastName = datos.lastName;
+    campos.push("apellido");
+  }
+  if (datos.email !== actual.email) {
+    data.email = datos.email;
+    campos.push("correo");
+  }
+  if (datos.phone !== actual.phone) {
+    data.phone = datos.phone;
+    campos.push("teléfono");
+  }
+  // Las dos listas están en el orden de AUT-042: se comparan posición por posición.
+  if (datos.permisos.join() !== actual.permisos.join()) {
+    data.permisos = datos.permisos;
+    campos.push("accesos");
+  }
+  // La contraseña enviada no se compara con la actual: siempre cuenta como cambio.
+  if (passwordHash !== undefined) {
+    data.passwordHash = passwordHash;
+    campos.push("contraseña");
+  }
+  return { data, campos };
+};
+
+// Otra cuenta ocupó el correo después de la consulta previa.
+const traducirCorreoEnUso = (error: unknown): unknown =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === "P2002" &&
+  violaUnicidadDe(error, "email")
+    ? new ConflictError(MENSAJE_CORREO_EN_USO)
+    : error;
 
 // El negocio sale siempre del token del dueño: ningún método lo recibe del cliente.
 export class EmpleadosService {
@@ -53,6 +132,56 @@ export class EmpleadosService {
   }
 
   /**
+   * Edita a un empleado propio, activo o desactivado, todo o nada (NEG-039). Sin cambios no escribe.
+   * Solo una contraseña enviada cierra sus sesiones; los accesos rigen desde su siguiente pedido.
+   */
+  async editar(
+    idNegocio: string,
+    idDueno: string,
+    id: string,
+    datos: EdicionEmpleadoDTO,
+  ): Promise<Empleado> {
+    const where = empleadoPropio(idNegocio, id);
+    // Consultas previas: responden sin gastar en el hash. El 404 va antes que el 409, así un correo
+    // en uso no revela nada sobre una cuenta ajena.
+    if (!(await prisma.user.findFirst({ where, select: { id: true } }))) {
+      throw new NotFoundError(MENSAJE_EMPLEADO_NO_ENCONTRADO);
+    }
+    if (await prisma.user.findFirst({ where: { email: datos.email, NOT: { id } }, select: { id: true } })) {
+      throw new ConflictError(MENSAJE_CORREO_EN_USO);
+    }
+    // Fuera de la transacción: el hash es lento y no debe retener el bloqueo.
+    const passwordHash = datos.password ? await hashPassword(datos.password) : undefined;
+
+    let resultado: { empleado: Empleado; campos: string[]; sesionesCerradas: number };
+    try {
+      resultado = await prisma.$transaction(async (tx) => {
+        // `FOR UPDATE` porque puede cambiar `email`, que tiene índice único.
+        await bloquearEmpleado(tx, idNegocio, id, Prisma.sql`FOR UPDATE`);
+        const actual = await tx.user.findUniqueOrThrow({ where, select: CAMPOS_DE_EMPLEADO });
+        const { data, campos } = calcularCambios(actual, datos, passwordHash);
+        if (campos.length === 0) {
+          return { empleado: actual, campos, sesionesCerradas: 0 };
+        }
+        const empleado = await tx.user.update({ where, data, select: CAMPOS_DE_EMPLEADO });
+        const sesionesCerradas =
+          passwordHash === undefined ? 0 : await this.sesionService.cerrarTodas(tx, id);
+        return { empleado, campos, sesionesCerradas };
+      }, OPCIONES_DE_TRANSACCION);
+    } catch (error) {
+      throw traducirCorreoEnUso(error);
+    }
+
+    // Después de confirmar y sin datos personales.
+    if (resultado.campos.length > 0) {
+      console.info(
+        `[EMPLEADOS] El dueño ${idDueno} editó la cuenta de empleado ${id}. Cambios: ${resultado.campos.join(", ")}. Sesiones cerradas: ${resultado.sesionesCerradas}.`,
+      );
+    }
+    return resultado.empleado;
+  }
+
+  /**
    * Desactiva o reactiva a un empleado propio; al desactivar cierra sus sesiones, todo o nada
    * (NEG-037). Repetir el estado no escribe. Reactivar no revive sesiones.
    */
@@ -63,19 +192,10 @@ export class EmpleadosService {
     activo: boolean,
   ): Promise<Empleado> {
     const { empleado, sesionesCerradas } = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SET LOCAL lock_timeout = '5s'`;
-      // Id, negocio y rol en la misma consulta: una cuenta ajena no se bloquea ni se revela (NEG-038).
-      // La fila del usuario va siempre antes que sus sesiones.
-      const [actual] = await tx.$queryRaw<{ activo: boolean }[]>`
-        SELECT activo FROM users
-        WHERE id = ${id}::uuid AND negocio_id = ${idNegocio}::uuid AND role = 'EMPLEADO'
-        FOR NO KEY UPDATE`;
-      if (!actual) {
-        throw new NotFoundError("Empleado no encontrado.");
-      }
+      const actual = await bloquearEmpleado(tx, idNegocio, id, Prisma.sql`FOR NO KEY UPDATE`);
 
-      // Las escrituras y lecturas siguientes repiten las tres condiciones: no dependen de la anterior.
-      const where = { id, negocioId: idNegocio, role: "EMPLEADO" } satisfies Prisma.UserWhereUniqueInput;
+      // Las escrituras y lecturas siguientes repiten las condiciones: no dependen de la anterior.
+      const where = empleadoPropio(idNegocio, id);
       // `null`: ya estaba en el estado pedido y no hay nada que escribir ni registrar.
       let sesionesCerradas: number | null = null;
       if (actual.activo !== activo) {
@@ -119,15 +239,7 @@ export class EmpleadosService {
         select: CAMPOS_DE_EMPLEADO,
       });
     } catch (error) {
-      // Otra alta ocupó el correo después de la consulta previa.
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002" &&
-        violaUnicidadDe(error, "email")
-      ) {
-        throw new ConflictError(MENSAJE_CORREO_EN_USO);
-      }
-      throw error;
+      throw traducirCorreoEnUso(error);
     }
   }
 }

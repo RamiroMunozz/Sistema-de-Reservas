@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) T5b2 (en `0d5bd56`, 643 líneas aceptadas, con 10d.10 sin hallazgos críticos, altos ni medios) y de T5c1 las tareas 10e.1 a 10e.7: 152 de 232 tareas.
-- Pendientes: el ingreso del dueño en la base de desarrollo, ya migrada (10c.4, usuario), 10e.8 (commit del usuario, `feat(empleados): asignar accesos en el alta y mostrarlos en el perfil`) y de la fase 10f en adelante. La base de desarrollo está migrada desde el 2026-12-24.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400; T5b2 mide 643; T5c1 mide 342.
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) T5b2 (en `0d5bd56`, 643 líneas aceptadas, con 10d.10 sin hallazgos críticos, altos ni medios) T5c1 (en `2d079ca`, 342 líneas) y de T5c2 las tareas 10f.1 a 10f.10: 163 de 232 tareas.
+- Pendientes: el ingreso del dueño en la base de desarrollo, ya migrada (10c.4, usuario), 10f.11 (commit del usuario, `feat(empleados): editar la cuenta de un empleado`, con la decisión sobre las 911 líneas) y de la fase 10g en adelante. La base de desarrollo está migrada desde el 2026-12-24.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400; T5b2 mide 643; T5c1 mide 342; T5c2 mide 911.
 
 ## Fase 0
 
@@ -1075,3 +1075,78 @@ Sin `openspec/` ni `docs/`: producción 55 (50 agregadas y 5 borradas) y pruebas
 - Sin desvíos del diseño. Además de lo pedido: el caso permanente de 10e.5b en la matriz.
 - `cambiarEstado` todavía alcanza una cuenta marcada como eliminada: lo cierra `bloquearEmpleado` en T5c2 (D35). Hoy ninguna operación marca cuentas como eliminadas.
 - No verificado: CI con PostgreSQL 15, servidor HTTP real y navegador.
+
+## T5c2: edición de la cuenta (2026-12-24)
+
+Hechas 10f.1 a 10f.10. Pendiente 10f.11 (commit del usuario). Sin frontend ni cambios de base; la base de desarrollo no se tocó.
+
+### Archivos
+
+- Nuevos: `backend/tests/edicionEmpleado.test.ts` (30 pruebas, `db`) y `backend/tests/concurrenciaEmpleados.test.ts` (7, `db`).
+- Producción: `modules/empleados/empleados.service.ts` (`editar`, `bloquearEmpleado` compartido con `cambiarEstado`, `empleadoPropio`, cálculo de cambios y traducción del correo en uso compartida con el alta), `empleados.controller.ts` (`editar`), `empleados.dto.ts` (`EdicionEmpleadoDTO`) y `admin/admin.routes.ts` (`PUT /empleados/:id` debajo de `soloDueno`).
+- Pruebas modificadas: `matrizDePermisos.test.ts` (fila `PUT`) y `clasificacion/archivosConBase.ts` (dos archivos).
+
+### Comportamiento
+
+`PUT /api/v1/admin/empleados/:id` responde 200 con `{ id, firstName, lastName, email, phone, activo, permisos }`, 400 con `errors`, 404 "Empleado no encontrado." o 409. El 404 se decide antes que el 409. Sin cambios no escribe ni registra. Una contraseña enviada cierra todas las sesiones del empleado; correo y accesos no las cierran. No cambia `activo`, `role` ni `negocioId`. Ninguna operación alcanza una cuenta eliminada. El registro lleva ids, nombres de campos (nombre, apellido, correo, teléfono, accesos, contraseña) y sesiones cerradas.
+
+### Evidencia TDD
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 10f.1, 10f.4, 10f.5 | `edicionEmpleado.test.ts` | HTTP con base | Cierre de T5c1 (2957 en verde) | 29 de 30 fallan (la ruta no existe; `PATCH` de una eliminada responde 200); el 403 del empleado ya pasaba | 29 de 30: fallaba un dato de la prueba que incumplía dos reglas; 30 de 30 | Nueve 400, cinco 409, cinco cuentas ajenas, falla inyectada | Traducción del `P2002` y condiciones del empleado propio en un solo lugar |
+| 10f.2 | `matrizDePermisos.test.ts` | HTTP | La misma | 1 falla (ruta inexistente en la igualdad de conjuntos) | En verde | Siete casos de la fila nueva | Sin cambios |
+| 10f.3 | `concurrenciaEmpleados.test.ts` | Base | La misma | Las 7 fallan (`empleados.editar is not a function`) | 7 de 7 | Ingreso y contraseña propia en los dos órdenes, mismo correo con `Promise.all` y con las dos filas retenidas, eliminación confirmada mientras esperaba | Sin cambios |
+
+Total del RED: 37 fallan y 301 pasan en los tres archivos. Los seis archivos afectados, en GREEN, 402 de 403 antes de corregir el dato de la prueba.
+
+### 10f.6: comprobaciones
+
+- Prisma 5.22: el `P2002` de `user.update` trae `meta.target` `["email"]`; `violaUnicidadDe` lo reconoce y no hubo que ampliarlo.
+- PostgreSQL 16.15: con `FOR KEY SHARE` retenido sobre la fila, cambiar `firstName` no espera y cambiar `email` espera, así que cambiar `email` pide `FOR UPDATE`. PostgreSQL 15 (CI) sin observar.
+
+### 10f.7: mutaciones temporales
+
+| Mutación | Fallan |
+|---|---|
+| `bloquearEmpleado` sin `eliminado_en IS NULL` | 3 |
+| `editar` sin `cerrarTodas` | 6 |
+| `editar` sin traducir el `P2002` (adicional) | 2 |
+
+El servicio se restauró cada vez con la misma suma SHA-256. Después, `concurrenciaEmpleados` y `concurrenciaDesactivacion` tres veces seguidas: 15 de 15 en cada una.
+
+### 10f.8: cierre del backend
+
+Dos variables en 5434, `migrate deploy` sin pendientes y semilla recargada antes y después; `tsc`, `unit` y `db` en paralelo.
+
+- `tsc --noEmit`: código 0.
+- `unit`: 2072 de 2072 (68 archivos), código 0.
+- `db`: 929 de 929 (49 archivos), código 0.
+- Total: 3001 en 117 archivos, sin omitidas (antes 2957: 7 nuevas en `unit` y 37 en `db`).
+
+### 10f.9: HTTP real
+
+Servidor propio en 3101 contra `reservas_prueba`, detenido al terminar (puerto libre) y semilla recargada. Alta 201, ingreso 200 e historial 403 sin accesos; editar datos y accesos 200, historial 200 con el mismo token y la sesión sigue renovando (200); editar correo y contraseña 200, ingreso con la nueva 200 y renovar la sesión anterior 401. Extras: correo en uso 409, `REEMBOLSAR` sin `VER_RESERVAS` 400 en `permisos` y el empleado 403. El registro del servidor no llevó correo, teléfono ni contraseña.
+
+### 10f.10: líneas
+
+Sin `openspec/` ni `docs/`: producción 180 (157 agregadas y 23 borradas) y pruebas 731 (3 agregadas en archivos seguidos y 728 nuevas). **Total: 911**, 511 sobre 400 (estimado 400 a 500). No se recortó nada; se recomienda `size:exception` y decide el usuario antes del commit.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `vitest run tests/edicionEmpleado.test.ts`: 30 de 30 |
+| Verificación en ejecución | HTTP real en 3101 (10f.9) |
+| Límite de reversa | Solo código: cuatro archivos de producción y cuatro de pruebas; revertir quita la edición |
+
+### Desvíos y pendientes
+
+- Sin desvíos del diseño. `bloquearEmpleado` recibe el nivel de bloqueo (`FOR UPDATE` al editar, `FOR NO KEY UPDATE` al cambiar el estado). Además de lo pedido: la carrera de una eliminación confirmada mientras la edición espera y la tercera mutación.
+- No verificado: CI con PostgreSQL 15, la suite `unit` completa con `DATABASE_URL` inalcanzable (solo la matriz), navegador y revisión multi-tenant (10g.10).
+
+### Revisión de T5c2 (orquestador)
+
+- El orquestador leyó el diff completo, quitó una importación sin uso de `concurrenciaEmpleados.test.ts` (total: 910 líneas) y repitió el cierre: `tsc` 0, `unit` 2072 de 2072 y `db` 929 de 929; después de quitarla, `tsc` 0 y ese archivo en verde.
+- `revisor-multitenant` (solo lectura): sin hallazgos críticos, altos ni medios. Queda sin prueba propia la renovación del token contra una edición con contraseña (D36): `cerrarTodas` la cubre por lectura; se agrega en T5c3.
+- **Defecto anterior a este cambio, reproducido:** un JSON mal formado en `POST /auth/login` responde 500 y `errorHandler.ts` registra el error completo, cuya propiedad `body` contiene la contraseña. Alcanza a toda ruta con cuerpo. La corrección se consulta al usuario.
