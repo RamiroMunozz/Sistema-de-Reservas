@@ -74,8 +74,8 @@ La más reciente primero. Se mantienen unas 10 entradas; las más antiguas se re
   - T5b1 migración de accesos y cuenta eliminada (400 líneas), T5b2 permisos por ruta (643), T5c1 accesos en el alta, el listado y el perfil (342) y T5c2 edición de la cuenta (910), cada uno revisado, con la suite completa repetida y su commit.
   - Base de desarrollo migrada con respaldo y autorización expresa del usuario.
   - Arreglo aparte: un pedido con JSON ilegible ya no deja su contenido, contraseña incluida, en el registro del servidor (97 líneas).
-  - T5c3 (eliminar una cuenta) escrito por el agente, sin revisar ni commitear al cerrar.
-- **Decisiones (del usuario):** aceptó en un solo commit las 643 líneas de T5b2 y las 910 de T5c2; pidió terminar T5c3 y parar ahí.
+  - T5c3 (eliminar una cuenta) escrito y sin commitear: el agente se detuvo a pedido del usuario; solo se leyó el código de producción.
+- **Decisiones (del usuario):** aceptó en un solo commit las 643 líneas de T5b2 y las 910 de T5c2; pidió terminar T5c3 y parar ahí, y después frenar antes de cerrarlo.
 - **Hallazgos:**
   - body-parser adjunta el cuerpo recibido al error (`err.body`): registrarlo entero filtra contraseñas.
   - La dependencia de `REEMBOLSAR` con `VER_RESERVAS` no tiene restricción en la base: el esquema es la única barrera.
