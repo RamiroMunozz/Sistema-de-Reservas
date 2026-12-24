@@ -2,6 +2,17 @@ import { Request, Response, NextFunction } from "express";
 import { AppError } from "../errors/AppError.js";
 import { ZodError } from "zod";
 
+/**
+ * Estado con que responder a un cuerpo que `express.json` no pudo leer, o null si el error es otro.
+ * body-parser los distingue con un `type` propio, por ejemplo `entity.parse.failed`.
+ */
+const estadoDeCuerpoInvalido = (err: Error): number | null => {
+  const { type, status } = err as Error & { type?: unknown; status?: unknown };
+  const esDelParser =
+    typeof type === "string" && /^(entity|encoding|charset|request|stream)\./.test(type);
+  return esDelParser && typeof status === "number" && status >= 400 && status < 500 ? status : null;
+};
+
 export const errorHandler = (
   err: Error,
   req: Request,
@@ -36,7 +47,20 @@ export const errorHandler = (
     return;
   }
 
-  // 3. Error no controlado (500 Internal Server Error)
+  // 3. Cuerpo ilegible. No se registra: el error lleva el contenido recibido, con contraseñas incluidas.
+  const estado = estadoDeCuerpoInvalido(err);
+  if (estado !== null) {
+    res.status(estado).json({
+      type: "https://api.tudominio.com/errors/invalid-body",
+      title: "Invalid Body",
+      status: estado,
+      detail: "No se pudo leer el contenido del pedido.",
+      instance: req.originalUrl,
+    });
+    return;
+  }
+
+  // 4. Error no controlado (500 Internal Server Error)
   console.error("[UNHANDLED_ERROR]:", err);
   res.status(500).json({
     type: "https://api.tudominio.com/errors/internal-server-error",

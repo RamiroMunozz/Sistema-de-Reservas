@@ -203,7 +203,7 @@ describe("Rutas de renovación y cierre de la sesión", () => {
 
         const respuesta = await enviarJsonCrudo(ruta, "{no-json");
 
-        expect(respuesta.status).toBe(500);
+        expect(respuesta.status).toBe(400);
       },
     );
   });
