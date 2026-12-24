@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) y de T5b2 las tareas 10d.1 a 10d.9 y 10d.11: 139 de 231 tareas.
-- Pendientes: el ingreso del dueño en la base de desarrollo, ya migrada (10c.4, usuario), 10d.12 (commit del usuario) y de la fase 10e en adelante. La base de desarrollo está migrada desde el 2026-12-24.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400; T5b2 mide 643.
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) T5b2 (en `0d5bd56`, 643 líneas aceptadas, con 10d.10 sin hallazgos críticos, altos ni medios) y de T5c1 las tareas 10e.1 a 10e.7: 152 de 232 tareas.
+- Pendientes: el ingreso del dueño en la base de desarrollo, ya migrada (10c.4, usuario), 10e.8 (commit del usuario, `feat(empleados): asignar accesos en el alta y mostrarlos en el perfil`) y de la fase 10f en adelante. La base de desarrollo está migrada desde el 2026-12-24.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400; T5b2 mide 643; T5c1 mide 342.
 
 ## Fase 0
 
@@ -997,3 +997,81 @@ Sin `openspec/` ni `docs/`: producción 115 (63 agregadas y 33 borradas en archi
 - Hallazgo bajo: `inventariar` ignora una capa sin `route` ni `stack`, así que un `router.use("/x", manejador)` por encima de `router.use(soloDueno)` no haría fallar la matriz. Hoy no existe ningún caso. Se corrige en T5c1 (10e.5b).
 - Para T5c: la dependencia de `REEMBOLSAR` con `VER_RESERVAS` no tiene restricción en la base; toda escritura de `permisos` debe validarla (10e.1, 10e.3 y T5c2).
 - El orquestador leyó el diff completo de producción y de pruebas y repitió el cierre: `tsc` 0, `unit` 2030 de 2030 y `db` 885 de 885.
+
+## T5c1: alta, listado y perfil con accesos (2026-12-24)
+
+Hechas 10e.1 a 10e.7, incluida 10e.5b. Pendiente 10e.8 (commit del usuario). Sin frontend ni cambios de base; la base de desarrollo no se tocó.
+
+### Archivos
+
+- Nuevo: `backend/tests/esquemasEmpleados.test.ts` (27 pruebas, `unit`).
+- Producción: `modules/auth/permisos.ts` (`esPermiso`, `errorDePermisos`), `modules/empleados/empleados.dto.ts` (`permisosSchema`, `altaEmpleadoSchema` con `permisos`, `edicionEmpleadoSchema` sin ruta), `modules/empleados/empleados.service.ts` (`permisos` en la respuesta y en el alta; el listado omite las eliminadas) y `modules/perfil/perfil.service.ts` (`permisos`).
+- Pruebas modificadas: `empleados`, `rutasPerfil`, `edicionPerfil`, `empleadoOperacion`, `empleadoDesactivado` y `matrizDePermisos`.
+
+### Comportamiento
+
+El alta exige `permisos` (la lista vacía vale) y los guarda en el orden de AUT-042. Un acceso desconocido, repetido o `REEMBOLSAR` sin `VER_RESERVAS` responde 400 con un solo error en `permisos`, sin crear la cuenta. El listado no incluye las cuentas eliminadas y el listado, el alta y el cambio de estado devuelven `permisos`. `GET` y `PATCH /perfil` devuelven `permisos`; los enviados en el `PATCH` se descartan. El `user` de registro, ingreso y renovación no cambia.
+
+### Evidencia TDD
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 10e.1 y 10e.3 | `esquemasEmpleados.test.ts` | Unidad | 422 de 422 (seis archivos) | 24 fallan y 3 pasan, por aserción, con `edicionEmpleadoSchema = registerSchema` de relleno | 27 de 27 | Ocho listas inválidas en alta y edición, vacía, orden, contraseña | Sin cambios necesarios |
+| 10e.2 y 10e.4 | `empleados`, `rutasPerfil`, `edicionPerfil`, `empleadoOperacion` | HTTP con base y con Prisma simulado | Incluida arriba | 25 fallan y 90 pasan | 461 de 462; la restante era la forma exacta de `empleadoDesactivado`, adaptada | Cuatro 400, lista vacía, eliminada, cuatro roles, `PATCH` con accesos ajenos | Sin cambios necesarios |
+| 10e.5b | `matrizDePermisos.test.ts` | HTTP | Incluida arriba | 2 fallan y 292 pasan: un manejador suelto no hacía fallar el inventario | 294 de 294 | Con nombre y sin nombre | Sin cambios necesarios |
+
+El caso "el ingreso, la renovación y el registro no llevan accesos en `user`" es de caracterización: no depende del código nuevo y no tuvo un RED propio.
+
+10e.5: Zod instalado 4.6.7, igual al lockfile; `ctx.addIssue` dentro de `transform` deja la ruta `permisos` (27 de 27).
+
+10e.5b: la lista explícita reconoce por nombre `helmet`, `cors` y el parser JSON; por referencia `authenticate`, `asignarNegocioDelPersonal`, `errorHandler` y `authRoutes[1]` (el manejador de errores del cierre de sesión, que el inventario detectó al endurecerlo); y `requireRole` por su código, porque crea una función en cada llamada. `router.use("/x", manejador)`, con nombre y sin él, sobre `router.use(soloDueno)`: fallan las dos pruebas del inventario.
+
+### Mutaciones temporales
+
+| Mutación | Fallan |
+|---|---|
+| Sin exigir `VER_RESERVAS` para `REEMBOLSAR` | 3 |
+| Listado sin `eliminadoEn: null` | 1 |
+| Alta sin guardar `permisos` | 1 |
+| Manejador suelto en `admin.routes.ts` (dos variantes) | 2 cada una |
+
+Todos los archivos mutados se restauraron con la misma suma SHA-256.
+
+### Pruebas existentes modificadas
+
+- `empleados.test.ts`: el alta envía `permisos` y las formas exactas los incluyen; `user` del ingreso pasa a `toStrictEqual`; casos nuevos.
+- `rutasPerfil.test.ts`: la fila simulada suma `activo` y `permisos`; `select` y formas exactas suman `permisos`; casos de empleado.
+- `edicionPerfil.test.ts`: `permisos` enviado y esperado; caso nuevo de empleado.
+- `empleadoOperacion.test.ts`: el perfil esperado suma `permisos` (pendiente de T5b2).
+- `empleadoDesactivado.test.ts`: la respuesta de desactivación suma `permisos`.
+- `matrizDePermisos.test.ts`: inventario endurecido (10e.5b).
+
+Ninguna aserción se quitó ni se debilitó.
+
+### 10e.6: cierre del backend
+
+Dos variables en 5434, `migrate deploy` sin pendientes y semilla recargada antes y después; `tsc`, `unit` y `db` en paralelo.
+
+- `tsc --noEmit`: código 0.
+- `unit`: 2065 de 2065 (68 archivos), código 0.
+- `db`: 892 de 892 (47 archivos), código 0.
+- Total: 2957 en 115 archivos, sin omitidas (antes 2915: 35 nuevas en `unit` y 7 en `db`).
+- `esquemasEmpleados`, `rutasPerfil` y `matrizDePermisos` con `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`: 367 de 367.
+
+### 10e.7: líneas
+
+Sin `openspec/` ni `docs/`: producción 55 (50 agregadas y 5 borradas) y pruebas 287 (174 agregadas y 10 borradas en archivos seguidos, más 103 del archivo nuevo). **Total: 342**, dentro de 400.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `vitest run tests/esquemasEmpleados.test.ts`: 27 de 27, código 0 |
+| Verificación en ejecución | N/A según la tabla de unidades: supertest sobre la aplicación; `empleados` y `edicionPerfil` contra `reservas_prueba` |
+| Límite de reversa | Solo código (cuatro archivos de producción y siete de pruebas); revertir devuelve el alta sin accesos |
+
+### Desvíos y pendientes
+
+- Sin desvíos del diseño. Además de lo pedido: el caso permanente de 10e.5b en la matriz.
+- `cambiarEstado` todavía alcanza una cuenta marcada como eliminada: lo cierra `bloquearEmpleado` en T5c2 (D35). Hoy ninguna operación marca cuentas como eliminadas.
+- No verificado: CI con PostgreSQL 15, servidor HTTP real y navegador.

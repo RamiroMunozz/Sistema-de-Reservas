@@ -35,6 +35,8 @@ interface FilaDeUsuario {
   role: JwtPayload["role"];
   negocioId: string | null;
   createdAt: Date;
+  activo: boolean;
+  permisos: string[];
 }
 
 const fila = (cambios: Partial<FilaDeUsuario> = {}): FilaDeUsuario => ({
@@ -47,6 +49,8 @@ const fila = (cambios: Partial<FilaDeUsuario> = {}): FilaDeUsuario => ({
   role: "JUGADOR",
   negocioId: null,
   createdAt: new Date("2026-01-01T00:00:00.000Z"),
+  activo: true,
+  permisos: [],
   ...cambios,
 });
 
@@ -57,6 +61,12 @@ const dueno = fila({
   negocioId: ID_NEGOCIO_DE_PRUEBA,
 });
 const superAdmin = fila({ email: "admin@example.com", role: "SUPER_ADMIN" });
+const empleado = fila({
+  email: "empleado@example.com",
+  role: "EMPLEADO",
+  negocioId: ID_NEGOCIO_DE_PRUEBA,
+  permisos: ["COBRAR", "VER_RESERVAS"],
+});
 
 let filas: FilaDeUsuario[] = [];
 
@@ -79,6 +89,7 @@ const CAMPOS_PEDIDOS = {
   lastName: true,
   phone: true,
   role: true,
+  permisos: true,
 };
 
 const errorDePrisma = (codigo: string) =>
@@ -94,13 +105,14 @@ interface ErrorDeCampo {
   message: string;
 }
 
-const perfilDe = ({ id, email, firstName, lastName, phone, role }: FilaDeUsuario) => ({
+const perfilDe = ({ id, email, firstName, lastName, phone, role, permisos }: FilaDeUsuario) => ({
   id,
   email,
   firstName,
   lastName,
   phone,
   role,
+  permisos,
 });
 
 describe("Perfil propio", () => {
@@ -113,7 +125,7 @@ describe("Perfil propio", () => {
   });
 
   beforeEach(() => {
-    filas = [jugador, dueno, superAdmin];
+    filas = [jugador, dueno, superAdmin, empleado];
     buscarUsuario.mockReset();
     buscarUsuario.mockImplementation(
       async ({ where, select }: { where: { id: string }; select?: Record<string, boolean> }) => {
@@ -145,11 +157,23 @@ describe("Perfil propio", () => {
       ["JUGADOR", jugador],
       ["DUENO", dueno],
       ["SUPER_ADMIN", superAdmin],
+      ["EMPLEADO", empleado],
     ])("un %s obtiene sus datos, con esa forma exacta y sin el hash (AUT-003)", async (_rol, usuario) => {
       const respuesta = await request(app).get(RUTA).set(conToken(payloadDe(usuario)));
 
       expect(respuesta.status).toBe(200);
       expect(respuesta.body).toStrictEqual(perfilDe(usuario));
+    });
+
+    it.each([
+      ["EMPLEADO", empleado, ["COBRAR", "VER_RESERVAS"]],
+      ["DUENO", dueno, []],
+      ["JUGADOR", jugador, []],
+      ["SUPER_ADMIN", superAdmin, []],
+    ])("un %s recibe sus accesos vigentes (AUT-032)", async (_rol, usuario, permisos) => {
+      const respuesta = await request(app).get(RUTA).set(conToken(payloadDe(usuario)));
+
+      expect(respuesta.body.permisos).toStrictEqual(permisos);
     });
 
     it("pide a la base solo las columnas del perfil", async () => {
@@ -319,6 +343,7 @@ describe("Perfil propio", () => {
         userId: dueno.id,
         password: "Clave1234",
         passwordHash: "hash-ajeno",
+        permisos: ["COBRAR"],
       });
 
       expect(respuesta.status).toBe(200);
@@ -326,6 +351,21 @@ describe("Perfil propio", () => {
       expect(editarUsuario).toHaveBeenCalledTimes(1);
       expect(editarUsuario).toHaveBeenCalledWith({
         where: { id: jugador.id },
+        data: datosValidos,
+        select: CAMPOS_PEDIDOS,
+      });
+    });
+
+    it("un empleado no puede darse accesos: responde los que tenía y no los escribe (AUT-042)", async () => {
+      const respuesta = await editar(empleado, {
+        ...datosValidos,
+        permisos: ["ADMINISTRAR_CANCHAS", "VER_ESTADISTICAS"],
+      });
+
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body).toStrictEqual({ ...perfilDe(empleado), ...datosValidos });
+      expect(editarUsuario).toHaveBeenCalledExactlyOnceWith({
+        where: { id: empleado.id },
         data: datosValidos,
         select: CAMPOS_PEDIDOS,
       });

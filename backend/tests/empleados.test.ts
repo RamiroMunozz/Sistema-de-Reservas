@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { PermisoEmpleado } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from "vitest";
@@ -36,6 +37,7 @@ interface Alta {
   email: string;
   phone: string;
   password: string;
+  permisos: string[];
 }
 
 interface Empleado {
@@ -45,6 +47,7 @@ interface Empleado {
   email: string;
   phone: string | null;
   activo: boolean;
+  permisos: PermisoEmpleado[];
 }
 
 const correoNuevo = (prefijo: string): string => `${prefijo}-${randomUUID()}@prueba.test`;
@@ -55,6 +58,7 @@ const datosDeAlta = (cambios: Partial<Alta> = {}): Alta => ({
   email: correoNuevo("empleado"),
   phone: "5491155551234",
   password: CONTRASENA,
+  permisos: [],
   ...cambios,
 });
 
@@ -66,7 +70,13 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleados del negocio: alta y listado", ()
   const crearUsuario = async (
     role: "JUGADOR" | "DUENO" | "EMPLEADO",
     negocioId: string | null,
-    cambios: { email?: string; activo?: boolean; createdAt?: Date } = {},
+    cambios: {
+      email?: string;
+      activo?: boolean;
+      createdAt?: Date;
+      permisos?: PermisoEmpleado[];
+      eliminadoEn?: Date;
+    } = {},
   ) =>
     prisma.user.create({
       data: {
@@ -129,6 +139,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleados del negocio: alta y listado", ()
         firstName: "  Ana  ",
         email: ` ${correoNuevo("Nueva").toUpperCase()} `,
         phone: "+54 9 11 5555-1234",
+        permisos: ["REEMBOLSAR", "COBRAR", "VER_RESERVAS"],
       });
       const email = datos.email.trim().toLowerCase();
 
@@ -142,12 +153,15 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleados del negocio: alta y listado", ()
         email,
         phone: "5491155551234",
         activo: true,
+        // En el orden de AUT-042, no en el del pedido.
+        permisos: ["COBRAR", "VER_RESERVAS", "REEMBOLSAR"],
       });
       const cuenta = await prisma.user.findUniqueOrThrow({
         where: { id: respuesta.body.id },
         include: { sesiones: true },
       });
       expect(cuenta).toMatchObject({ role: "EMPLEADO", negocioId: a.negocio.id, activo: true });
+      expect(cuenta.permisos).toStrictEqual(["COBRAR", "VER_RESERVAS", "REEMBOLSAR"]);
       expect(cuenta.passwordHash).not.toBe(CONTRASENA);
       // El alta no abre sesión: el empleado ingresa por su cuenta.
       expect(cuenta.sesiones).toEqual([]);
@@ -160,7 +174,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleados del negocio: alta y listado", ()
       const respuesta = await ingresar(datos.email);
 
       expect(respuesta.status).toBe(200);
-      expect(respuesta.body.user).toEqual({
+      expect(respuesta.body.user).toStrictEqual({
         id: creado.body.id,
         email: datos.email,
         firstName: "Ana",
@@ -185,6 +199,10 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleados del negocio: alta y listado", ()
       ["con un teléfono con letras", "phone", { phone: "abc" }],
       ["sin password", "password", { password: undefined }],
       ["con una contraseña sin mayúscula ni número", "password", { password: "clavedebil" }],
+      ["sin permisos", "permisos", { permisos: undefined }],
+      ["con un acceso desconocido", "permisos", { permisos: ["TODO"] }],
+      ["con un acceso repetido", "permisos", { permisos: ["COBRAR", "COBRAR"] }],
+      ["con REEMBOLSAR sin VER_RESERVAS", "permisos", { permisos: ["REEMBOLSAR"] }],
     ])("responde 400 %s y no crea la cuenta", async (_caso, campo, cambios) => {
       const antes = await empleadosDe(a);
 
@@ -220,6 +238,36 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleados del negocio: alta y listado", ()
         expect(await empleadosDe(a)).toBe(empleados);
       },
     );
+
+    it("crea la cuenta sin accesos con la lista vacía (AUT-042)", async () => {
+      const respuesta = await alta(a, datosDeAlta({ permisos: [] }));
+
+      expect(respuesta.status).toBe(201);
+      expect(respuesta.body.permisos).toStrictEqual([]);
+    });
+
+    it("el ingreso, la renovación y el registro no llevan accesos en `user` (AUT-032)", async () => {
+      const datos = datosDeAlta({ permisos: ["COBRAR"] });
+      const creado = await alta(a, datos);
+      const registro = await request(app).post("/api/v1/auth/register").send({
+        firstName: "Cliente",
+        lastName: "Nuevo",
+        email: correoNuevo("cliente"),
+        phone: "1155550000",
+        password: CONTRASENA,
+      });
+      idsDeClientes.push(registro.body.user.id);
+
+      const ingreso = await ingresar(datos.email);
+      const renovacion = await request(app)
+        .post("/api/v1/auth/refresh")
+        .send({ refreshToken: ingreso.body.refreshToken });
+
+      expect([creado.status, registro.status, ingreso.status, renovacion.status]).toEqual([201, 201, 200, 200]);
+      for (const respuesta of [registro, ingreso, renovacion]) {
+        expect(respuesta.body.user).not.toHaveProperty("permisos");
+      }
+    });
 
     it("descarta role, negocioId y activo del cuerpo (NEG-035, AUT-015)", async () => {
       const respuesta = await alta(a, {
@@ -271,6 +319,12 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleados del negocio: alta y listado", ()
       const lado = await nuevoLado();
       const nuevo = await crearUsuario("EMPLEADO", lado.negocio.id, {
         createdAt: new Date("2026-02-01T00:00:00.000Z"),
+        permisos: ["COBRAR", "VER_RESERVAS"],
+      });
+      // Una cuenta eliminada, marcada en la base: no se lista (NEG-040).
+      await crearUsuario("EMPLEADO", lado.negocio.id, {
+        activo: false,
+        eliminadoEn: new Date("2026-03-01T00:00:00.000Z"),
       });
       const inactivo = await crearUsuario("EMPLEADO", lado.negocio.id, {
         activo: false,
@@ -281,7 +335,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleados del negocio: alta y listado", ()
       const respuesta = await listar(lado);
 
       expect(respuesta.status).toBe(200);
-      // Ni el dueño, ni los empleados de B, ni hashes o sesiones.
+      // Ni el dueño, ni los empleados de B, ni las eliminadas, ni hashes o sesiones.
       const esperado = (cuenta: typeof nuevo): Empleado => ({
         id: cuenta.id,
         firstName: cuenta.firstName,
@@ -289,6 +343,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleados del negocio: alta y listado", ()
         email: cuenta.email,
         phone: cuenta.phone,
         activo: cuenta.activo,
+        permisos: cuenta.permisos,
       });
       expect(respuesta.body).toEqual([esperado(inactivo), esperado(nuevo)]);
     });

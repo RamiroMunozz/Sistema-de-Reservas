@@ -368,20 +368,20 @@ Implementa D29 a D31. Cubre AUT-009, AUT-040, AUT-042, ADM-001, ADM-002, ADM-008
 - [x] 10d.9 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
 - [x] 10d.10 Revisar fugas entre negocios de T5b2 con el agente `revisor-multitenant` (lo lanza el orquestador). Criterio de hecho: informe registrado y hallazgos corregidos o consultados.
 - [x] 10d.11 Medir las líneas de T5b2. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
-- [ ] 10d.12 (usuario) Commit: `feat(permisos): exigir el acceso de cada ruta al empleado`.
+- [x] 10d.12 (usuario) Commit: `feat(permisos): exigir el acceso de cada ruta al empleado`. Hecho: `0d5bd56` (643 líneas aceptadas).
 
 ## Fase 10e: T5c1, alta, listado y perfil con accesos (260-340 líneas)
 
 Implementa D32 y D33. Cubre AUT-032, AUT-033, AUT-042, NEG-035, NEG-036 y NEG-038. Hasta T5c2, `edicionEmpleadoSchema` queda sin ruta.
 
-- [ ] 10e.1 RED: crear `backend/tests/esquemasEmpleados.test.ts` (proyecto `unit`): `permisos` ausente, desconocido, repetido y con `REEMBOLSAR` sin `VER_RESERVAS`; lista vacía válida; orden de `PERMISOS`; un solo error en el campo `permisos` con los mensajes de D32; `password` ausente, vacía y corta en la edición. Criterio de hecho: falla porque los esquemas no existen.
-- [ ] 10e.2 RED: en `backend/tests/empleados.test.ts`, `backend/tests/rutasPerfil.test.ts` y `backend/tests/edicionPerfil.test.ts`: alta con permisos, 400 sin ellos sin crear la cuenta, lista sin cuentas eliminadas (marcadas en la base) y sin las de otro negocio, `permisos` en `GET` y `PATCH /perfil` por rol, `permisos` enviados a `PATCH /perfil` sin efecto, y `user` de registro, ingreso y renovación sin `permisos`. Criterio de hecho: los casos nuevos fallan.
-- [ ] 10e.3 GREEN: agregar `errorDePermisos` y `esPermiso` en `backend/src/modules/auth/permisos.ts`, y `permisosSchema`, `altaEmpleadoSchema` y `edicionEmpleadoSchema` en `backend/src/modules/empleados/empleados.dto.ts` (D32). Criterio de hecho: 10e.1 en verde.
-- [ ] 10e.4 GREEN: en `backend/src/modules/empleados/empleados.service.ts` sumar `permisos` a `CAMPOS_DE_EMPLEADO` y a `insertar`, y filtrar `eliminadoEn: null` en `listar`; sumar `permisos` al perfil en `backend/src/modules/perfil/perfil.service.ts` (D33). Criterio de hecho: 10e.2 en verde.
-- [ ] 10e.5 Comprobación sin verificar (Zod 4.6.7, la del lockfile): `ctx.addIssue` dentro de `transform` deja la ruta `permisos`. Criterio de hecho: versión instalada anotada y 10e.1 en verde con 4.6.7.
-- [ ] 10e.5b Endurecer el inventario de `backend/tests/matrizDePermisos.test.ts` (hallazgo de 10d.10): una capa sin `route` ni `stack` que no esté en una lista explícita de middlewares conocidos hace fallar la prueba. Criterio de hecho: un `router.use("/x", manejador)` temporal por encima de `router.use(soloDueno)` la hace fallar y se deshace.
-- [ ] 10e.6 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
-- [ ] 10e.7 Medir las líneas de T5c1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 10e.1 RED: crear `backend/tests/esquemasEmpleados.test.ts` (proyecto `unit`): `permisos` ausente, desconocido, repetido y con `REEMBOLSAR` sin `VER_RESERVAS`; lista vacía válida; orden de `PERMISOS`; un solo error en el campo `permisos` con los mensajes de D32; `password` ausente, vacía y corta en la edición. Criterio de hecho: falla porque los esquemas no existen.
+- [x] 10e.2 RED: en `backend/tests/empleados.test.ts`, `backend/tests/rutasPerfil.test.ts` y `backend/tests/edicionPerfil.test.ts`: alta con permisos, 400 sin ellos sin crear la cuenta, lista sin cuentas eliminadas (marcadas en la base) y sin las de otro negocio, `permisos` en `GET` y `PATCH /perfil` por rol, `permisos` enviados a `PATCH /perfil` sin efecto, y `user` de registro, ingreso y renovación sin `permisos`. Criterio de hecho: los casos nuevos fallan.
+- [x] 10e.3 GREEN: agregar `errorDePermisos` y `esPermiso` en `backend/src/modules/auth/permisos.ts`, y `permisosSchema`, `altaEmpleadoSchema` y `edicionEmpleadoSchema` en `backend/src/modules/empleados/empleados.dto.ts` (D32). Criterio de hecho: 10e.1 en verde.
+- [x] 10e.4 GREEN: en `backend/src/modules/empleados/empleados.service.ts` sumar `permisos` a `CAMPOS_DE_EMPLEADO` y a `insertar`, y filtrar `eliminadoEn: null` en `listar`; sumar `permisos` al perfil en `backend/src/modules/perfil/perfil.service.ts` (D33). Criterio de hecho: 10e.2 en verde.
+- [x] 10e.5 Comprobación sin verificar (Zod 4.6.7, la del lockfile): `ctx.addIssue` dentro de `transform` deja la ruta `permisos`. Criterio de hecho: versión instalada anotada y 10e.1 en verde con 4.6.7.
+- [x] 10e.5b Endurecer el inventario de `backend/tests/matrizDePermisos.test.ts` (hallazgo de 10d.10): una capa sin `route` ni `stack` que no esté en una lista explícita de middlewares conocidos hace fallar la prueba. Criterio de hecho: un `router.use("/x", manejador)` temporal por encima de `router.use(soloDueno)` la hace fallar y se deshace.
+- [x] 10e.6 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
+- [x] 10e.7 Medir las líneas de T5c1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [ ] 10e.8 (usuario) Commit: `feat(empleados): asignar accesos en el alta y mostrarlos en el perfil`.
 
 ## Fase 10f: T5c2, edición de la cuenta (400-500 líneas)

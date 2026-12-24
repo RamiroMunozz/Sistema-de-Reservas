@@ -93,6 +93,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Edición del perfil en la base (AUT-033)",
       email: otro.email,
       role: "SUPER_ADMIN",
       negocioId: negocio.id,
+      permisos: ["COBRAR"],
     });
 
     expect(respuesta.status).toBe(200);
@@ -101,6 +102,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Edición del perfil en la base (AUT-033)",
       email: usuario.email,
       ...datosNuevos,
       role: "JUGADOR",
+      permisos: [],
     });
     expect(await guardado(usuario.id)).toMatchObject({
       ...datosNuevos,
@@ -110,6 +112,26 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Edición del perfil en la base (AUT-033)",
       passwordHash: usuario.passwordHash,
     });
     expect(await guardado(otro.id)).toStrictEqual(otro);
+  });
+
+  it("los accesos enviados por un empleado no tienen efecto y el perfil los muestra (AUT-042)", async () => {
+    const creado = await crearUsuario();
+    const empleado = await prisma.user.update({
+      where: { id: creado.id },
+      data: { role: "EMPLEADO", negocioId: negocio.id, permisos: ["COBRAR"] },
+    });
+    const token = tokenDe(payloadDePrueba("EMPLEADO", empleado.id, negocio.id));
+
+    const edicion = await request(app)
+      .patch(RUTA)
+      .set(token)
+      .send({ ...datosNuevos, permisos: ["COBRAR", "VER_RESERVAS", "REEMBOLSAR"] });
+    const consulta = await request(app).get(RUTA).set(token);
+
+    expect([edicion.status, consulta.status]).toEqual([200, 200]);
+    expect(edicion.body.permisos).toStrictEqual(["COBRAR"]);
+    expect(consulta.body.permisos).toStrictEqual(["COBRAR"]);
+    expect((await guardado(empleado.id)).permisos).toStrictEqual(["COBRAR"]);
   });
 
   it("una cuenta sin teléfono no guarda el nombre hasta enviar uno válido", async () => {

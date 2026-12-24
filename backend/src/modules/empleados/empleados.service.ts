@@ -15,6 +15,7 @@ const CAMPOS_DE_EMPLEADO = {
   email: true,
   phone: true,
   activo: true,
+  permisos: true,
 } satisfies Prisma.UserSelect;
 
 export type Empleado = Prisma.UserGetPayload<{ select: typeof CAMPOS_DE_EMPLEADO }>;
@@ -23,10 +24,10 @@ export type Empleado = Prisma.UserGetPayload<{ select: typeof CAMPOS_DE_EMPLEADO
 export class EmpleadosService {
   constructor(private readonly sesionService = new SesionService()) {}
 
-  // Activos e inactivos, del más antiguo al más nuevo.
+  // Activos e inactivos, del más antiguo al más nuevo. Las cuentas eliminadas no se listan (NEG-040).
   async listar(idNegocio: string): Promise<Empleado[]> {
     return prisma.user.findMany({
-      where: { negocioId: idNegocio, role: "EMPLEADO" },
+      where: { negocioId: idNegocio, role: "EMPLEADO", eliminadoEn: null },
       select: CAMPOS_DE_EMPLEADO,
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
@@ -113,6 +114,7 @@ export class EmpleadosService {
           phone: datos.phone,
           role: "EMPLEADO",
           negocioId: idNegocio,
+          permisos: datos.permisos,
         },
         select: CAMPOS_DE_EMPLEADO,
       });

@@ -642,7 +642,12 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Operación del empleado en su negocio (AUT
       negocioId: b.negocio.id,
     });
 
-    const perfil = { id: a.idEmpleado, role: "EMPLEADO", email: expect.any(String) };
+    const perfil = {
+      id: a.idEmpleado,
+      role: "EMPLEADO",
+      email: expect.any(String),
+      permisos: ACCESOS_INICIALES,
+    };
     expect(consulta.status).toBe(200);
     expect(consulta.body).toEqual({ ...perfil, firstName: "Prueba", lastName: "Operacion", phone: "1155550000" });
     expect(edicion.status).toBe(200);

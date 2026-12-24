@@ -406,6 +406,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleado desactivado sin acceso (AUT-039)"
         email: empleado.email,
         phone: "1155550000",
         activo: false,
+        permisos: ["COBRAR", "BLOQUEAR_TURNOS", "VER_RESERVAS", "ADMINISTRAR_CANCHAS"],
       });
       expect((await sesionesDe(empleado.id)).map((sesion) => sesion.revocadaEn)).toEqual([
         expect.any(Date),

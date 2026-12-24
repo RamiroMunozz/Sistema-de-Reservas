@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type PermisoEmpleado } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import type { Rol } from "../../core/config/security.js";
 import { UnauthorizedError } from "../../core/errors/AppError.js";
@@ -12,6 +12,8 @@ export interface PerfilPropio {
   lastName: string;
   phone: string | null;
   role: Rol;
+  /** Accesos vigentes del empleado; vacía para los demás roles, sin que eso limite al dueño (AUT-032). */
+  permisos: PermisoEmpleado[];
 }
 
 // `select` y no `omit`: el hash nunca sale de la base y una columna nueva no se filtra sola.
@@ -22,6 +24,7 @@ const CAMPOS_DEL_PERFIL = {
   lastName: true,
   phone: true,
   role: true,
+  permisos: true,
 } as const;
 
 export class PerfilService {

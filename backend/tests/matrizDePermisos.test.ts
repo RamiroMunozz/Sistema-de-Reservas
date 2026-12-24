@@ -21,10 +21,13 @@ vi.mock("../src/core/config/prisma.js", () => ({
 }));
 
 const { default: app } = await import("../src/app.js");
-const { obtenerIdNegocio, personalDelNegocio } = await import("../src/core/middlewares/negocio.js");
+const { asignarNegocioDelPersonal, obtenerIdNegocio, personalDelNegocio } = await import(
+  "../src/core/middlewares/negocio.js"
+);
 const { errorHandler } = await import("../src/core/middlewares/errorHandler.js");
+const { authRoutes } = await import("../src/modules/auth/auth.routes.js");
 const { authenticate } = await import("../src/core/middlewares/auth.js");
-const { exigirPermiso } = await import("../src/core/middlewares/role.middleware.js");
+const { exigirPermiso, requireRole } = await import("../src/core/middlewares/role.middleware.js");
 const { DEPENDENCIAS, PERMISOS, ordenarPermisos } = await import("../src/modules/auth/permisos.js");
 
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
@@ -159,7 +162,7 @@ const PREFIJOS_DE_MONTAJE: readonly string[] = [
 // Lo que se usa de las capas internas de `router`. Si cambian, el inventario deja de igualar a la matriz.
 interface Capa {
   route?: { path: string; methods: Record<string, boolean> };
-  handle: { stack?: Capa[] };
+  handle: { stack?: Capa[]; name: string; toString(): string };
   path?: string;
   match(ruta: string): boolean;
 }
@@ -178,6 +181,23 @@ const prefijoDe = (capa: Capa): string => {
   return reconocidos[0];
 };
 
+// Middlewares que pueden montarse con `use`: ninguno responde por una ruta. Los de terceros se reconocen
+// por nombre, los propios por referencia y `requireRole`, que crea uno en cada llamada, por su código.
+const MIDDLEWARES_DE_TERCEROS: readonly string[] = ["helmetMiddleware", "corsMiddleware", "jsonParser"];
+const MIDDLEWARES_PROPIOS: readonly unknown[] = [
+  authenticate,
+  asignarNegocioDelPersonal,
+  errorHandler,
+  // El manejador de errores que acompaña al router de `auth` (AUT-022).
+  authRoutes[1],
+];
+const CODIGO_DE_REQUIRE_ROLE = requireRole([]).toString();
+
+const esMiddlewareConocido = (manejador: Capa["handle"]): boolean =>
+  MIDDLEWARES_DE_TERCEROS.includes(manejador.name) ||
+  MIDDLEWARES_PROPIOS.includes(manejador) ||
+  manejador.toString() === CODIGO_DE_REQUIRE_ROLE;
+
 const inventariar = (capas: readonly Capa[], base = ""): string[] =>
   capas.flatMap((capa) => {
     if (capa.route) {
@@ -187,7 +207,15 @@ const inventariar = (capas: readonly Capa[], base = ""): string[] =>
       return Object.keys(methods).map((metodo) => `${metodo.toUpperCase()} ${ruta}`);
     }
 
-    return capa.handle.stack ? inventariar(capa.handle.stack, `${base}${prefijoDe(capa)}`) : [];
+    if (capa.handle.stack) {
+      return inventariar(capa.handle.stack, `${base}${prefijoDe(capa)}`);
+    }
+
+    if (!esMiddlewareConocido(capa.handle)) {
+      throw new Error(`Middleware sin clasificar en "${base || "la aplicación"}": ${capa.handle.name || "sin nombre"}.`);
+    }
+
+    return [];
   });
 
 const rutasRegistradas = (): string[] =>
@@ -240,6 +268,19 @@ describe("Matriz de permisos por ruta (AUT-009, AUT-040, ADM-001, ADM-052, ADM-0
       const clasificadas = [...Object.keys(MATRIZ), ...RUTAS_PUBLICAS];
 
       expect(clasificadas.filter((ruta) => !registradas.has(ruta))).toEqual([]);
+    });
+
+    // Un manejador montado con `use` responde pedidos sin aparecer en el inventario.
+    it.each<[string, express.RequestHandler]>([
+      ["con nombre", function manejador(_req, res) { res.end(); }],
+      ["sin nombre", (() => (_req, res) => { res.end(); })()],
+    ])("un middleware %s que no conoce lo hace fallar", (_caso, desconocido) => {
+      const router = express.Router();
+      router.use("/x", desconocido);
+
+      expect(() => inventariar((router as unknown as { stack: Capa[] }).stack)).toThrow(
+        "Middleware sin clasificar",
+      );
     });
   });
 
