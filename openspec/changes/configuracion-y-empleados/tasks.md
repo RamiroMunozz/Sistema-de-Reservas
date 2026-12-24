@@ -269,19 +269,19 @@ Implementa D16 a D18. Cubre ADM-010, ADM-018, ADM-020 a ADM-022, ADM-024, ADM-03
 - [x] 9.7 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde; la columna presente en el CSS compilado.
 - [x] 9.8 Guiones G1 y G2 (orquestador). Criterio de hecho: cada paso registrado.
 - [x] 9.9 Medir las líneas de T4b. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
-- [ ] 9.10 (usuario) Commit: `feat(frontend): reunir la configuración en una pestaña`.
+- [x] 9.10 (usuario) Commit: `feat(frontend): reunir la configuración en una pestaña`.
 
 ## Fase 9b: T4c, pie común y secciones existentes (300-400 líneas)
 
 Implementa D25. Cubre ADM-018, ADM-020, ADM-021, ADM-024, ADM-055 y ADM-066.
 
-- [ ] 9b.1 Crear `frontend/src/components/PieDeFormulario.tsx` con los tres estados, "Descartar" y guardar. Criterio de hecho: estado en `role="status"` y botones de 44 px.
-- [ ] 9b.2 Aplicarlo en `frontend/src/components/SeccionDatosNegocio.tsx`, con un renglón por campo y el prefijo de la dirección. Criterio de hecho: avisos de dirección, errores por campo y "Enlace público" sin cambios.
-- [ ] 9b.3 Aplicarlo en `frontend/src/components/SeccionPoliticaCobro.tsx` y `frontend/src/components/PorcentajeSena.tsx`, con las opciones en renglones. Criterio de hecho: mismas reglas y textos de cada opción.
-- [ ] 9b.4 Reordenar `frontend/src/components/SeccionMercadoPago.tsx` en cuenta y acciones. Criterio de hecho: advertencias y los tres estados de conexión sin cambios.
-- [ ] 9b.5 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
-- [ ] 9b.6 Guion G7 (orquestador). Criterio de hecho: cada paso registrado.
-- [ ] 9b.7 Medir las líneas de T4c. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 9b.1 Crear `frontend/src/components/PieDeFormulario.tsx` con los tres estados, "Descartar" y guardar. Criterio de hecho: estado en `role="status"` y botones de 44 px.
+- [x] 9b.2 Aplicarlo en `frontend/src/components/SeccionDatosNegocio.tsx`, con un renglón por campo y el prefijo de la dirección. Criterio de hecho: avisos de dirección, errores por campo y "Enlace público" sin cambios.
+- [x] 9b.3 Aplicarlo en `frontend/src/components/SeccionPoliticaCobro.tsx` y `frontend/src/components/PorcentajeSena.tsx`, con las opciones en renglones. Criterio de hecho: mismas reglas y textos de cada opción.
+- [x] 9b.4 Reordenar `frontend/src/components/SeccionMercadoPago.tsx` en cuenta y acciones. Criterio de hecho: advertencias y los tres estados de conexión sin cambios.
+- [x] 9b.5 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
+- [x] 9b.6 Guion G7 (orquestador). Criterio de hecho: cada paso registrado.
+- [x] 9b.7 Medir las líneas de T4c. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [ ] 9b.8 (usuario) Commit: `feat(frontend): ordenar los formularios de Configuración`.
 
 ## Fase 9c: T4d, tema con vista previa (170-220 líneas)

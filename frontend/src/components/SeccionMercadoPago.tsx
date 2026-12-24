@@ -151,7 +151,7 @@ export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
   );
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="space-y-4">
       {avisoResultado && (
         <div
           role={avisoResultado.tipo === "success" ? "status" : "alert"}
@@ -207,25 +207,35 @@ export const SeccionMercadoPago: React.FC<SeccionMercadoPagoProps> = ({
                 </p>
               )}
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => void iniciarConexion(true)}
-                disabled={ocupado}
-                className="px-4 py-2 bg-superficie hover:bg-superficie-alta text-texto border border-borde-fuerte font-semibold rounded-control text-sm flex items-center gap-2 transition disabled:opacity-50"
-              >
-                <Link2 className="w-4 h-4" />
-                Reconectar con Mercado Pago
-              </button>
-              <button
-                type="button"
-                onClick={() => void desconectar()}
-                disabled={ocupado}
-                className="px-4 py-2 border border-error text-error hover:bg-error/10 font-semibold rounded-control text-sm flex items-center gap-2 transition disabled:opacity-50"
-              >
-                <Unlink className="w-4 h-4" />
-                Desconectar
-              </button>
+            <div className="divide-y divide-borde border-t border-borde">
+              <div className="flex flex-col items-start gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-texto-suave">
+                  Autoriza de nuevo la conexión, con otra cuenta o con la misma.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void iniciarConexion(true)}
+                  disabled={ocupado}
+                  className="min-h-11 shrink-0 px-4 py-2 bg-superficie hover:bg-superficie-alta text-texto border border-borde-fuerte font-semibold rounded-control text-sm flex items-center gap-2 transition disabled:opacity-50"
+                >
+                  <Link2 className="w-4 h-4" />
+                  Reconectar con Mercado Pago
+                </button>
+              </div>
+              <div className="flex flex-col items-start gap-2 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-texto-suave">
+                  Quita la cuenta del negocio y detiene los pagos en línea.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void desconectar()}
+                  disabled={ocupado}
+                  className="min-h-11 shrink-0 px-4 py-2 border border-error text-error hover:bg-error/10 font-semibold rounded-control text-sm flex items-center gap-2 transition disabled:opacity-50"
+                >
+                  <Unlink className="w-4 h-4" />
+                  Desconectar
+                </button>
+              </div>
             </div>
           </div>
         ) : estado?.estado === "REVOCADA" ? (

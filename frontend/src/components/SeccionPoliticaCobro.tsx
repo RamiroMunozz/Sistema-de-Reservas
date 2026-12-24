@@ -8,6 +8,7 @@ import type {
 } from "../types/index.js";
 import { clasesAviso, clasesInsignia } from "../utils/estilosEstado";
 import { mensajeDeError } from "../utils/mensajeDeError";
+import { PieDeFormulario } from "./PieDeFormulario";
 import { PorcentajeSena } from "./PorcentajeSena";
 
 // Respuesta de GET y PATCH /admin/politica-cobro (ADM-023).
@@ -43,11 +44,6 @@ const OPCIONES: OpcionPolitica[] = [
 const esEnLinea = (politica: PoliticaCobro): boolean =>
   politica === "TOTAL_ONLINE" || politica === "SENA";
 
-interface Aviso {
-  tipo: "success" | "error";
-  mensaje: string;
-}
-
 interface TarjetaPoliticaCobroProps {
   /** Cambia cuando la conexión de Mercado Pago cambia en otra sección: se vuelve a consultar. */
   versionConexion: number;
@@ -62,7 +58,8 @@ const TarjetaPoliticaCobro: React.FC<TarjetaPoliticaCobroProps> = ({
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
-  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const [errorGuardado, setErrorGuardado] = useState<string | null>(null);
+  const [guardado, setGuardado] = useState(false);
   const [conexion, setConexion] = useState<EstadoConexionMercadoPago | null>(
     null,
   );
@@ -126,7 +123,8 @@ const TarjetaPoliticaCobro: React.FC<TarjetaPoliticaCobroProps> = ({
     if (seleccion === null || seleccion === politica) return;
 
     setGuardando(true);
-    setAviso(null);
+    setErrorGuardado(null);
+    setGuardado(false);
     try {
       const res = await api.patch<RespuestaPoliticaCobro>(
         "/admin/politica-cobro",
@@ -134,20 +132,26 @@ const TarjetaPoliticaCobro: React.FC<TarjetaPoliticaCobroProps> = ({
       );
       setPolitica(res.data.politicaCobro);
       setSeleccion(res.data.politicaCobro);
-      setAviso({
-        tipo: "success",
-        mensaje: "Política de cobro actualizada. Rige para las reservas nuevas.",
-      });
+      setGuardado(true);
     } catch (err: unknown) {
       // Se conserva la política anterior (ADM-024).
       setSeleccion(politica);
-      setAviso({
-        tipo: "error",
-        mensaje: mensajeDeError(err, "No se pudo guardar la política de cobro."),
-      });
+      setErrorGuardado(
+        mensajeDeError(err, "No se pudo guardar la política de cobro."),
+      );
     } finally {
       setGuardando(false);
     }
+  };
+
+  const elegir = (valor: PoliticaCobro) => {
+    setSeleccion(valor);
+    setGuardado(false);
+  };
+
+  const descartar = () => {
+    setSeleccion(politica);
+    setErrorGuardado(null);
   };
 
   const politicaEnLinea = politica !== null && esEnLinea(politica);
@@ -158,12 +162,7 @@ const TarjetaPoliticaCobro: React.FC<TarjetaPoliticaCobroProps> = ({
   const conexionDesconocida = politicaEnLinea && errorConexion;
 
   return (
-    <div className="bg-superficie border border-borde rounded-panel p-6 space-y-4">
-      <p className="text-texto-suave text-xs">
-        Define cómo se pagan las reservas públicas nuevas. Las reservas ya
-        hechas no cambian.
-      </p>
-
+    <div className="space-y-4">
       {sinMercadoPago && (
         <div className={`p-3 rounded-panel flex items-start gap-2 text-xs ${clasesAviso("aviso")}`}>
           <AlertTriangle className="w-4 h-4 flex-shrink-0" />
@@ -180,70 +179,71 @@ const TarjetaPoliticaCobro: React.FC<TarjetaPoliticaCobroProps> = ({
         </div>
       )}
 
-      {aviso && (
-        <div
-          className={`p-3 rounded-panel text-xs ${
-            aviso.tipo === "success"
-              ? clasesAviso("exito")
-              : clasesAviso("error")
-          }`}
-        >
-          {aviso.mensaje}
-        </div>
-      )}
+      <div className="bg-superficie border border-borde rounded-panel p-6 space-y-4">
+        <p className="text-texto-suave text-xs">
+          Define cómo se pagan las reservas públicas nuevas. Las reservas ya
+          hechas no cambian.
+        </p>
 
-      {cargando ? (
-        <p className="text-texto-suave text-sm">Cargando política...</p>
-      ) : errorCarga ? (
-        <div className={`p-3 rounded-panel text-xs ${clasesAviso("error")}`}>
-          {errorCarga}
-        </div>
-      ) : (
-        <form onSubmit={guardar} className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {OPCIONES.map((opcion) => (
-              <label
-                key={opcion.valor}
-                className={`p-3 rounded-panel border cursor-pointer transition ${
-                  seleccion === opcion.valor
-                    ? "border-acento bg-acento/10"
-                    : "border-borde-fuerte bg-fondo hover:border-texto-tenue"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="politicaCobro"
-                    value={opcion.valor}
-                    checked={seleccion === opcion.valor}
-                    onChange={() => setSeleccion(opcion.valor)}
-                    disabled={guardando}
-                    className="accent-acento"
-                  />
-                  <span className="text-sm font-semibold text-texto-fuerte">
-                    {opcion.titulo}
-                  </span>
-                  {politica === opcion.valor && (
-                    <span className={`text-[10px] py-0.5 font-bold uppercase ${clasesInsignia("exito")}`}>
-                      Vigente
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-texto-suave mt-1">
-                  {opcion.descripcion}
-                </p>
-              </label>
-            ))}
+        {errorGuardado !== null && (
+          <div role="alert" className={`p-3 rounded-panel text-xs ${clasesAviso("error")}`}>
+            {errorGuardado}
           </div>
-          <button
-            type="submit"
-            disabled={guardando || seleccion === null || seleccion === politica}
-            className="px-4 py-2 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control text-sm transition disabled:opacity-50"
-          >
-            {guardando ? "Guardando..." : "Guardar política"}
-          </button>
-        </form>
-      )}
+        )}
+
+        {cargando ? (
+          <p className="text-texto-suave text-sm">Cargando política...</p>
+        ) : errorCarga ? (
+          <div role="alert" className={`p-3 rounded-panel text-xs ${clasesAviso("error")}`}>
+            {errorCarga}
+          </div>
+        ) : (
+          <form onSubmit={guardar} className="space-y-3">
+            <div className="space-y-2">
+              {OPCIONES.map((opcion) => (
+                <label
+                  key={opcion.valor}
+                  className={`block p-3 rounded-panel border cursor-pointer transition ${
+                    seleccion === opcion.valor
+                      ? "border-acento bg-acento/10"
+                      : "border-borde-fuerte bg-fondo hover:border-texto-tenue"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="radio"
+                      name="politicaCobro"
+                      value={opcion.valor}
+                      checked={seleccion === opcion.valor}
+                      onChange={() => elegir(opcion.valor)}
+                      disabled={guardando}
+                      className="accent-acento"
+                    />
+                    <span className="text-sm font-semibold text-texto-fuerte">
+                      {opcion.titulo}
+                    </span>
+                    {politica === opcion.valor && (
+                      <span className={`text-[10px] py-0.5 font-bold uppercase ${clasesInsignia("exito")}`}>
+                        Vigente
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-texto-suave mt-1">
+                    {opcion.descripcion}
+                  </p>
+                </label>
+              ))}
+            </div>
+            <PieDeFormulario
+              hayCambios={seleccion !== null && seleccion !== politica}
+              guardando={guardando}
+              guardado={guardado}
+              rotuloGuardar="Guardar política"
+              onDescartar={descartar}
+            />
+          </form>
+        )}
+      </div>
     </div>
   );
 };

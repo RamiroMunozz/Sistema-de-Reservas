@@ -4,6 +4,7 @@ import api from "../api/axios";
 import type { ComplejoAdmin } from "../types/index.js";
 import { clasesAviso } from "../utils/estilosEstado";
 import { mensajeDeError } from "../utils/mensajeDeError";
+import { PieDeFormulario } from "./PieDeFormulario";
 
 // Respuesta de GET y PATCH /admin/complexes/:id/deposit-percent (ADM-015).
 interface RespuestaSena {
@@ -22,10 +23,8 @@ const FormularioSena: React.FC<FormularioSenaProps> = ({ idComplejo }) => {
   const [depositPercent, setDepositPercent] = useState<number | null>(null);
   const [depositInput, setDepositInput] = useState("");
   const [depositSaving, setDepositSaving] = useState(false);
-  const [depositFeedback, setDepositFeedback] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
+  const [depositError, setDepositError] = useState<string | null>(null);
+  const [guardado, setGuardado] = useState(false);
 
   useEffect(() => {
     if (!idComplejo) return;
@@ -41,13 +40,9 @@ const FormularioSena: React.FC<FormularioSenaProps> = ({ idComplejo }) => {
       })
       .catch((err: unknown) => {
         if (isMounted) {
-          setDepositFeedback({
-            type: "error",
-            message: mensajeDeError(
-              err,
-              "No se pudo cargar el porcentaje de seña.",
-            ),
-          });
+          setDepositError(
+            mensajeDeError(err, "No se pudo cargar el porcentaje de seña."),
+          );
         }
       });
 
@@ -56,21 +51,29 @@ const FormularioSena: React.FC<FormularioSenaProps> = ({ idComplejo }) => {
     };
   }, [idComplejo]);
 
+  // Un valor vacío o fuera de rango también cuenta como cambio sin guardar.
+  const hayCambios =
+    depositPercent !== null &&
+    (depositInput.trim() === "" || Number(depositInput) !== depositPercent);
+
+  const descartar = () => {
+    setDepositInput(depositPercent === null ? "" : String(depositPercent));
+    setDepositError(null);
+  };
+
   // Guardar el porcentaje de seña (ADM-018): entero de 1 a 100
   const handleSaveDepositPercent = async (e: React.FormEvent) => {
     e.preventDefault();
     const texto = depositInput.trim();
     const valor = Number(texto);
     if (texto === "" || !Number.isInteger(valor) || valor < 1 || valor > 100) {
-      setDepositFeedback({
-        type: "error",
-        message: "Ingresá un número entero entre 1 y 100.",
-      });
+      setDepositError("Ingresá un número entero entre 1 y 100.");
       return;
     }
 
     setDepositSaving(true);
-    setDepositFeedback(null);
+    setDepositError(null);
+    setGuardado(false);
     try {
       const res = await api.patch<RespuestaSena>(
         `/admin/complexes/${idComplejo}/deposit-percent`,
@@ -78,20 +81,13 @@ const FormularioSena: React.FC<FormularioSenaProps> = ({ idComplejo }) => {
       );
       setDepositPercent(res.data.depositPercent);
       setDepositInput(String(res.data.depositPercent));
-      setDepositFeedback({
-        type: "success",
-        message: `Porcentaje de seña actualizado: ${res.data.depositPercent}%.`,
-      });
+      setGuardado(true);
     } catch (err: unknown) {
       // Se conserva el valor anterior en el campo.
       setDepositInput(depositPercent === null ? "" : String(depositPercent));
-      setDepositFeedback({
-        type: "error",
-        message: mensajeDeError(
-          err,
-          "No se pudo guardar el porcentaje de seña.",
-        ),
-      });
+      setDepositError(
+        mensajeDeError(err, "No se pudo guardar el porcentaje de seña."),
+      );
     } finally {
       setDepositSaving(false);
     }
@@ -103,36 +99,33 @@ const FormularioSena: React.FC<FormularioSenaProps> = ({ idComplejo }) => {
         Vigente: {depositPercent === null ? "—" : `${depositPercent}%`}. Aplica
         a las reservas nuevas de invitados.
       </p>
-      {depositFeedback && (
-        <div
-          className={`p-3 rounded-panel text-xs ${clasesAviso(
-            depositFeedback.type === "success" ? "exito" : "error",
-          )}`}
-        >
-          {depositFeedback.message}
+      {depositError !== null && (
+        <div role="alert" className={`p-3 rounded-panel text-xs ${clasesAviso("error")}`}>
+          {depositError}
         </div>
       )}
-      <div className="flex max-w-sm gap-2">
-        <input
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={100}
-          step={1}
-          value={depositInput}
-          onChange={(e) => setDepositInput(e.target.value)}
-          disabled={depositPercent === null}
-          aria-label="Porcentaje de seña"
-          className="w-full bg-campo border border-borde-fuerte rounded-control py-2.5 px-3 text-texto-fuerte text-sm focus:outline-none focus:border-acento transition disabled:opacity-50"
-        />
-        <button
-          type="submit"
-          disabled={depositSaving || depositPercent === null}
-          className="px-4 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control text-sm transition disabled:opacity-50"
-        >
-          {depositSaving ? "Guardando..." : "Guardar"}
-        </button>
-      </div>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={100}
+        step={1}
+        value={depositInput}
+        onChange={(e) => {
+          setDepositInput(e.target.value);
+          setGuardado(false);
+        }}
+        disabled={depositPercent === null}
+        aria-label="Porcentaje de seña"
+        className="w-full max-w-sm min-h-11 bg-campo border border-borde-fuerte rounded-control py-2.5 px-3 text-texto-fuerte text-sm focus:outline-none focus:border-acento transition disabled:opacity-50"
+      />
+      <PieDeFormulario
+        hayCambios={hayCambios}
+        guardando={depositSaving}
+        guardado={guardado}
+        rotuloGuardar="Guardar"
+        onDescartar={descartar}
+      />
     </form>
   );
 };

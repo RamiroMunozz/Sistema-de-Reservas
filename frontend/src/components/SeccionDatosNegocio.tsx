@@ -8,6 +8,7 @@ import {
   erroresDeGuardado,
   type ErroresDeGuardado,
 } from "../utils/datosNegocio";
+import { PieDeFormulario } from "./PieDeFormulario";
 
 interface Borrador {
   nombre: string;
@@ -17,10 +18,11 @@ interface Borrador {
 interface CampoDeTextoProps {
   id: string;
   rotulo: string;
+  ayuda: string;
   valor: string;
   error?: string;
   disabled: boolean;
-  /** La dirección no admite mayúsculas ni corrector del navegador. */
+  /** La dirección no admite mayúsculas ni corrector, y muestra el origen como prefijo. */
   esDireccion?: boolean;
   onCambio: (valor: string) => void;
 }
@@ -28,37 +30,62 @@ interface CampoDeTextoProps {
 const CampoDeTexto: React.FC<CampoDeTextoProps> = ({
   id,
   rotulo,
+  ayuda,
   valor,
   error,
   disabled,
   esDireccion = false,
   onCambio,
-}) => (
-  <div className="space-y-1">
-    <label htmlFor={id} className="block text-xs font-semibold text-texto">
-      {rotulo}
-    </label>
-    <input
-      id={id}
-      type="text"
-      value={valor}
-      onChange={(e) => onCambio(e.target.value)}
-      disabled={disabled}
-      autoCapitalize={esDireccion ? "none" : undefined}
-      spellCheck={!esDireccion}
-      aria-invalid={error !== undefined}
-      aria-describedby={error !== undefined ? `${id}-error` : undefined}
-      className={`w-full min-h-11 px-3 py-2 bg-campo border rounded-control text-sm text-texto-fuerte focus:outline-none focus:border-acento disabled:opacity-50 ${
-        error !== undefined ? "border-error" : "border-borde-fuerte"
-      }`}
-    />
-    {error !== undefined && (
-      <p id={`${id}-error`} role="alert" className="text-xs text-error">
-        {error}
-      </p>
-    )}
-  </div>
-);
+}) => {
+  const claseBorde = error !== undefined ? "border-error" : "border-borde-fuerte";
+
+  return (
+    <div className="grid grid-cols-1 gap-1 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-4">
+      <div>
+        <label htmlFor={id} className="block text-xs font-semibold text-texto">
+          {rotulo}
+        </label>
+        <p id={`${id}-ayuda`} className="text-xs text-texto-suave">
+          {ayuda}
+        </p>
+      </div>
+      <div className="min-w-0 space-y-1">
+        <div className="flex min-w-0">
+          {esDireccion && (
+            // Solo visual: la URL completa está en "Enlace público".
+            <span
+              aria-hidden="true"
+              className={`hidden md:block shrink-0 max-w-[60%] truncate min-h-11 px-3 py-3 bg-superficie-alta border border-r-0 rounded-l-control text-xs text-texto-suave ${claseBorde}`}
+            >
+              {window.location.origin}/
+            </span>
+          )}
+          <input
+            id={id}
+            type="text"
+            value={valor}
+            onChange={(e) => onCambio(e.target.value)}
+            disabled={disabled}
+            autoCapitalize={esDireccion ? "none" : undefined}
+            spellCheck={!esDireccion}
+            aria-invalid={error !== undefined}
+            aria-describedby={
+              error !== undefined ? `${id}-ayuda ${id}-error` : `${id}-ayuda`
+            }
+            className={`w-full min-w-0 min-h-11 px-3 py-2 bg-campo border rounded-control text-sm text-texto-fuerte focus:outline-none focus:border-acento disabled:opacity-50 ${
+              esDireccion ? "md:rounded-l-none" : ""
+            } ${claseBorde}`}
+          />
+        </div>
+        {error !== undefined && (
+          <p id={`${id}-error`} role="alert" className="text-xs text-error">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+};
 
 interface FormularioDatosNegocioProps {
   vigente: NegocioDelDueno;
@@ -92,6 +119,11 @@ const FormularioDatosNegocio: React.FC<FormularioDatosNegocioProps> = ({
     setGuardado(false);
   };
 
+  const descartar = () => {
+    setBorrador(null);
+    setErrores({});
+  };
+
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
     if (sinCambios || guardando) return;
@@ -113,10 +145,11 @@ const FormularioDatosNegocio: React.FC<FormularioDatosNegocioProps> = ({
 
   return (
     <form onSubmit={guardar} className="space-y-3">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="space-y-4">
         <CampoDeTexto
           id="nombreNegocio"
           rotulo="Nombre"
+          ayuda="Se muestra en la barra de navegación."
           valor={nombre}
           error={errores.nombre}
           disabled={guardando}
@@ -125,6 +158,7 @@ const FormularioDatosNegocio: React.FC<FormularioDatosNegocioProps> = ({
         <CampoDeTexto
           id="slugNegocio"
           rotulo="Dirección"
+          ayuda="Es la parte final del enlace público del negocio."
           valor={slug}
           error={errores.slug}
           disabled={guardando}
@@ -157,22 +191,13 @@ const FormularioDatosNegocio: React.FC<FormularioDatosNegocioProps> = ({
         </div>
       )}
 
-      {guardado && (
-        <div
-          role="status"
-          className={`p-3 rounded-panel text-xs ${clasesAviso("exito")}`}
-        >
-          Datos del negocio actualizados.
-        </div>
-      )}
-
-      <button
-        type="submit"
-        disabled={guardando || sinCambios}
-        className="min-h-11 px-4 py-2 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control text-sm transition disabled:opacity-50"
-      >
-        {guardando ? "Guardando..." : "Guardar"}
-      </button>
+      <PieDeFormulario
+        hayCambios={!sinCambios}
+        guardando={guardando}
+        guardado={guardado}
+        rotuloGuardar="Guardar"
+        onDescartar={descartar}
+      />
     </form>
   );
 };

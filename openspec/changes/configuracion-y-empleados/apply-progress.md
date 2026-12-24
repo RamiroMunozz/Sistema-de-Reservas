@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto) y de T4b las tareas 9.1 a 9.9: 97 de 155 tareas.
-- Pendientes: 9.10 (commit del usuario) y la fase 9b en adelante.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (3 sobre el presupuesto: consultar antes del commit).
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos) y de T4c las tareas 9b.1 a 9b.7: 105 de 155 tareas.
+- Pendientes: 9b.8 (commit del usuario) y la fase 9c en adelante.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (114 sobre el presupuesto: consultar antes del commit).
 
 ## Fase 0
 
@@ -636,3 +636,74 @@ Anchos 320, 360, 768, 1024 y 1400 px: sin desplazamiento horizontal de la págin
 Observaciones menores, sin corregir: si el ancho cambia con el panel ya abierto (por ejemplo, al girar el teléfono), la pestaña activa puede quedar cortada hasta elegir otra; ADM-066 solo lo pide al abrir o cambiar de pestaña. "Bosque suave" ocupa dos líneas a 1024 px; T4d rehace esas opciones.
 
 No probado: `error` con la API demorada, los cinco temas a anchos de celular, Firefox, lector de pantalla y teléfono real. Servidores detenidos y semilla recargada.
+
+## T4c: pie común y secciones existentes (2026-12-24)
+
+Hechas 9b.1 a 9b.5 y 9b.7. Sin backend. `SeccionTema` sin cambios (T4d).
+
+### Archivos
+
+Nuevo: `frontend/src/components/PieDeFormulario.tsx`. Modificados: `SeccionDatosNegocio.tsx`, `SeccionPoliticaCobro.tsx`, `PorcentajeSena.tsx` y `SeccionMercadoPago.tsx`.
+
+### Diferencias de comportamiento (deducidas del código; sin ver en el navegador)
+
+- Datos, política y seña terminan con el pie común; desaparecen los avisos de éxito "Datos del negocio actualizados.", "Política de cobro actualizada. Rige para las reservas nuevas." y "Porcentaje de seña actualizado: N%.".
+- Seña: el botón de guardar queda deshabilitado sin cambios (antes se podía reenviar el valor vigente). "040" con 40 vigente no cuenta como cambio.
+- Foco: "Descartar" lo pasa al estado; al terminar un pedido, si se perdió, vuelve al botón de guardar o, si quedó deshabilitado, al estado.
+- Datos: un renglón por campo con ayuda (asociada con `aria-describedby`) y prefijo del origen desde `md`, recortado si es largo.
+- Política: opciones en renglones; los avisos sin Mercado Pago y de conexión no verificada quedan arriba de la tarjeta; los errores de carga y guardado tienen `role="alert"`, igual que el de la seña.
+- Mercado Pago conectado: un renglón por acción con explicación y botones de 44 px. El tope `max-w-2xl` se quitó tras G7 (ver 9b.6).
+
+Textos nuevos: "Sin cambios", "Cambios sin guardar", "Cambios guardados" y "Descartar" (de la spec); "Se muestra en la barra de navegación."; "Es la parte final del enlace público del negocio."; "Autoriza de nuevo la conexión, con otra cuenta o con la misma."; "Quita la cuenta del negocio y detiene los pagos en línea.".
+
+### Cierre del frontend (9b.5, en paralelo)
+
+| Comando | Resultado |
+|---|---|
+| `lint` (`eslint .`) | Código 0 |
+| `build` (`tsc -b` y `vite build`) | Código 0; 1955 módulos |
+| `verificar:paleta` | Código 0; total 0 |
+| `verificar:contraste` | Código 0; todos los pares cumplen en 5 temas |
+| `verificar:temas` | Código 0; 5 temas, 5 rutas fijas y 39 casos |
+
+El frontend no tiene ejecutor de pruebas: no hay evidencia RED y GREEN.
+
+### 9b.7: líneas
+
+Sin `openspec/`: 430 en archivos seguidos (229 agregadas y 201 borradas, según `git diff --numstat`) más 82 del archivo nuevo. **Total: 512**, 112 sobre 400. No se recortó nada; se recomienda `size:exception`, decide el usuario antes del commit.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm run build`: código 0 |
+| Verificación en ejecución | Pendiente: guion G7 (9b.6) |
+| Límite de reversa | Los cinco archivos del frontend; sin datos |
+
+### Desvíos y pendientes
+
+- Sin desvíos del diseño. No verificado: nada en el navegador. El campo de seña conserva `min` y `max`, así que el navegador puede frenar 0 o 150 con su propio aviso antes del mensaje de la aplicación (como antes).
+
+### 9b.6: guion G7 (orquestador)
+
+Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas_prueba`, con dos complejos, un segundo negocio con la dirección `ocupada` y una conexión de Mercado Pago simulada en la base. Los errores del servidor se inyectaron desviando el pedido a una ruta inexistente.
+
+| Paso | Resultado |
+|---|---|
+| 1. Pie en datos, política y seña | Los tres estados; sin cambios, los dos botones deshabilitados; descartar no envía pedidos y borra los errores; durante el pedido no se puede descartar ni reenviar. En datos se envía solo lo modificado |
+| 2. Dirección | Otra: aviso del alias. En uso: "Esa dirección ya está en uso." junto al campo. Mal formada o vacía: error junto al campo, y la vacía no muestra aviso de dirección. Lo escrito se conserva |
+| 3. Error al guardar | Política: mensaje y opción anterior. Seña: mensaje y valor anterior. Datos: mensaje, lo escrito se conserva y el título no cambia |
+| 4. Mercado Pago | Conectado, sin conexión y revocado con sus textos y acciones; cancelar las dos advertencias no envía pedidos |
+| 5. Temas y teclado | Datos en los cinco temas sin desborde a 1920 px. Enter desde el campo guarda y deja el foco en el estado; el foco no se pierde al guardar ni al descartar |
+
+Seña con 0 o 150: el aviso de rango es el del navegador (`min` y `max`), como antes; con el campo vacío o con 2.5 aparece "Ingresá un número entero entre 1 y 100.". En ningún caso se envía el pedido.
+
+Sin desplazamiento horizontal a 320 px (las tres secciones, en Cacao) ni a 768 px.
+
+Tres ajustes de estilo del orquestador tras mirar las capturas, con los cinco comandos del frontend repetidos en código 0:
+
+- `SeccionDatosNegocio`: el prefijo de "Dirección" se cortaba aunque sobraba lugar (`shrink-0`). Comprobado a 768 px, también con un origen largo, que se recorta sin desborde.
+- `PieDeFormulario`: aire entre el texto del estado y el aro de foco.
+- `SeccionMercadoPago`: sin `max-w-2xl`, para igualar el ancho de las demás secciones.
+
+No probado: política, seña y Mercado Pago a la vista en los cinco temas, Firefox, lector de pantalla y teléfono real. Servidores detenidos y semilla recargada (borra también el segundo negocio).
