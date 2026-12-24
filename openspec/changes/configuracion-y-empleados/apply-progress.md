@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto) y de T4d las tareas 9c.1 a 9c.5: 111 de 155 tareas.
-- Pendientes: 9c.6 (commit del usuario) y la fase 10 en adelante.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189.
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto) y de T5a (servidor) las tareas 10.1 a 10.4 y 10.14: 117 de 155 tareas.
+- Pendientes: commit del usuario de T5a, T5b (pantalla, 10.5 a 10.14) y lo que sigue de `tasks.md`. T5 se divide en T5a (servidor) y T5b (pantalla), el corte previsto en 10.15 y 10.16.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440.
 
 ## Fase 0
 
@@ -769,3 +769,80 @@ Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas
 Teclado: las flechas recorren las opciones, Enter guarda y el foco pasa al estado. Sin elementos enfocables en la vista previa. Sin desplazamiento horizontal ni textos cortados a 320, 768 y 1024 px; "Bosque suave" vigente ocupa dos líneas a 320 px (57 px). Opciones de 44 px o más.
 
 No probado: Firefox, lector de pantalla y teléfono real. Servidores detenidos y semilla recargada.
+
+## T5a: teléfono de las cargas del personal, servidor (2026-12-24)
+
+Estado: hechas 10.1 a 10.4. Pendientes: T5b (10.5 a 10.13), 10.14 (revisión multi-tenant, orquestador), 10.15 y 10.16 (usuario). Sin cambios en el frontend.
+
+### Archivos
+
+- Producción: `backend/src/modules/bookings/vistaAdmin.ts` (`TitularDeReserva`, `armarTitular`, `role` y `negocioId` en el `select`).
+- Pruebas: `backend/tests/telefonoDelPersonal.test.ts` (nuevo, proyecto `db`), `backend/tests/respuestasListaBlanca.test.ts` y `backend/tests/clasificacion/archivosConBase.ts`.
+
+### Comportamiento
+
+`user.phone` es `null` cuando el titular es `DUENO` o `EMPLEADO` del mismo negocio que la reserva, activo o no. `role` y `negocioId` no salen. `guestPhone` no cambia. Sin consultas nuevas.
+
+`armarVistaAdmin` es el único armado de las siete operaciones (historial, agenda, estado, registro y borrado del cobro, alta manual y reembolso). La búsqueda en `backend/src` no encontró otro endpoint que devuelva el teléfono del titular de una reserva.
+
+### Evidencia TDD
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 10.1 y 10.3 | `telefonoDelPersonal.test.ts` | HTTP con base | N/A (nuevo) | 13 de 13 fallan porque el teléfono viaja | 13 de 13 | 8 titulares, dueño y empleado como quien mira, 7 operaciones | Sin cambios necesarios |
+| 10.2 y 10.3 | `respuestasListaBlanca.test.ts` | HTTP con Prisma simulado | 14 de 14 | 1 falla (`phone` del dueño) | 15 de 15 | Titular del mismo negocio, de otro negocio y sin teléfono | Sin cambios necesarios |
+
+Red de seguridad previa, con seis archivos afectados (`respuestasListaBlanca`, `reembolsoPago`, `rutasAdminReservas`, `listadoAdminFiltros`, `empleadoOperacion` y `cobroEnLugar`): 152 de 152. RED conjunto: 14 fallas y 14 en verde; GREEN: 28 de 28. La aserción del `select` exacto viene después de la del teléfono en la misma prueba, así que en RED no llegó a ejecutarse.
+
+### Mutaciones temporales (sobre los dos archivos, 28 pruebas)
+
+| Mutación | Fallan |
+|---|---|
+| Sin comparar el negocio | 12 |
+| Sin el rol `EMPLEADO` | 12 |
+| Sin el rol `DUENO` | 13 |
+| Devolver siempre el teléfono | 14 |
+| Devolver el titular completo (con `role` y `negocioId`) | 16 |
+
+El archivo se restauró idéntico (misma suma del archivo y del diff).
+
+### 10.4: cierre del backend
+
+Dos variables en 5434, `migrate deploy` sin pendientes y semilla recargada; `tsc`, `unit` y `db` en paralelo.
+
+- `tsc --noEmit`: código 0.
+- `unit`: 1979 de 1979 (67 archivos), código 0, sin omitidas. También pasa (1979 de 1979) con una `DATABASE_URL` inalcanzable y sin `DATABASE_URL_PRUEBA`.
+- `db`: 860 de 860 (46 archivos), código 0, sin omitidas.
+- Total: 2839 en 113 archivos, los 113 de `backend/tests` (antes 2825 en 112: 1 nueva en `unit` y 13 en `db`).
+
+La semilla se volvió a cargar al terminar.
+
+### Líneas
+
+Sin `openspec/`: producción 45 (40 agregadas y 5 borradas) y pruebas 370 (332 del archivo nuevo, 37 en `respuestasListaBlanca.test.ts` y 1 en la clasificación). **Total: 415**, 15 sobre 400. No se recortó nada; se recomienda `size:exception`, decide el usuario antes del commit.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `vitest run tests/telefonoDelPersonal.test.ts tests/respuestasListaBlanca.test.ts`: 28 de 28, código 0 |
+| Verificación en ejecución | Las siete operaciones por HTTP (supertest sobre la aplicación) contra `reservas_prueba`, con Mercado Pago simulado. El navegador queda para G3 (T5b) |
+| Límite de reversa | Los cuatro archivos del backend; sin datos ni migraciones |
+
+### Desvíos y pendientes
+
+- Sin desvíos del diseño.
+- El dueño o empleado que reserva como cliente en su propio negocio también queda sin teléfono: es la regla de RES-049.
+- En las pruebas, las reservas previas a cada operación se insertan con Prisma; el alta manual es la única que se crea por HTTP.
+- No verificado: la revisión multi-tenant (10.14) y la pantalla.
+
+### 10.14: revisión multitenant de la regla del teléfono
+
+`revisor-multitenant` no encontró fugas ni hallazgos bloqueantes o medios: las siete operaciones pasan por `armarVistaAdmin` y ninguna otra respuesta entrega el teléfono, el rol ni el negocio del titular. Marcó dos huecos bajos en las pruebas, corregidos por el orquestador en `telefonoDelPersonal.test.ts`:
+
+- Los casos exigen que el titular siga presente: se oculta el teléfono, no a quien cargó el turno.
+- Caso nuevo: el bloqueo de un empleado aparece en la agenda sin su teléfono.
+
+Mutaciones: devolver `user` nulo para el personal y exceptuar los bloqueos de la regla fallan; la restauración quedó idéntica.
+
+Cierre repetido después del cambio: `tsc` código 0; `unit` 1979 de 1979 en 67 archivos; `db` 861 de 861 en 46 archivos; 2840 pruebas, sin omitidas. Semilla recargada. **T5a mide 440 líneas** (45 de producción y 395 de pruebas).

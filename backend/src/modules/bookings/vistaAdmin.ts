@@ -6,16 +6,26 @@ import {
 } from "./estadoSena.js";
 import type { EstadoSena, ReembolsoPendiente } from "./estadoSena.js";
 import { cobradoOnline, derivarMedioFinal, saldoPendiente } from "./politicaCobro.js";
+import { esRolDelPersonal } from "../../core/config/security.js";
 
 /**
- * Datos que lee la vista de administrador: la cancha completa, el titular
- * limitado a cinco campos y los pagos registrados (decisión 11). El teléfono
- * permite al dueño contactar al jugador con cuenta (ADM-016).
+ * Datos que lee la vista de administrador: la cancha completa, el titular y los
+ * pagos registrados (decisión 11). El teléfono permite contactar al jugador con
+ * cuenta (ADM-016); el rol y el negocio del titular solo deciden si se informa
+ * (RES-049) y no salen en la respuesta.
  */
 export const incluirParaVistaAdmin = {
   court: true,
   user: {
-    select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      phone: true,
+      role: true,
+      negocioId: true,
+    },
   },
   payments: { orderBy: { createdAt: "asc" } },
 } satisfies Prisma.BookingInclude;
@@ -35,6 +45,15 @@ export interface VistaPagoAdmin {
   createdAt: string;
 }
 
+/** Titular de una reserva tal como lo ve el personal del negocio. */
+export interface TitularDeReserva {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+}
+
 export type VistaReservaAdmin = Omit<
   ReservaParaVistaAdmin,
   | "status"
@@ -48,7 +67,9 @@ export type VistaReservaAdmin = Omit<
   | "medioCobroLugar"
   | "cobradoEnLugarEn"
   | "payments"
+  | "user"
 > & {
+  user: TitularDeReserva | null;
   status: ReservaParaVistaAdmin["status"];
   totalPrice: number;
   depositAmount: number | null;
@@ -76,6 +97,20 @@ const armarVistaPago = (pago: BookingPayment): VistaPagoAdmin => ({
   refundedAt: pago.refundedAt ? pago.refundedAt.toISOString() : null,
   createdAt: pago.createdAt.toISOString(),
 });
+
+/** El teléfono de quien carga el turno no es un contacto del cliente (RES-049). */
+const armarTitular = ({ user, negocioId }: ReservaParaVistaAdmin): TitularDeReserva | null => {
+  if (!user) return null;
+  const esDelPersonal = esRolDelPersonal(user.role) && user.negocioId === negocioId;
+
+  return {
+    id: user.id,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    email: user.email,
+    phone: esDelPersonal ? null : user.phone,
+  };
+};
 
 /**
  * Arma la vista de administrador con un mapeo explícito de campos (lista
@@ -106,7 +141,7 @@ export const armarVistaAdmin = (
   createdAt: reserva.createdAt,
   updatedAt: reserva.updatedAt,
   court: reserva.court,
-  user: reserva.user,
+  user: armarTitular(reserva),
   depositStatus: derivarEstadoSena(reserva, reserva.payments),
   refundDue: derivarReembolsoPendiente(reserva.payments),
   payments: reserva.payments.map(armarVistaPago),

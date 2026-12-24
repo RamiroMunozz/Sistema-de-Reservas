@@ -360,7 +360,7 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
 
   describe("POST /bookings/admin/create (RES-016)", () => {
     /** El alta devuelve del titular solo los campos del `select` pedido, como Prisma. */
-    const crearConTitular = (phone: string | null) => {
+    const crearConTitular = (phone: string | null, idNegocioDelTitular: string = ID_NEGOCIO) => {
       const titular = {
         id: ID_USUARIO,
         firstName: "Bruno",
@@ -368,6 +368,8 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
         email: "bruno@ejemplo.test",
         phone,
         password: "hash-de-la-contrasena",
+        role: "DUENO",
+        negocioId: idNegocioDelTitular,
       };
       crearReserva.mockImplementation(
         async ({ include }: { include: { user: { select: Record<string, boolean> } } }) =>
@@ -410,15 +412,44 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
         "lastName",
         "phone",
       ]);
-      expect(respuesta.body.user.phone).toBe("5491155551234");
+      // El titular es el dueño del negocio: su teléfono no es un contacto del cliente (RES-049).
+      expect(respuesta.body.user.phone).toBeNull();
+      expect(JSON.stringify(respuesta.body)).not.toContain("5491155551234");
+      expect(JSON.stringify(respuesta.body)).not.toContain("DUENO");
+      expect(JSON.stringify(respuesta.body)).not.toContain(ID_NEGOCIO);
       expect(JSON.stringify(respuesta.body)).not.toContain(HASH);
       expect(JSON.stringify(respuesta.body)).not.toContain(PREFERENCIA);
       expect(crearReserva.mock.calls[0][0].include.user).toEqual({
-        select: { id: true, firstName: true, lastName: true, email: true, phone: true },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          phone: true,
+          role: true,
+          negocioId: true,
+        },
       });
       expect(crearReserva.mock.calls[0][0].include.payments).toEqual({
         orderBy: { createdAt: "asc" },
       });
+    });
+
+    it("conserva el teléfono de un titular de otro negocio, sin su rol ni su negocio", async () => {
+      const idOtroNegocio = randomUUID();
+      crearConTitular("5491155551234", idOtroNegocio);
+
+      const respuesta = await crearComoDueno();
+
+      expect(respuesta.status).toBe(201);
+      expect(respuesta.body.user).toEqual({
+        id: ID_USUARIO,
+        firstName: "Bruno",
+        lastName: "Dueño",
+        email: "bruno@ejemplo.test",
+        phone: "5491155551234",
+      });
+      expect(JSON.stringify(respuesta.body)).not.toContain(idOtroNegocio);
     });
 
     it("informa phone nulo cuando el dueño no tiene teléfono", async () => {

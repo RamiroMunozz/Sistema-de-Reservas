@@ -293,16 +293,16 @@ Implementa D26. Cubre ADM-062.
 - [x] 9c.3 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde, incluida `verificar:paleta` en 0.
 - [x] 9c.4 Guion G8 (orquestador). Criterio de hecho: cada paso registrado.
 - [x] 9c.5 Medir las líneas de T4d. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
-- [ ] 9c.6 (usuario) Commit: `feat(frontend): elegir el tema con vista previa`.
+- [x] 9c.6 (usuario) Commit: `feat(frontend): elegir el tema con vista previa`.
 
 ## Fase 10: T5, panel del empleado y contacto oculto (330-420 líneas)
 
 Implementa D15 y D20 a D23. Cubre RES-049, RES-013, RES-016, ADM-008, ADM-009, ADM-016, ADM-017, ADM-019, ADM-035, ADM-039, ADM-045, ADM-057, ADM-059, ADM-067, AUT-012, AUT-014, AUT-041, NEG-029 y NEG-032.
 
-- [ ] 10.1 RED: crear `backend/tests/telefonoDelPersonal.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: carga de un empleado y del dueño sin teléfono en las siete operaciones (historial, agenda, estado, cobro, alta manual y reembolso), personal de B que reserva como cliente en A con teléfono, empleado desactivado sin teléfono y `guestPhone` sin cambios. Criterio de hecho: falla porque el teléfono viaja.
-- [ ] 10.2 RED: actualizar `backend/tests/respuestasListaBlanca.test.ts` con el `select` del titular con `role` y `negocioId`, y que ninguno salga en la respuesta. Criterio de hecho: falla.
-- [ ] 10.3 GREEN: en `backend/src/modules/bookings/vistaAdmin.ts` agregar `armarTitular` y `TitularDeReserva` (D15). Criterio de hecho: 10.1 y 10.2 en verde, sin consultas nuevas.
-- [ ] 10.4 REFACTOR y comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
+- [x] 10.1 RED: crear `backend/tests/telefonoDelPersonal.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: carga de un empleado y del dueño sin teléfono en las siete operaciones (historial, agenda, estado, cobro, alta manual y reembolso), personal de B que reserva como cliente en A con teléfono, empleado desactivado sin teléfono y `guestPhone` sin cambios. Criterio de hecho: falla porque el teléfono viaja.
+- [x] 10.2 RED: actualizar `backend/tests/respuestasListaBlanca.test.ts` con el `select` del titular con `role` y `negocioId`, y que ninguno salga en la respuesta. Criterio de hecho: falla.
+- [x] 10.3 GREEN: en `backend/src/modules/bookings/vistaAdmin.ts` agregar `armarTitular` y `TitularDeReserva` (D15). Criterio de hecho: 10.1 y 10.2 en verde, sin consultas nuevas.
+- [x] 10.4 REFACTOR y comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
 - [ ] 10.5 En `frontend/scripts/coherencia-temas.mjs` agregar los cuatro casos del empleado y la comparación de la condición de `frontend/index.html` (read-only) con los roles del personal de la utilidad de roles (D23). Criterio de hecho: `verificar:temas` falla antes de 10.11 y el fallo queda registrado.
 - [ ] 10.6 Crear `frontend/src/utils/rol.ts` (D20), agregar `EMPLEADO` a `Rol` en `frontend/src/types/index.ts` y usar `ROLES` en `frontend/src/api/sesion.ts`. Criterio de hecho: la sesión de un empleado se conserva al recargar.
 - [ ] 10.7 En `frontend/src/components/ProtectedRoute.tsx` cambiar `requiredRole` por `roles` y ajustar `frontend/src/App.tsx` (D21). Criterio de hecho: "Mis reservas" no se monta para el empleado.
@@ -312,9 +312,9 @@ Implementa D15 y D20 a D23. Cubre RES-049, RES-013, RES-016, ADM-008, ADM-009, A
 - [ ] 10.11 En `frontend/index.html` incluir `EMPLEADO` en la condición del panel (D23). Criterio de hecho: `verificar:temas` en verde.
 - [ ] 10.12 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
 - [ ] 10.13 Guiones G3 y G4 (orquestador). Criterio de hecho: cada paso registrado.
-- [ ] 10.14 Revisar con el agente `revisor-multitenant` la regla del teléfono (D15), según recomienda el diseño. Criterio de hecho: informe registrado.
+- [x] 10.14 Revisar con el agente `revisor-multitenant` la regla del teléfono (D15), según recomienda el diseño. Criterio de hecho: informe registrado.
 - [ ] 10.15 Medir las líneas de T5. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit (corte previsto: servidor y pantalla).
-- [ ] 10.16 (usuario) Commit: `feat(frontend): mostrar el panel según el rol`. Si se divide: `fix(reservas): ocultar el teléfono de las cargas del personal` primero.
+- [ ] 10.16 (usuario) Commit: `feat(frontend): mostrar el panel según el rol`. Si se divide: `fix(reservas): ocultar el teléfono de las cargas del personal` primero. T5 se divide en dos commits: T5a (servidor, 10.1 a 10.4) con `fix(reservas): ocultar el teléfono de las cargas del personal` y T5b (pantalla) con `feat(frontend): mostrar el panel según el rol`.
 
 ## Fase 11: T6, sección "Empleados" (380-450 líneas)
 
