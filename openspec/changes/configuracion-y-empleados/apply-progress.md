@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fase 0 (0.1 a 0.10) y tramo T1 (1.1 a 1.11): 21 de 155.
-- Pendientes: 1.12 (commit del usuario), fase 2 (usuario) y T2a en adelante.
-- **T1 mide 452 líneas y supera las 400: hay que consultar al usuario antes del commit.**
+- Hechas: fases 0 a 2 (T1 en `17d1e01`) y tramo T2a (3.1 a 3.10).
+- Pendientes: 3.11 (commit del usuario) y T2b en adelante.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356.
 
 ## Fase 0
 
@@ -88,3 +88,71 @@ Las bases `tmp_t1_*` se borraron. La semilla actual no corre sobre el esquema an
 - `prisma generate` dio `EPERM` al reemplazar `query_engine-windows.dll.node` (los servidores en los puertos 3000 y 5173, ajenos a la sesión, seguían abiertos). Los tipos y el cliente quedaron actualizados, y el esquema genera sin errores en una carpeta temporal. Conviene repetir `npx prisma generate` con el backend detenido.
 - La base de desarrollo no se tocó. Hasta la fase 2, el backend de desarrollo falla si usa el cliente nuevo.
 - No verificado: las migraciones sobre PostgreSQL 15 (la CI) y la base de desarrollo.
+
+## Cierre de T1 y fase 2: base de desarrollo (2026-12-24)
+
+- 1.12: commit del usuario `17d1e01`, con las 452 líneas en un solo commit.
+- 2.1: el usuario autorizó de forma expresa migrar la base de desarrollo (puerto 5433) el 2026-12-24.
+- 2.2: respaldo `respaldo_antes_empleados_2026-12-24.dump` (48339 bytes, formato propio de `pg_dump`), junto a los anteriores y fuera del repositorio. `pg_restore -l` lo lista, con datos de 13 tablas.
+- 2.3: `migrate deploy` aplicó las dos migraciones (15 a 17); `migrate diff --exit-code` dio 0. Se conservaron 2 usuarios, 35 reservas y 1 negocio, con las cuentas activas y las tres restricciones presentes. `prisma generate` terminó sin `EPERM` con el backend detenido.
+- 2.4: con un backend temporal en el puerto 3102, `GET /negocios/principal` respondió 200 y un ingreso con un correo inexistente respondió 401, sin errores de base. El usuario ingresó con la cuenta de dueño: `login` 200 y la consulta de su negocio 304 (copia vigente en el navegador), según su captura de la pestaña de red.
+
+## T2a: permisos por ruta y prueba de la matriz (2026-12-24)
+
+Estado: hechas 3.1 a 3.10. Con las fases 0 a 2 (salvo 2.4) son 35 de 155 tareas. Pendientes: 2.4 (usuario), 3.11 (commit del usuario) y T2b en adelante.
+
+### Archivos
+
+- Nuevo: `backend/tests/matrizDePermisos.test.ts`.
+- Producción: `backend/src/core/middlewares/negocio.ts` (`asignarNegocioDelPersonal`, `personalDelNegocio`), `backend/src/modules/admin/admin.routes.ts` (cinco rutas del personal antes de `router.use(soloDueno)`), `backend/src/modules/bookings/booking.routes.ts` (diez rutas), `backend/src/modules/bookings/bloqueo.service.ts` y `bloqueo.controller.ts` ("La cuenta" e `idUsuario`) y `backend/src/modules/perfil/perfil.routes.ts` (comentario).
+- Pruebas ajustadas: `backend/tests/payloadJwt.test.ts`, `bloqueoRutas.test.ts` y `bloqueoLiberacion.test.ts`.
+
+### Evidencia TDD
+
+Red de seguridad antes de modificar: `unit` 1738 de 1738 (66 archivos) y `bloqueoRutas` más `bloqueoLiberacion` 51 de 51.
+
+| Tarea | Prueba | Capa | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|
+| 3.1 | `matrizDePermisos.test.ts` | Unit (supertest, Prisma simulado) | 17 fallan y 167 pasan: 15 filas del personal con `EMPLEADO` en 403 y 2 casos de `personalDelNegocio` (no existía). El inventario ya igualaba a la matriz | 184 de 184 | 36 filas, 4 roles y sin token | Sin cambios necesarios |
+| 3.2 a 3.4 | `matrizDePermisos.test.ts`, `payloadJwt.test.ts` | Unit | El de 3.1 | 214 de 214 tras ajustar `payloadJwt` | `DUENO` y `EMPLEADO` reciben el negocio del token; jugador y súper admin en 403 | Sin cambios necesarios |
+| 3.6, 3.7 | `bloqueoRutas.test.ts`, `bloqueoLiberacion.test.ts` | Base | 2 fallan y 49 pasan: la línea decía "El dueño" | 51 de 51 | Crear (con y sin serie) y liberar (turno y serie) | Renombrado `idDueno` a `idUsuario` también en el controlador |
+| 3.8 | Cierre completo | - | No aplica | En verde | No aplica | Sin `any`; los controladores no tienen reglas de rol |
+
+Ajuste en `payloadJwt.test.ts`: tras 3.4 fallaba "EMPLEADO recibe 403 en GET /api/v1/bookings/admin/all" (500 en vez de 403), ruta que AUT-040 concede al personal. Ese caso se quitó (lo cubre la matriz); `EMPLEADO` sigue en 403 en métricas y reembolso, y los casos de `USER`, `ADMIN`, `JUGADOR` y `SUPER_ADMIN` no cambian.
+
+### 3.5: mutaciones temporales
+
+| Mutación | Fallo observado |
+|---|---|
+| Ruta `GET /admin/mutacion-sin-clasificar` | "toda ruta registrada está en la matriz o en la lista de públicas": lista la ruta nueva |
+| Router montado en `/api/v1/desconocido` | Las dos pruebas de inventario: "Router montado sin un único prefijo reconocido (coinciden: ninguno)" |
+| Extra: `GET /admin/metrics` abierta con `personalDelNegocio` | "aplica la matriz al rol EMPLEADO": 400 en lugar de 403 |
+
+Deshechas: `git diff -- backend/src` quedó idéntico al anterior a las mutaciones (`cmp`) y sin restos.
+
+### 3.9: cierre del backend
+
+`tsc`, `unit` y `db` en paralelo, con las dos variables en 5434, `migrate deploy` sin pendientes (17 migraciones) y semilla recargada antes y después.
+
+- `tsc --noEmit`: código 0.
+- `unit`: 1921 de 1921 (67 archivos), código 0, sin omitidas.
+- `db`: 765 de 765 (41 archivos), código 0, sin omitidas.
+- Total: 2686 en 108 archivos, los 108 de `backend/tests`. Frente a T1: más 184 de la matriz y menos 1 caso quitado.
+- El frontend no se tocó.
+
+### 3.10: líneas
+
+Sin `openspec/`: 78 agregadas y 62 borradas en archivos seguidos (140) más 216 del archivo nuevo. **Total: 356**, dentro de 400.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm run test:unit -- tests/matrizDePermisos.test.ts`: 184 de 184 |
+| Verificación en ejecución | N/A: la matriz usa supertest sobre la aplicación; la operación con base es T2b |
+| Límite de reversa | Solo código: los archivos de T2a |
+
+### Desvíos y pendientes
+
+- Sin desvíos del diseño. Se sumaron dos casos de `personalDelNegocio` a la matriz y la mutación extra.
+- No verificado: respuestas 200 con datos reales y aislamiento del empleado (T2b), revisión multi-tenant (4.7) y la CI. El empleado desactivado todavía no se rechaza (T3b1).

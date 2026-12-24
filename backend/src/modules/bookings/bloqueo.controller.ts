@@ -20,14 +20,14 @@ export class BloqueoController {
 
   crear = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const idDueno = req.user?.userId;
+      const idUsuario = req.user?.userId;
 
-      if (!idDueno) {
+      if (!idUsuario) {
         return res.status(401).json({ message: "Usuario no autenticado." });
       }
 
       const pedido = pedidoBloqueoSchema.parse(req.body);
-      const resultado = await bloqueoService.crear(obtenerIdNegocio(req), idDueno, pedido);
+      const resultado = await bloqueoService.crear(obtenerIdNegocio(req), idUsuario, pedido);
 
       // 201 si se creó al menos un bloqueo; si todo estaba ocupado, 200 sin creados (RES-043).
       return res.status(resultado.creados.length > 0 ? 201 : 200).json(resultado);
@@ -38,14 +38,14 @@ export class BloqueoController {
 
   liberar = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const idDueno = req.user?.userId;
+      const idUsuario = req.user?.userId;
 
-      if (!idDueno) {
+      if (!idUsuario) {
         return res.status(401).json({ message: "Usuario no autenticado." });
       }
 
       const { id } = idReservaSchema.parse(req.params);
-      const resultado = await bloqueoService.liberar(obtenerIdNegocio(req), idDueno, id);
+      const resultado = await bloqueoService.liberar(obtenerIdNegocio(req), idUsuario, id);
 
       return res.status(200).json(resultado);
     } catch (error) {
@@ -55,14 +55,14 @@ export class BloqueoController {
 
   liberarSerie = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const idDueno = req.user?.userId;
+      const idUsuario = req.user?.userId;
 
-      if (!idDueno) {
+      if (!idUsuario) {
         return res.status(401).json({ message: "Usuario no autenticado." });
       }
 
       const { id } = idReservaSchema.parse(req.params);
-      const resultado = await bloqueoService.liberarSerie(obtenerIdNegocio(req), idDueno, id);
+      const resultado = await bloqueoService.liberarSerie(obtenerIdNegocio(req), idUsuario, id);
 
       return res.status(200).json(resultado);
     } catch (error) {

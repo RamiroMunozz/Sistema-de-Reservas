@@ -2,16 +2,17 @@ import { Request, Response, NextFunction } from "express";
 import { authenticate } from "./auth.js";
 import { requireRole } from "./role.middleware.js";
 import { NotFoundError, UnauthorizedError } from "../errors/AppError.js";
+import { ROLES_DEL_PERSONAL, esRolDelPersonal } from "../config/security.js";
 import { esSlugValido } from "../../modules/negocios/slug.js";
 import { NegocioService } from "../../modules/negocios/negocio.service.js";
 
-// Fija en req.idNegocio el negocio firmado en el token del dueño. Nunca lo toma del cliente.
-export const asignarNegocioDelDueno = (
+// Fija en req.idNegocio el negocio firmado en el token del personal. Nunca lo toma del cliente.
+export const asignarNegocioDelPersonal = (
   req: Request,
   _res: Response,
   next: NextFunction,
 ): void => {
-  if (!req.user || req.user.role !== "DUENO") {
+  if (!req.user || !esRolDelPersonal(req.user.role) || !("negocioId" in req.user)) {
     return next(new UnauthorizedError("Usuario no autenticado"));
   }
 
@@ -19,11 +20,19 @@ export const asignarNegocioDelDueno = (
   next();
 };
 
+// Cadena de las rutas del personal (dueño o empleado, AUT-039): autenticado, con rol del personal y
+// con su negocio asignado. El orden conserva los códigos: 401 antes que 403.
+export const personalDelNegocio = [
+  authenticate,
+  requireRole(ROLES_DEL_PERSONAL),
+  asignarNegocioDelPersonal,
+];
+
 // Cadena de las rutas del dueño: autenticado, con rol DUENO y con su negocio asignado.
 export const soloDueno = [
   authenticate,
   requireRole(["DUENO"]),
-  asignarNegocioDelDueno,
+  asignarNegocioDelPersonal,
 ];
 
 // Los controladores leen el negocio con este ayudante. Si falta es un error de programación (500).

@@ -6,7 +6,7 @@ import { PerfilController } from "./perfil.controller.js";
 const router = Router();
 const controller = new PerfilController();
 
-// El perfil es propio: vale para los tres roles, sin `requireRole`.
+// El perfil es propio: vale para todos los roles, sin `requireRole`.
 router.use(authenticate);
 
 router.get("/", controller.obtener);

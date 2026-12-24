@@ -582,7 +582,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Vista previa y creación del bloqueo de tu
       expect((await disponibilidad(idCancha, "2030-02-13")).every((s) => s.isAvailable)).toBe(true);
     });
 
-    it("registra en el log la creación: dueño, cantidad y serie (o sin serie)", async () => {
+    it("registra en el log la creación: cuenta, cantidad y serie (o sin serie)", async () => {
       const idCancha = await crearCancha();
       const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
 
@@ -595,12 +595,12 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Vista previa y creación del bloqueo de tu
 
       const lineas = info.mock.calls.map((llamada) => String(llamada[0]));
       const sinSerie = lineas.find((linea) => linea.includes("creó 1 bloqueos"));
-      expect(sinSerie).toContain("[BLOQUEO]");
+      expect(sinSerie).toContain("[BLOQUEO] La cuenta");
       expect(sinSerie).toContain(idDueno);
       expect(sinSerie).toContain("sin serie");
       const serieId = resultadoDe(conSerie).serieId as string;
       const deSerie = lineas.find((linea) => linea.includes(serieId));
-      expect(deSerie).toContain("[BLOQUEO]");
+      expect(deSerie).toContain("[BLOQUEO] La cuenta");
       expect(deSerie).toContain(idDueno);
       expect(deSerie).toContain("creó 2 bloqueos");
     });

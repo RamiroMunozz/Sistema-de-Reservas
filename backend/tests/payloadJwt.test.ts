@@ -26,11 +26,12 @@ const conToken = (payload: Record<string, unknown>) => ({
   Authorization: `Bearer ${firmar(payload)}`,
 });
 
-// Rutas del dueño de las tres áreas (administración, reservas y reembolso).
-const RUTAS_DEL_DUENO = [
-  { metodo: "get", ruta: "/api/v1/admin/metrics" },
-  { metodo: "get", ruta: "/api/v1/bookings/admin/all" },
-  { metodo: "post", ruta: `/api/v1/payments/admin/payments/${randomUUID()}/refund` },
+// Rutas restringidas de las tres áreas (administración, reservas y reembolso). La de reservas es
+// también del empleado (AUT-040).
+const RUTAS_RESTRINGIDAS = [
+  { metodo: "get", ruta: "/api/v1/admin/metrics", delPersonal: false },
+  { metodo: "get", ruta: "/api/v1/bookings/admin/all", delPersonal: true },
+  { metodo: "post", ruta: `/api/v1/payments/admin/payments/${randomUUID()}/refund`, delPersonal: false },
 ] as const;
 
 // Aplicación mínima con la cadena del dueño para observar `req.idNegocio`.
@@ -50,7 +51,7 @@ describe("Payload del JWT y roles (AUT-001, AUT-006, AUT-009, AUT-012, AUT-014, 
   });
 
   describe("tokens con el payload viejo o inválido", () => {
-    for (const { metodo, ruta } of RUTAS_DEL_DUENO) {
+    for (const { metodo, ruta } of RUTAS_RESTRINGIDAS) {
       it(`un token con rol USER recibe 401 en ${metodo.toUpperCase()} ${ruta}`, async () => {
         const respuesta = await request(app)[metodo](ruta).set(
           conToken({ userId: randomUUID(), role: "USER" }),
@@ -115,8 +116,8 @@ describe("Payload del JWT y roles (AUT-001, AUT-006, AUT-009, AUT-012, AUT-014, 
     });
   });
 
-  describe("rutas del dueño con otros roles", () => {
-    for (const { metodo, ruta } of RUTAS_DEL_DUENO) {
+  describe("rutas restringidas con otros roles", () => {
+    for (const { metodo, ruta } of RUTAS_RESTRINGIDAS) {
       it(`JUGADOR recibe 403 en ${metodo.toUpperCase()} ${ruta}`, async () => {
         const respuesta = await request(app)[metodo](ruta).set(
           conToken({ userId: randomUUID(), role: "JUGADOR" }),
@@ -126,18 +127,22 @@ describe("Payload del JWT y roles (AUT-001, AUT-006, AUT-009, AUT-012, AUT-014, 
         expect(respuesta.body.detail).toBe(MENSAJE_PROHIBIDO);
       });
 
-      it(`EMPLEADO recibe 403 en ${metodo.toUpperCase()} ${ruta}`, async () => {
+      it(`SUPER_ADMIN recibe 403 en ${metodo.toUpperCase()} ${ruta}`, async () => {
         const respuesta = await request(app)[metodo](ruta).set(
-          conToken({ userId: randomUUID(), role: "EMPLEADO", negocioId: randomUUID() }),
+          conToken({ userId: randomUUID(), role: "SUPER_ADMIN" }),
         );
 
         expect(respuesta.status).toBe(403);
         expect(respuesta.body.detail).toBe(MENSAJE_PROHIBIDO);
       });
+    }
+  });
 
-      it(`SUPER_ADMIN recibe 403 en ${metodo.toUpperCase()} ${ruta}`, async () => {
+  describe("rutas solo del dueño con el empleado", () => {
+    for (const { metodo, ruta } of RUTAS_RESTRINGIDAS.filter(({ delPersonal }) => !delPersonal)) {
+      it(`EMPLEADO recibe 403 en ${metodo.toUpperCase()} ${ruta}`, async () => {
         const respuesta = await request(app)[metodo](ruta).set(
-          conToken({ userId: randomUUID(), role: "SUPER_ADMIN" }),
+          conToken({ userId: randomUUID(), role: "EMPLEADO", negocioId: randomUUID() }),
         );
 
         expect(respuesta.status).toBe(403);

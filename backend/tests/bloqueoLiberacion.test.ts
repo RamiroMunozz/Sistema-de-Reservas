@@ -389,7 +389,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Liberación de bloqueos de turnos (RES-044
       expect((await liberar("abc", tokenJugador)).status).toBe(403);
     });
 
-    it("registra en el log el dueño, el bloqueo o la serie y la cantidad liberada", async () => {
+    it("registra en el log la cuenta, el bloqueo o la serie y la cantidad liberada", async () => {
       const idCancha = await crearCancha();
       const serieId = randomUUID();
       const idSuelto = await insertarBloqueo(idCancha, DIAS_DE_LA_SERIE[3], 21);
@@ -403,10 +403,10 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Liberación de bloqueos de turnos (RES-044
       const lineas = info.mock.calls.map((llamada) => String(llamada[0]));
       const deTurno = lineas.find((linea) => linea.includes(idSuelto));
       const deSerie = lineas.find((linea) => linea.includes(serieId));
-      expect(deTurno).toContain("[BLOQUEO]");
+      expect(deTurno).toContain("[BLOQUEO] La cuenta");
       expect(deTurno).toContain(idDueno);
       expect(deTurno).toContain("(1)");
-      expect(deSerie).toContain("[BLOQUEO]");
+      expect(deSerie).toContain("[BLOQUEO] La cuenta");
       expect(deSerie).toContain(idDueno);
       expect(deSerie).toContain(idSerie);
       expect(deSerie).toContain("2 bloqueos");

@@ -153,31 +153,31 @@ Implementa D1 a D4. Cubre NEG-009, AUT-006 y AUT-015.
 - [x] 1.9 En bases temporales del contenedor descartable: `migrate deploy` desde cero; `migrate deploy` sobre una base con la semilla anterior; `npx prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code` con resultado 0; reversa con `psql -1 -v ON_ERROR_STOP=1` y nuevo `migrate deploy`. Borrar las bases temporales. Criterio de hecho: cada resultado registrado.
 - [x] 1.10 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, frente a 0.4.
 - [x] 1.11 Medir las líneas de T1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
-- [ ] 1.12 (usuario) Commit: `feat(empleados): agregar el rol de empleado y la cuenta activa`.
+- [x] 1.12 (usuario) Commit: `feat(empleados): agregar el rol de empleado y la cuenta activa`.
 
 ## Fase 2: migración de la base de desarrollo (usuario)
 
 Desde T1 el cliente de Prisma pide la columna `activo`: el backend de desarrollo falla hasta aplicar estas migraciones. **Nunca es automática**: ningún agente la ejecuta sin autorización expresa para esta base y esta operación.
 
-- [ ] 2.1 (usuario) Autorizar de forma expresa la migración de la base de desarrollo (puerto 5433). Criterio de hecho: autorización registrada en `openspec/changes/configuracion-y-empleados/apply-progress.md`; sin ella, las tareas 2.2 a 2.4 no se ejecutan.
-- [ ] 2.2 Respaldar con `pg_dump` fuera del repositorio y comprobar que el archivo no está vacío y se puede listar con `pg_restore -l`. Criterio de hecho: nombre y fecha del respaldo registrados.
-- [ ] 2.3 Aplicar `npx prisma migrate deploy` y comprobar con `migrate diff` que no hay deriva. Criterio de hecho: dos migraciones aplicadas y resultado 0.
-- [ ] 2.4 Comprobar el ingreso de un dueño y la consulta del negocio en el entorno de desarrollo. Criterio de hecho: respuestas 200 registradas sin tokens ni contraseñas.
+- [x] 2.1 (usuario) Autorizar de forma expresa la migración de la base de desarrollo (puerto 5433). Criterio de hecho: autorización registrada en `openspec/changes/configuracion-y-empleados/apply-progress.md`; sin ella, las tareas 2.2 a 2.4 no se ejecutan.
+- [x] 2.2 Respaldar con `pg_dump` fuera del repositorio y comprobar que el archivo no está vacío y se puede listar con `pg_restore -l`. Criterio de hecho: nombre y fecha del respaldo registrados.
+- [x] 2.3 Aplicar `npx prisma migrate deploy` y comprobar con `migrate diff` que no hay deriva. Criterio de hecho: dos migraciones aplicadas y resultado 0.
+- [x] 2.4 Comprobar el ingreso de un dueño y la consulta del negocio en el entorno de desarrollo. Criterio de hecho: respuestas 200 registradas sin tokens ni contraseñas.
 
 ## Fase 3: T2a, permisos y prueba de la matriz (300-390 líneas)
 
 Implementa D5 a D7. Cubre AUT-009, AUT-040, ADM-001, ADM-052, ADM-054, CAN-011 y RES-017.
 
-- [ ] 3.1 RED: crear `backend/tests/matrizDePermisos.test.ts` (proyecto `unit`, Prisma simulado) con la matriz de AUT-040 de las rutas existentes como datos, las rutas públicas, el inventario recursivo del router, la igualdad de conjuntos en los dos sentidos y el comportamiento por rol y sin token (D7). Criterio de hecho: falla porque el empleado recibe 403 en las rutas del personal; fallo registrado.
-- [ ] 3.2 GREEN: en `backend/src/core/middlewares/negocio.ts` renombrar a `asignarNegocioDelPersonal` y agregar `personalDelNegocio` (D5). Criterio de hecho: 401 antes que 403.
-- [ ] 3.3 GREEN: reordenar `backend/src/modules/admin/admin.routes.ts`: cinco rutas del personal con permiso propio y después `router.use(soloDueno)` (D6). Criterio de hecho: comentario que indica que las rutas nuevas van debajo.
-- [ ] 3.4 GREEN: en `backend/src/modules/bookings/booking.routes.ts` pasar las diez rutas a `personalDelNegocio`; corregir el comentario de roles en `backend/src/modules/perfil/perfil.routes.ts`. Criterio de hecho: 3.1 en verde; reembolso y Mercado Pago sin cambios.
-- [ ] 3.5 Comprobar que el inventario detecta una ruta sin clasificar y un prefijo no reconocido con una mutación temporal. Criterio de hecho: fallo observado y mutación deshecha.
-- [ ] 3.6 RED: en `backend/tests/bloqueoRutas.test.ts` y `backend/tests/bloqueoLiberacion.test.ts` exigir que las líneas `[BLOQUEO]` digan "La cuenta". Criterio de hecho: fallan con "El dueño".
-- [ ] 3.7 GREEN: en `backend/src/modules/bookings/bloqueo.service.ts` cambiar los tres textos y renombrar `idDueno` a `idUsuario`. Criterio de hecho: 3.6 en verde.
-- [ ] 3.8 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any`; controladores sin reglas de rol.
-- [ ] 3.9 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
-- [ ] 3.10 Medir las líneas de T2a. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 3.1 RED: crear `backend/tests/matrizDePermisos.test.ts` (proyecto `unit`, Prisma simulado) con la matriz de AUT-040 de las rutas existentes como datos, las rutas públicas, el inventario recursivo del router, la igualdad de conjuntos en los dos sentidos y el comportamiento por rol y sin token (D7). Criterio de hecho: falla porque el empleado recibe 403 en las rutas del personal; fallo registrado.
+- [x] 3.2 GREEN: en `backend/src/core/middlewares/negocio.ts` renombrar a `asignarNegocioDelPersonal` y agregar `personalDelNegocio` (D5). Criterio de hecho: 401 antes que 403.
+- [x] 3.3 GREEN: reordenar `backend/src/modules/admin/admin.routes.ts`: cinco rutas del personal con permiso propio y después `router.use(soloDueno)` (D6). Criterio de hecho: comentario que indica que las rutas nuevas van debajo.
+- [x] 3.4 GREEN: en `backend/src/modules/bookings/booking.routes.ts` pasar las diez rutas a `personalDelNegocio`; corregir el comentario de roles en `backend/src/modules/perfil/perfil.routes.ts`. Criterio de hecho: 3.1 en verde; reembolso y Mercado Pago sin cambios.
+- [x] 3.5 Comprobar que el inventario detecta una ruta sin clasificar y un prefijo no reconocido con una mutación temporal. Criterio de hecho: fallo observado y mutación deshecha.
+- [x] 3.6 RED: en `backend/tests/bloqueoRutas.test.ts` y `backend/tests/bloqueoLiberacion.test.ts` exigir que las líneas `[BLOQUEO]` digan "La cuenta". Criterio de hecho: fallan con "El dueño".
+- [x] 3.7 GREEN: en `backend/src/modules/bookings/bloqueo.service.ts` cambiar los tres textos y renombrar `idDueno` a `idUsuario`. Criterio de hecho: 3.6 en verde.
+- [x] 3.8 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any`; controladores sin reglas de rol.
+- [x] 3.9 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
+- [x] 3.10 Medir las líneas de T2a. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [ ] 3.11 (usuario) Commit: `feat(permisos): abrir la operación diaria al empleado`.
 
 ## Fase 4: T2b, operación del empleado con base (150-210 líneas)

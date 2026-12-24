@@ -96,7 +96,7 @@ export class BloqueoService {
    * Crea los bloqueos del pedido (RES-043, D10). Cada cancha es una transacción propia bajo el bloqueo de la
    * cancha, en orden de id; lo que se ocupó entre la vista previa y la creación queda en `omitidos`.
    */
-  async crear(idNegocio: string, idDueno: string, pedido: PedidoBloqueoDTO): Promise<ResultadoBloqueo> {
+  async crear(idNegocio: string, idUsuario: string, pedido: PedidoBloqueoDTO): Promise<ResultadoBloqueo> {
     const canchas = await this.canchasDelPedido(idNegocio, pedido);
     this.verificarTope(canchas, pedido);
     const serieId = pedido.repeticion.tipo === "NINGUNA" ? null : randomUUID();
@@ -104,13 +104,13 @@ export class BloqueoService {
     const omitidos: TurnoOmitido[] = [];
 
     for (const cancha of canchas) {
-      const resultado = await this.crearEnCancha(cancha, pedido, idDueno, serieId);
+      const resultado = await this.crearEnCancha(cancha, pedido, idUsuario, serieId);
       creados.push(...resultado.creados);
       omitidos.push(...resultado.omitidos);
     }
 
     const detalleSerie = creados.length > 0 && serieId ? `serie ${serieId}` : "sin serie";
-    console.info(`[BLOQUEO] El dueño ${idDueno} creó ${creados.length} bloqueos (${detalleSerie}).`);
+    console.info(`[BLOQUEO] La cuenta ${idUsuario} creó ${creados.length} bloqueos (${detalleSerie}).`);
 
     creados.sort((a, b) => a.startTime.localeCompare(b.startTime) || a.idCancha.localeCompare(b.idCancha));
     return {
@@ -121,11 +121,11 @@ export class BloqueoService {
   }
 
   /** Libera un bloqueo futuro (RES-044, D11). Uno ajeno, inexistente o que no es un bloqueo responde 404. */
-  async liberar(idNegocio: string, idDueno: string, idBloqueo: string): Promise<ResultadoLiberacion> {
+  async liberar(idNegocio: string, idUsuario: string, idBloqueo: string): Promise<ResultadoLiberacion> {
     const liberados = await this.liberarBajoBloqueo(idNegocio, idBloqueo, async (transaccion, bloqueo) =>
       this.borrar(transaccion, idNegocio, [bloqueo.id]),
     );
-    console.info(`[BLOQUEO] El dueño ${idDueno} liberó el bloqueo ${idBloqueo} (${liberados}).`);
+    console.info(`[BLOQUEO] La cuenta ${idUsuario} liberó el bloqueo ${idBloqueo} (${liberados}).`);
     return { liberados };
   }
 
@@ -133,7 +133,7 @@ export class BloqueoService {
    * Libera "esta y las siguientes" (RES-044, D12): el bloqueo indicado y los de su serie, de la misma cancha y la
    * misma hora de inicio, posteriores a él. Sin `serieId` libera solo el indicado.
    */
-  async liberarSerie(idNegocio: string, idDueno: string, idBloqueo: string): Promise<ResultadoLiberacion> {
+  async liberarSerie(idNegocio: string, idUsuario: string, idBloqueo: string): Promise<ResultadoLiberacion> {
     let serieDelBloqueo: string | null = null;
     const liberados = await this.liberarBajoBloqueo(idNegocio, idBloqueo, async (transaccion, bloqueo) => {
       serieDelBloqueo = bloqueo.serieId;
@@ -157,7 +157,7 @@ export class BloqueoService {
       return this.borrar(transaccion, idNegocio, mismaHora.map((fila) => fila.id));
     });
     const detalle = serieDelBloqueo ? `de la serie ${serieDelBloqueo} desde ${idBloqueo}` : `(sin serie) ${idBloqueo}`;
-    console.info(`[BLOQUEO] El dueño ${idDueno} liberó ${liberados} bloqueos ${detalle}.`);
+    console.info(`[BLOQUEO] La cuenta ${idUsuario} liberó ${liberados} bloqueos ${detalle}.`);
     return { liberados };
   }
 
@@ -274,12 +274,12 @@ export class BloqueoService {
   private async crearEnCancha(
     cancha: CanchaDelPedido,
     pedido: PedidoBloqueoDTO,
-    idDueno: string,
+    idUsuario: string,
     serieId: string | null,
   ): Promise<ResultadoDeCancha> {
     for (let intento = 1; intento <= 2; intento++) {
       try {
-        return await this.transaccionDeCancha(cancha, pedido, idDueno, serieId);
+        return await this.transaccionDeCancha(cancha, pedido, idUsuario, serieId);
       } catch (error) {
         if (!(error instanceof ConflictError)) throw error;
       }
@@ -307,7 +307,7 @@ export class BloqueoService {
   private transaccionDeCancha(
     cancha: CanchaDelPedido,
     pedido: PedidoBloqueoDTO,
-    idDueno: string,
+    idUsuario: string,
     serieId: string | null,
   ): Promise<ResultadoDeCancha> {
     return conBloqueoDeCancha(cancha.id, async (transaccion) => {
@@ -329,7 +329,7 @@ export class BloqueoService {
             id,
             courtId: cancha.id,
             negocioId: cancha.negocioId,
-            userId: idDueno,
+            userId: idUsuario,
             startTime: turno.inicio,
             endTime: turno.fin,
             totalPrice: 0,
