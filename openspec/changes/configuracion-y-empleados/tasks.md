@@ -282,17 +282,17 @@ Implementa D25. Cubre ADM-018, ADM-020, ADM-021, ADM-024, ADM-055 y ADM-066.
 - [x] 9b.5 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
 - [x] 9b.6 Guion G7 (orquestador). Criterio de hecho: cada paso registrado.
 - [x] 9b.7 Medir las líneas de T4c. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
-- [ ] 9b.8 (usuario) Commit: `feat(frontend): ordenar los formularios de Configuración`.
+- [x] 9b.8 (usuario) Commit: `feat(frontend): ordenar los formularios de Configuración`.
 
 ## Fase 9c: T4d, tema con vista previa (170-220 líneas)
 
 Implementa D26. Cubre ADM-062.
 
-- [ ] 9c.1 Crear `frontend/src/components/VistaPreviaTema.tsx` con `data-theme` propio y `aria-hidden`. Criterio de hecho: solo tokens, sin controles.
-- [ ] 9c.2 En `frontend/src/components/SeccionTema.tsx` mostrar las opciones en renglones con muestra de colores y "Vigente", la vista previa con su rótulo y el pie común. Criterio de hecho: elegir no cambia el tema del resto del panel.
-- [ ] 9c.3 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde, incluida `verificar:paleta` en 0.
-- [ ] 9c.4 Guion G8 (orquestador). Criterio de hecho: cada paso registrado.
-- [ ] 9c.5 Medir las líneas de T4d. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 9c.1 Crear `frontend/src/components/VistaPreviaTema.tsx` con `data-theme` propio y `aria-hidden`. Criterio de hecho: solo tokens, sin controles.
+- [x] 9c.2 En `frontend/src/components/SeccionTema.tsx` mostrar las opciones en renglones con muestra de colores y "Vigente", la vista previa con su rótulo y el pie común. Criterio de hecho: elegir no cambia el tema del resto del panel.
+- [x] 9c.3 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde, incluida `verificar:paleta` en 0.
+- [x] 9c.4 Guion G8 (orquestador). Criterio de hecho: cada paso registrado.
+- [x] 9c.5 Medir las líneas de T4d. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [ ] 9c.6 (usuario) Commit: `feat(frontend): elegir el tema con vista previa`.
 
 ## Fase 10: T5, panel del empleado y contacto oculto (330-420 líneas)

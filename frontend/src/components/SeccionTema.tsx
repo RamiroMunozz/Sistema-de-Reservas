@@ -1,10 +1,26 @@
 import React, { useState } from "react";
 import { cambiarTemaDelNegocio } from "../api/negocios";
 import { useNegocio } from "../context/useNegocio";
-import { clasesAviso } from "../utils/estilosEstado";
+import { clasesAviso, clasesInsignia } from "../utils/estilosEstado";
 import { mensajeDeError } from "../utils/mensajeDeError";
 import { normalizarTema, TEMAS, type IdTema } from "../utils/tema";
 import type { NegocioDelDueno } from "../types/index";
+import { PieDeFormulario } from "./PieDeFormulario";
+import { VistaPreviaTema } from "./VistaPreviaTema";
+
+// Muestra decorativa con los colores reales del tema: fondo, superficie, texto fuerte y acento.
+const MuestraDeColores: React.FC<{ tema: IdTema }> = ({ tema }) => (
+  <span
+    data-theme={tema}
+    aria-hidden="true"
+    className="flex shrink-0 overflow-hidden rounded-control border border-borde-fuerte bg-fondo text-texto"
+  >
+    <span className="h-5 w-3.5 bg-fondo" />
+    <span className="h-5 w-3.5 bg-superficie" />
+    <span className="h-5 w-3.5 bg-texto-fuerte" />
+    <span className="h-5 w-3.5 bg-acento" />
+  </span>
+);
 
 interface FormularioTemaProps {
   vigente: NegocioDelDueno;
@@ -24,12 +40,18 @@ const FormularioTema: React.FC<FormularioTemaProps> = ({
   const temaGuardado = normalizarTema(vigente.tema);
   const elegido = seleccion ?? temaGuardado;
   const sinCambios = elegido === temaGuardado;
+  const nombreElegido = TEMAS.find((tema) => tema.id === elegido)?.nombre;
 
   // Elegir no publica: el tema del panel cambia solo al guardar (ADM-062).
   const elegir = (tema: IdTema) => {
     setSeleccion(tema);
     setError(null);
     setGuardado(false);
+  };
+
+  const descartar = () => {
+    setSeleccion(null);
+    setError(null);
   };
 
   const guardar = async (e: React.FormEvent) => {
@@ -53,34 +75,51 @@ const FormularioTema: React.FC<FormularioTemaProps> = ({
   };
 
   return (
-    <form onSubmit={guardar} className="space-y-3">
-      <fieldset disabled={guardando}>
-        <legend className="sr-only">Tema</legend>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {TEMAS.map((tema) => (
-            <label
-              key={tema.id}
-              className={`min-h-11 flex items-center gap-2 px-3 py-2 rounded-panel border cursor-pointer transition ${
-                elegido === tema.id
-                  ? "border-acento bg-acento/10"
-                  : "border-borde-fuerte bg-fondo hover:border-texto-tenue"
-              }`}
-            >
-              <input
-                type="radio"
-                name="tema"
-                value={tema.id}
-                checked={elegido === tema.id}
-                onChange={() => elegir(tema.id)}
-                className="accent-acento"
-              />
-              <span className="text-sm font-semibold text-texto-fuerte">
-                {tema.nombre}
-              </span>
-            </label>
-          ))}
+    <form onSubmit={guardar} className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[18rem_minmax(0,1fr)] md:items-start">
+        <fieldset disabled={guardando} className="min-w-0">
+          <legend className="sr-only">Tema</legend>
+          <div className="space-y-2">
+            {TEMAS.map((tema) => (
+              <label
+                key={tema.id}
+                className={`min-h-11 flex items-center gap-2 px-3 py-2 rounded-panel border cursor-pointer transition ${
+                  elegido === tema.id
+                    ? "border-acento bg-acento/10"
+                    : "border-borde-fuerte bg-fondo hover:border-texto-tenue"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="tema"
+                  value={tema.id}
+                  checked={elegido === tema.id}
+                  onChange={() => elegir(tema.id)}
+                  className="accent-acento"
+                />
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+                  <span className="text-sm font-semibold text-texto-fuerte">
+                    {tema.nombre}
+                  </span>
+                  {temaGuardado === tema.id && (
+                    <span className={`text-[10px] py-0.5 font-bold uppercase ${clasesInsignia("exito")}`}>
+                      Vigente
+                    </span>
+                  )}
+                </span>
+                <MuestraDeColores tema={tema.id} />
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="min-w-0 space-y-2">
+          <p className="text-xs font-semibold text-texto-suave">
+            Vista previa: {nombreElegido}
+          </p>
+          <VistaPreviaTema tema={elegido} />
         </div>
-      </fieldset>
+      </div>
 
       {error !== null && (
         <div
@@ -91,22 +130,13 @@ const FormularioTema: React.FC<FormularioTemaProps> = ({
         </div>
       )}
 
-      {guardado && (
-        <div
-          role="status"
-          className={`p-3 rounded-panel text-xs ${clasesAviso("exito")}`}
-        >
-          Tema guardado.
-        </div>
-      )}
-
-      <button
-        type="submit"
-        disabled={guardando || sinCambios}
-        className="min-h-11 px-4 py-2 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control text-sm transition disabled:opacity-50"
-      >
-        {guardando ? "Guardando..." : "Guardar tema"}
-      </button>
+      <PieDeFormulario
+        hayCambios={!sinCambios}
+        guardando={guardando}
+        guardado={guardado}
+        rotuloGuardar="Guardar tema"
+        onDescartar={descartar}
+      />
     </form>
   );
 };

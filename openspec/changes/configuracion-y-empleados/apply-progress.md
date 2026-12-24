@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos) y de T4c las tareas 9b.1 a 9b.7: 105 de 155 tareas.
-- Pendientes: 9b.8 (commit del usuario) y la fase 9c en adelante.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (114 sobre el presupuesto: consultar antes del commit).
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto) y de T4d las tareas 9c.1 a 9c.5: 111 de 155 tareas.
+- Pendientes: 9c.6 (commit del usuario) y la fase 10 en adelante.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189.
 
 ## Fase 0
 
@@ -707,3 +707,65 @@ Tres ajustes de estilo del orquestador tras mirar las capturas, con los cinco co
 - `SeccionMercadoPago`: sin `max-w-2xl`, para igualar el ancho de las demás secciones.
 
 No probado: política, seña y Mercado Pago a la vista en los cinco temas, Firefox, lector de pantalla y teléfono real. Servidores detenidos y semilla recargada (borra también el segundo negocio).
+
+## T4d: tema con vista previa (2026-12-24)
+
+Hechas 9c.1 a 9c.3 y 9c.5. Sin backend.
+
+### Archivos
+
+Nuevo: `frontend/src/components/VistaPreviaTema.tsx`. Modificado: `frontend/src/components/SeccionTema.tsx`.
+
+### Diferencias de comportamiento (deducidas del código; sin ver en el navegador)
+
+- Las cinco opciones pasan de una grilla a renglones, con "Vigente" en el tema guardado y una muestra decorativa de cuatro colores (fondo, superficie, texto fuerte y acento).
+- Vista previa del tema elegido, rotulada "Vista previa: <tema>": a la derecha de las opciones desde `md` (columna de 18rem para las opciones) y debajo en anchos menores. No es región viva.
+- Termina con el pie común: "Descartar" vuelve al vigente y borra el error; "Cambios guardados" reemplaza al aviso "Tema guardado.", y el estado y el foco siguen a `PieDeFormulario`.
+- El guardado, la conservación de la selección tras un error, la carga con "Reintentar" y la caché y la barra no cambian.
+
+Textos nuevos: "Vigente", "Vista previa: <tema>" y, dentro del bloque oculto a lectores, "Tu negocio", "Mi Perfil", "17:00", "18:00", "19:00", "18:00 · Cliente de ejemplo", "19:00 · Cliente de ejemplo", "Confirmada", "Pendiente de pago" y "Reservar". "Sin cambios", "Cambios sin guardar", "Cambios guardados" y "Descartar" vienen del pie común.
+
+### Cierre del frontend (9c.3, en paralelo)
+
+| Comando | Resultado |
+|---|---|
+| `lint` (`eslint .`) | Código 0 |
+| `build` (`tsc -b` y `vite build`) | Código 0; 1956 módulos |
+| `verificar:paleta` | Código 0; total 0 |
+| `verificar:contraste` | Código 0; todos los pares cumplen en 5 temas |
+| `verificar:temas` | Código 0; 5 temas, 5 rutas fijas y 39 casos |
+
+CSS compilado: presentes `grid-template-columns:18rem minmax(0,1fr)` y `.bg-texto-fuerte`. El frontend no tiene ejecutor de pruebas: no hay evidencia RED y GREEN.
+
+El renglón elegido conserva `bg-acento/10` (como en la política), que `verificar:contraste` no mide. Calculado aparte sobre `superficie`, en los cinco temas: `texto-fuerte` 8,38 o más y `exito` ("Vigente") 5,17 o más.
+
+### 9c.5: líneas
+
+Sin `openspec/`: 118 en `SeccionTema.tsx` (74 agregadas y 44 borradas) más 71 del archivo nuevo. **Total: 189**, dentro de 400.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm run build`: código 0 |
+| Verificación en ejecución | Pendiente: guion G8 (9c.4) |
+| Límite de reversa | Los dos archivos del frontend; sin datos |
+
+### Desvíos y pendientes
+
+- Sin desvíos del diseño. No verificado: nada en el navegador.
+
+### 9c.4: guion G8 (orquestador)
+
+Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas_prueba`. El error se inyectó desviando el pedido a una ruta inexistente.
+
+| Paso | Resultado |
+|---|---|
+| 1. Las 25 combinaciones de tema vigente y elegido | Cambia solo la vista previa; el panel y "Vigente" no se mueven; la vista previa de cada tema es igual sin importar el tema del panel. Los 38 tokens `--tema-*` coinciden con los del tema aplicado a la página, en los cinco |
+| 2. Descartar | Vuelve al vigente desde los cinco, sin pedidos |
+| 3. Guardar | El panel cambia sin recargar, en los cinco. Un visitante vio "Cacao" y, después de otro guardado y de recargar, "Claro" |
+| 4. Error | Mensaje, selección conservada, panel con su tema y "Cambios sin guardar"; elegir otro tema borra el mensaje |
+
+Teclado: las flechas recorren las opciones, Enter guarda y el foco pasa al estado. Sin elementos enfocables en la vista previa. Sin desplazamiento horizontal ni textos cortados a 320, 768 y 1024 px; "Bosque suave" vigente ocupa dos líneas a 320 px (57 px). Opciones de 44 px o más.
+
+No probado: Firefox, lector de pantalla y teléfono real. Servidores detenidos y semilla recargada.
