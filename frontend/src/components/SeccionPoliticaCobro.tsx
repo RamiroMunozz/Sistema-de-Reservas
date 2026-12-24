@@ -2,11 +2,13 @@ import React, { useEffect, useState } from "react";
 import { AlertTriangle, Wallet } from "lucide-react";
 import api from "../api/axios";
 import type {
+  ComplejoAdmin,
   EstadoConexionMercadoPago,
   PoliticaCobro,
 } from "../types/index.js";
 import { clasesAviso, clasesInsignia } from "../utils/estilosEstado";
 import { mensajeDeError } from "../utils/mensajeDeError";
+import { PorcentajeSena } from "./PorcentajeSena";
 
 // Respuesta de GET y PATCH /admin/politica-cobro (ADM-023).
 interface RespuestaPoliticaCobro {
@@ -29,7 +31,7 @@ const OPCIONES: OpcionPolitica[] = [
     valor: "SENA",
     titulo: "Seña en línea",
     descripcion:
-      "Se paga una seña por Mercado Pago al reservar y el resto en el complejo. El porcentaje se ajusta en la pestaña Canchas.",
+      "Se paga una seña por Mercado Pago al reservar y el resto en el complejo. El porcentaje se ajusta en esta misma sección.",
   },
   {
     valor: "EN_EL_LUGAR",
@@ -46,13 +48,13 @@ interface Aviso {
   mensaje: string;
 }
 
-interface SeccionPoliticaCobroProps {
+interface TarjetaPoliticaCobroProps {
   /** Cambia cuando la conexión de Mercado Pago cambia en otra sección: se vuelve a consultar. */
   versionConexion: number;
 }
 
 // Política de cobro del negocio, con aviso si es en línea sin Mercado Pago (ADM-024).
-export const SeccionPoliticaCobro: React.FC<SeccionPoliticaCobroProps> = ({
+const TarjetaPoliticaCobro: React.FC<TarjetaPoliticaCobroProps> = ({
   versionConexion,
 }) => {
   const [politica, setPolitica] = useState<PoliticaCobro | null>(null);
@@ -249,3 +251,18 @@ export const SeccionPoliticaCobro: React.FC<SeccionPoliticaCobroProps> = ({
     </div>
   );
 };
+
+interface SeccionPoliticaCobroProps extends TarjetaPoliticaCobroProps {
+  complejos: ComplejoAdmin[];
+}
+
+// La política y, debajo, la seña en su propia tarjeta y formulario (ADM-018, D19).
+export const SeccionPoliticaCobro: React.FC<SeccionPoliticaCobroProps> = ({
+  versionConexion,
+  complejos,
+}) => (
+  <div className="space-y-4">
+    <TarjetaPoliticaCobro versionConexion={versionConexion} />
+    <PorcentajeSena complejos={complejos} />
+  </div>
+);

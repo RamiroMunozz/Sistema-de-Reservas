@@ -242,18 +242,18 @@ Implementa D12 a D14. Cubre NEG-037, NEG-038, AUT-016, AUT-039 y AUT-040.
 - [x] 7.10 Con HTTP real contra `reservas_prueba`: desactivar un empleado con sesión abierta, comprobar su 401 en el siguiente pedido y en la renovación, reactivar e ingresar. Criterio de hecho: códigos registrados sin tokens.
 - [x] 7.11 Revisar fugas entre negocios de T3a, T3b1 y T3b2 con el agente `revisor-multitenant` (lo lanza el orquestador). Criterio de hecho: informe registrado y hallazgos corregidos o consultados.
 - [x] 7.12 Medir las líneas de T3b2. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
-- [ ] 7.13 (usuario) Commit: `feat(empleados): desactivar y reactivar con cierre de sesiones`.
+- [x] 7.13 (usuario) Commit: `feat(empleados): desactivar y reactivar con cierre de sesiones`.
 
 ## Fase 8: T4a, la seña pasa a la política de cobro (300-350 líneas)
 
 Implementa D19. Cubre ADM-018 y ADM-024. La tarjeta sigue en "Canchas" hasta T4b.
 
-- [ ] 8.1 Crear `frontend/src/components/PorcentajeSena.tsx`: selector de complejo propio y `FormularioSena` con `key` por complejo, mudando sin cambiar reglas ni textos la carga y el guardado desde `frontend/src/pages/AdminDashboard.tsx`. Criterio de hecho: sin `setState` síncrono en el efecto.
-- [ ] 8.2 En `frontend/src/components/SeccionPoliticaCobro.tsx` mostrar la seña en su propia tarjeta debajo de la política (D19) y cambiar el texto a "El porcentaje se ajusta en esta misma sección.". Criterio de hecho: sin formularios anidados.
-- [ ] 8.3 En `frontend/src/pages/AdminDashboard.tsx` montar la seña debajo de la política, dejar el selector de complejo solo para el alta de cancha y reducir `handleSelectComplex`. Criterio de hecho: el porcentaje ya no se pide al abrir el panel en otra pestaña.
-- [ ] 8.4 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
-- [ ] 8.5 Guion G0 (orquestador). Criterio de hecho: cada paso registrado.
-- [ ] 8.6 Medir las líneas de T4a. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 8.1 Crear `frontend/src/components/PorcentajeSena.tsx`: selector de complejo propio y `FormularioSena` con `key` por complejo, mudando sin cambiar reglas ni textos la carga y el guardado desde `frontend/src/pages/AdminDashboard.tsx`. Criterio de hecho: sin `setState` síncrono en el efecto.
+- [x] 8.2 En `frontend/src/components/SeccionPoliticaCobro.tsx` mostrar la seña en su propia tarjeta debajo de la política (D19) y cambiar el texto a "El porcentaje se ajusta en esta misma sección.". Criterio de hecho: sin formularios anidados.
+- [x] 8.3 En `frontend/src/pages/AdminDashboard.tsx` montar la seña debajo de la política, dejar el selector de complejo solo para el alta de cancha y reducir `handleSelectComplex`. Criterio de hecho: el porcentaje ya no se pide al abrir el panel en otra pestaña.
+- [x] 8.4 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
+- [x] 8.5 Guion G0 (orquestador). Criterio de hecho: cada paso registrado.
+- [x] 8.6 Medir las líneas de T4a. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [ ] 8.7 (usuario) Commit: `refactor(frontend): mover la seña a la política de cobro`.
 
 ## Fase 9: T4b, pestaña "Configuración" (290-350 líneas)

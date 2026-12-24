@@ -19,7 +19,6 @@ import {
   ShieldAlert,
   MessageCircle,
   Undo2,
-  Percent,
   CreditCard,
   ChartColumn,
   Lock,
@@ -427,7 +426,7 @@ export const AdminDashboard: React.FC = () => {
 
   // Canchas
   const [complejos, setComplejos] = useState<ComplejoAdmin[]>([]);
-  // Complejo elegido: el alta de cancha y el porcentaje de seña se aplican a este (ADM-009).
+  // Complejo elegido: el alta de cancha se aplica a este (ADM-009).
   const [complexId, setComplexId] = useState("");
   const courts: CanchaAdmin[] = complejos.flatMap((complejo) => complejo.courts);
   // Desactivar y reactivar (CAN-019)
@@ -557,15 +556,6 @@ export const AdminDashboard: React.FC = () => {
     message: string;
   } | null>(null);
 
-  // Porcentaje de seña del complejo (ADM-018)
-  const [depositPercent, setDepositPercent] = useState<number | null>(null);
-  const [depositInput, setDepositInput] = useState("");
-  const [depositSaving, setDepositSaving] = useState(false);
-  const [depositFeedback, setDepositFeedback] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
-
   // Alta de cancha (CAN-014)
   const [formLoading, setFormLoading] = useState(false);
   const [errorAlta, setErrorAlta] = useState<string | null>(null);
@@ -665,87 +655,6 @@ export const AdminDashboard: React.FC = () => {
       isMounted = false;
     };
   }, [activeTab, consultaHistorial]);
-
-  // 4. Cargar el porcentaje de seña del complejo (ADM-018)
-  useEffect(() => {
-    if (!complexId) return;
-    let isMounted = true;
-
-    api
-      .get<{ id: string; depositPercent: number }>(
-        `/admin/complexes/${complexId}/deposit-percent`,
-      )
-      .then((res) => {
-        if (isMounted) {
-          setDepositPercent(res.data.depositPercent);
-          setDepositInput(String(res.data.depositPercent));
-        }
-      })
-      .catch((err: unknown) => {
-        if (isMounted) {
-          setDepositFeedback({
-            type: "error",
-            message: mensajeDeError(
-              err,
-              "No se pudo cargar el porcentaje de seña.",
-            ),
-          });
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [complexId]);
-
-  // Elegir complejo (ADM-009): la seña se recarga para el complejo nuevo
-  const handleSelectComplex = (idComplejo: string) => {
-    setComplexId(idComplejo);
-    setDepositPercent(null);
-    setDepositInput("");
-    setDepositFeedback(null);
-  };
-
-  // Guardar el porcentaje de seña (ADM-018): entero de 1 a 100
-  const handleSaveDepositPercent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const texto = depositInput.trim();
-    const valor = Number(texto);
-    if (texto === "" || !Number.isInteger(valor) || valor < 1 || valor > 100) {
-      setDepositFeedback({
-        type: "error",
-        message: "Ingresá un número entero entre 1 y 100.",
-      });
-      return;
-    }
-
-    setDepositSaving(true);
-    setDepositFeedback(null);
-    try {
-      const res = await api.patch<{ id: string; depositPercent: number }>(
-        `/admin/complexes/${complexId}/deposit-percent`,
-        { depositPercent: valor },
-      );
-      setDepositPercent(res.data.depositPercent);
-      setDepositInput(String(res.data.depositPercent));
-      setDepositFeedback({
-        type: "success",
-        message: `Porcentaje de seña actualizado: ${res.data.depositPercent}%.`,
-      });
-    } catch (err: unknown) {
-      // Se conserva el valor anterior en el campo.
-      setDepositInput(depositPercent === null ? "" : String(depositPercent));
-      setDepositFeedback({
-        type: "error",
-        message: mensajeDeError(
-          err,
-          "No se pudo guardar el porcentaje de seña.",
-        ),
-      });
-    } finally {
-      setDepositSaving(false);
-    }
-  };
 
   // Reembolsar un pago (ADM-017): mueve plata real, pide confirmación
   const handleRefundPayment = async (
@@ -936,7 +845,7 @@ export const AdminDashboard: React.FC = () => {
     try {
       const res = await api.post<Court>("/admin/courts", {
         ...datos,
-        // El complejo del alta es el del selector compartido con la seña (ADM-015).
+        // El complejo del alta es el del selector del formulario de alta.
         complexId: complexId || undefined,
         isActive: true,
       });
@@ -1273,14 +1182,17 @@ export const AdminDashboard: React.FC = () => {
         />
       )}
 
-      {/* Datos del negocio (ADM-055), política de cobro con su aviso de Mercado Pago (ADM-024) y tema (ADM-062), solo en la pestaña "Canchas" */}
+      {/* Datos del negocio (ADM-055), política de cobro con su aviso de Mercado Pago (ADM-024) y la seña (ADM-018), y tema (ADM-062), solo en la pestaña "Canchas" */}
       {activeTab === "courts" && (
         <div className="mb-10">
           <div className="mb-10">
             <SeccionDatosNegocio />
           </div>
           <div className="mb-10">
-            <SeccionPoliticaCobro versionConexion={versionConexion} />
+            <SeccionPoliticaCobro
+              versionConexion={versionConexion}
+              complejos={complejos}
+            />
           </div>
           <SeccionTema />
         </div>
@@ -1634,7 +1546,7 @@ export const AdminDashboard: React.FC = () => {
                 <select
                   id="selector-complejo"
                   value={complexId}
-                  onChange={(e) => handleSelectComplex(e.target.value)}
+                  onChange={(e) => setComplexId(e.target.value)}
                   className="w-full bg-campo border border-borde-fuerte rounded-control py-2.5 px-3 text-texto-fuerte text-sm focus:outline-none focus:border-acento transition"
                 >
                   {complejos.map((complejo) => (
@@ -1654,50 +1566,6 @@ export const AdminDashboard: React.FC = () => {
               error={errorAlta}
               onEnviar={handleCreateCourt}
             />
-
-            <form
-              onSubmit={handleSaveDepositPercent}
-              className="mt-8 pt-6 border-t border-borde space-y-3"
-            >
-              <h2 className="text-lg font-bold text-texto-fuerte flex items-center gap-2">
-                <Percent className="w-5 h-5 text-acento-texto" />
-                Porcentaje de seña
-              </h2>
-              <p className="text-texto-suave text-xs">
-                Vigente: {depositPercent === null ? "—" : `${depositPercent}%`}.
-                Aplica a las reservas nuevas de invitados.
-              </p>
-              {depositFeedback && (
-                <div
-                  className={`p-3 rounded-panel text-xs ${clasesAviso(
-                    depositFeedback.type === "success" ? "exito" : "error",
-                  )}`}
-                >
-                  {depositFeedback.message}
-                </div>
-              )}
-              <div className="flex gap-2">
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={100}
-                  step={1}
-                  value={depositInput}
-                  onChange={(e) => setDepositInput(e.target.value)}
-                  disabled={depositPercent === null}
-                  aria-label="Porcentaje de seña"
-                  className="w-full bg-campo border border-borde-fuerte rounded-control py-2.5 px-3 text-texto-fuerte text-sm focus:outline-none focus:border-acento transition disabled:opacity-50"
-                />
-                <button
-                  type="submit"
-                  disabled={depositSaving || depositPercent === null}
-                  className="px-4 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control text-sm transition disabled:opacity-50"
-                >
-                  {depositSaving ? "Guardando..." : "Guardar"}
-                </button>
-              </div>
-            </form>
           </div>
 
           <div className="lg:col-span-2">

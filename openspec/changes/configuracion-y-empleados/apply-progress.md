@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas) y T3b2 (7.1 a 7.12): 80 de 155 tareas.
-- Pendientes: 7.13 (commit del usuario) y la fase 8 en adelante.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603 (supera 400: consultar antes del commit).
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11) y de T4a las tareas 8.1 a 8.6: 87 de 155 tareas.
+- Pendientes: 8.7 (commit del usuario) y la fase 9 en adelante.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358.
 
 ## Fase 0
 
@@ -499,3 +499,65 @@ Cierre repetido: `tsc` 0; `unit` 1978 de 1978 en 67 archivos (también con la ba
 Líneas finales de T3b2: **603** (producción 99, pruebas 504).
 
 Preexistente, sin verificar: `errorHandler.ts` registra el error completo en los 500; falta comprobar si un error de Prisma podría incluir datos personales.
+
+## T4a: la seña pasa a la política de cobro (2026-12-24)
+
+Estado: hechas 8.1 a 8.4 y 8.6. Pendientes: 8.5 (guion G0, orquestador) y 8.7 (usuario). Sin cambios en el backend.
+
+### Archivos
+
+- Nuevo: `frontend/src/components/PorcentajeSena.tsx` (tarjeta con selector de complejo propio y `FormularioSena` con `key` por complejo).
+- Modificados: `frontend/src/components/SeccionPoliticaCobro.tsx` (la tarjeta anterior queda como `TarjetaPoliticaCobro` y la sección suma la seña debajo; texto "en esta misma sección") y `frontend/src/pages/AdminDashboard.tsx` (sin estado, efecto, guardado, formulario ni `handleSelectComplex` de la seña).
+
+### Diferencias de comportamiento (deducidas del código; sin ver en el navegador)
+
+- La seña está en su tarjeta debajo de la política, no en la columna del alta; el campo tiene ancho máximo `max-w-sm`.
+- `deposit-percent` ya no se pide al cargar el panel: se pide cada vez que se entra en "Canchas". Entre tanto se ve "—" con el campo deshabilitado.
+- Al salir de "Canchas" se pierden lo escrito sin guardar, el aviso y el complejo elegido para la seña (antes se conservaban).
+- El selector de la seña y el del alta son independientes: con más de un complejo hay dos.
+- Si se cambia de complejo o de pestaña con un guardado en curso, su respuesta se descarta: no hay aviso y el complejo nuevo no muestra el valor ni "Guardando..." del anterior.
+
+### Cierre del frontend (8.4, en paralelo)
+
+| Comando | Resultado |
+|---|---|
+| `eslint .` | Código 0 |
+| `tsc -b` y `vite build` | Código 0; 1949 módulos |
+| `verificar:paleta` | Código 0; total 0 |
+| `verificar:contraste` | Código 0; todos los pares cumplen en 5 temas |
+| `verificar:temas` | Código 0; 5 temas, 5 rutas fijas y 39 casos |
+
+El frontend no tiene ejecutor de pruebas: no hay evidencia RED y GREEN.
+
+### 8.6: líneas
+
+Sin `openspec/`: 171 en archivos seguidos (28 agregadas y 143 borradas) más 187 del archivo nuevo. **Total: 358**, dentro de 400.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm run build`: código 0 |
+| Verificación en ejecución | Pendiente: guion G0 (8.5) |
+| Límite de reversa | Los tres archivos del frontend; sin datos |
+
+### Desvíos y pendientes
+
+- Sin desvíos del diseño. No verificado: nada en el navegador.
+
+### 8.5: guion G0 (orquestador)
+
+Chromium, compilación de producción en 5190 y backend en 3101 contra `reservas_prueba`, con un segundo complejo cargado (seña 55). Todo correcto:
+
+| Paso | Resultado |
+|---|---|
+| 1. "Canchas" | La seña está debajo de "Política de cobro"; el texto de la política dice "en esta misma sección" |
+| 2. Guardar 40 | `PATCH` 200, "Vigente: 40%" y aviso de éxito |
+| 3. 0, 150 y vacío | Aviso de rango, sin pedido (con la validación nativa apartada; la nativa también rechaza 150) |
+| 4. Dos complejos | 40 y 55, cada uno con el suyo y sin el aviso del otro; el selector del alta no cambia la seña ni pide nada |
+| 5. Panel en la grilla | Cuatro pedidos, ninguno de `deposit-percent`; se pide al entrar en "Canchas" |
+| 6. Error al guardar | 404 provocado: "Complejo no encontrado" y el campo vuelve a 40 |
+
+Además: el alta creó la cancha en el complejo de su propio selector (comprobado en la base); sin desplazamiento horizontal a 320, 360 y 768 px; sin formularios anidados. Servidores detenidos y semilla recargada.
+
+No probado: guardar y cambiar de complejo o de pestaña con la respuesta en curso.
