@@ -1,8 +1,12 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
+import type { PermisoEmpleado } from "@prisma/client";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
+import { fechaDelNegocio } from "../src/core/tiempo/horaNegocio.js";
+import { generarToken, hashearToken } from "../src/modules/public/tokenAcceso.js";
+import { conectarNegocioFalso } from "./ayudantes/conexionMercadoPagoFalsa.js";
 import {
   borrarNegocioDePrueba,
   crearNegocioDePrueba,
@@ -11,14 +15,46 @@ import {
 } from "./ayudantes/negociosDePrueba.js";
 import { payloadDePrueba } from "./ayudantes/tokens.js";
 
-// Operación del empleado sobre su negocio, con datos reales (AUT-040): las 15 rutas del personal, el
-// aislamiento entre negocios y los límites del rol. Solo corre contra la base descartable.
+// Operación del empleado sobre su negocio, con datos reales (AUT-040 y AUT-042): las 15 rutas de la
+// operación diaria, los accesos, el aislamiento entre negocios y los límites del rol. Solo corre contra
+// la base descartable. Mercado Pago es un doble: nada llama al servicio real.
+const { obtenerPago, reembolsarPago } = vi.hoisted(() => ({
+  obtenerPago: vi.fn(),
+  reembolsarPago: vi.fn(),
+}));
+
+vi.mock("../src/core/integraciones/mercadoPago.js", async (importOriginal) => ({
+  crearPreferencia: vi.fn(),
+  verificarAplicacionConfigurada: vi.fn(),
+  expirarPreferencia: vi.fn(),
+  obtenerPago,
+  reembolsarPago,
+  estadoHttpDeMercadoPago: (
+    await importOriginal<typeof import("../src/core/integraciones/mercadoPago.js")>()
+  ).estadoHttpDeMercadoPago,
+}));
+
+vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () => {
+  const { ConexionMercadoPagoServiceFalso } = await import(
+    "./ayudantes/conexionMercadoPagoFalsa.js"
+  );
+  return { ConexionMercadoPagoService: ConexionMercadoPagoServiceFalso };
+});
+
 const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const RUTA_ADMIN = "/api/v1/admin";
 const RUTA_RESERVAS = "/api/v1/bookings/admin";
 const RUTA_BLOQUEOS = `${RUTA_RESERVAS}/bloqueos`;
 const MENSAJE_PROHIBIDO = "No tienes los permisos necesarios para realizar esta acción";
+
+// Los accesos operativos que reciben los empleados anteriores al cambio (AUT-042).
+const ACCESOS_INICIALES: PermisoEmpleado[] = [
+  "COBRAR",
+  "BLOQUEAR_TURNOS",
+  "VER_RESERVAS",
+  "ADMINISTRAR_CANCHAS",
+];
 
 // Fechas lejanas: ningún caso depende de la hora en que corren las pruebas.
 const DIA = "2033-03-07";
@@ -81,6 +117,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Operación del empleado en su negocio (AUT
   const crearUsuario = async (
     role: "JUGADOR" | "DUENO" | "EMPLEADO",
     negocioId: string | null,
+    permisos: PermisoEmpleado[] = role === "EMPLEADO" ? ACCESOS_INICIALES : [],
   ): Promise<string> => {
     const usuario = await prisma.user.create({
       data: {
@@ -91,6 +128,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Operación del empleado en su negocio (AUT
         phone: "1155550000",
         role,
         negocioId,
+        permisos,
       },
     });
     return usuario.id;
@@ -210,8 +248,12 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Operación del empleado en su negocio (AUT
   beforeAll(async () => {
     vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
     vi.spyOn(console, "info").mockImplementation(() => undefined);
+    obtenerPago.mockResolvedValue({ status: "approved" });
+    reembolsarPago.mockResolvedValue({ id: 1 });
     a = await crearLado();
     b = await crearLado();
+    conectarNegocioFalso(a.negocio.id);
+    conectarNegocioFalso(b.negocio.id);
     idJugador = await crearUsuario("JUGADOR", null);
     idCanchaFija = await crearCancha(a);
     idCanchaQueSeMuda = await crearCancha(a);
@@ -608,6 +650,262 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Operación del empleado en su negocio (AUT
     expect(await prisma.user.findUniqueOrThrow({ where: { id: a.idEmpleado } })).toMatchObject({
       role: "EMPLEADO",
       negocioId: a.negocio.id,
+    });
+  });
+
+  describe("accesos del empleado (AUT-040, AUT-042)", () => {
+    const empleadoCon = async (lado: Lado, permisos: PermisoEmpleado[]) => {
+      const id = await crearUsuario("EMPLEADO", lado.negocio.id, permisos);
+      return { id, token: conToken("EMPLEADO", id, lado.negocio.id) };
+    };
+
+    // Un pago a devolver, sobre una reserva propia del negocio.
+    const crearPago = async (lado: Lado): Promise<string> => {
+      const pago = await prisma.bookingPayment.create({
+        data: {
+          bookingId: await crearReserva(lado),
+          mpPaymentId: String(randomInt(1_000_000_000, 9_999_999_999)),
+          amount: 300,
+          isValid: false,
+          refundReason: "DUPLICATE_PAYMENT",
+        },
+      });
+      return pago.id;
+    };
+
+    const rutaReembolso = (idPago: string) => `/api/v1/payments/admin/payments/${idPago}/refund`;
+
+    const estadosDe = async (pedidos: request.Test[]): Promise<number[]> => {
+      const estados: number[] = [];
+      // De a uno: varios pedidos escriben sobre el mismo recurso.
+      for (const pedido of pedidos) {
+        estados.push((await pedido).status);
+      }
+      return estados;
+    };
+
+    it("sin accesos opera la agenda, los turnos y su perfil, y recibe 403 en lo demás sin cambios", async () => {
+      const { token } = await empleadoCon(a, []);
+      const courtId = await crearCancha(a);
+      const carga = await request(app).post(`${RUTA_RESERVAS}/create`).set(token).send(turno(courtId, 10));
+      expect(carga.status).toBe(201);
+      const cambiar = (status: string) =>
+        request(app).patch(`${RUTA_RESERVAS}/${carga.body.id}/status`).set(token).send({ status });
+
+      expect(
+        await estadosDe([
+          request(app).get(`${RUTA_RESERVAS}/daily?date=${DIA}`).set(token),
+          cambiar("COMPLETED"),
+          cambiar("CONFIRMED"),
+          cambiar("CANCELLED"),
+          request(app).get(`${RUTA_ADMIN}/complexes`).set(token),
+          request(app).get(`${RUTA_ADMIN}/negocio`).set(token),
+          request(app).get("/api/v1/perfil").set(token),
+          request(app)
+            .patch("/api/v1/perfil")
+            .set(token)
+            .send({ firstName: "Sin", lastName: "Accesos", phone: "5491155551234" }),
+        ]),
+      ).toEqual(Array.from({ length: 8 }, () => 200));
+
+      // Con recursos propios y reales: el rechazo se debe al acceso y no a los datos.
+      const reserva = await crearReserva(a, "CONFIRMED", true);
+      const bloqueo = await crearBloqueo(a, randomUUID());
+      const idPago = await crearPago(a);
+      const libre = await crearCancha(a);
+      obtenerPago.mockClear();
+      reembolsarPago.mockClear();
+      const antes = [await fotoDe(a), await fotoDe(b)];
+      const negados = [
+        request(app)
+          .post(`${RUTA_ADMIN}/courts`)
+          .set(token)
+          .send({ complexId: a.idComplejo, name: "Cancha negada", sport: "pádel", surface: "CEMENTO", pricePerSlot: 1000 }),
+        request(app).patch(`${RUTA_ADMIN}/courts/${libre}`).set(token).send({ pricePerSlot: 1500 }),
+        request(app).put(`${RUTA_ADMIN}/courts/${libre}/horarios`).set(token).send({ schedules: semana() }),
+        request(app).get(`${RUTA_RESERVAS}/all`).set(token),
+        request(app).put(`${RUTA_RESERVAS}/${reserva}/cobro`).set(token).send({ medio: "EFECTIVO" }),
+        request(app).delete(`${RUTA_RESERVAS}/${reserva}/cobro`).set(token),
+        request(app).post(`${RUTA_BLOQUEOS}/vista-previa`).set(token).send(pedidoDeBloqueo([libre])),
+        request(app).post(RUTA_BLOQUEOS).set(token).send(pedidoDeBloqueo([libre])),
+        request(app).delete(`${RUTA_BLOQUEOS}/${bloqueo}`).set(token),
+        request(app).delete(`${RUTA_BLOQUEOS}/${bloqueo}/serie`).set(token),
+        request(app).get(`${RUTA_ADMIN}/metrics?startDate=${DIA}&endDate=${DIA}`).set(token),
+        request(app).get(`${RUTA_ADMIN}/recaudacion?startDate=${DIA}&endDate=${DIA}`).set(token),
+        request(app).get(`${RUTA_ADMIN}/ocupacion?startDate=${DIA}&endDate=${DIA}`).set(token),
+        request(app).post(rutaReembolso(idPago)).set(token),
+      ];
+      for (const pedido of negados) {
+        const respuesta = await pedido;
+        expect([respuesta.status, respuesta.body.detail]).toEqual([403, MENSAJE_PROHIBIDO]);
+      }
+      expect([await fotoDe(a), await fotoDe(b)]).toEqual(antes);
+      expect(obtenerPago).not.toHaveBeenCalled();
+      expect(reembolsarPago).not.toHaveBeenCalled();
+    });
+
+    it("con solo ADMINISTRAR_CANCHAS crea, edita y cambia horarios", async () => {
+      const { token } = await empleadoCon(a, ["ADMINISTRAR_CANCHAS"]);
+      const alta = await request(app)
+        .post(`${RUTA_ADMIN}/courts`)
+        .set(token)
+        .send({ complexId: a.idComplejo, name: "Cancha con acceso", sport: "pádel", surface: "CEMENTO", pricePerSlot: 1000 });
+
+      expect(alta.status).toBe(201);
+      expect(
+        await estadosDe([
+          request(app).patch(`${RUTA_ADMIN}/courts/${alta.body.id}`).set(token).send({ pricePerSlot: 1500 }),
+          request(app).put(`${RUTA_ADMIN}/courts/${alta.body.id}/horarios`).set(token).send({ schedules: semana() }),
+        ]),
+      ).toEqual([200, 200]);
+    });
+
+    it("con solo COBRAR registra y borra el cobro", async () => {
+      const { token } = await empleadoCon(a, ["COBRAR"]);
+      const ruta = `${RUTA_RESERVAS}/${await crearReserva(a)}/cobro`;
+
+      expect(
+        await estadosDe([
+          request(app).put(ruta).set(token).send({ medio: "EFECTIVO" }),
+          request(app).delete(ruta).set(token),
+        ]),
+      ).toEqual([200, 200]);
+    });
+
+    it("con solo BLOQUEAR_TURNOS ve la vista previa, bloquea y libera", async () => {
+      const { token } = await empleadoCon(a, ["BLOQUEAR_TURNOS"]);
+      const pedido = {
+        ...pedidoDeBloqueo([await crearCancha(a)]),
+        repeticion: { tipo: "DIARIA", cantidad: 3 },
+      };
+
+      const vista = await request(app).post(`${RUTA_BLOQUEOS}/vista-previa`).set(token).send(pedido);
+      const creacion = await request(app).post(RUTA_BLOQUEOS).set(token).send(pedido);
+
+      expect([vista.status, creacion.status]).toEqual([200, 201]);
+      const [primero, segundo] = idsDe(creacion.body.creados);
+      expect(
+        await estadosDe([
+          request(app).delete(`${RUTA_BLOQUEOS}/${primero}`).set(token),
+          request(app).delete(`${RUTA_BLOQUEOS}/${segundo}/serie`).set(token),
+        ]),
+      ).toEqual([200, 200]);
+    });
+
+    it("con solo VER_RESERVAS ve el historial de su negocio", async () => {
+      const { token } = await empleadoCon(a, ["VER_RESERVAS"]);
+      const [propia, ajena] = [await crearReserva(a), await crearReserva(b)];
+
+      const respuesta = await request(app).get(`${RUTA_RESERVAS}/all`).set(token);
+
+      expect(respuesta.status).toBe(200);
+      expect(idsDe(respuesta.body)).toContain(propia);
+      expect(idsDe(respuesta.body)).not.toContain(ajena);
+    });
+
+    it("con solo VER_ESTADISTICAS ve métricas, recaudación y ocupación de su negocio (ADM-002, ADM-026, ADM-036)", async () => {
+      // Negocios nuevos: los montos esperados no dependen de lo que cargaron los demás casos.
+      const x = await crearLado();
+      const y = await crearLado();
+      try {
+        const desde = fechaDelNegocio(new Date());
+        const propia = await crearReserva(x, "CONFIRMED", true);
+        const ajena = await crearReserva(y, "CONFIRMED", true);
+        await prisma.booking.update({ where: { id: ajena }, data: { totalPrice: 7000 } });
+        const hasta = fechaDelNegocio(new Date());
+        const { token } = await empleadoCon(x, ["VER_ESTADISTICAS"]);
+        const consultar = async (ruta: string) => {
+          const respuesta = await request(app).get(ruta).set(token);
+          expect(respuesta.status).toBe(200);
+          return respuesta.body;
+        };
+
+        const metricas = await consultar(`${RUTA_ADMIN}/metrics?startDate=${desde}&endDate=${hasta}`);
+        const recaudacion = await consultar(`${RUTA_ADMIN}/recaudacion?startDate=${desde}&endDate=${hasta}`);
+        const ocupacion = await consultar(`${RUTA_ADMIN}/ocupacion?startDate=${DIA}&endDate=${DIA}`);
+
+        expect(metricas.summary).toMatchObject({ totalBookings: 1, totalRevenueARS: 1000 });
+        expect(idsDe(metricas.details)).toEqual([propia]);
+        expect(recaudacion.total).toEqual({ enLinea: 0, enLugar: 1000, devuelto: 0, neto: 1000 });
+        const { courtId } = await reservaEnBase(propia);
+        const { courtId: canchaAjena } = await reservaEnBase(ajena);
+        expect(JSON.stringify(ocupacion.porCancha)).toContain(courtId);
+        expect(JSON.stringify(ocupacion)).not.toContain(canchaAjena);
+      } finally {
+        await borrarNegocioDePrueba(x.negocio.id);
+        await borrarNegocioDePrueba(y.negocio.id);
+      }
+    });
+
+    it("con REEMBOLSAR devuelve un pago de su negocio (ADM-017)", async () => {
+      const { token } = await empleadoCon(a, ["VER_RESERVAS", "REEMBOLSAR"]);
+      const idPago = await crearPago(a);
+      reembolsarPago.mockClear();
+
+      const respuesta = await request(app).post(rutaReembolso(idPago)).set(token);
+
+      expect(respuesta.status).toBe(200);
+      expect(reembolsarPago).toHaveBeenCalledTimes(1);
+      expect((await prisma.bookingPayment.findUniqueOrThrow({ where: { id: idPago } })).refundedAt).toBeInstanceOf(Date);
+    });
+
+    it("el reembolso de un pago de otro negocio responde 404, sin llamar a Mercado Pago (NEG-010)", async () => {
+      const { token } = await empleadoCon(a, ["VER_RESERVAS", "REEMBOLSAR"]);
+      const idAjeno = await crearPago(b);
+      obtenerPago.mockClear();
+      reembolsarPago.mockClear();
+      const antes = [await fotoDe(a), await fotoDe(b)];
+
+      const ajeno = await request(app).post(rutaReembolso(idAjeno)).set(token);
+      const inexistente = await request(app).post(rutaReembolso(randomUUID())).set(token);
+
+      expect([ajeno.status, ajeno.body.detail]).toEqual([404, "Pago no encontrado."]);
+      expect(inexistente.status).toBe(404);
+      expect(sinInstancia(ajeno.body)).toEqual(sinInstancia(inexistente.body));
+      expect([await fotoDe(a), await fotoDe(b)]).toEqual(antes);
+      expect(obtenerPago).not.toHaveBeenCalled();
+      expect(reembolsarPago).not.toHaveBeenCalled();
+    });
+
+    it("un cambio de accesos rige en el pedido siguiente, con el mismo token y sin cerrar la sesión", async () => {
+      const { id, token } = await empleadoCon(a, ["COBRAR"]);
+      const refreshToken = generarToken();
+      await prisma.sesionUsuario.create({
+        data: {
+          usuarioId: id,
+          venceEn: new Date(Date.now() + 60 * 60 * 1000),
+          tokens: { create: { hashToken: hashearToken(refreshToken) } },
+        },
+      });
+      const idReserva = await crearReserva(a);
+      const cobrar = () =>
+        request(app).put(`${RUTA_RESERVAS}/${idReserva}/cobro`).set(token).send({ medio: "EFECTIVO" });
+      const historial = () => request(app).get(`${RUTA_RESERVAS}/all`).set(token);
+      const darAccesos = (permisos: PermisoEmpleado[]) => prisma.user.update({ where: { id }, data: { permisos } });
+      expect((await historial()).status).toBe(403);
+
+      await darAccesos(["VER_RESERVAS"]);
+      const antes = await reservaEnBase(idReserva);
+      const cobro = await cobrar();
+
+      expect([cobro.status, cobro.body.detail]).toEqual([403, MENSAJE_PROHIBIDO]);
+      expect(await reservaEnBase(idReserva)).toEqual(antes);
+      expect((await historial()).status).toBe(200);
+
+      await darAccesos(["COBRAR"]);
+      expect((await cobrar()).status).toBe(200);
+      expect((await historial()).status).toBe(403);
+
+      expect((await request(app).post("/api/v1/auth/refresh").send({ refreshToken })).status).toBe(200);
+    });
+
+    it("el cliente tipado devuelve los accesos como textos y en el orden guardado (Prisma 5.22)", async () => {
+      // Orden distinto al del enum, para distinguir "conserva el orden" de "ordena por el enum".
+      const { id } = await empleadoCon(a, ["REEMBOLSAR", "COBRAR", "VER_RESERVAS"]);
+
+      const cuenta = await prisma.user.findUniqueOrThrow({ where: { id }, select: { permisos: true } });
+
+      expect(cuenta.permisos).toStrictEqual(["REEMBOLSAR", "COBRAR", "VER_RESERVAS"]);
     });
   });
 });

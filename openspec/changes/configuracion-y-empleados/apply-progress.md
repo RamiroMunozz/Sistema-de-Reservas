@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) y de T5b1 las tareas 10b.2 a 10b.10: 128 de 231 tareas.
-- Pendientes: commit del usuario de T5b1 (10b.11), la fase 10c (base de desarrollo, con autorización expresa nueva) y de la fase 10d en adelante. Desde T5b1 el backend de desarrollo falla hasta la 10c.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400.
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) y de T5b2 las tareas 10d.1 a 10d.9 y 10d.11: 139 de 231 tareas.
+- Pendientes: el ingreso del dueño en la base de desarrollo, ya migrada (10c.4, usuario), 10d.12 (commit del usuario) y de la fase 10e en adelante. La base de desarrollo está migrada desde el 2026-12-24.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400; T5b2 mide 643.
 
 ## Fase 0
 
@@ -909,3 +909,91 @@ Sin `openspec/` ni `docs/`: 22 en archivos seguidos (20 agregadas y 2 borradas) 
 - La base de desarrollo no se tocó: su backend falla con el cliente nuevo hasta la fase 10c.
 - No verificado: PostgreSQL 15 (la CI), `unit` con `DATABASE_URL` inalcanzable en este tramo y la base de desarrollo.
 - Para la fase 13: `docs/operacion/despliegue.md` y el skill `prisma-migraciones` todavía no nombran esta migración ni sus restricciones.
+
+## Fase 10c: base de desarrollo, segunda migración (2026-12-24, orquestador)
+
+- 10c.1: el usuario la autorizó de forma expresa ("autorizo migrar la base de desarrollo") después del commit de T5b1 (`4ab2e6e`).
+- 10c.2: respaldo `respaldo_antes_permisos_2026-12-24.dump` (49317 bytes, formato propio de `pg_dump`), junto a los anteriores y fuera del repositorio. `pg_restore -l` lo lista, con datos de 13 tablas.
+- 10c.3: `migrate status` mostró como única pendiente `20261226120000_permisos_y_eliminacion`; `migrate deploy` la aplicó (17 a 18) y `migrate diff --exit-code` dio 0. Se conservaron 2 usuarios, 35 reservas y 1 negocio, con las cinco restricciones presentes.
+- 10c.4 (sin marcar: falta el ingreso del dueño): con el backend del usuario en el puerto 3000, `GET /negocios/principal` respondió 200 y un ingreso con un correo inexistente, 401. La base no tenía empleados: no hubo accesos que comprobar. **Sin probar:** el ingreso con la cuenta de dueño, que queda para el usuario.
+
+## T5b2: permisos en las rutas (2026-12-24)
+
+Hechas 10d.1 a 10d.9 y 10d.11. Pendientes 10d.10 (orquestador) y 10d.12 (commit del usuario). Sin cambios en el frontend ni en los servicios de negocio. La base de desarrollo no se tocó.
+
+### Archivos
+
+- Nuevo: `backend/src/modules/auth/permisos.ts` (`PERMISOS`, `DEPENDENCIAS`, `ordenarPermisos`).
+- Producción: `modules/auth/estadoEmpleado.ts` (`permisosDelEmpleado` reemplaza a `empleadoHabilitado`), `core/middlewares/auth.ts` (`req.permisos`), `core/types/express.d.ts`, `core/middlewares/role.middleware.ts` (`MENSAJE_SIN_PERMISOS`, `exigirPermiso`), `core/middlewares/negocio.ts` (`conPermiso`), `admin/admin.routes.ts`, `bookings/booking.routes.ts` y `payments/payments.routes.ts`.
+- Pruebas: `matrizDePermisos`, `empleadoOperacion`, `empleadoDesactivado`, `payloadJwt` y `telefonoDelPersonal`.
+
+### Comportamiento
+
+Orden de códigos: 401, 403 por rol, 403 por acceso y recién después la validación del pedido. El dueño pasa siempre y no suma consultas; el empleado mantiene una sola lectura por pedido, que ahora trae `permisos`. Los accesos no están en el token ni en `req.user`. Estadísticas subió por encima de `router.use(soloDueno)`, que se conserva. El reembolso lo puede hacer un empleado con `REEMBOLSAR`; el controlador y el servicio ya filtraban por el negocio del pedido y no suponen que quien pide es el dueño.
+
+### Evidencia TDD
+
+| Tarea | Prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|---|
+| 10d.1 | `matrizDePermisos.test.ts` | HTTP con Prisma simulado | 336 de 336 (cinco archivos) | 24 fallan y 258 pasan: el empleado sin accesos pasa y las estadísticas y el reembolso están cerrados | Verde | Sin accesos, con lo necesario, con todos menos ese, seis en rutas del dueño | Sin cambios necesarios |
+| 10d.2 | `empleadoOperacion.test.ts` | HTTP con base | Incluida arriba | 5 fallan y 28 pasan | 33 de 33 | Cada acceso, reembolso ajeno, quitar y sumar con el mismo token | Sin cambios necesarios |
+| 10d.3 y 10d.4 | Casos de `permisos.ts`, `exigirPermiso` y lectura única en la matriz | Unidad | Incluida arriba | El archivo no carga: `Cannot find module permisos.js` (no se observó el RED de cada aserción) | Verde | Sin `req.permisos`, lista vacía, otros accesos, con el acceso y dueño | `MENSAJE_SIN_PERMISOS` compartido |
+| 10d.5 | Las anteriores | Rutas | Incluida arriba | El de 10d.1 y 10d.2 | Verde | No aplica | Sin cambios necesarios |
+
+Los casos de `empleadoOperacion` con un solo acceso operativo pasaban antes del código, porque el empleado entraba en todo; lo que detecta esas rutas es la matriz y el caso "sin accesos".
+
+10d.7: observado con la base. El cliente tipado de Prisma 5.22 devuelve los accesos como textos y conserva el orden guardado (caso "el cliente tipado devuelve los accesos"); no hace falta ordenar al leer. Es una prueba de caracterización: no tuvo RED.
+
+### Pruebas existentes modificadas
+
+- `payloadJwt.test.ts`: la cuenta simulada suma `permisos: []`.
+- `empleadoOperacion.test.ts`: los empleados se crean con los cuatro accesos iniciales.
+- `telefonoDelPersonal.test.ts`: `empleadoDeA` suma accesos; el reembolso ahora también lo mira el empleado (un caso más).
+- `empleadoDesactivado.test.ts`: los empleados se crean con los cuatro accesos; en los casos "dejó de ser empleado" y "solo cambió el rol" se vacía la lista al cambiar el rol, porque `users_permisos_solo_empleado` lo rechaza.
+- `matrizDePermisos.test.ts`: clases por acceso (D31).
+
+Ninguna aserción se quitó. La única expectativa que cambió es la de D31: las filas que ahora piden un acceso.
+
+### 10d.8: mutaciones temporales (matriz y `empleadoOperacion`, 325 pruebas)
+
+| Mutación | Fallan |
+|---|---|
+| Sin `exigirPermiso` en `PUT /bookings/admin/:id/cobro` | 4 |
+| `GET /admin/metrics` con `ADMINISTRAR_CANCHAS` | 4 |
+| `exigirPermiso` deja pasar sin `req.permisos` | 1 |
+
+Los tres archivos se restauraron con la misma suma SHA-256.
+
+### 10d.9: cierre del backend
+
+Dos variables en 5434, `migrate deploy` sin pendientes y semilla recargada antes y después; `tsc`, `unit` y `db` en paralelo.
+
+- `tsc --noEmit`: código 0.
+- `unit`: 2030 de 2030 (67 archivos), código 0.
+- `db`: 885 de 885 (47 archivos), código 0.
+- Total: 2915 en 114 archivos, sin omitidas (antes 2853: 51 nuevas en `unit` y 11 en `db`).
+
+### 10d.11: líneas
+
+Sin `openspec/` ni `docs/`: producción 115 (63 agregadas y 33 borradas en archivos seguidos, más 19 del archivo nuevo) y pruebas 528 (498 agregadas y 30 borradas). **Total: 643**, 243 sobre 400. No se recortó nada; se recomienda `size:exception`, decide el usuario antes del commit.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `vitest run tests/matrizDePermisos.test.ts`: 292 de 292, código 0 |
+| Verificación en ejecución | `empleadoOperacion.test.ts`: supertest sobre la aplicación contra `reservas_prueba`, con Mercado Pago simulado |
+| Límite de reversa | Solo código (nueve archivos de producción y cinco de pruebas); revertir devuelve el acceso operativo completo |
+
+### Desvíos y pendientes
+
+- Sin desvíos del diseño.
+- La tabla de "Pruebas" de `design.md` pide sumar `permisos` a las respuestas esperadas de `empleadoOperacion.test.ts` (perfil). Esas respuestas no traen `permisos` hasta T5c1 (D33): se suma en ese tramo.
+- No verificado: `unit` con `DATABASE_URL` inalcanzable, CI con PostgreSQL 15, servidor HTTP real y navegador. Pendiente la revisión multi-tenant (10d.10).
+
+### 10d.10: revisión multi-tenant y comprobación del orquestador
+
+- `revisor-multitenant` (solo lectura): sin hallazgos críticos, altos ni medios. Matriz, orden de códigos, cierre ante fallos, estadísticas y reembolso filtrados por negocio.
+- Hallazgo bajo: `inventariar` ignora una capa sin `route` ni `stack`, así que un `router.use("/x", manejador)` por encima de `router.use(soloDueno)` no haría fallar la matriz. Hoy no existe ningún caso. Se corrige en T5c1 (10e.5b).
+- Para T5c: la dependencia de `REEMBOLSAR` con `VER_RESERVAS` no tiene restricción en la base; toda escritura de `permisos` debe validarla (10e.1, 10e.3 y T5c2).
+- El orquestador leyó el diff completo de producción y de pruebas y repitió el cierre: `tsc` 0, `unit` 2030 de 2030 y `db` 885 de 885.

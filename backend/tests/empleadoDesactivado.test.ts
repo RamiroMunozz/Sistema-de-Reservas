@@ -59,6 +59,9 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleado desactivado sin acceso (AUT-039)"
         role,
         negocioId,
         activo,
+        // Con accesos: el 401 se debe a la desactivación y no a un acceso que falte.
+        permisos:
+          role === "EMPLEADO" ? ["COBRAR", "BLOQUEAR_TURNOS", "VER_RESERVAS", "ADMINISTRAR_CANCHAS"] : [],
       },
     });
     if (role === "JUGADOR") {
@@ -176,7 +179,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleado desactivado sin acceso (AUT-039)"
       ["se borró", (id: string) => prisma.user.delete({ where: { id } })],
       [
         "dejó de ser empleado",
-        (id: string) => prisma.user.update({ where: { id }, data: { role: "JUGADOR", negocioId: null } }),
+        (id: string) => prisma.user.update({ where: { id }, data: { role: "JUGADOR", negocioId: null, permisos: [] } }),
       ],
     ])("responde 401 si la cuenta %s", async (_caso, alterar) => {
       const empleado = await crearCuenta("EMPLEADO");
@@ -197,7 +200,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleado desactivado sin acceso (AUT-039)"
       try {
         await prisma.user.update({
           where: { id: empleado.id },
-          data: dato === "el negocio" ? { negocioId: otro.id } : { role: "DUENO" },
+          // Un rol sin accesos los pierde: la base solo los admite en un empleado.
+          data: dato === "el negocio" ? { negocioId: otro.id } : { role: "DUENO", permisos: [] },
         });
 
         for (const ruta of [RUTA_PERFIL, RUTA_AGENDA]) {

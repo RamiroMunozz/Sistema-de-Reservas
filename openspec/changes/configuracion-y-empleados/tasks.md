@@ -342,32 +342,32 @@ Implementa D27 y D28. Cubre AUT-042 y NEG-040 (restricciones de la base).
 - [x] 10b.8 Mutación temporal: quitar el `NOT NULL` de `permisos` debe hacer fallar una prueba; deshacer. Criterio de hecho: fallo observado y archivo restaurado idéntico.
 - [x] 10b.9 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
 - [x] 10b.10 Medir las líneas de T5b1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
-- [ ] 10b.11 (usuario) Commit: `feat(empleados): agregar los accesos y la marca de cuenta eliminada`.
+- [x] 10b.11 (usuario) Commit: `feat(empleados): agregar los accesos y la marca de cuenta eliminada`. Hecho: `4ab2e6e` (400 líneas).
 
 ## Fase 10c: migración de la base de desarrollo (orquestador, tras el commit de T5b1)
 
 La migración queda completa en T5b1: aplicarla enseguida reduce el tiempo en que el backend local falla. **Exige autorización expresa nueva del usuario**: la de la fase 2 no vale. La ejecuta el orquestador; ningún subagente toca esa base.
 
-- [ ] 10c.1 (usuario) Autorizar de forma expresa esta migración de la base de desarrollo (puerto 5433). Criterio de hecho: autorización registrada en `openspec/changes/configuracion-y-empleados/apply-progress.md`; sin ella, 10c.2 a 10c.4 no se ejecutan.
-- [ ] 10c.2 Respaldar con `pg_dump` fuera del repositorio y comprobar que el archivo no está vacío y se lista con `pg_restore -l`. Criterio de hecho: nombre y fecha registrados.
-- [ ] 10c.3 Aplicar `npx prisma migrate deploy` y comprobar con `migrate diff` que no hay deriva. Criterio de hecho: una migración aplicada y resultado 0.
+- [x] 10c.1 (usuario) Autorizar de forma expresa esta migración de la base de desarrollo (puerto 5433). Criterio de hecho: autorización registrada en `openspec/changes/configuracion-y-empleados/apply-progress.md`; sin ella, 10c.2 a 10c.4 no se ejecutan.
+- [x] 10c.2 Respaldar con `pg_dump` fuera del repositorio y comprobar que el archivo no está vacío y se lista con `pg_restore -l`. Criterio de hecho: nombre y fecha registrados.
+- [x] 10c.3 Aplicar `npx prisma migrate deploy` y comprobar con `migrate diff` que no hay deriva. Criterio de hecho: una migración aplicada y resultado 0.
 - [ ] 10c.4 Comprobar el ingreso de un dueño, la consulta del negocio y que los empleados existentes tienen los cuatro permisos operativos. Criterio de hecho: respuestas y conteo registrados, sin tokens ni contraseñas.
 
 ## Fase 10d: T5b2, permisos en las rutas (330-430 líneas)
 
 Implementa D29 a D31. Cubre AUT-009, AUT-040, AUT-042, ADM-001, ADM-002, ADM-008, ADM-017, ADM-026, ADM-036, RES-017, RES-041 a RES-044 y CAN-011.
 
-- [ ] 10d.1 RED: en `backend/tests/matrizDePermisos.test.ts` agregar la clase `{ permiso }` escrita a mano desde AUT-040, `permisos` configurables en la cuenta simulada, los casos sin permisos, con el necesario (con `REEMBOLSAR`, también `VER_RESERVAS`) y con todos menos ese, el dueño y el empleado con los seis en rutas `dueno`, y una prueba que compare `PERMISOS` con el enum de Prisma (D31). Criterio de hecho: falla porque el empleado sin permisos pasa; fallo registrado.
-- [ ] 10d.2 RED: en `backend/tests/empleadoOperacion.test.ts` (proyecto `db`): empleado sin permisos opera agenda, alta, cambio de estado y perfil y recibe 403 en lo demás; cada permiso da 2xx con datos reales solo de su negocio (incluidas métricas, recaudación, ocupación y reembolso con Mercado Pago simulado); reembolso de un pago de otro negocio, 404 sin cambios; quitar y sumar un permiso con el mismo token rige en el pedido siguiente sin cerrar la sesión. Criterio de hecho: los casos nuevos fallan.
-- [ ] 10d.3 GREEN: crear `backend/src/modules/auth/permisos.ts` con `PERMISOS`, `DEPENDENCIAS` y `ordenarPermisos`; en `backend/src/modules/auth/estadoEmpleado.ts` reemplazar `empleadoHabilitado` por `permisosDelEmpleado`; asignar `req.permisos` en `backend/src/core/middlewares/auth.ts` y declararlo en `backend/src/core/types/express.d.ts` (D29). Criterio de hecho: una sola lectura por pedido y solo para empleados.
-- [ ] 10d.4 GREEN: en `backend/src/core/middlewares/role.middleware.ts` agregar `MENSAJE_SIN_PERMISOS` y `exigirPermiso`, y `conPermiso` en `backend/src/core/middlewares/negocio.ts` (D30). Criterio de hecho: sin `req.permisos` responde 403.
-- [ ] 10d.5 GREEN: aplicar la tabla de D30 en `backend/src/modules/admin/admin.routes.ts` (estadísticas arriba de `router.use(soloDueno)`), `backend/src/modules/bookings/booking.routes.ts` y `backend/src/modules/payments/payments.routes.ts`. Criterio de hecho: 10d.1 y 10d.2 en verde; servicios sin cambios.
-- [ ] 10d.6 Adaptar sin quitar aserciones `backend/tests/payloadJwt.test.ts` (`permisos: []`), `backend/tests/empleadoOperacion.test.ts` (cuatro permisos iniciales), `backend/tests/telefonoDelPersonal.test.ts` y `backend/tests/empleadoDesactivado.test.ts` (permisos en la preparación y en lo esperado). Criterio de hecho: otra prueba que falle se adapta con la misma regla y se registra.
-- [ ] 10d.7 Comprobación sin verificar (Prisma 5.22): el cliente tipado devuelve la lista de permisos como textos y conserva el orden. Criterio de hecho: observado con la base y registrado; si no, se ordena al leer.
-- [ ] 10d.8 Mutaciones temporales: quitar `exigirPermiso` de una ruta, cambiarle el permiso por otro y dejar pasar sin `req.permisos`. Criterio de hecho: cada una hace fallar una prueba y se deshace.
-- [ ] 10d.9 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
-- [ ] 10d.10 Revisar fugas entre negocios de T5b2 con el agente `revisor-multitenant` (lo lanza el orquestador). Criterio de hecho: informe registrado y hallazgos corregidos o consultados.
-- [ ] 10d.11 Medir las líneas de T5b2. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 10d.1 RED: en `backend/tests/matrizDePermisos.test.ts` agregar la clase `{ permiso }` escrita a mano desde AUT-040, `permisos` configurables en la cuenta simulada, los casos sin permisos, con el necesario (con `REEMBOLSAR`, también `VER_RESERVAS`) y con todos menos ese, el dueño y el empleado con los seis en rutas `dueno`, y una prueba que compare `PERMISOS` con el enum de Prisma (D31). Criterio de hecho: falla porque el empleado sin permisos pasa; fallo registrado.
+- [x] 10d.2 RED: en `backend/tests/empleadoOperacion.test.ts` (proyecto `db`): empleado sin permisos opera agenda, alta, cambio de estado y perfil y recibe 403 en lo demás; cada permiso da 2xx con datos reales solo de su negocio (incluidas métricas, recaudación, ocupación y reembolso con Mercado Pago simulado); reembolso de un pago de otro negocio, 404 sin cambios; quitar y sumar un permiso con el mismo token rige en el pedido siguiente sin cerrar la sesión. Criterio de hecho: los casos nuevos fallan.
+- [x] 10d.3 GREEN: crear `backend/src/modules/auth/permisos.ts` con `PERMISOS`, `DEPENDENCIAS` y `ordenarPermisos`; en `backend/src/modules/auth/estadoEmpleado.ts` reemplazar `empleadoHabilitado` por `permisosDelEmpleado`; asignar `req.permisos` en `backend/src/core/middlewares/auth.ts` y declararlo en `backend/src/core/types/express.d.ts` (D29). Criterio de hecho: una sola lectura por pedido y solo para empleados.
+- [x] 10d.4 GREEN: en `backend/src/core/middlewares/role.middleware.ts` agregar `MENSAJE_SIN_PERMISOS` y `exigirPermiso`, y `conPermiso` en `backend/src/core/middlewares/negocio.ts` (D30). Criterio de hecho: sin `req.permisos` responde 403.
+- [x] 10d.5 GREEN: aplicar la tabla de D30 en `backend/src/modules/admin/admin.routes.ts` (estadísticas arriba de `router.use(soloDueno)`), `backend/src/modules/bookings/booking.routes.ts` y `backend/src/modules/payments/payments.routes.ts`. Criterio de hecho: 10d.1 y 10d.2 en verde; servicios sin cambios.
+- [x] 10d.6 Adaptar sin quitar aserciones `backend/tests/payloadJwt.test.ts` (`permisos: []`), `backend/tests/empleadoOperacion.test.ts` (cuatro permisos iniciales), `backend/tests/telefonoDelPersonal.test.ts` y `backend/tests/empleadoDesactivado.test.ts` (permisos en la preparación y en lo esperado). Criterio de hecho: otra prueba que falle se adapta con la misma regla y se registra.
+- [x] 10d.7 Comprobación sin verificar (Prisma 5.22): el cliente tipado devuelve la lista de permisos como textos y conserva el orden. Criterio de hecho: observado con la base y registrado; si no, se ordena al leer.
+- [x] 10d.8 Mutaciones temporales: quitar `exigirPermiso` de una ruta, cambiarle el permiso por otro y dejar pasar sin `req.permisos`. Criterio de hecho: cada una hace fallar una prueba y se deshace.
+- [x] 10d.9 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
+- [x] 10d.10 Revisar fugas entre negocios de T5b2 con el agente `revisor-multitenant` (lo lanza el orquestador). Criterio de hecho: informe registrado y hallazgos corregidos o consultados.
+- [x] 10d.11 Medir las líneas de T5b2. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [ ] 10d.12 (usuario) Commit: `feat(permisos): exigir el acceso de cada ruta al empleado`.
 
 ## Fase 10e: T5c1, alta, listado y perfil con accesos (260-340 líneas)
@@ -379,6 +379,7 @@ Implementa D32 y D33. Cubre AUT-032, AUT-033, AUT-042, NEG-035, NEG-036 y NEG-03
 - [ ] 10e.3 GREEN: agregar `errorDePermisos` y `esPermiso` en `backend/src/modules/auth/permisos.ts`, y `permisosSchema`, `altaEmpleadoSchema` y `edicionEmpleadoSchema` en `backend/src/modules/empleados/empleados.dto.ts` (D32). Criterio de hecho: 10e.1 en verde.
 - [ ] 10e.4 GREEN: en `backend/src/modules/empleados/empleados.service.ts` sumar `permisos` a `CAMPOS_DE_EMPLEADO` y a `insertar`, y filtrar `eliminadoEn: null` en `listar`; sumar `permisos` al perfil en `backend/src/modules/perfil/perfil.service.ts` (D33). Criterio de hecho: 10e.2 en verde.
 - [ ] 10e.5 Comprobación sin verificar (Zod 4.6.7, la del lockfile): `ctx.addIssue` dentro de `transform` deja la ruta `permisos`. Criterio de hecho: versión instalada anotada y 10e.1 en verde con 4.6.7.
+- [ ] 10e.5b Endurecer el inventario de `backend/tests/matrizDePermisos.test.ts` (hallazgo de 10d.10): una capa sin `route` ni `stack` que no esté en una lista explícita de middlewares conocidos hace fallar la prueba. Criterio de hecho: un `router.use("/x", manejador)` temporal por encima de `router.use(soloDueno)` la hace fallar y se deshace.
 - [ ] 10e.6 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
 - [ ] 10e.7 Medir las líneas de T5c1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [ ] 10e.8 (usuario) Commit: `feat(empleados): asignar accesos en el alta y mostrarlos en el perfil`.

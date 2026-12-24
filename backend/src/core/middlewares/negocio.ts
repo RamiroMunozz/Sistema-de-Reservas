@@ -1,6 +1,7 @@
-import { Request, Response, NextFunction } from "express";
+import { Request, Response, NextFunction, type RequestHandler } from "express";
+import type { PermisoEmpleado } from "@prisma/client";
 import { authenticate } from "./auth.js";
-import { requireRole } from "./role.middleware.js";
+import { exigirPermiso, requireRole } from "./role.middleware.js";
 import { NotFoundError, UnauthorizedError } from "../errors/AppError.js";
 import { ROLES_DEL_PERSONAL, esRolDelPersonal } from "../config/security.js";
 import { esSlugValido } from "../../modules/negocios/slug.js";
@@ -26,6 +27,12 @@ export const personalDelNegocio = [
   authenticate,
   requireRole(ROLES_DEL_PERSONAL),
   asignarNegocioDelPersonal,
+];
+
+// Cadena de una ruta que pide un acceso (AUT-042): 401, 403 por rol y 403 por permiso, en ese orden.
+export const conPermiso = (permiso: PermisoEmpleado): RequestHandler[] => [
+  ...personalDelNegocio,
+  exigirPermiso(permiso),
 ];
 
 // Cadena de las rutas del dueño: autenticado, con rol DUENO y con su negocio asignado.

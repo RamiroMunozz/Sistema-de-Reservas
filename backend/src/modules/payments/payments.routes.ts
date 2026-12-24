@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { authenticate } from "../../core/middlewares/auth.js";
-import { soloDueno } from "../../core/middlewares/negocio.js";
+import { conPermiso } from "../../core/middlewares/negocio.js";
 import { PaymentController } from "./payment.controller.js";
 
 const router = Router();
@@ -13,10 +13,10 @@ router.post(
   paymentController.createPreference,
 );
 
-// Reembolso manual de un pago registrado (solo DUENO, PAG-024)
+// Reembolso manual de un pago registrado: el dueño o un empleado con REEMBOLSAR (PAG-024, AUT-040)
 router.post(
   "/admin/payments/:paymentId/refund",
-  soloDueno,
+  conPermiso("REEMBOLSAR"),
   paymentController.refundPayment,
 );
 

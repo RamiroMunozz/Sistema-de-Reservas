@@ -16,6 +16,8 @@ vi.mock("../src/core/config/prisma.js", () => ({
         activo: true,
         role: "EMPLEADO",
         negocioId: ID_NEGOCIO_DEL_EMPLEADO,
+        // Sin accesos: las rutas que piden uno siguen respondiendo 403.
+        permisos: [],
       }),
     },
   },

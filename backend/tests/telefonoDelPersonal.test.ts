@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { conectarNegocioFalso } from "./ayudantes/conexionMercadoPagoFalsa.js";
@@ -224,9 +225,9 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Teléfono de las cargas del personal (RES-
         request(app).delete(`${RUTA_RESERVAS}/${id}/cobro`).set(autorizacion(mira)),
     },
     {
-      // Solo el dueño puede reembolsar (PAG-024).
+      // El empleado lo hace con REEMBOLSAR (AUT-040).
       nombre: "el reembolso",
-      miran: ["dueño"],
+      miran: ["dueño", "empleado"],
       preparacion: { conPago: true },
       pedir: async ({ idPago }, mira) =>
         request(app).post(`/api/v1/payments/admin/payments/${idPago}/refund`).set(autorizacion(mira)),
@@ -250,13 +251,18 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Teléfono de las cargas del personal (RES-
 
     const cuentas = {
       duenoDeA: { role: "DUENO", negocioId: a.id },
-      empleadoDeA: { role: "EMPLEADO", negocioId: a.id },
+      // Con los accesos de las operaciones que se miran (AUT-042).
+      empleadoDeA: {
+        role: "EMPLEADO",
+        negocioId: a.id,
+        permisos: ["COBRAR", "BLOQUEAR_TURNOS", "VER_RESERVAS", "ADMINISTRAR_CANCHAS", "REEMBOLSAR"],
+      },
       empleadoDesactivadoDeA: { role: "EMPLEADO", negocioId: a.id, activo: false },
       duenoDeB: { role: "DUENO", negocioId: b.id },
       empleadoDeB: { role: "EMPLEADO", negocioId: b.id },
       jugador: { role: "JUGADOR" },
       superAdmin: { role: "SUPER_ADMIN" },
-    } as const;
+    } satisfies Record<Cuenta, Omit<Prisma.UserUncheckedCreateInput, "email" | "passwordHash" | "firstName" | "lastName">>;
     for (const cuenta of Object.keys(cuentas) as Cuenta[]) {
       const usuario = await prisma.user.create({
         data: {
