@@ -1,10 +1,10 @@
 # Delta spec: administracion (cambio `configuracion-y-empleados`)
 
-La configuración del negocio pasa a la pestaña "Configuración", solo del dueño, y el empleado usa el panel con la operación diaria. Al archivar el cambio, esta delta se fusiona en `openspec/specs/administracion/spec.md`.
+La configuración del negocio pasa a la pestaña "Configuración", solo del dueño, y el empleado usa el panel según sus accesos (AUT-042). Al archivar el cambio, esta delta se fusiona en `openspec/specs/administracion/spec.md`.
 
-El frontend no tiene pruebas automáticas (`calidad-ci`): sus escenarios se verifican en el navegador (guiones). La API se cubre con TDD.
+El frontend no tiene pruebas automáticas (`calidad-ci`): sus escenarios se verifican en el navegador (guiones). La API se cubre con TDD. En los escenarios, "un empleado" que ejecuta una operación con permiso, o ve algo que depende de un acceso, se entiende como un empleado que lo tiene.
 
-En los requisitos que no se copian aquí y que nombran al "dueño" o al "canchero" en la grilla, "Todas las Reservas" y "Canchas" (entre ellos ADM-012, ADM-013, ADM-025, ADM-044 y ADM-046 a ADM-051), la regla rige igual para un empleado del mismo negocio (AUT-039), salvo lo relativo a las tarjetas de resumen, "Reembolsar" y "Configuración" (ADM-067). El teléfono de una carga del personal no llega al panel (RES-049), de modo que rige como "sin teléfono".
+En los requisitos que no se copian aquí y que nombran al "dueño" o al "canchero" en la grilla, "Todas las Reservas" y "Canchas" (entre ellos ADM-012, ADM-013, ADM-025, ADM-044 y ADM-046 a ADM-051), la regla rige igual para un empleado del mismo negocio (AUT-039) con los límites de ADM-067: cada pestaña, tarjeta o botón que depende de un acceso existe solo con ese acceso, y "Configuración" es solo del dueño. Lo mismo rige en los requisitos de estadísticas (ADM-011, ADM-031 a ADM-033, ADM-040 a ADM-043 y ADM-065) para quien tenga `VER_ESTADISTICAS`. El teléfono de una carga del personal no llega al panel (RES-049), de modo que rige como "sin teléfono".
 
 ## Indicaciones para el archivo
 
@@ -61,25 +61,58 @@ Motivo: la configuración estaba repartida entre "Canchas" y "Mercado Pago". El 
 - Cuando recorre las pestañas y, con el selector "Sección", las cinco secciones
 - Entonces no hay desplazamiento horizontal de la página
 
-### ADM-067: Panel según el rol
+### ADM-067: Panel según el rol y los accesos
 
-El panel DEBE mostrar al `DUENO` las pestañas "Estadísticas", "Grilla del Día", "Canchas", "Todas las Reservas" y "Configuración", y al `EMPLEADO` solo "Grilla del Día", "Canchas" y "Todas las Reservas", en ese orden. La pestaña inicial de ambos es "Grilla del Día". El empleado NO DEBE ver las tarjetas de resumen (ADM-035) ni el botón "Reembolsar" (ADM-017), y SÍ DEBE ver "Devolución pendiente". Lo que el empleado no ve NO DEBE pedirse a la API: su panel no llama a ninguna ruta que la matriz de AUT-040 le responda 403 (entre ellas estadísticas, recaudación, ocupación, política de cobro, porcentaje de seña, Mercado Pago, empleados, tema y edición del negocio). Un empleado que abre `/admin?mercadopago=...` DEBE ver la grilla, sin aviso. Si un pedido del empleado responde 401 porque fue desactivado, la sesión DEBE terminar como con cualquier sesión inválida (AUT-013).
+El panel DEBE mostrar al `DUENO` las pestañas "Estadísticas", "Grilla del Día", "Canchas", "Todas las Reservas" y "Configuración", en ese orden, y todos sus botones y tarjetas. Al `EMPLEADO` DEBE mostrarle siempre "Grilla del Día", con las acciones de cargar, cancelar y marcar o desmarcar jugado, y además, en el mismo orden relativo y según sus accesos (AUT-042):
 
-Motivo: el empleado atiende el día sin llegar a la configuración ni a las estadísticas. Ocultarlas no hace confidencial la recaudación: el empleado ve el importe de cada reserva porque lo necesita para cobrar.
+| Acceso | Qué muestra el panel con él |
+| --- | --- |
+| `VER_ESTADISTICAS` | Pestaña "Estadísticas" y tarjetas de resumen (ADM-035) |
+| `ADMINISTRAR_CANCHAS` | Pestaña "Canchas" |
+| `VER_RESERVAS` | Pestaña "Todas las Reservas" |
+| `COBRAR` | "Registrar cobro", el cambio de medio y "Borrar cobro" (ADM-025, ADM-045) |
+| `BLOQUEAR_TURNOS` | El modo "Bloquear turnos" y la liberación desde el detalle (ADM-048 a ADM-051) |
+| `REEMBOLSAR` | El botón "Reembolsar" (ADM-017) |
 
-#### Escenario: Pestañas del empleado
-- Dado un empleado activo
+"Configuración" NO DEBE mostrarse nunca a un empleado. La pestaña inicial de ambos es "Grilla del Día". Sin `COBRAR` o sin `BLOQUEAR_TURNOS`, el empleado SÍ DEBE ver los importes, los cobros registrados y los bloqueos, sin esos botones; sin `REEMBOLSAR`, SÍ DEBE ver "Devolución pendiente".
+
+El panel DEBE pedir los accesos vigentes (`GET /perfil`, AUT-032) al abrirse y NO DEBE guardarlos en el navegador. Lo que el empleado no puede usar NO DEBE montarse ni pedirse a la API, tampoco mientras los accesos todavía no llegaron. Si un pedido responde 403 porque el dueño cambió los accesos, el panel DEBE mostrar el mensaje del servidor, volver a consultar los accesos y ajustar las pestañas y los botones, sin cerrar la sesión; si la pestaña abierta dejó de estar permitida, DEBE pasar a "Grilla del Día". Un empleado que abre `/admin?mercadopago=...` DEBE ver la grilla, sin aviso. Si un pedido del empleado responde 401 porque fue desactivado o eliminado, la sesión DEBE terminar como con cualquier sesión inválida (AUT-013).
+
+Motivo: cada empleado llega solo a lo que el dueño le marcó. Ocultar las estadísticas no hace confidencial la recaudación: el empleado ve el importe de cada reserva porque lo necesita para cobrar.
+
+#### Escenario: Empleado sin accesos
+- Dado un empleado activo sin permisos
 - Cuando abre `/admin`
-- Entonces ve solo "Grilla del Día" (activa), "Canchas" y "Todas las Reservas", sin tarjetas de resumen
+- Entonces ve solo "Grilla del Día", donde puede cargar, cancelar y marcar como jugado, sin tarjetas, sin botones de cobro y sin modo "Bloquear turnos"
 
-#### Escenario: Sin pedidos a rutas del dueño
-- Dado un empleado con la consola de red abierta
-- Cuando carga, cancela, bloquea y cobra en la grilla, filtra el historial y edita una cancha
-- Entonces ningún pedido va a una ruta solo del dueño y ninguno responde 403
+#### Escenario: Empleado con los accesos iniciales
+- Dado un empleado con `COBRAR`, `BLOQUEAR_TURNOS`, `VER_RESERVAS` y `ADMINISTRAR_CANCHAS`
+- Cuando abre `/admin`
+- Entonces ve "Grilla del Día" (activa), "Canchas" y "Todas las Reservas", con cobro y bloqueos, sin tarjetas de resumen ni "Reembolsar"
+
+#### Escenario: Empleado con todos los accesos
+- Dado un empleado con los seis permisos
+- Cuando abre `/admin`
+- Entonces ve las pestañas del dueño salvo "Configuración", con las tarjetas y "Reembolsar"
+
+#### Escenario: Sin pedidos a rutas no permitidas
+- Dado un empleado con la consola de red abierta, sin accesos y con cada uno por separado
+- Cuando usa todo lo que el panel le ofrece
+- Entonces ningún pedido va a una ruta que la matriz le niegue y ninguno responde 403
+
+#### Escenario: Datos sin botones
+- Dado un empleado sin `COBRAR` ni `BLOQUEAR_TURNOS`
+- Cuando abre en la grilla el detalle de una reserva con seña y saldo, y el de un turno bloqueado
+- Entonces ve los importes, el cobro y el bloqueo con su nota, sin botones para cobrar, borrar el cobro ni liberar
+
+#### Escenario: Accesos cambiados con el panel abierto
+- Dado un empleado con "Todas las Reservas" abierta, al que el dueño le quita `VER_RESERVAS`
+- Cuando vuelve a pedirse el historial y responde 403
+- Entonces ve "No tienes los permisos necesarios para realizar esta acción", la pestaña desaparece, pasa a "Grilla del Día" y sigue con sesión
 
 #### Escenario: Devolución pendiente sin botón
 - Dada una reserva con `refundDue` no nulo
-- Cuando el empleado abre "Todas las Reservas"
+- Cuando un empleado con `VER_RESERVAS` y sin `REEMBOLSAR` abre "Todas las Reservas"
 - Entonces ve "Devolución pendiente" y la etiqueta de cada pago, sin botón "Reembolsar"
 
 #### Escenario: Importes visibles
@@ -99,19 +132,45 @@ Motivo: el empleado atiende el día sin llegar a la configuración ni a las esta
 
 ### ADM-068: Sección "Empleados"
 
-La sección "Empleados" de "Configuración" DEBE listar los empleados del negocio (NEG-036) con nombre, apellido, correo, teléfono, el rótulo "Admin" y si están activos o desactivados; donde mencione al dueño, lo nombra "Súper admin". DEBE ofrecer el botón "Agregar empleado", que abre en una ventana de diálogo un formulario de alta con nombre, apellido, correo, teléfono obligatorio y contraseña inicial (NEG-035), y por cada empleado la acción "Desactivar" (con confirmación que indique que pierde el acceso en el momento) o "Reactivar" (NEG-037). NO DEBE ofrecer editar sus datos, cambiar su contraseña ni borrarlo. Ante un error DEBE mostrar el `errors` junto al campo, o el `detail` o `message`, y conservar lo escrito. Tras una operación correcta, la lista DEBE reflejarla sin recargar la página, y el alta DEBE cerrar la ventana. Cancelarla o cerrarla NO DEBE enviar ningún pedido. Desde 768 px la lista es una tabla con empleado, teléfono, rol, estado y acción; por debajo, los mismos datos se apilan por empleado. Sin empleados DEBE decirlo.
+La sección "Empleados" de "Configuración" DEBE listar los empleados del negocio (NEG-036) con nombre, apellido, correo, teléfono, el rótulo "Admin", sus accesos y si están activos o desactivados; donde mencione al dueño, lo nombra "Súper admin". DEBE ofrecer el botón "Agregar empleado" y, por cada empleado, las acciones "Editar" (activo o desactivado), "Desactivar" (con confirmación que indique que pierde el acceso en el momento) o "Reactivar" (NEG-037), y "Eliminar", con el color de peligro y separada de las otras. "Eliminar" DEBE pedir la confirmación "¿Eliminar a <nombre>? No se puede deshacer. Sus reservas se conservan." y solo al aceptarla eliminar la cuenta (NEG-040).
 
-Motivo: el dueño gestiona quién tiene acceso.
+El alta y la edición DEBEN usar un mismo formulario en una ventana de diálogo, con nombre, apellido, correo, teléfono obligatorio, contraseña, los accesos y un solo botón "Guardar". En el alta, el campo es la contraseña inicial (NEG-035). Al editar (NEG-039), el formulario viene precargado y el campo se llama "Nueva contraseña", vacío, con la nota de que cierra las sesiones del empleado; vacío, la contraseña no cambia. La contraseña actual NUNCA DEBE mostrarse.
+
+Los accesos DEBEN ser seis casillas, agrupadas y con una frase de ayuda cada una: "Cobrar", "Bloquear turnos", "Ver todas las reservas", "Administrar canchas y horarios", "Ver estadísticas y recaudación" y "Reembolsar pagos". En el alta, las cuatro primeras vienen marcadas y las dos últimas no. Marcar "Reembolsar pagos" DEBE marcar "Ver todas las reservas", y desmarcar "Ver todas las reservas" DEBE desmarcar "Reembolsar pagos".
+
+Ante un error DEBE mostrar el `errors` junto al campo, o el `detail` o `message`, y conservar lo escrito; el 409 del correo se muestra junto al campo "Correo". Tras una operación correcta, la lista DEBE reflejarla sin recargar la página, y el alta o la edición DEBEN cerrar la ventana. Cancelar o cerrar la ventana o una confirmación NO DEBE enviar ningún pedido. Desde 768 px la lista es una tabla con empleado, teléfono, rol, accesos, estado y acciones; por debajo, los mismos datos se apilan por empleado. Sin empleados DEBE decirlo.
+
+Motivo: el dueño gestiona quién tiene acceso y a qué.
 
 #### Escenario: Alta
 - Dado el dueño en "Empleados"
-- Cuando pulsa "Agregar empleado", completa el formulario y lo envía
-- Entonces la ventana se cierra y el nuevo empleado aparece como "Admin" activo
+- Cuando pulsa "Agregar empleado", completa el formulario sin tocar las casillas y lo envía
+- Entonces la ventana se cierra y el nuevo empleado aparece como "Admin" activo, con los cuatro accesos iniciales
+
+#### Escenario: Editar
+- Dado un empleado de la lista, activo o desactivado
+- Cuando el dueño pulsa "Editar", cambia el nombre y los accesos y guarda con "Nueva contraseña" vacía
+- Entonces el formulario venía precargado, la ventana se cierra, la fila muestra los valores nuevos y la contraseña no cambia
+
+#### Escenario: Casillas dependientes
+- Dado el formulario con "Ver todas las reservas" desmarcada
+- Cuando el dueño marca "Reembolsar pagos" y después desmarca "Ver todas las reservas"
+- Entonces primero quedan marcadas las dos y después ninguna de las dos
+
+#### Escenario: Eliminar
+- Dado un empleado de la lista
+- Cuando el dueño pulsa "Eliminar" y acepta la confirmación
+- Entonces la fila desaparece sin recargar la página
+
+#### Escenario: Cancelar la eliminación
+- Dado un empleado de la lista
+- Cuando el dueño pulsa "Eliminar" y cancela
+- Entonces no se envía ningún pedido y la fila sigue
 
 #### Escenario: Correo en uso
 - Dado un correo ya registrado
 - Cuando el dueño envía el alta
-- Entonces ve "El correo electrónico ya se encuentra en uso" en la ventana, que sigue abierta con lo escrito, y la lista no cambia
+- Entonces ve "El correo electrónico ya se encuentra en uso" junto a "Correo", en la ventana que sigue abierta con lo escrito, y la lista no cambia; al editar ocurre igual y no se guarda ningún campo
 
 #### Escenario: Desactivar y reactivar
 - Dado un empleado activo
@@ -132,7 +191,7 @@ Motivo: el dueño gestiona quién tiene acceso.
 
 ### ADM-001: Protección del router de administración
 
-El sistema DEBE exigir token válido en todas las rutas bajo `/api/v1/admin` y el rol que fije la matriz de AUT-040: `DUENO` o `EMPLEADO` para las canchas, los complejos y la consulta del negocio, y solo `DUENO` para las demás (entre ellas `GET /metrics`, `GET /recaudacion` y `GET /ocupacion`). DEBE responder 401 sin token válido y 403 con "No tienes los permisos necesarios para realizar esta acción" a un usuario con un rol no permitido. Todas las operaciones de estas rutas DEBEN actuar sobre el negocio de la cuenta (NEG-010). La verificación del token y del rol se rige por `autenticacion` (AUT-008 y AUT-009); las rutas de canchas, por `canchas` (CAN-009 a CAN-011).
+El sistema DEBE exigir token válido en todas las rutas bajo `/api/v1/admin` y el rol y el permiso que fije la matriz de AUT-040: `DUENO` o `EMPLEADO` para los complejos y la consulta del negocio; `DUENO` o `EMPLEADO` con `ADMINISTRAR_CANCHAS` para las canchas, y con `VER_ESTADISTICAS` para `GET /metrics`, `GET /recaudacion` y `GET /ocupacion`; y solo `DUENO` para las demás. DEBE responder 401 sin token válido y 403 con "No tienes los permisos necesarios para realizar esta acción" a un usuario con un rol no permitido o a un empleado sin el permiso. Todas las operaciones de estas rutas DEBEN actuar sobre el negocio de la cuenta (NEG-010). La verificación del token y del rol se rige por `autenticacion` (AUT-008 y AUT-009); las rutas de canchas, por `canchas` (CAN-009 a CAN-011).
 
 Motivo: el control deja de ser uno solo para todo el router.
 (Previously: todas las rutas exigían el rol `DUENO`.)
@@ -152,9 +211,14 @@ Motivo: el control deja de ser uno solo para todo el router.
 - Cuando llama a `GET /api/v1/admin/metrics` con fechas válidas
 - Entonces responde 200 con un cuerpo que incluye `summary`
 
-#### Escenario: Empleado en una ruta del dueño
-- Dado un token de un empleado activo
+#### Escenario: Empleado sin el permiso
+- Dado un token de un empleado activo sin `VER_ESTADISTICAS`
 - Cuando llama a `GET /api/v1/admin/metrics`
+- Entonces responde 403 con el mismo `detail`
+
+#### Escenario: Empleado en una ruta solo del dueño
+- Dado un token de un empleado activo con los seis permisos
+- Cuando llama a `GET /api/v1/admin/politica-cobro`
 - Entonces responde 403 con el mismo `detail`
 
 #### Escenario: Sin token
@@ -162,15 +226,52 @@ Motivo: el control deja de ser uno solo para todo el router.
 - Cuando llama a cualquier ruta bajo `/api/v1/admin`
 - Entonces responde 401 antes de evaluar el rol
 
+### ADM-002: Consulta de métricas
+
+El sistema DEBE devolver con `GET /api/v1/admin/metrics` (`DUENO`, o `EMPLEADO` con `VER_ESTADISTICAS`, AUT-042) un resumen y un detalle de las reservas del período indicado por los parámetros de consulta `startDate` y `endDate`, ambos obligatorios, respondiendo 200. El resumen (`summary`), el detalle (`details`) y la recaudación DEBEN calcularse únicamente con las reservas del negocio de quien consulta; las reservas de otros negocios NO DEBEN contarse, figurar ni sumar.
+
+Motivo: el dueño puede dar acceso a las estadísticas.
+(Previously: la consulta era solo del `DUENO`.)
+
+#### Escenario: Consulta con período válido
+- Dado un `DUENO` autenticado
+- Cuando envía `startDate=2026-08-01&endDate=2026-08-31`
+- Entonces responde 200 con `period`, `summary` y `details`
+
+#### Escenario: Falta un parámetro
+- Dado un `DUENO` autenticado
+- Cuando envía solo `startDate`
+- Entonces responde 400 con `errors` que indica el campo `endDate`
+
+#### Escenario: Solo reservas del negocio propio
+- Dados los negocios A y B, con 2 reservas `CONFIRMED` en A y 3 en B creadas en el período
+- Cuando el dueño de A consulta las métricas del período
+- Entonces `totalBookings` y `confirmedCount` son 2, `details` solo contiene reservas de A y `totalRevenueARS` suma solo lo cobrado en A
+
+#### Escenario: Negocio sin reservas
+- Dado un dueño cuyo negocio no tiene reservas en el período, mientras otro negocio sí las tiene
+- Cuando consulta las métricas
+- Entonces `summary` tiene los cuatro valores en 0 y `details` es una lista vacía
+
+#### Escenario: Empleado con el permiso
+- Dado un empleado de A con `VER_ESTADISTICAS`
+- Cuando consulta un período válido
+- Entonces responde 200 solo con datos de A
+
+#### Escenario: Empleado sin el permiso
+- Dado un empleado sin `VER_ESTADISTICAS`
+- Cuando consulta las métricas
+- Entonces responde 403 sin datos
+
 ### ADM-008: Listado completo de reservas del dueño
 
-El sistema DEBE devolver con `GET /api/v1/bookings/admin/all` (personal del negocio: `DUENO` o `EMPLEADO`) las reservas del negocio de quien consulta, de cualquier estado (incluidas las `EXPIRED`, necesarias para gestionar su reembolso, salvo los bloqueos de turnos, estado `BLOCKED`, RES-045, que no son reservas y no figuran con ningún filtro), de usuario o de invitado, ordenadas por `startTime` descendente (la más reciente primero), cada una con su cancha completa, su usuario limitado a `id`, `firstName`, `lastName`, `email` y `phone` (`phone` es `null` si la cuenta no tiene teléfono o si la reserva la cargó el personal, RES-049; el usuario es `null` si es una reserva de invitado) y, para las de invitado, `guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`, `depositAmount`, `depositStatus` y `refundDue` (PAG-023) y la lista de sus pagos registrados, cada uno con su `id`, `amount`, `isValid`, `refundReason` y `refundedAt` (PAG-026); las reservas con cuenta también incluyen `refundDue` y sus pagos. NO DEBE incluir reservas de otros negocios. NO DEBE exponer la contraseña del usuario, el hash del token de acceso ni el token. Una reserva `PENDING` vencida que el barrido aún no pasó a `EXPIRED` DEBE listarse con estado `EXPIRED`. La ruta pertenece al módulo de reservas y el control de acceso se rige por `reservas` (RES-017).
+El sistema DEBE devolver con `GET /api/v1/bookings/admin/all` (`DUENO`, o `EMPLEADO` con `VER_RESERVAS`, AUT-042) las reservas del negocio de quien consulta, de cualquier estado (incluidas las `EXPIRED`, necesarias para gestionar su reembolso, salvo los bloqueos de turnos, estado `BLOCKED`, RES-045, que no son reservas y no figuran con ningún filtro), de usuario o de invitado, ordenadas por `startTime` descendente (la más reciente primero), cada una con su cancha completa, su usuario limitado a `id`, `firstName`, `lastName`, `email` y `phone` (`phone` es `null` si la cuenta no tiene teléfono o si la reserva la cargó el personal, y `email` es `null` si la cuenta fue eliminada, RES-049; el usuario es `null` si es una reserva de invitado) y, para las de invitado, `guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`, `depositAmount`, `depositStatus` y `refundDue` (PAG-023) y la lista de sus pagos registrados, cada uno con su `id`, `amount`, `isValid`, `refundReason` y `refundedAt` (PAG-026); las reservas con cuenta también incluyen `refundDue` y sus pagos. NO DEBE incluir reservas de otros negocios. NO DEBE exponer la contraseña del usuario, el hash del token de acceso ni el token. Una reserva `PENDING` vencida que el barrido aún no pasó a `EXPIRED` DEBE listarse con estado `EXPIRED`. La ruta pertenece al módulo de reservas y el control de acceso se rige por `reservas` (RES-017).
 
 El listado PUEDE filtrarse por la fecha del turno con uno de dos parámetros de consulta opcionales y excluyentes: `date` (`YYYY-MM-DD`, una fecha de calendario que exista) devuelve las reservas cuyo `startTime` cae en ese día, de las `00:00:00.000` a las `23:59:59.999` en UTC, y `month` (`YYYY-MM`, con mes de 01 a 12) devuelve las de ese mes, desde el día 1 a las `00:00:00.000` en UTC hasta antes del día 1 del mes siguiente. El filtro se aplica sobre `startTime` (hora de reloj del negocio con rótulo UTC) directamente, como la agenda diaria (RES-013), sin convertir zonas horarias, y conserva el aislamiento por negocio, el orden y todos los estados. Sin parámetros, el listado es el completo, igual que antes. DEBE responder 400, sin devolver reservas, si se envían `date` y `month` juntos, si alguno tiene un formato incorrecto o una fecha inexistente, o si un parámetro se repite. El listado no tiene paginación.
 
 El listado PUEDE filtrarse además por cancha con el parámetro de consulta opcional `courtId` (un UUID), combinable con `date` o con `month` (la exclusión entre `date` y `month` se conserva). Con `courtId` el listado devuelve solo las reservas de esa cancha, de cualquier estado, con el mismo orden y el mismo contenido; con `courtId` solo, devuelve todo el historial de esa cancha. La cancha DEBE buscarse por su id y por el negocio del token a la vez (el negocio sale siempre del token, nunca del cliente): si la cancha pertenece a otro negocio o no existe, DEBE responder 404 con "Cancha no encontrada", con la misma respuesta en ambos casos y sin devolver reservas. Una cancha del propio negocio es válida aunque esté inactiva. DEBE responder 400 con la lista `errors` que contiene el campo `courtId`, sin devolver reservas, si `courtId` no es un UUID válido o si el parámetro se repite. Las reservas de otras canchas del negocio NO DEBEN figurar.
 
-Motivo: el empleado consulta el historial; y el teléfono del personal no es un contacto del cliente.
+Motivo: el empleado con ese acceso consulta el historial; y el teléfono del personal no es un contacto del cliente.
 (Previously: solo lo consultaba el `DUENO` y `phone` era siempre el de la cuenta.)
 
 #### Escenario: Listado ordenado
@@ -179,9 +280,14 @@ Motivo: el empleado consulta el historial; y el teléfono del personal no es un 
 - Entonces responde 200 con una lista cuyos `startTime` están en orden descendente, cada reserva con `court.name` y, si tiene cuenta, `user.email`, y sin `user.password`
 
 #### Escenario: Listado para un empleado
-- Dado un empleado activo de A
+- Dado un empleado activo de A con `VER_RESERVAS`
 - Cuando llama a `GET /api/v1/bookings/admin/all`
 - Entonces responde 200 con las reservas de A, sin ninguna de otro negocio
+
+#### Escenario: Empleado sin el permiso
+- Dado un empleado activo sin `VER_RESERVAS`
+- Cuando llama a `GET /api/v1/bookings/admin/all`, con o sin filtros
+- Entonces responde 403 y no recibe reservas
 
 #### Escenario: Reserva con cuenta y teléfono
 - Dado un `DUENO` y una reserva de su negocio de un jugador con teléfono "5491155551234"
@@ -373,7 +479,7 @@ Motivo: el empleado usa el mismo panel. Se quita la comparación del rol sin dis
 
 ### ADM-010: Estructura del panel de administración
 
-La página `AdminDashboard` DEBE mostrar el encabezado "Panel Administrativo" y las pestañas que corresponden al rol (ADM-067): para el dueño, en este orden, "Estadísticas" (ADM-039), "Grilla del Día" (activa al abrir, salvo el caso de ADM-022), "Canchas", "Todas las Reservas" y "Configuración" (ADM-066). La página NO DEBE mostrar un resumen del mes sobre las pestañas (ADM-011). La pestaña "Canchas" se rige por `canchas` (CAN-014); la pestaña "Configuración", por ADM-066.
+La página `AdminDashboard` DEBE mostrar el encabezado "Panel Administrativo" y las pestañas que corresponden al rol y a los accesos (ADM-067): para el dueño, en este orden, "Estadísticas" (ADM-039), "Grilla del Día" (activa al abrir, salvo el caso de ADM-022), "Canchas", "Todas las Reservas" y "Configuración" (ADM-066). La página NO DEBE mostrar un resumen del mes sobre las pestañas (ADM-011). La pestaña "Canchas" se rige por `canchas` (CAN-014); la pestaña "Configuración", por ADM-066.
 
 Motivo: la configuración se reúne en una pestaña.
 (Previously: la quinta pestaña era "Mercado Pago" y "Canchas" tenía "Datos del negocio" y la política de cobro.)
@@ -469,9 +575,9 @@ Motivo: el teléfono de quien carga el turno no es un contacto del cliente.
 
 ### ADM-017: Reembolso pendiente y reembolso manual en el panel
 
-El panel DEBE mostrar, en "Todas las Reservas", para cada reserva con pagos pendientes de reembolso, la lista de esos pagos (los que tienen motivo de reembolso y no tienen `refundedAt`, PAG-026) con su monto y la etiqueta de su motivo: `AMOUNT_MISMATCH` "monto no coincide", `SLOT_TAKEN` "pago sin turno", `PAID_AFTER_CANCEL` "pagó después de cancelar", `DUPLICATE_PAYMENT` "pago duplicado" y `OWNER_DISCRETION` "a criterio del canchero" (DP-11). Los motivos distintos de `OWNER_DISCRETION` se presentan como "Reembolso obligatorio" (`refundDue` `REQUIRED`, PAG-023) y `OWNER_DISCRETION` como "Seña sin reembolsar" (`AT_DISCRETION`). La reserva con `refundDue` no nulo DEBE mostrar en su primera línea la etiqueta "Devolución pendiente" (ADM-013), la misma con `REQUIRED` y con `AT_DISCRETION`, y ninguna si es nulo. La diferencia entre el reembolso obligatorio y el que queda a criterio del dueño DEBE leerse en la etiqueta de cada pago de la lista, en la misma tarjeta: "Reembolso obligatorio: <motivo>" o "Seña sin reembolsar: a criterio del canchero". Solo al `DUENO` DEBE ofrecerle un botón "Reembolsar" por cada pago de la lista; el empleado ve la misma información sin botón. Al pulsarlo DEBE pedir confirmación y, si se acepta, invocar el reembolso de ese pago (PAG-024) y quitarlo de la lista de pendientes cuando el servidor responde con éxito, sin afectar a los demás pagos de la reserva. Si falla, DEBE mostrar el aviso de error y mantener el pago en la lista. NO DEBE ofrecer el botón en pagos sin motivo de reembolso ni en pagos ya reembolsados.
+El panel DEBE mostrar, en "Todas las Reservas", para cada reserva con pagos pendientes de reembolso, la lista de esos pagos (los que tienen motivo de reembolso y no tienen `refundedAt`, PAG-026) con su monto y la etiqueta de su motivo: `AMOUNT_MISMATCH` "monto no coincide", `SLOT_TAKEN` "pago sin turno", `PAID_AFTER_CANCEL` "pagó después de cancelar", `DUPLICATE_PAYMENT` "pago duplicado" y `OWNER_DISCRETION` "a criterio del canchero" (DP-11). Los motivos distintos de `OWNER_DISCRETION` se presentan como "Reembolso obligatorio" (`refundDue` `REQUIRED`, PAG-023) y `OWNER_DISCRETION` como "Seña sin reembolsar" (`AT_DISCRETION`). La reserva con `refundDue` no nulo DEBE mostrar en su primera línea la etiqueta "Devolución pendiente" (ADM-013), la misma con `REQUIRED` y con `AT_DISCRETION`, y ninguna si es nulo. La diferencia entre el reembolso obligatorio y el que queda a criterio del dueño DEBE leerse en la etiqueta de cada pago de la lista, en la misma tarjeta: "Reembolso obligatorio: <motivo>" o "Seña sin reembolsar: a criterio del canchero". Al `DUENO` y al `EMPLEADO` con `REEMBOLSAR` (AUT-042) DEBE ofrecerles un botón "Reembolsar" por cada pago de la lista; un empleado sin ese acceso ve la misma información sin botón. Al pulsarlo DEBE pedir confirmación y, si se acepta, invocar el reembolso de ese pago (PAG-024) y quitarlo de la lista de pendientes cuando el servidor responde con éxito, sin afectar a los demás pagos de la reserva. Si falla, DEBE mostrar el aviso de error y mantener el pago en la lista. NO DEBE ofrecer el botón en pagos sin motivo de reembolso ni en pagos ya reembolsados.
 
-Motivo: devolver dinero es solo del dueño; el empleado necesita saber que hay una devolución pendiente.
+Motivo: devolver dinero lo decide el dueño, que puede delegarlo; todo empleado que ve el historial necesita saber que hay una devolución pendiente.
 (Previously: el botón "Reembolsar" se ofrecía a quien viera el historial, que era solo el dueño.)
 
 #### Escenario: Devolución obligatoria
@@ -495,8 +601,14 @@ Motivo: devolver dinero es solo del dueño; el empleado necesita saber que hay u
 #### Escenario: Empleado sin botón
 
 - Dada una reserva con un pago pendiente de reembolso
-- Cuando un empleado abre el historial
+- Cuando un empleado sin `REEMBOLSAR` abre el historial
 - Entonces ve el pago con su etiqueta y ningún botón "Reembolsar"
+
+#### Escenario: Empleado con el acceso
+
+- Dada una reserva con un pago pendiente de reembolso
+- Cuando un empleado con `REEMBOLSAR` abre el historial, pulsa "Reembolsar" y acepta
+- Entonces se invoca el reembolso de ese pago y deja de figurar entre los pendientes
 
 #### Escenario: Pago sin turno
 
@@ -576,7 +688,7 @@ Motivo: la seña es parte de la política de cobro, que es del dueño.
 
 ### ADM-019: Panel limitado al negocio del dueño
 
-El panel `AdminDashboard` DEBE mostrar únicamente datos del negocio de la cuenta autenticada (dueño o empleado): las canchas de la pestaña "Canchas" y de la grilla, las reservas de la grilla y del historial y, solo para el dueño, las tarjetas de métricas. NO DEBE ofrecer un selector de negocio ni mostrar datos de otros negocios. El alta de una cancha desde el panel DEBE usar un complejo del propio negocio.
+El panel `AdminDashboard` DEBE mostrar únicamente datos del negocio de la cuenta autenticada (dueño o empleado): las canchas de la pestaña "Canchas" y de la grilla, las reservas de la grilla y del historial y, para el dueño y el empleado con `VER_ESTADISTICAS`, las tarjetas de métricas, siempre según los accesos de ADM-067. NO DEBE ofrecer un selector de negocio ni mostrar datos de otros negocios. El alta de una cancha desde el panel DEBE usar un complejo del propio negocio.
 
 Motivo: el aislamiento rige igual para el empleado.
 (Previously: el panel era solo del dueño.)
@@ -584,10 +696,10 @@ Motivo: el aislamiento rige igual para el empleado.
 #### Escenario: Dos negocios
 - Dados los negocios A y B, cada uno con canchas y reservas
 - Cuando el dueño o un empleado de A abre el panel
-- Entonces ve solo las canchas y reservas de A (y el dueño, las métricas de A)
+- Entonces ve solo las canchas y reservas de A (y quien tiene acceso a las estadísticas, las métricas de A)
 
 #### Escenario: Alta de cancha desde el panel
-- Dado el dueño o un empleado de A en la pestaña "Canchas"
+- Dado el dueño o un empleado de A con `ADMINISTRAR_CANCHAS` en la pestaña "Canchas"
 - Cuando da de alta una cancha
 - Entonces la cancha queda en un complejo de A
 
@@ -729,9 +841,81 @@ Motivo: la política es configuración del negocio y queda con el dueño.
 - Cuando el dueño guarda la política
 - Entonces ve el mensaje y la política anterior se conserva
 
+### ADM-026: Recaudación por fecha de ingreso
+
+El sistema DEBE devolver con `GET /api/v1/admin/recaudacion` (`DUENO`, o `EMPLEADO` con `VER_ESTADISTICAS`, AUT-042) la recaudación del negocio de quien consulta por fecha de ingreso del dinero, para el período indicado por los parámetros de consulta `startDate` y `endDate`, ambos obligatorios, con el formato `YYYY-MM-DD` y una fecha de calendario que exista (ADM-003). El negocio DEBE tomarse siempre del token: la ruta no recibe identificadores del cliente, y los datos de otros negocios NO DEBEN contarse ni figurar.
+
+DEBE responder 400 con la lista `errors`, sin consultar los datos, si falta un parámetro, si el formato es incorrecto, si la fecha no existe, si `startDate` es posterior a `endDate` (a diferencia de `GET /admin/metrics`, ADM-003) o si el período supera 31 días, ambos extremos incluidos. DEBE responder 401 sin token y 403 a `JUGADOR`, `SUPER_ADMIN` y un `EMPLEADO` sin `VER_ESTADISTICAS`.
+
+La respuesta 200 DEBE tener la forma `{ periodo, total, porDia }`:
+
+- `periodo`: `{ desde, hasta }`, iguales a los parámetros recibidos.
+- `porDia`: un elemento por cada día del negocio entre `desde` y `hasta`, ambos incluidos, en orden ascendente, también los días sin movimientos (con todos los valores en 0). Cada elemento tiene `fecha` (`YYYY-MM-DD`), `enLinea`, `enLugar`, `devuelto` y `neto`.
+- `total`: `{ enLinea, enLugar, devuelto, neto }`, igual a la suma de los elementos de `porDia`.
+
+Los montos DEBEN ser números. `devuelto` es positivo y `neto` es `enLinea + enLugar - devuelto`, que PUEDE ser negativo. La imputación de cada monto a un día se rige por ADM-027 a ADM-030.
+
+Motivo: la recaudación por fecha de creación de la reserva (ADM-004) no refleja cuándo entra el dinero: una seña pagada hoy por un turno futuro o un saldo cobrado semanas después de reservar caían en el mes de la creación. El dueño puede dar acceso a las estadísticas.
+(Previously: la consulta era solo del `DUENO`.)
+
+#### Escenario: Mes completo
+- Dado un `DUENO` con una seña de 7500 pagada el 2 de diciembre de 2026 y un saldo de 17500 cobrado en el lugar el 5 de diciembre
+- Cuando consulta `startDate=2026-12-01&endDate=2026-12-31`
+- Entonces responde 200 con `periodo` `{ desde: "2026-12-01", hasta: "2026-12-31" }`, 31 elementos en `porDia`, `total` con `enLinea` 7500, `enLugar` 17500, `devuelto` 0 y `neto` 25000, y el 2 y el 5 con esos montos
+
+#### Escenario: Días sin movimientos
+- Dado un negocio sin movimientos en el período
+- Cuando consulta una semana
+- Entonces `porDia` tiene 7 elementos con todos los valores en 0 y `total` también
+
+#### Escenario: Mes bisiesto
+- Dado un `DUENO` autenticado
+- Cuando consulta `startDate=2028-02-01&endDate=2028-02-29`
+- Entonces responde 200 con 29 elementos en `porDia`, el último con `fecha` "2028-02-29"
+
+#### Escenario: Un solo día
+- Dado un `DUENO` autenticado
+- Cuando consulta `startDate=2026-12-05&endDate=2026-12-05`
+- Entonces responde 200 con un único elemento en `porDia`
+
+#### Escenario: Rango máximo
+- Dado un `DUENO` autenticado
+- Cuando consulta `startDate=2026-12-01&endDate=2026-12-31` (31 días) y luego `startDate=2026-12-01&endDate=2027-01-01` (32 días)
+- Entonces la primera responde 200 y la segunda 400 con `errors` que contiene el campo `endDate`
+
+#### Escenario: Rango invertido
+- Dado un `DUENO` autenticado
+- Cuando envía `startDate=2026-12-31&endDate=2026-12-01`
+- Entonces responde 400 con `errors` que contiene el campo `endDate`, y no devuelve un período vacío
+
+#### Escenario: Fecha inexistente
+- Dado un `DUENO` autenticado
+- Cuando envía `startDate=2026-02-31&endDate=2026-03-15` o `startDate=2026-02-29&endDate=2026-03-15`
+- Entonces responde 400 con `errors` que contiene el campo `startDate`, sin desbordar la fecha al mes siguiente
+
+#### Escenario: Formato incorrecto o parámetro faltante
+- Dado un `DUENO` autenticado
+- Cuando envía `startDate=01/12/2026&endDate=2026-12-31`, o solo `startDate`
+- Entonces responde 400 con `errors` que contiene el campo inválido o faltante
+
+#### Escenario: Neto negativo
+- Dado un día en que se devuelve una seña de 7500 pagada en un mes anterior y no entra ningún otro dinero
+- Cuando se consulta ese día
+- Entonces `devuelto` es 7500, `enLinea` y `enLugar` son 0 y `neto` es -7500
+
+#### Escenario: Negocio ajeno
+- Dados los negocios A y B, con pagos y cobros en B dentro del período
+- Cuando el dueño de A consulta el mismo período
+- Entonces el resultado no incluye ningún monto de B, aunque el pedido incluya un identificador de B
+
+#### Escenario: Sin permisos
+- Dado un pedido sin token, con un token de `JUGADOR` o `SUPER_ADMIN`, o de un empleado sin `VER_ESTADISTICAS`
+- Cuando llama a `GET /api/v1/admin/recaudacion`
+- Entonces responde 401 sin token y 403 con "No tienes los permisos necesarios para realizar esta acción" a los demás
+
 ### ADM-035: Estadísticas del período elegido
 
-El panel DEBE mostrar, solo al `DUENO`, tarjetas de estadística de un único período: "Recaudación" (el `neto` del `total` de `GET /admin/recaudacion`, formateado `es-AR` con prefijo `$`, con su desglose "En línea", "En el lugar" y "Devuelto" debajo), "Reservas Confirmadas" (`confirmedCount`) y "Reservas Canceladas" (`cancelledCount`) de `GET /admin/metrics`, al mismo nivel (misma altura, y el ícono, la etiqueta y el valor en la misma posición vertical en las tres; el desglose queda debajo de esa fila sin desalinear las otras dos), con un título que indica el período. El panel NO DEBE mostrar `totalRevenueARS`. Mientras cargan por primera vez DEBE mostrar "..." y, si no hay valor, 0. Las tarjetas son operativas y por eso se mantienen en "Grilla del Día" y en "Todas las Reservas"; no se muestran en "Estadísticas" (ADM-040):
+El panel DEBE mostrar, solo al `DUENO` y al `EMPLEADO` con `VER_ESTADISTICAS` (AUT-042), tarjetas de estadística de un único período: "Recaudación" (el `neto` del `total` de `GET /admin/recaudacion`, formateado `es-AR` con prefijo `$`, con su desglose "En línea", "En el lugar" y "Devuelto" debajo), "Reservas Confirmadas" (`confirmedCount`) y "Reservas Canceladas" (`cancelledCount`) de `GET /admin/metrics`, al mismo nivel (misma altura, y el ícono, la etiqueta y el valor en la misma posición vertical en las tres; el desglose queda debajo de esa fila sin desalinear las otras dos), con un título que indica el período. El panel NO DEBE mostrar `totalRevenueARS`. Mientras cargan por primera vez DEBE mostrar "..." y, si no hay valor, 0. Las tarjetas son operativas y por eso se mantienen en "Grilla del Día" y en "Todas las Reservas"; no se muestran en "Estadísticas" (ADM-040):
 
 - En la pestaña "Grilla del Día", encima de la grilla, el período es la fecha elegida en el campo de fecha de la grilla (ADM-012, ADM-034): un solo día, con `startDate` igual a `endDate`, y el título "Resumen del día" seguido de esa fecha.
 - En la pestaña "Todas las Reservas", debajo del filtro, el período sigue el filtro (ADM-013): en el modo "Día", esa fecha; en el modo "Mes", ese mes (del día 1 al último día); y en el modo "Todas" NO DEBE mostrar tarjetas.
@@ -740,9 +924,9 @@ Las tarjetas DEBEN pedir `GET /admin/metrics` y `GET /admin/recaudacion` (ADM-02
 
 Las tarjetas son siempre de todo el negocio: NO DEBEN filtrarse por la cancha elegida en el selector de "Todas las Reservas" (ADM-013), y sus pedidos NO DEBEN incluir `courtId`. Cuando hay una cancha elegida en ese selector, el título de las tarjetas DEBE agregar "(todas las canchas)" al título del período, para que el dueño no confunda su alcance; sin una cancha elegida ("Todas las canchas") y en la "Grilla del Día" el título no lo lleva.
 
-Para un `EMPLEADO` el panel NO DEBE mostrar las tarjetas ni pedir sus datos en ninguna pestaña.
+Para un `EMPLEADO` sin `VER_ESTADISTICAS` el panel NO DEBE mostrar las tarjetas ni pedir sus datos en ninguna pestaña.
 
-Motivo: las estadísticas del negocio son solo del dueño.
+Motivo: las estadísticas del negocio las ve el dueño y quien él autorice.
 (Previously: las tarjetas se mostraban a quien usara el panel, que era solo el dueño.)
 
 #### Escenario: Día de la grilla
@@ -806,25 +990,100 @@ Motivo: las estadísticas del negocio son solo del dueño.
 - Entonces las tarjetas muestran "..."
 
 #### Escenario: Empleado sin tarjetas
-- Dado un empleado en "Grilla del Día" y en "Todas las Reservas" con el filtro "Día"
+- Dado un empleado sin `VER_ESTADISTICAS` en "Grilla del Día" y en "Todas las Reservas" con el filtro "Día"
 - Cuando se muestran las pestañas
 - Entonces no hay tarjetas ni pedidos a `GET /admin/metrics` o `GET /admin/recaudacion`
 
+#### Escenario: Empleado con tarjetas
+- Dado un empleado con `VER_ESTADISTICAS` en "Grilla del Día"
+- Cuando se muestra la pestaña
+- Entonces ve las tres tarjetas del día elegido
+
+### ADM-036: Ocupación por período
+
+El sistema DEBE devolver con `GET /api/v1/admin/ocupacion` (`DUENO`, o `EMPLEADO` con `VER_ESTADISTICAS`, AUT-042) los turnos del negocio de quien consulta y su ocupación por fecha del turno, para el período indicado por los parámetros de consulta `startDate` y `endDate`, ambos obligatorios, con el formato `YYYY-MM-DD` y una fecha de calendario que exista. El negocio DEBE tomarse siempre del token: la ruta no recibe identificadores del cliente, y los turnos y canchas de otros negocios NO DEBEN contarse ni figurar.
+
+DEBE responder 400 con la lista `errors`, sin consultar los datos, si falta un parámetro, si el formato es incorrecto, si la fecha no existe, si `startDate` es posterior a `endDate` o si el período supera 31 días, ambos extremos incluidos (las mismas reglas que ADM-026). DEBE responder 401 sin token y 403 a `JUGADOR`, `SUPER_ADMIN` y un `EMPLEADO` sin `VER_ESTADISTICAS`.
+
+La respuesta 200 DEBE tener la forma `{ periodo, total, porDia, porCancha, porHora, porDiaSemana }`:
+
+- `periodo`: `{ desde, hasta }`, iguales a los parámetros recibidos.
+- `porDia`: un elemento por cada día entre `desde` y `hasta`, ambos incluidos, en orden ascendente, también los días sin turnos (con todos los valores en 0). Cada elemento tiene `fecha` (`YYYY-MM-DD`), `turnos`, `minutosReservados`, `minutosEnHorario`, `minutosOfrecidos` y `estados` (`{ confirmados, jugados, pendientes, cancelados }`).
+- `porCancha`: un elemento por cada cancha activa del negocio, aunque no tenga turnos, más cada cancha inactiva que tenga algún turno en el período, ordenados por nombre. Cada elemento tiene `idCancha`, `nombre`, `activa`, `turnos`, `minutosReservados`, `minutosEnHorario` y `minutosOfrecidos` (`null` en una cancha inactiva, ADM-038).
+- `porHora`: 24 elementos `{ hora, turnos }`, de la hora 0 a la 23, también las horas sin turnos.
+- `porDiaSemana`: 7 elementos `{ dia, turnos }`, de 0 (domingo) a 6 (sábado), también los días sin turnos.
+- `total`: `{ turnos, minutosReservados, minutosEnHorario, minutosOfrecidos, estados }`, igual a la suma de los elementos de `porDia`. La suma de `turnos` de `porCancha`, de `porHora` y de `porDiaSemana` DEBE ser igual a `total.turnos`.
+
+Todos los valores DEBEN ser números enteros no negativos. Qué turnos se cuentan y cómo se agrupan se rige por ADM-037; la capacidad y los minutos en horario, por ADM-038.
+
+Motivo: `GET /admin/metrics` agrupa por fecha de creación (ADM-004) y no distingue canchas ni horas; la ocupación necesita la fecha del turno y se calcula en el servidor, donde ya están el aislamiento por negocio y la hora del negocio. El dueño puede dar acceso a las estadísticas.
+(Previously: la consulta era solo del `DUENO`.)
+
+#### Escenario: Mes completo
+- Dado un `DUENO` con turnos en varios días, canchas y horas de diciembre de 2026
+- Cuando consulta `startDate=2026-12-01&endDate=2026-12-31`
+- Entonces responde 200 con `periodo` `{ desde: "2026-12-01", hasta: "2026-12-31" }`, 31 elementos en `porDia`, 24 en `porHora`, 7 en `porDiaSemana` y `total` igual a la suma de `porDia`
+
+#### Escenario: Período sin turnos
+- Dado un negocio con una cancha activa y sin turnos en el período
+- Cuando consulta una semana
+- Entonces `porDia` tiene 7 elementos con todos los valores en 0 salvo `minutosOfrecidos`, `porCancha` incluye la cancha con 0 turnos, y `total.turnos` es 0
+
+#### Escenario: Mes bisiesto
+- Dado un `DUENO` autenticado
+- Cuando consulta `startDate=2028-02-01&endDate=2028-02-29`
+- Entonces responde 200 con 29 elementos en `porDia`, el último con `fecha` "2028-02-29"
+
+#### Escenario: Rango máximo
+- Dado un `DUENO` autenticado
+- Cuando consulta `startDate=2026-12-01&endDate=2026-12-31` (31 días) y luego `startDate=2026-12-01&endDate=2027-01-01` (32 días)
+- Entonces la primera responde 200 y la segunda 400 con `errors` que contiene el campo `endDate`
+
+#### Escenario: Rango invertido
+- Dado un `DUENO` autenticado
+- Cuando envía `startDate=2026-12-31&endDate=2026-12-01`
+- Entonces responde 400 con `errors` que contiene el campo `endDate`, sin devolver un período vacío
+
+#### Escenario: Fecha inexistente o formato incorrecto
+- Dado un `DUENO` autenticado
+- Cuando envía `startDate=2026-02-31&endDate=2026-03-15`, `startDate=01/12/2026&endDate=2026-12-31`, o solo `startDate`
+- Entonces responde 400 con `errors` que contiene el campo inválido o faltante, sin desbordar la fecha al mes siguiente
+
+#### Escenario: Totales coherentes
+- Dado un período con turnos en tres canchas
+- Cuando se consulta
+- Entonces `total.turnos` es igual a la suma de `turnos` de `porDia`, de `porCancha`, de `porHora` y de `porDiaSemana`
+
+#### Escenario: Negocio ajeno
+- Dados los negocios A y B, con canchas y turnos en B dentro del período
+- Cuando el dueño de A consulta el mismo período, aun enviando un identificador de B en el pedido
+- Entonces `porCancha` solo contiene canchas de A y ningún turno de B suma en ningún valor
+
+#### Escenario: Sin permisos
+- Dado un pedido sin token, con un token de `JUGADOR` o `SUPER_ADMIN`, o de un empleado sin `VER_ESTADISTICAS`
+- Cuando llama a `GET /api/v1/admin/ocupacion`
+- Entonces responde 401 sin token y 403 con "No tienes los permisos necesarios para realizar esta acción" a los demás
+
 ### ADM-039: Pestaña "Estadísticas" y filtro único
 
-El panel DEBE ofrecer, solo al `DUENO`, una pestaña "Estadísticas", primera en la barra de pestañas (antes de "Grilla del Día"), con un ícono de gráfico de barras. La pestaña inicial del panel DEBE seguir siendo "Grilla del Día"; la vuelta de Mercado Pago abre "Configuración" (ADM-022). El panel NO DEBE mostrar un resumen del mes sobre las pestañas (ADM-011).
+El panel DEBE ofrecer, solo al `DUENO` y al `EMPLEADO` con `VER_ESTADISTICAS` (AUT-042), una pestaña "Estadísticas", primera en la barra de pestañas (antes de "Grilla del Día"), con un ícono de gráfico de barras. La pestaña inicial del panel DEBE seguir siendo "Grilla del Día"; la vuelta de Mercado Pago abre "Configuración" (ADM-022). El panel NO DEBE mostrar un resumen del mes sobre las pestañas (ADM-011).
 
 La pestaña DEBE ofrecer un único filtro de período con dos modos, "Día" (con el campo de fecha de ADM-034) y "Mes" (con el selector de mes de ADM-031, sin mes máximo), que gobierna todos los bloques de la pestaña. El filtro NO DEBE ofrecer el modo "Todas". El estado inicial DEBE ser el modo "Día" con el día actual del negocio (`America/Argentina/Buenos_Aires`), sin depender de la zona horaria del navegador, y DEBE conservarse al cambiar de pestaña y volver.
 
 Con el modo "Día", la pestaña DEBE mostrar el bloque del día elegido y el bloque del mes al que pertenece ese día; cambiar el día a otro mes DEBE cambiar el mes del tablero. Con el modo "Mes", DEBE mostrar solo el bloque del mes elegido. La pestaña DEBE pedir los datos del mes completo (del día 1 al último día, como máximo 31 días): `GET /admin/recaudacion` (ADM-026) y `GET /admin/ocupacion` (ADM-036); las cifras de un día salen de `porDia` de esos pedidos, sin pedidos extra por el día. Cambiar el día dentro del mismo mes NO DEBE volver a pedir los datos del mes.
 
-Motivo: las estadísticas son solo del dueño y Mercado Pago pasa a "Configuración".
+Motivo: las estadísticas las ve el dueño y quien él autorice, y Mercado Pago pasa a "Configuración".
 (Previously: la pestaña era de quien usara el panel y la vuelta de Mercado Pago abría "Mercado Pago".)
 
 #### Escenario: Primera pestaña, inicial en la grilla
 - Dado el dueño que abre el panel
 - Cuando se muestra la barra de pestañas
 - Entonces "Estadísticas" es la primera pestaña, la pestaña activa es "Grilla del Día" y no hay resumen del mes sobre las pestañas
+
+#### Escenario: Empleado según el acceso
+- Dados un empleado con `VER_ESTADISTICAS` y otro sin él
+- Cuando cada uno abre el panel
+- Entonces solo el primero ve la pestaña "Estadísticas" y se piden sus datos
 
 #### Escenario: Filtro inicial
 - Dado el instante real `2026-09-01T01:00:00.000Z` (22:00 del 31 de agosto en el negocio)
@@ -877,7 +1136,7 @@ La ventana DEBE ser un diálogo modal accesible:
 - Se cierra con la tecla `Esc` y con un botón de cierre con nombre accesible ("Cerrar"). Al cerrarse, el foco DEBE volver a la tarjeta que la abrió.
 - Cerrar la ventana sin haber ejecutado una acción NO DEBE enviar ningún pedido ni cambiar ningún dato.
 
-La ventana DEBE mostrar, de la reserva: el nombre completo del titular (sin recortar) con la marca de invitado (ADM-016) si corresponde, la cancha, la fecha y la hora del turno en UTC, el estado, el precio, el teléfono del titular con el botón de contacto y el mismo enlace de ADM-016 (sin teléfono ni botón cuando la reserva no tiene teléfono o la cargó el personal del negocio, RES-049), y los datos de cobro de ADM-025: la seña o el monto cobrado en línea, el saldo pendiente y el medio de cobro final ("Efectivo", "Mercado Pago" o "Sin registrar"), con el texto "En línea / Saldo / medio", y, si hay un cobro en el lugar, "Cobrado en el lugar (<medio>) el dd/mm/aaaa hh:mm hs" con la fecha y la hora del negocio de su registro. DEBE ofrecer allí "Registrar cobro", el cambio de medio y "Borrar cobro", con las reglas, confirmaciones y mensajes de error de ADM-025. Tras una operación de cobro con respuesta correcta, la ventana DEBE permanecer abierta y mostrar los datos devueltos por el servidor, la tarjeta de la grilla DEBE reflejarlos sin recargar la página y, para el dueño, las estadísticas se actualizan según ADM-033; ante un error, la ventana DEBE mostrar el `detail` o `message` y conservar lo anterior.
+La ventana DEBE mostrar, de la reserva: el nombre completo del titular (sin recortar) con la marca de invitado (ADM-016) si corresponde, la cancha, la fecha y la hora del turno en UTC, el estado, el precio, el teléfono del titular con el botón de contacto y el mismo enlace de ADM-016 (sin teléfono ni botón cuando la reserva no tiene teléfono o la cargó el personal del negocio, RES-049), y los datos de cobro de ADM-025: la seña o el monto cobrado en línea, el saldo pendiente y el medio de cobro final ("Efectivo", "Mercado Pago" o "Sin registrar"), con el texto "En línea / Saldo / medio", y, si hay un cobro en el lugar, "Cobrado en el lugar (<medio>) el dd/mm/aaaa hh:mm hs" con la fecha y la hora del negocio de su registro. Al `DUENO` y al `EMPLEADO` con `COBRAR` (AUT-042) DEBE ofrecerles allí "Registrar cobro", el cambio de medio y "Borrar cobro" (a un empleado sin ese acceso solo le muestra los datos), con las reglas, confirmaciones y mensajes de error de ADM-025. Tras una operación de cobro con respuesta correcta, la ventana DEBE permanecer abierta y mostrar los datos devueltos por el servidor, la tarjeta de la grilla DEBE reflejarlos sin recargar la página y, para quien ve estadísticas, estas se actualizan según ADM-033; ante un error, la ventana DEBE mostrar el `detail` o `message` y conservar lo anterior.
 
 La ventana de detalle NO DEBE ofrecer "Marcar como jugado", "Desmarcar jugado" ni "Cancelar turno": esas acciones quedan en la tarjeta (RES-022).
 
@@ -928,6 +1187,11 @@ Motivo: el empleado usa la ventana y ninguna carga del personal ofrece contacto.
 - Dada una reserva con cobro de 700 registrado en efectivo el 15 de diciembre de 2026 a las 18:30 (hora del negocio)
 - Cuando se abre el detalle
 - Entonces dice "Cobrado en el lugar (Efectivo) el 15/12/2026 18:30 hs", saldo 0 y ofrece cambiar el medio y "Borrar cobro"
+
+#### Escenario: Empleado sin el acceso de cobro
+- Dado un empleado sin `COBRAR`
+- Cuando abre el detalle de una reserva con saldo pendiente y el de otra ya cobrada en el lugar
+- Entonces ve el saldo y el cobro, sin "Registrar cobro", cambio de medio ni "Borrar cobro"
 
 #### Escenario: Registrar el cobro desde el detalle
 - Dada la ventana de una reserva `CONFIRMED` con saldo de 700

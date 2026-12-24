@@ -2,13 +2,13 @@
 
 La operación diaria de reservas pasa del dueño al personal del negocio: el dueño y sus empleados activos (AUT-039). El teléfono de una reserva cargada por el personal deja de viajar como contacto del cliente. Al archivar el cambio, esta delta se fusiona en `openspec/specs/reservas/spec.md`.
 
-En los requisitos que no se copian aquí y que nombran al `DUENO` o al "dueño" en una operación que la matriz de AUT-040 concede al personal (RES-005, RES-006, RES-007, RES-015, RES-031, RES-038, RES-039), la regla rige igual para un empleado del mismo negocio (AUT-039).
+En los requisitos que no se copian aquí y que nombran al `DUENO` o al "dueño" en una operación que la matriz de AUT-040 concede al personal (RES-005, RES-006, RES-007, RES-015, RES-031, RES-038, RES-039), la regla rige igual para un empleado del mismo negocio que tenga el permiso que la matriz exija (AUT-039, AUT-042). En los escenarios, "un empleado" que ejecuta una operación con permiso se entiende como un empleado que lo tiene.
 
 ## AGREGADO
 
 ### RES-049: Teléfono de las reservas cargadas por el personal
 
-El sistema DEBE decidir en el servidor, para cada reserva con cuenta de las vistas del negocio (RES-013, RES-016, ADM-008 y las respuestas de cambio de estado, cobro y reembolso), si la cargó el personal del negocio: la cuenta titular tiene rol `DUENO` o `EMPLEADO` **y** pertenece al mismo negocio que la reserva. En ese caso `user.phone` DEBE ser `null`, aunque la cuenta tenga teléfono. En cualquier otro caso `user.phone` es el de la cuenta (`null` si no tiene). La regla vale para un empleado desactivado: sus cargas siguen sin teléfono. Los datos del invitado (`guestPhone`) no cambian.
+El sistema DEBE decidir en el servidor, para cada reserva con cuenta de las vistas del negocio (RES-013, RES-016, ADM-008 y las respuestas de cambio de estado, cobro y reembolso), si la cargó el personal del negocio: la cuenta titular tiene rol `DUENO` o `EMPLEADO` **y** pertenece al mismo negocio que la reserva. En ese caso `user.phone` DEBE ser `null`, aunque la cuenta tenga teléfono. En cualquier otro caso `user.phone` es el de la cuenta (`null` si no tiene). La regla vale para un empleado desactivado o eliminado (NEG-040), que conserva su rol y su negocio: sus cargas siguen sin teléfono. En estas vistas, el `user.email` de una cuenta eliminada DEBE ser `null`: su correo interno NUNCA DEBE enviarse. El nombre y el apellido se conservan. Los datos del invitado (`guestPhone`, `guestEmail`) no cambian.
 
 Motivo: el teléfono de quien carga el turno no es un contacto del cliente; una persona que trabaja en un negocio y reserva como cliente en otro sigue siendo contactable.
 
@@ -32,6 +32,11 @@ Motivo: el teléfono de quien carga el turno no es un contacto del cliente; una 
 - Cuando el dueño consulta el historial
 - Entonces `user.phone` sigue siendo `null`
 
+#### Escenario: Cuenta eliminada
+- Dada una reserva cargada por un empleado de A que después fue eliminado
+- Cuando el dueño consulta la agenda o el historial, o registra su cobro
+- Entonces la reserva figura con su `firstName` y su `lastName`, con `user.email` y `user.phone` `null`, y la respuesta no contiene ningún correo interno
+
 #### Escenario: Respuesta de una acción sobre la carga
 - Dada una carga manual del personal
 - Cuando se registra su cobro o se cambia su estado
@@ -41,7 +46,7 @@ Motivo: el teléfono de quien carga el turno no es un contacto del cliente; una 
 
 ### RES-013: Agenda diaria del dueño
 
-El sistema DEBE devolver con `GET /bookings/admin/daily?date` (personal del negocio: `DUENO` o `EMPLEADO`, AUT-039) las reservas del negocio de quien consulta no canceladas y no vencidas (estado distinto de `CANCELLED` y `EXPIRED`) cuyo `startTime` cae en el día UTC indicado, ordenadas por `startTime` ascendente, con la cancha incluida y, según el titular, el usuario (`id`, `firstName`, `lastName`, `email` y `phone`, con `phone` `null` si la cuenta no tiene teléfono o si la reserva la cargó el personal, RES-049) o `null` si es una reserva de invitado. Cada reserva DEBE incluir `depositAmount`, `depositStatus` y `refundDue` (PAG-023), sus pagos registrados con motivo y reembolso (PAG-026), los datos del invitado (`guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`) y los campos `nota` y `serieId`, que son nulos salvo en un bloqueo. La agenda INCLUYE los bloqueos del día (estado `BLOCKED`), porque la grilla del día los muestra (ADM-012): cada uno con `status` `BLOCKED`, `totalPrice` 0, `depositAmount` nulo, sin pagos, su `userId` y su `user` los de la cuenta del personal que lo cargó, y su `nota` y `serieId` (RES-041 a RES-045). Los bloqueos de otros negocios NO DEBEN figurar. NO DEBE incluir las reservas `PENDING` vencidas, las `EXPIRED` ni las de otros negocios.
+El sistema DEBE devolver con `GET /bookings/admin/daily?date` (personal del negocio: `DUENO` o `EMPLEADO`, AUT-039) las reservas del negocio de quien consulta no canceladas y no vencidas (estado distinto de `CANCELLED` y `EXPIRED`) cuyo `startTime` cae en el día UTC indicado, ordenadas por `startTime` ascendente, con la cancha incluida y, según el titular, el usuario (`id`, `firstName`, `lastName`, `email` y `phone`, con `phone` `null` si la cuenta no tiene teléfono o si la reserva la cargó el personal, y `email` `null` si la cuenta fue eliminada, RES-049) o `null` si es una reserva de invitado. Cada reserva DEBE incluir `depositAmount`, `depositStatus` y `refundDue` (PAG-023), sus pagos registrados con motivo y reembolso (PAG-026), los datos del invitado (`guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`) y los campos `nota` y `serieId`, que son nulos salvo en un bloqueo. La agenda INCLUYE los bloqueos del día (estado `BLOCKED`), porque la grilla del día los muestra (ADM-012): cada uno con `status` `BLOCKED`, `totalPrice` 0, `depositAmount` nulo, sin pagos, su `userId` y su `user` los de la cuenta del personal que lo cargó, y su `nota` y `serieId` (RES-041 a RES-045). Los bloqueos de otros negocios NO DEBEN figurar. NO DEBE incluir las reservas `PENDING` vencidas, las `EXPIRED` ni las de otros negocios.
 
 Motivo: el empleado opera la grilla del día; y el teléfono del personal no es un contacto del cliente.
 (Previously: solo la consultaba el `DUENO` y `user.phone` era siempre el de la cuenta.)
@@ -157,7 +162,7 @@ Motivo: el empleado también corrige un turno marcado como jugado por error.
 
 El sistema DEBE permitir al personal del negocio (`DUENO` o `EMPLEADO`, AUT-039) crear una reserva con `POST /bookings/admin/create` (`courtId`, `startTime` y `endTime`, sin elección de medio de pago, RES-003) sobre una cancha de su negocio y para cualquier turno que no haya empezado según el ahora del negocio (RES-004), sin anticipación mínima, respondiendo 201 con la reserva en la vista del dueño; la reserva queda a nombre de la propia cuenta autenticada que la carga, `CONFIRMED` y con el negocio de la cancha (RES-036). La política de cobro del negocio NO se aplica: no exige conexión de Mercado Pago, no fija monto en línea ni vencimiento y no está sujeta a topes. El cobro se registra después (PAG-030). Una cancha de otro negocio DEBE rechazarse según RES-004. Esta es la vía de la reserva con cliente y cobro; el bloqueo de turnos (RES-041 a RES-045) es otra vía, distinta: no tiene cliente ni precio ni cobro, y un turno bloqueado rechaza la carga manual con 409 como cualquier solape (RES-007).
 
-La vista del dueño es la misma del listado de `administracion` (ADM-008), como lista de campos permitidos: `id`, `userId`, `courtId`, `startTime`, `endTime`, `totalPrice` (número), `status`, `paymentMethod`, `guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`, `expiresAt`, `depositAmount`, `createdAt`, `updatedAt`, `court` (la cancha), `user` (solo `id`, `firstName`, `lastName`, `email` y `phone`, con `phone` `null` si la cuenta no tiene teléfono o si la reserva la cargó el personal, RES-049), `depositStatus`, `refundDue` (PAG-023), `payments` (PAG-026), los datos de cobro de PAG-032 (lo cobrado en línea, saldo pendiente, cobro en el lugar y medio de cobro final) y `nota` y `serieId` (nulos salvo en un bloqueo, RES-013). La respuesta NO DEBE incluir `negocioId`, `accessTokenHash`, `mpPreferenceId`, `depositPaidAtCancel` ni la contraseña del usuario.
+La vista del dueño es la misma del listado de `administracion` (ADM-008), como lista de campos permitidos: `id`, `userId`, `courtId`, `startTime`, `endTime`, `totalPrice` (número), `status`, `paymentMethod`, `guestFirstName`, `guestLastName`, `guestPhone`, `guestEmail`, `expiresAt`, `depositAmount`, `createdAt`, `updatedAt`, `court` (la cancha), `user` (solo `id`, `firstName`, `lastName`, `email` y `phone`, con `phone` `null` si la cuenta no tiene teléfono o si la reserva la cargó el personal, y `email` `null` si la cuenta fue eliminada, RES-049), `depositStatus`, `refundDue` (PAG-023), `payments` (PAG-026), los datos de cobro de PAG-032 (lo cobrado en línea, saldo pendiente, cobro en el lugar y medio de cobro final) y `nota` y `serieId` (nulos salvo en un bloqueo, RES-013). La respuesta NO DEBE incluir `negocioId`, `accessTokenHash`, `mpPreferenceId`, `depositPaidAtCancel` ni la contraseña del usuario.
 
 Motivo: el empleado carga turnos; la reserva queda a nombre de quien la carga y su teléfono no viaja.
 (Previously: solo el `DUENO` cargaba reservas, a su nombre, y `user.phone` era el de su cuenta.)
@@ -224,9 +229,9 @@ Motivo: el empleado carga turnos; la reserva queda a nombre de quien la carga y 
 
 ### RES-017: Control de acceso
 
-El sistema DEBE exigir token válido para `POST /`, `GET /my-bookings`, `PATCH /:id/cancel` y todas las rutas `/admin/*` (401 sin token o con token inválido o vencido, o de un empleado desactivado, AUT-039), y DEBE exigir en `/admin/*` rol `DUENO` o `EMPLEADO` (403 para `JUGADOR` y para `SUPER_ADMIN`). La disponibilidad pública NO DEBE exigir autenticación.
+El sistema DEBE exigir token válido para `POST /`, `GET /my-bookings`, `PATCH /:id/cancel` y todas las rutas `/admin/*` (401 sin token o con token inválido o vencido, o de un empleado desactivado, AUT-039), y DEBE exigir en `/admin/*` rol `DUENO` o `EMPLEADO` (403 para `JUGADOR` y para `SUPER_ADMIN`) y, al empleado, el permiso que AUT-040 indique para la ruta (403 sin él): `VER_RESERVAS` para `GET /admin/all`, `COBRAR` para el cobro y `BLOQUEAR_TURNOS` para los bloqueos; la agenda, el alta manual y el cambio de estado no exigen ninguno. La disponibilidad pública NO DEBE exigir autenticación.
 
-Motivo: el empleado opera las rutas de reservas del panel (AUT-040).
+Motivo: el empleado opera las rutas de reservas del panel según sus accesos (AUT-040, AUT-042).
 (Previously: `/admin/*` exigía el rol `DUENO`.)
 
 #### Escenario: Usuario sin rol del personal
@@ -237,9 +242,15 @@ Motivo: el empleado opera las rutas de reservas del panel (AUT-040).
 
 #### Escenario: Empleado
 
-- Dado un token de un empleado activo
+- Dado un token de un empleado activo sin permisos
 - Cuando llama a `GET /admin/daily`, `PATCH /admin/:id/status` o `POST /admin/create` sobre su negocio
 - Entonces la operación se procesa
+
+#### Escenario: Empleado sin el permiso de la ruta
+
+- Dado un token de un empleado activo sin permisos
+- Cuando llama a `GET /admin/all`, `PUT` o `DELETE /admin/:id/cobro` o a una ruta de bloqueos
+- Entonces responde 403 con "No tienes los permisos necesarios para realizar esta acción" y nada cambia
 
 #### Escenario: Sin token en rutas admin
 
@@ -249,7 +260,7 @@ Motivo: el empleado opera las rutas de reservas del panel (AUT-040).
 
 ### RES-041: Pedido de bloqueo de turnos
 
-El sistema DEBE permitir al personal del negocio (`DUENO` o `EMPLEADO`, AUT-039) pedir el bloqueo de turnos de las canchas del negocio con un cuerpo común a la vista previa (RES-042, `POST /api/v1/bookings/admin/bloqueos/vista-previa`) y a la creación (RES-043, `POST /api/v1/bookings/admin/bloqueos`). Las dos rutas DEBEN exigir token válido y rol `DUENO` o `EMPLEADO` (401 sin token o con token inválido o vencido; 403 para `JUGADOR` y `SUPER_ADMIN`, RES-017) y el negocio SIEMPRE sale del token, nunca del cuerpo.
+El sistema DEBE permitir al `DUENO` y a un `EMPLEADO` con el permiso `BLOQUEAR_TURNOS` (AUT-042) pedir el bloqueo de turnos de las canchas del negocio con un cuerpo común a la vista previa (RES-042, `POST /api/v1/bookings/admin/bloqueos/vista-previa`) y a la creación (RES-043, `POST /api/v1/bookings/admin/bloqueos`). Las dos rutas DEBEN exigir token válido y rol `DUENO` o `EMPLEADO` (401 sin token o con token inválido o vencido; 403 para `JUGADOR`, `SUPER_ADMIN` y un `EMPLEADO` sin `BLOQUEAR_TURNOS`, RES-017) y el negocio SIEMPRE sale del token, nunca del cuerpo.
 
 El cuerpo DEBE tener:
 
@@ -273,11 +284,16 @@ DEBE responder 400, sin leer ni escribir ningún dato de reservas, con la lista 
 
 Una vez validado el cuerpo, la cancha de cada elemento DEBE buscarse por su id y por el negocio del token a la vez: si alguna pertenece a otro negocio o no existe, DEBE responder 404 con "Cancha no encontrada", con la misma respuesta en ambos casos y sin crear ni modificar nada (NEG-010). Una cancha inactiva NO se puede bloquear: DEBE responder 400 con "La cancha no está disponible.". Con las canchas verificadas, si los turnos del pedido superan 200, DEBE responder 400 con "El pedido no puede superar los 200 turnos.", sin crear nada.
 
-Motivo: el empleado bloquea turnos como parte de la operación diaria.
+Motivo: el empleado con ese acceso bloquea turnos como parte de la operación diaria.
 (Previously: solo un `DUENO` podía pedir un bloqueo.)
 
+#### Escenario: Empleado sin el permiso
+- Dado un empleado activo sin `BLOQUEAR_TURNOS`
+- Cuando llama a la vista previa o a la creación
+- Entonces responde 403 y no se lee ni se escribe ninguna reserva
+
 #### Escenario: Pedido válido sin repetición
-- Dado un `DUENO` o un empleado y una cancha activa de su negocio con un turno de 20:00 a 21:00 el 2030-02-12
+- Dado un `DUENO` o un empleado con `BLOQUEAR_TURNOS` y una cancha activa de su negocio con un turno de 20:00 a 21:00 el 2030-02-12
 - Cuando envía `fecha` "2030-02-12", `turnos` con ese turno (`horaInicio` "20:00") y sin `repeticion`
 - Entonces el cuerpo es válido (la vista previa y la creación lo procesan)
 
@@ -378,7 +394,7 @@ Motivo: el empleado bloquea turnos como parte de la operación diaria.
 
 ### RES-042: Vista previa del bloqueo de turnos
 
-El sistema DEBE devolver con `POST /api/v1/bookings/admin/bloqueos/vista-previa` (cuerpo y validación de RES-041; personal del negocio, `DUENO` o `EMPLEADO`) el resultado que tendría la creación (RES-043) sin crear ningún bloqueo: 200 con `{ aBloquear, omitidos }`, donde `aBloquear` es la cantidad de turnos del pedido que se bloquearían y `omitidos` la lista de los turnos candidatos que no se bloquearían, cada uno con `idCancha`, `fecha` (`YYYY-MM-DD`), `horaInicio` (`HH:MM`) y `motivo`, ordenada por `fecha`, luego `horaInicio` y luego `idCancha` ascendentes. Un turno candidato es el de cada cancha seleccionada en cada fecha del pedido, exista o no. El `motivo` DEBE ser uno de:
+El sistema DEBE devolver con `POST /api/v1/bookings/admin/bloqueos/vista-previa` (cuerpo, validación y acceso de RES-041: `DUENO` o `EMPLEADO` con `BLOQUEAR_TURNOS`) el resultado que tendría la creación (RES-043) sin crear ningún bloqueo: 200 con `{ aBloquear, omitidos }`, donde `aBloquear` es la cantidad de turnos del pedido que se bloquearían y `omitidos` la lista de los turnos candidatos que no se bloquearían, cada uno con `idCancha`, `fecha` (`YYYY-MM-DD`), `horaInicio` (`HH:MM`) y `motivo`, ordenada por `fecha`, luego `horaInicio` y luego `idCancha` ascendentes. Un turno candidato es el de cada cancha seleccionada en cada fecha del pedido, exista o no. El `motivo` DEBE ser uno de:
 
 - `FUERA_DE_HORARIO`: en esa fecha no existe un turno de esa cancha que empiece a esa hora (RES-041).
 - `YA_INICIADO`: el turno equivalente ya empezó según el ahora del negocio (solo puede ocurrir en las fechas de hoy o anteriores).
@@ -389,8 +405,13 @@ Cuando a un turno candidato le corresponden varios motivos, DEBE informarse un s
 
 La vista previa NO DEBE crear, modificar ni borrar ningún bloqueo ni ninguna reserva (la liberación normal de las `PENDING` vencidas de RES-026 no cuenta como modificación). Un turno que no empieza a esa hora pero se solapa con la parte de otro turno (por ejemplo, una reserva de 90 minutos sobre un turno de 60) cuenta como ocupado. El resultado es una fotografía: la creación vuelve a calcularlo (RES-043). Con todos los turnos ocupados u omitidos, `aBloquear` es 0 y responde 200.
 
-Motivo: el empleado bloquea turnos como parte de la operación diaria.
+Motivo: el empleado con ese acceso bloquea turnos como parte de la operación diaria.
 (Previously: la vista previa era solo del `DUENO`.)
+
+#### Escenario: Vista previa sin el permiso
+- Dado un empleado activo sin `BLOQUEAR_TURNOS`
+- Cuando pide la vista previa de un turno libre
+- Entonces responde 403 sin `aBloquear` ni `omitidos`
 
 #### Escenario: Todo libre
 - Dada una cancha con turnos de 60 minutos, libre el 2030-02-12 de 20:00 a 22:00
@@ -469,7 +490,7 @@ Motivo: el empleado bloquea turnos como parte de la operación diaria.
 
 ### RES-043: Creación de bloqueos en lote, omitiendo los ocupados
 
-El sistema DEBE crear con `POST /api/v1/bookings/admin/bloqueos` (cuerpo y validación de RES-041; personal del negocio, `DUENO` o `EMPLEADO`) un bloqueo por cada turno del pedido que esté libre, y omitir los demás (los mismos motivos que RES-042, con el mismo orden de precedencia), sin cancelar, mover ni modificar nunca una reserva ni un bloqueo existente. Cada bloqueo creado DEBE tener: estado `BLOCKED`, `userId` el de la cuenta autenticada que lo crea, el negocio de la cancha, `startTime` y `endTime` del turno equivalente de su fecha (CAN-022), `totalPrice` 0, sin monto en línea, sin vencimiento, `nota` la del pedido (o nula) y, cuando `repeticion.tipo` no es `NINGUNA`, el mismo `serieId` (un UUID nuevo por pedido) en todos los bloqueos creados por ese pedido, en todas las canchas y fechas; con `NINGUNA`, `serieId` nulo.
+El sistema DEBE crear con `POST /api/v1/bookings/admin/bloqueos` (cuerpo, validación y acceso de RES-041: `DUENO` o `EMPLEADO` con `BLOQUEAR_TURNOS`) un bloqueo por cada turno del pedido que esté libre, y omitir los demás (los mismos motivos que RES-042, con el mismo orden de precedencia), sin cancelar, mover ni modificar nunca una reserva ni un bloqueo existente. Cada bloqueo creado DEBE tener: estado `BLOCKED`, `userId` el de la cuenta autenticada que lo crea, el negocio de la cancha, `startTime` y `endTime` del turno equivalente de su fecha (CAN-022), `totalPrice` 0, sin monto en línea, sin vencimiento, `nota` la del pedido (o nula) y, cuando `repeticion.tipo` no es `NINGUNA`, el mismo `serieId` (un UUID nuevo por pedido) en todos los bloqueos creados por ese pedido, en todas las canchas y fechas; con `NINGUNA`, `serieId` nulo.
 
 La escritura DEBE hacerse por cancha, dentro del bloqueo de esa cancha (RES-008), recalculando dentro de la transacción qué turnos están ocupados (lo que estaba libre al ver la grilla o la vista previa pudo ocuparse después) y creando los libres de esa cancha en una sola operación, de modo que es atómica dentro de cada cancha: o se crean todos los bloqueos libres de la cancha o ninguno. NO es atómica entre canchas. Un solape resuelto por la restricción de la base de datos (RES-009) NO DEBE producir un error: el turno se informa como omitido, con el motivo `OCUPADO_POR_RESERVA` u `OCUPADO_POR_BLOQUEO` según lo que lo ocupe cuando pueda determinarse y, si no, `OCUPADO_POR_RESERVA`, y el pedido sigue con las demás canchas. Si la escritura de una cancha falla por un error inesperado, DEBE responder 500, NO DEBE quedar ningún bloqueo parcial de esa cancha, y los bloqueos de las canchas que ya se escribieron se conservan (se ven en la grilla). Antes de calcular, una `PENDING` vencida deja de ocupar el turno (RES-026).
 
@@ -483,8 +504,13 @@ Motivo: el empleado bloquea turnos; el bloqueo queda a nombre de quien lo crea.
 - Cuando crea el bloqueo con la nota "Torneo" y sin repetición
 - Entonces responde 201 con `serieId` nulo, un elemento en `creados` y `omitidos` vacío, y el bloqueo queda `BLOCKED` con `userId` del dueño, `totalPrice` 0, `nota` "Torneo", `startTime` `2030-02-12T20:00:00.000Z` y `endTime` `2030-02-12T21:00:00.000Z`
 
+#### Escenario: Creación sin el permiso
+- Dado un empleado activo sin `BLOQUEAR_TURNOS`
+- Cuando intenta crear un bloqueo sobre un turno libre
+- Entonces responde 403 y el turno sigue libre
+
 #### Escenario: Bloqueo creado por un empleado
-- Dado un empleado activo y un turno libre de su negocio
+- Dado un empleado activo con `BLOQUEAR_TURNOS` y un turno libre de su negocio
 - Cuando crea el bloqueo
 - Entonces responde 201, el bloqueo queda con el `userId` del empleado y con el negocio de la cancha, y el dueño lo ve en la agenda
 
@@ -565,7 +591,7 @@ Motivo: el empleado bloquea turnos; el bloqueo queda a nombre de quien lo crea.
 
 ### RES-044: Liberación de bloqueos
 
-El sistema DEBE permitir al personal del negocio (`DUENO` o `EMPLEADO`, AUT-039) liberar bloqueos de su negocio borrándolos, por turno con `DELETE /api/v1/bookings/admin/bloqueos/:id` o, desde un turno elegido y hacia adelante, con `DELETE /api/v1/bookings/admin/bloqueos/:id/serie`. Ambas rutas DEBEN exigir token válido y rol `DUENO` o `EMPLEADO` (401 y 403 como RES-017) y validar el `id` como UUID (400 con el campo `id`, CAN-015, después de verificar token y rol). Cualquier miembro del personal puede liberar un bloqueo del negocio, lo haya creado quien lo haya creado.
+El sistema DEBE permitir al `DUENO` y a un `EMPLEADO` con `BLOQUEAR_TURNOS` (AUT-042) liberar bloqueos de su negocio borrándolos, por turno con `DELETE /api/v1/bookings/admin/bloqueos/:id` o, desde un turno elegido y hacia adelante, con `DELETE /api/v1/bookings/admin/bloqueos/:id/serie`. Ambas rutas DEBEN exigir token válido y rol `DUENO` o `EMPLEADO` (401 y 403 como RES-017) y validar el `id` como UUID (400 con el campo `id`, CAN-015, después de verificar token y rol). El dueño y cualquier empleado con ese permiso pueden liberar un bloqueo del negocio, lo haya creado quien lo haya creado; un empleado sin él recibe 403.
 
 - Liberar por turno DEBE borrar solo el bloqueo indicado.
 - Liberar desde el turno elegido DEBE borrar el bloqueo indicado y todos los bloqueos del mismo `serieId`, de la misma cancha y de la misma hora de inicio (`HH:MM`) cuyo `startTime` sea posterior al del turno elegido. Si el bloqueo indicado no tiene `serieId` (se creó sin repetición), DEBE borrar solo ese bloqueo. NO DEBE borrar bloqueos de la misma serie de otras canchas ni de otras horas de inicio, ni de fechas anteriores al turno elegido.
@@ -579,8 +605,13 @@ Motivo: el empleado también deshace un bloqueo suelto o lo que resta de una ser
 
 #### Escenario: Liberar un turno
 - Dado un bloqueo futuro del negocio
-- Cuando el dueño o un empleado llama a `DELETE .../bloqueos/:id`
+- Cuando el dueño o un empleado con `BLOQUEAR_TURNOS` llama a `DELETE .../bloqueos/:id`
 - Entonces responde 200 con `liberados` 1, la fila ya no existe y el turno vuelve a figurar disponible
+
+#### Escenario: Liberar sin el permiso
+- Dado un empleado activo sin `BLOQUEAR_TURNOS`, aunque él haya creado el bloqueo antes de perder el permiso
+- Cuando llama a cualquiera de las dos rutas
+- Entonces responde 403 y el bloqueo se conserva
 
 #### Escenario: Liberar esta y las siguientes de la serie
 - Dada una serie semanal de la misma cancha y hora de inicio con 4 bloqueos futuros (12/02, 19/02, 26/02 y 05/03)

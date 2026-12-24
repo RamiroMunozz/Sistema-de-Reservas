@@ -1,10 +1,10 @@
 # Tareas: configuracion-y-empleados (N.º 21)
 
-Desglose de `proposal.md`, `design.md` (D1 a D26) y las delta specs de `autenticacion`, `negocios`, `administracion`, `reservas` y `canchas`. Base: `desarrollo` en `f811279`. La fuente técnica es `design.md`: las tareas citan sus decisiones por número. Donde la propuesta difiere, rige el diseño.
+Desglose de `proposal.md`, `design.md` (D1 a D41) y las delta specs de `autenticacion`, `negocios`, `administracion`, `reservas` y `canchas`. Base: `desarrollo` en `f811279` hasta T5a y en `e6c5f56` desde T5b1. La fuente técnica es `design.md`: las tareas citan sus decisiones por número. Donde la propuesta difiere, rige el diseño.
 
-Orden de aplicación, sin reordenar: T1, T2a, T2b, T3a, T3b1, T3b2, T4a, T4b, T4c, T4d, T5 y T6. Un commit del usuario por tramo en `desarrollo`, sin PR.
+Orden de aplicación, sin reordenar: T1, T2a, T2b, T3a, T3b1, T3b2, T4a, T4b, T4c, T4d, T5a (cerrados), T5b1, migración de la base de desarrollo (fase 10c), T5b2, T5c1, T5c2, T5c3, T5d1, T5d2, T6a y T6b. Un commit del usuario por tramo en `desarrollo`, sin PR.
 
-**No se integra en `main` antes de cerrar T5.** El cierre de sesión (`/cerrar-sesion`) integra `desarrollo` en `main`: si se cierra una sesión entre T1 y T5, hay que omitir esa integración.
+**No integrar en `main` hasta cerrar T5d2.** El cierre de sesión (`/cerrar-sesion`) integra `desarrollo` en `main`: si se cierra una sesión entre T1 y T5d2, hay que omitir esa integración.
 
 TDD estricto en el backend: cada comportamiento tiene tarea RED (fallo observado y registrado), GREEN y REFACTOR. El frontend no tiene ejecutor de pruebas (`calidad-ci`): se verifica con lint, build, `verificar:paleta`, `verificar:contraste`, `verificar:temas` y los guiones G0 a G8.
 
@@ -12,28 +12,27 @@ TDD estricto en el backend: cada comportamiento tiene tarea RED (fallo observado
 
 Líneas agregadas más borradas, con pruebas, sin `openspec/`. La mudanza de código cuenta dos veces.
 
+Tramos cerrados, medidos: T1 452, T2a 356, T2b 614, T3a 481, T3b1 515, T3b2 603, T4a 358, T4b 403, T4c 514, T4d 189 y T5a 440 (4.925 en total). Lo que falta:
+
 | Tramo | Contenido | Estimado | Riesgo contra 400 |
 |---|---|---|---|
-| T1 | Migraciones, reversa, rol y token | 300-380 | Medio |
-| T2a | Permisos por ruta y prueba de la matriz | 300-390 | Medio a alto |
-| T2b | Operación del empleado con base | 150-210 | Bajo |
-| T3a | API de empleados | 380-450 | Alto |
-| T3b1 | Protecciones de la cuenta inactiva | 250-310 | Medio |
-| T3b2 | Desactivación, sesiones y carreras | 250-310 | Medio |
-| T4a | La seña pasa a la tarjeta de la política | 300-350 | Medio |
-| T4b | Pestaña "Configuración" | 290-350 | Medio |
-| T4c | Pie común y secciones existentes | 300-400 | Medio a alto |
-| T4d | Tema con vista previa | 170-220 | Bajo |
-| T5 | Panel del empleado y contacto oculto | 330-420 | Alto |
-| T6 | Sección "Empleados" | 400-480 | Alto |
+| T5b1 | Migración de accesos y eliminación, con reversa | 270-350 | Medio |
+| T5b2 | Permisos en las rutas | 330-430 | Alto |
+| T5c1 | Alta, listado y perfil con accesos | 260-340 | Medio |
+| T5c2 | Edición de la cuenta | 400-500 | Alto |
+| T5c3 | Eliminación de la cuenta | 400-500 | Alto |
+| T5d1 | Rol, rutas y tema del empleado | 170-230 | Bajo |
+| T5d2 | Panel según los accesos | 330-430 | Alto |
+| T6a | "Empleados": lista, alta y estado | 450-560 | Alto |
+| T6b | "Empleados": editar y eliminar | 130-200 | Bajo |
 
 | Campo | Valor |
 |---|---|
-| Líneas estimadas | 3.420 a 4.270, más la documentación |
-| Riesgo contra el presupuesto de 400 | Alto en el total; cada tramo se planifica en torno a 400 o menos |
-| Margen de error | Los tramos con base de este repositorio suelen superar lo estimado (`perfil-usuario`: 476, 518 y 445) |
+| Líneas estimadas | 2.740 a 3.540 pendientes (7.665 a 8.465 en todo el cambio), más la documentación |
+| Riesgo contra el presupuesto de 400 | Alto; T5b2, T5c2, T5c3, T5d2 y T6a pueden pasarlo |
+| Margen de error | Los tramos con base de este repositorio suelen superar lo estimado (T2b: 614 contra 150-210) |
 | PR encadenados recomendados | Sí, como commits secuenciales por tramo en `desarrollo`, sin PR |
-| División sugerida | T1, T2a, T2b, T3a, T3b1, T3b2, T4a, T4b, T4c, T4d, T5, T6 (doce commits de código), más documentación y archivo |
+| División sugerida | T5b1, T5b2, T5c1, T5c2, T5c3, T5d1, T5d2, T6a y T6b (nueve commits de código), más documentación y archivo |
 | Estrategia de entrega | ask-on-risk |
 | Estrategia de cadena | No hay PR: un commit del usuario por tramo (se registra como stacked-to-main, práctica del proyecto) |
 
@@ -42,7 +41,7 @@ Chained PRs recommended: Yes
 Chain strategy: stacked-to-main
 400-line budget risk: High
 
-No se pide `size:exception` por adelantado. Cada tramo se mide antes de su commit; si supera 400, se informa y se consulta al usuario antes del commit. **Nunca se recortan pruebas para entrar en el presupuesto.** Para T5, el corte previsto es servidor (teléfono) y pantalla.
+No se pide `size:exception` por adelantado. Cada tramo se mide antes de su commit; si supera 400, se informa y se consulta al usuario antes del commit. **Nunca se recortan pruebas para entrar en el presupuesto.**
 
 ### Suggested Work Units
 
@@ -60,23 +59,30 @@ No hay PR: cada unidad es un commit. Las pruebas con base llevan las dos variabl
 | T4b | Pestaña "Configuración" | `feat(frontend): reunir la configuración en una pestaña` | `npm run build` | G1 y G2 | Sin datos |
 | T4c | Pie común y secciones existentes | `feat(frontend): ordenar los formularios de Configuración` | `npm run build` | G7 | Sin datos |
 | T4d | Tema con vista previa | `feat(frontend): elegir el tema con vista previa` | `npm run build` | G8 | Sin datos |
-| T5 | Panel del empleado y teléfono oculto | `feat(frontend): mostrar el panel según el rol` | `npm run verificar:temas` | G3 y G4 | Sin datos |
-| T6 | Sección "Empleados" | `feat(frontend): gestionar empleados desde Configuración` | `npm run build` | G5 y G6 | Sin datos |
+| T5a | Teléfono de las cargas del personal (cerrado) | `fix(reservas): ocultar el teléfono de las cargas del personal` | `npm run test:db -- tests/telefonoDelPersonal.test.ts` | N/A: supertest sobre la aplicación | Solo código |
+| T5b1 | Accesos y eliminación en la base | `feat(empleados): agregar los accesos y la marca de cuenta eliminada` | `npm run test:db -- tests/migracionPermisos.test.ts` | Migración desde cero, sin deriva y reversas en base temporal (10b.7) | Script de reversa de D28 |
+| T5b2 | Acceso por ruta | `feat(permisos): exigir el acceso de cada ruta al empleado` | `npm run test:unit -- tests/matrizDePermisos.test.ts` | `empleadoOperacion.test.ts` con base | Solo código; devuelve el acceso operativo completo |
+| T5c1 | Alta, listado y perfil con accesos | `feat(empleados): asignar accesos en el alta y mostrarlos en el perfil` | `npm run test:unit -- tests/esquemasEmpleados.test.ts` | N/A: supertest sobre la aplicación | Solo código |
+| T5c2 | Edición | `feat(empleados): editar la cuenta de un empleado` | `npm run test:db -- tests/edicionEmpleado.test.ts` | HTTP real contra `reservas_prueba` (10f.9) | Solo código |
+| T5c3 | Eliminación | `feat(empleados): eliminar la cuenta de un empleado` | `npm run test:db -- tests/eliminacionEmpleado.test.ts` | HTTP real contra `reservas_prueba` (10g.9) | Código; lo eliminado no se recupera |
+| T5d1 | Rol, rutas y tema | `feat(frontend): reconocer la cuenta de empleado` | `npm run verificar:temas` | G4 | Sin datos |
+| T5d2 | Panel según los accesos | `feat(frontend): mostrar el panel según los accesos` | `npm run build` | G3 y G9 | Sin datos |
+| T6a | Lista, alta y estado | `feat(frontend): gestionar empleados desde Configuración` | `npm run build` | G5 y G6 | Sin datos |
+| T6b | Editar y eliminar | `feat(frontend): editar y eliminar empleados` | `npm run build` | G10 | Sin datos |
 
 ### Orden y dependencias
 
-- Todo es secuencial y con un solo escritor. T2b depende de T2a; T3a de T1 y T2a; T3b1 de T3a; T3b2 de T3b1; T4b de T4a; T4c de T4b; T4d de T4c; T5 de T2a, T3b1 y T4b; T6 de T3b2 y T5.
-- T4a a T4d no dependen de T2 ni de T3, pero se mantienen en este orden.
-- T3b1 va antes que T3b2 para que no exista una desactivación sin sus protecciones.
-- La fase 2 (base de desarrollo) es de usuario y no bloquea los tramos, que se prueban contra `reservas_prueba`.
-- Archivos compartidos entre tramos: `backend/src/modules/admin/admin.routes.ts` (T2a, T3a, T3b2), `backend/tests/matrizDePermisos.test.ts` (T2a, T3a, T3b1, T3b2), `backend/src/modules/empleados/` (T3a, T3b2), `frontend/src/pages/AdminDashboard.tsx` (T4a, T4b, T5), `frontend/src/components/SeccionConfiguracion.tsx` (T4b, T6), `frontend/src/components/SeccionPoliticaCobro.tsx` (T4a, T4b, T4c), `frontend/src/components/SeccionMercadoPago.tsx` (T4b, T4c).
-- Paralelizable: solo las tareas 0.6 a 0.10 entre sí y las de la fase 13 entre sí.
+- Todo es secuencial y con un solo escritor. T2b depende de T2a; T3a de T1 y T2a; T3b1 de T3a; T3b2 de T3b1; T4b de T4a; T4c de T4b; T4d de T4c. T5b1 depende de T5a; T5b2 de T5b1; T5c1 de T5b2; T5c2 de T5c1; T5c3 de T5c2; T5d1 de T5c3; T5d2 de T5d1; T6a de T5d2; T6b de T6a.
+- T3b1 va antes que T3b2 para que no exista una desactivación sin sus protecciones, y T5b2 antes que las pantallas.
+- La fase 2 (hecha) y la fase 10c (base de desarrollo) no bloquean las pruebas, que van contra `reservas_prueba`. Desde que T5b1 regenera el cliente de Prisma y hasta la fase 10c, el backend de desarrollo falla.
+- Archivos compartidos pendientes: `backend/src/modules/admin/admin.routes.ts` (T5b2, T5c2, T5c3), `backend/tests/matrizDePermisos.test.ts` (T5b2, T5c2, T5c3), `backend/src/modules/empleados/` (T5c1 a T5c3), `backend/src/modules/perfil/perfil.service.ts` (T5c1, T5c3), `frontend/src/types/index.ts` (T5d1, T5d2, T6a), `frontend/src/pages/AdminDashboard.tsx` (T5d2), `frontend/src/components/SeccionEmpleados.tsx` y `FormularioEmpleado.tsx` (T6a, T6b).
+- Paralelizable: solo las tareas de la fase 13 entre sí.
 
 ### Reglas que rigen las tareas
 
 - Cero `any`; sin supresiones nuevas de lint ni de TypeScript; sin `setState` síncrono en el cuerpo de un `useEffect`; solo tokens del tema; textos, identificadores y comentarios nuevos en español neutro. Los mensajes de la API se copian literalmente de las specs. Finales de línea LF.
 - Todo dato se filtra por el negocio del token; un recurso ajeno responde igual que uno inexistente.
-- Fuera de alcance: permisos personalizados, historial de acciones, restablecer la contraseña de un empleado, pantalla de plataforma, desactivar dueños o clientes y tope de cargas manuales.
+- Fuera de alcance: accesos distintos de las seis casillas o a "Configuración", historial de acciones, que el empleado recupere solo una contraseña olvidada, recuperar una cuenta eliminada, pantalla de plataforma, desactivar, editar o eliminar dueños o clientes y tope de cargas manuales.
 - Los commits los hace el usuario, en Conventional Commits en español y sin atribución a IA. Los agentes no commitean ni publican.
 - Las pruebas con base y los guiones usan solo la base descartable `reservas_prueba` (puerto 5434), nunca la de desarrollo.
 - El resultado de cada tramo se registra en `apply-progress.md` del cambio: RED y GREEN observados, comandos, líneas, desvíos y lo no verificado.
@@ -107,7 +113,7 @@ npm run verificar:temas
 ```
 
 - **Entorno:** desde los agentes usar `npm.cmd`, `npx.cmd` y `docker.exe` o los binarios de `node_modules/.bin`; si `prisma db seed` falla por el `PATH`, ejecutar la semilla con el binario `tsx`.
-- **Cierre de backend:** `tsc`, `test:unit` y `npm test` sin pruebas omitidas.
+- **Cierre de backend:** `tsc`, `test:unit` y `test:db` completos (o `npm test`), sin pruebas omitidas.
 - **Cierre de frontend:** los cinco comandos.
 - **Medición:** `git diff --numstat` más las líneas de los archivos sin seguimiento (`git ls-files --others --exclude-standard`), sin `openspec/`.
 - **Guiones:** Chromium y servidores propios en puertos libres; no se tocan los del usuario.
@@ -123,7 +129,14 @@ npm run verificar:temas
 | Escalada por el cuerpo (`role`, `negocioId`) | Se descartan y el servicio los fija | 5.1 |
 | Sesión creada a la vez que la desactivación | No queda sesión que permita renovar | 7.3 |
 | Averiguar si una cuenta está desactivada | Solo con la contraseña correcta | 6.1 |
-| Averiguar correos con el alta | Aceptada por el diseño | N/A |
+| Averiguar correos con el alta o la edición | Aceptada por el diseño | N/A |
+| Ruta sin permiso o con el equivocado | 403; la matriz lo detecta | 10d.1 |
+| Empleado que se da permisos a sí mismo | Rutas de empleados solo del dueño; `PATCH /perfil` ignora `permisos` | 10e.2, 10f.1 |
+| Permiso revocado que sigue sirviendo | Se lee en cada pedido | 10d.2 |
+| Editar o eliminar una cuenta ajena | Mismo 404, sin cambios | 10f.1, 10g.1 |
+| Cuenta eliminada que revive | Ninguna operación la alcanza y el perfil exige cuenta activa | 10f.1, 10g.3 |
+| Datos personales en el log | Solo identificadores y nombres de campos | 10f.1, 10g.1 |
+| Confiar en la pantalla para negar | El servidor decide | 10d.2 |
 
 ## Fase 0: preparación
 
@@ -182,7 +195,7 @@ Implementa D5 a D7. Cubre AUT-009, AUT-040, ADM-001, ADM-052, ADM-054, CAN-011 y
 
 ## Fase 4: T2b, operación del empleado con base (150-210 líneas)
 
-Cubre AUT-040, CAN-011, CAN-016, RES-013, RES-014, RES-016, RES-017, RES-041 a RES-045, ADM-008, ADM-019, ADM-052, ADM-054, AUT-032 y AUT-033. El teléfono del personal (RES-049) se cubre en T5.
+Cubre AUT-040, CAN-011, CAN-016, RES-013, RES-014, RES-016, RES-017, RES-041 a RES-045, ADM-008, ADM-019, ADM-052, ADM-054, AUT-032 y AUT-033. El teléfono del personal (RES-049) se cubre en T5a.
 
 - [x] 4.1 Crear `backend/tests/empleadoOperacion.test.ts` (proyecto `db`), agregarlo en `backend/tests/clasificacion/archivosConBase.ts` y crear los empleados directamente con Prisma; ajustar `backend/tests/ayudantes/negociosDePrueba.ts` solo si el borrado de un negocio no elimina a sus empleados. Criterio de hecho: las 15 rutas del personal responden 2xx sobre su negocio.
 - [x] 4.2 En el mismo archivo, con ids de B: misma respuesta que para un recurso inexistente y B sin cambios (canchas, horarios, historial por cancha, estado, cobro, alta manual, bloqueos y liberación por turno y por serie). Criterio de hecho: cada ruta con id cubierta.
@@ -295,40 +308,170 @@ Implementa D26. Cubre ADM-062.
 - [x] 9c.5 Medir las líneas de T4d. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [x] 9c.6 (usuario) Commit: `feat(frontend): elegir el tema con vista previa`.
 
-## Fase 10: T5, panel del empleado y contacto oculto (330-420 líneas)
+## Fase 10: T5a, teléfono de las cargas del personal (440 líneas, cerrada)
 
-Implementa D15 y D20 a D23. Cubre RES-049, RES-013, RES-016, ADM-008, ADM-009, ADM-016, ADM-017, ADM-019, ADM-035, ADM-039, ADM-045, ADM-057, ADM-059, ADM-067, AUT-012, AUT-014, AUT-041, NEG-029 y NEG-032.
+Implementa D15. Cubre RES-049 (teléfono), RES-013, RES-016 y ADM-008. Las tareas de pantalla que estaban en esta fase (10.5 a 10.13, 10.15 y el segundo commit de 10.16) se reubicaron, por la ampliación de accesos:
+
+| Antes | Ahora |
+|---|---|
+| 10.5, 10.6, 10.7, 10.8, 10.10 y 10.11 | 10h.1 a 10h.6 |
+| 10.9 | 10i.2, 10i.4 y 10i.5 |
+| 10.12 | 10h.7 y 10i.8 |
+| 10.13 (G3 y G4) | 10h.8 (G4) y 10i.9 (G3) |
+| 10.15 | 10h.9 y 10i.10 |
+| 10.16 (commit de la pantalla) | 10h.10 y 10i.11 |
 
 - [x] 10.1 RED: crear `backend/tests/telefonoDelPersonal.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: carga de un empleado y del dueño sin teléfono en las siete operaciones (historial, agenda, estado, cobro, alta manual y reembolso), personal de B que reserva como cliente en A con teléfono, empleado desactivado sin teléfono y `guestPhone` sin cambios. Criterio de hecho: falla porque el teléfono viaja.
 - [x] 10.2 RED: actualizar `backend/tests/respuestasListaBlanca.test.ts` con el `select` del titular con `role` y `negocioId`, y que ninguno salga en la respuesta. Criterio de hecho: falla.
 - [x] 10.3 GREEN: en `backend/src/modules/bookings/vistaAdmin.ts` agregar `armarTitular` y `TitularDeReserva` (D15). Criterio de hecho: 10.1 y 10.2 en verde, sin consultas nuevas.
 - [x] 10.4 REFACTOR y comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
-- [ ] 10.5 En `frontend/scripts/coherencia-temas.mjs` agregar los cuatro casos del empleado y la comparación de la condición de `frontend/index.html` (read-only) con los roles del personal de la utilidad de roles (D23). Criterio de hecho: `verificar:temas` falla antes de 10.11 y el fallo queda registrado.
-- [ ] 10.6 Crear `frontend/src/utils/rol.ts` (D20), agregar `EMPLEADO` a `Rol` en `frontend/src/types/index.ts` y usar `ROLES` en `frontend/src/api/sesion.ts`. Criterio de hecho: la sesión de un empleado se conserva al recargar.
-- [ ] 10.7 En `frontend/src/components/ProtectedRoute.tsx` cambiar `requiredRole` por `roles` y ajustar `frontend/src/App.tsx` (D21). Criterio de hecho: "Mis reservas" no se monta para el empleado.
-- [ ] 10.8 Usar `esDelPersonal` en `frontend/src/context/NegocioContext.tsx`, `frontend/src/utils/negocioActual.ts` y `frontend/src/utils/tema.ts`, y agregar las opciones del empleado en `frontend/src/utils/opcionesNavegacion.ts`. Criterio de hecho: orden de ADM-057.
-- [ ] 10.9 En `frontend/src/utils/pestanasPanel.ts` agregar `soloDueno` y `pestanasDelPanel`; en `frontend/src/pages/AdminDashboard.tsx` envolver el panel con `key` por usuario y rol, no montar estadísticas, tarjetas ni configuración, hacer opcional `onReembolsar` y simplificar `contactoDeReserva` (D22). Criterio de hecho: el empleado no pide ninguna ruta solo del dueño.
-- [ ] 10.10 En `frontend/src/components/FormularioDatosPersonales.tsx` mostrar "Rol" como texto con `ETIQUETAS_ROL`. Criterio de hecho: los cuatro rótulos de AUT-041, sin campo editable.
-- [ ] 10.11 En `frontend/index.html` incluir `EMPLEADO` en la condición del panel (D23). Criterio de hecho: `verificar:temas` en verde.
-- [ ] 10.12 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
-- [ ] 10.13 Guiones G3 y G4 (orquestador). Criterio de hecho: cada paso registrado.
 - [x] 10.14 Revisar con el agente `revisor-multitenant` la regla del teléfono (D15), según recomienda el diseño. Criterio de hecho: informe registrado.
-- [ ] 10.15 Medir las líneas de T5. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit (corte previsto: servidor y pantalla).
-- [ ] 10.16 (usuario) Commit: `feat(frontend): mostrar el panel según el rol`. Si se divide: `fix(reservas): ocultar el teléfono de las cargas del personal` primero. T5 se divide en dos commits: T5a (servidor, 10.1 a 10.4) con `fix(reservas): ocultar el teléfono de las cargas del personal` y T5b (pantalla) con `feat(frontend): mostrar el panel según el rol`.
+- [x] 10.16 (usuario) Commit de T5a: `fix(reservas): ocultar el teléfono de las cargas del personal`. Hecho en `e6c5f56`, con 440 líneas aceptadas.
 
-## Fase 11: T6, sección "Empleados" (380-450 líneas)
+## Fase 10b: T5b1, migración de accesos y eliminación (270-350 líneas)
 
-Implementa D24. Cubre ADM-066, ADM-068 y AUT-041.
+Implementa D27 y D28. Cubre AUT-042 y NEG-040 (restricciones de la base).
 
-- [ ] 11.1 Agregar `Empleado` y `AltaDeEmpleado` en `frontend/src/types/index.ts` y crear `frontend/src/api/empleados.ts`. Criterio de hecho: sin `any`.
+- [ ] 10b.1 (usuario) Commit de la documentación de la ampliación (propuesta, diseño, delta specs, `tasks.md` y hoja de ruta): `docs(openspec): sumar accesos y edición de empleados`. Criterio de hecho: árbol limpio antes de tocar código.
+- [ ] 10b.2 RED: crear `backend/tests/migracionPermisos.test.ts` (proyecto `db`, patrón de esquema temporal de `backend/tests/migracionEmpleados.test.ts` (read-only)) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: empleado existente con `COBRAR`, `BLOQUEAR_TURNOS`, `VER_RESERVAS` y `ADMINISTRAR_CANCHAS`; lista vacía en los demás roles; rechazo de permisos en `DUENO`, `JUGADOR` y `SUPER_ADMIN`; rechazo de la marca de eliminado en `DUENO`, `JUGADOR` y empleado activo; `permisos` nulo rechazado; reversa; las dos reversas en orden; y en orden equivocado, falla sin daño. Criterio de hecho: falla porque los SQL no existen y el fallo queda registrado.
+- [ ] 10b.3 GREEN: en `backend/prisma/schema.prisma` agregar `enum PermisoEmpleado` (seis valores en el orden de AUT-042), `permisos`, `eliminadoEn` y el comentario de las cinco restricciones manuales. Criterio de hecho: `prisma generate` y `tsc` sin errores; los fixtures tipados que fallen se completan.
+- [ ] 10b.4 GREEN: crear `backend/prisma/migrations/20261226120000_permisos_y_eliminacion/migration.sql` (D27). Criterio de hecho: `NOT NULL` en `permisos` y `cardinality` en el `CHECK`.
+- [ ] 10b.5 GREEN: crear `backend/prisma/reversas/20261226120000_permisos_y_eliminacion.sql` (D28). Criterio de hecho: 10b.2 en verde.
+- [ ] 10b.6 Adaptar la lista exacta de restricciones de `backend/tests/migracionEmpleados.test.ts` sumando las dos nuevas, sin quitar aserciones. Criterio de hecho: archivo en verde con las cinco.
+- [ ] 10b.7 Comprobación sin verificar (Prisma 5.22): en bases temporales del contenedor descartable, `migrate deploy` desde cero y sobre la semilla anterior (`CREATE TYPE` y su uso en un archivo), `migrate diff` con `--exit-code` 0 (lista `NOT NULL` con valor por defecto) y reversas con `psql -1 -v ON_ERROR_STOP=1` en orden. Borrar las bases temporales. Criterio de hecho: cada resultado registrado; si hay deriva, se copia el SQL de `migrate diff`; si falla el archivo único, se divide la migración y se actualizan D27 y D28.
+- [ ] 10b.8 Mutación temporal: quitar el `NOT NULL` de `permisos` debe hacer fallar una prueba; deshacer. Criterio de hecho: fallo observado y archivo restaurado idéntico.
+- [ ] 10b.9 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
+- [ ] 10b.10 Medir las líneas de T5b1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [ ] 10b.11 (usuario) Commit: `feat(empleados): agregar los accesos y la marca de cuenta eliminada`.
+
+## Fase 10c: migración de la base de desarrollo (orquestador, tras el commit de T5b1)
+
+La migración queda completa en T5b1: aplicarla enseguida reduce el tiempo en que el backend local falla. **Exige autorización expresa nueva del usuario**: la de la fase 2 no vale. La ejecuta el orquestador; ningún subagente toca esa base.
+
+- [ ] 10c.1 (usuario) Autorizar de forma expresa esta migración de la base de desarrollo (puerto 5433). Criterio de hecho: autorización registrada en `openspec/changes/configuracion-y-empleados/apply-progress.md`; sin ella, 10c.2 a 10c.4 no se ejecutan.
+- [ ] 10c.2 Respaldar con `pg_dump` fuera del repositorio y comprobar que el archivo no está vacío y se lista con `pg_restore -l`. Criterio de hecho: nombre y fecha registrados.
+- [ ] 10c.3 Aplicar `npx prisma migrate deploy` y comprobar con `migrate diff` que no hay deriva. Criterio de hecho: una migración aplicada y resultado 0.
+- [ ] 10c.4 Comprobar el ingreso de un dueño, la consulta del negocio y que los empleados existentes tienen los cuatro permisos operativos. Criterio de hecho: respuestas y conteo registrados, sin tokens ni contraseñas.
+
+## Fase 10d: T5b2, permisos en las rutas (330-430 líneas)
+
+Implementa D29 a D31. Cubre AUT-009, AUT-040, AUT-042, ADM-001, ADM-002, ADM-008, ADM-017, ADM-026, ADM-036, RES-017, RES-041 a RES-044 y CAN-011.
+
+- [ ] 10d.1 RED: en `backend/tests/matrizDePermisos.test.ts` agregar la clase `{ permiso }` escrita a mano desde AUT-040, `permisos` configurables en la cuenta simulada, los casos sin permisos, con el necesario (con `REEMBOLSAR`, también `VER_RESERVAS`) y con todos menos ese, el dueño y el empleado con los seis en rutas `dueno`, y una prueba que compare `PERMISOS` con el enum de Prisma (D31). Criterio de hecho: falla porque el empleado sin permisos pasa; fallo registrado.
+- [ ] 10d.2 RED: en `backend/tests/empleadoOperacion.test.ts` (proyecto `db`): empleado sin permisos opera agenda, alta, cambio de estado y perfil y recibe 403 en lo demás; cada permiso da 2xx con datos reales solo de su negocio (incluidas métricas, recaudación, ocupación y reembolso con Mercado Pago simulado); reembolso de un pago de otro negocio, 404 sin cambios; quitar y sumar un permiso con el mismo token rige en el pedido siguiente sin cerrar la sesión. Criterio de hecho: los casos nuevos fallan.
+- [ ] 10d.3 GREEN: crear `backend/src/modules/auth/permisos.ts` con `PERMISOS`, `DEPENDENCIAS` y `ordenarPermisos`; en `backend/src/modules/auth/estadoEmpleado.ts` reemplazar `empleadoHabilitado` por `permisosDelEmpleado`; asignar `req.permisos` en `backend/src/core/middlewares/auth.ts` y declararlo en `backend/src/core/types/express.d.ts` (D29). Criterio de hecho: una sola lectura por pedido y solo para empleados.
+- [ ] 10d.4 GREEN: en `backend/src/core/middlewares/role.middleware.ts` agregar `MENSAJE_SIN_PERMISOS` y `exigirPermiso`, y `conPermiso` en `backend/src/core/middlewares/negocio.ts` (D30). Criterio de hecho: sin `req.permisos` responde 403.
+- [ ] 10d.5 GREEN: aplicar la tabla de D30 en `backend/src/modules/admin/admin.routes.ts` (estadísticas arriba de `router.use(soloDueno)`), `backend/src/modules/bookings/booking.routes.ts` y `backend/src/modules/payments/payments.routes.ts`. Criterio de hecho: 10d.1 y 10d.2 en verde; servicios sin cambios.
+- [ ] 10d.6 Adaptar sin quitar aserciones `backend/tests/payloadJwt.test.ts` (`permisos: []`), `backend/tests/empleadoOperacion.test.ts` (cuatro permisos iniciales), `backend/tests/telefonoDelPersonal.test.ts` y `backend/tests/empleadoDesactivado.test.ts` (permisos en la preparación y en lo esperado). Criterio de hecho: otra prueba que falle se adapta con la misma regla y se registra.
+- [ ] 10d.7 Comprobación sin verificar (Prisma 5.22): el cliente tipado devuelve la lista de permisos como textos y conserva el orden. Criterio de hecho: observado con la base y registrado; si no, se ordena al leer.
+- [ ] 10d.8 Mutaciones temporales: quitar `exigirPermiso` de una ruta, cambiarle el permiso por otro y dejar pasar sin `req.permisos`. Criterio de hecho: cada una hace fallar una prueba y se deshace.
+- [ ] 10d.9 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
+- [ ] 10d.10 Revisar fugas entre negocios de T5b2 con el agente `revisor-multitenant` (lo lanza el orquestador). Criterio de hecho: informe registrado y hallazgos corregidos o consultados.
+- [ ] 10d.11 Medir las líneas de T5b2. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [ ] 10d.12 (usuario) Commit: `feat(permisos): exigir el acceso de cada ruta al empleado`.
+
+## Fase 10e: T5c1, alta, listado y perfil con accesos (260-340 líneas)
+
+Implementa D32 y D33. Cubre AUT-032, AUT-033, AUT-042, NEG-035, NEG-036 y NEG-038. Hasta T5c2, `edicionEmpleadoSchema` queda sin ruta.
+
+- [ ] 10e.1 RED: crear `backend/tests/esquemasEmpleados.test.ts` (proyecto `unit`): `permisos` ausente, desconocido, repetido y con `REEMBOLSAR` sin `VER_RESERVAS`; lista vacía válida; orden de `PERMISOS`; un solo error en el campo `permisos` con los mensajes de D32; `password` ausente, vacía y corta en la edición. Criterio de hecho: falla porque los esquemas no existen.
+- [ ] 10e.2 RED: en `backend/tests/empleados.test.ts`, `backend/tests/rutasPerfil.test.ts` y `backend/tests/edicionPerfil.test.ts`: alta con permisos, 400 sin ellos sin crear la cuenta, lista sin cuentas eliminadas (marcadas en la base) y sin las de otro negocio, `permisos` en `GET` y `PATCH /perfil` por rol, `permisos` enviados a `PATCH /perfil` sin efecto, y `user` de registro, ingreso y renovación sin `permisos`. Criterio de hecho: los casos nuevos fallan.
+- [ ] 10e.3 GREEN: agregar `errorDePermisos` y `esPermiso` en `backend/src/modules/auth/permisos.ts`, y `permisosSchema`, `altaEmpleadoSchema` y `edicionEmpleadoSchema` en `backend/src/modules/empleados/empleados.dto.ts` (D32). Criterio de hecho: 10e.1 en verde.
+- [ ] 10e.4 GREEN: en `backend/src/modules/empleados/empleados.service.ts` sumar `permisos` a `CAMPOS_DE_EMPLEADO` y a `insertar`, y filtrar `eliminadoEn: null` en `listar`; sumar `permisos` al perfil en `backend/src/modules/perfil/perfil.service.ts` (D33). Criterio de hecho: 10e.2 en verde.
+- [ ] 10e.5 Comprobación sin verificar (Zod 4.6.7, la del lockfile): `ctx.addIssue` dentro de `transform` deja la ruta `permisos`. Criterio de hecho: versión instalada anotada y 10e.1 en verde con 4.6.7.
+- [ ] 10e.6 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
+- [ ] 10e.7 Medir las líneas de T5c1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [ ] 10e.8 (usuario) Commit: `feat(empleados): asignar accesos en el alta y mostrarlos en el perfil`.
+
+## Fase 10f: T5c2, edición de la cuenta (400-500 líneas)
+
+Implementa D34, el bloqueo compartido de D35 y las carreras de edición de D36. Cubre NEG-038, NEG-039, AUT-016, AUT-040 y AUT-042.
+
+- [ ] 10f.1 RED: crear `backend/tests/edicionEmpleado.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: escenarios de NEG-039; mismo 404 para inexistente, empleado de B, dueño propio y ajeno, cliente y cuenta marcada como eliminada, sin cambios; `id` no UUID 400; empleado 403; sin cambios, sin escritura ni log; 409 y falla de `cerrarTodas` (inyectada) sin ningún cambio; log `[EMPLEADOS]` sin datos personales ni contraseña; `PATCH` de una eliminada responde 404. Criterio de hecho: falla porque la ruta no existe.
+- [ ] 10f.2 RED: agregar la fila `PUT` de empleados en `backend/tests/matrizDePermisos.test.ts`. Criterio de hecho: falla la igualdad de conjuntos.
+- [ ] 10f.3 RED: crear `backend/tests/concurrenciaEmpleados.test.ts` (proyecto `db`), agregarlo en `backend/tests/clasificacion/archivosConBase.ts` y cubrir con `enOrden`, en los dos órdenes, ingreso y cambio de contraseña propio contra la edición; dos ediciones al mismo correo con `Promise.all` (una 200 y otra 409). Criterio de hecho: falla porque no hay operación; sin esperas fijas.
+- [ ] 10f.4 GREEN: en `backend/src/modules/empleados/empleados.service.ts` extraer `bloquearEmpleado` (con `eliminado_en IS NULL`, usado por `cambiarEstado`) y crear `editar` (D34, D35, `FOR UPDATE`, hash fuera de la transacción). Criterio de hecho: registro después de confirmar, solo con nombres de campos.
+- [ ] 10f.5 GREEN: agregar `editar` en `backend/src/modules/empleados/empleados.controller.ts` y `PUT` en `backend/src/modules/admin/admin.routes.ts`, debajo de `router.use(soloDueno)`. Criterio de hecho: 10f.1 a 10f.3 en verde.
+- [ ] 10f.6 Comprobaciones sin verificar: que `violaUnicidadDe(error, "email")` reconozca el `P2002` de `update` (Prisma 5.22) y el nivel de bloqueo que pide cambiar `email` (PostgreSQL 15 y 16). Criterio de hecho: observado y registrado; si no lo reconoce, se amplía el ayudante.
+- [ ] 10f.7 Mutaciones temporales: quitar `eliminado_en IS NULL` de `bloquearEmpleado` y quitar `cerrarTodas` de la edición. Criterio de hecho: cada una hace fallar una prueba, se deshace y la concurrencia corre tres veces en verde.
+- [ ] 10f.8 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
+- [ ] 10f.9 Con HTTP real contra `reservas_prueba`: editar datos, accesos y contraseña de un empleado con sesión, ingresar con la nueva y renovar con la sesión anterior. Criterio de hecho: 200, 200 y 401 registrados sin tokens ni contraseñas.
+- [ ] 10f.10 Medir las líneas de T5c2. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [ ] 10f.11 (usuario) Commit: `feat(empleados): editar la cuenta de un empleado`.
+
+## Fase 10g: T5c3, eliminación de la cuenta (400-500 líneas)
+
+Implementa D35 a D37 (servidor). Cubre NEG-036, NEG-038, NEG-040, AUT-016, AUT-039, AUT-040, RES-049, RES-013, RES-016 y ADM-008.
+
+- [ ] 10g.1 RED: crear `backend/tests/eliminacionEmpleado.test.ts` (proyecto `db`) y agregarlo en `backend/tests/clasificacion/archivosConBase.ts`: escenarios de NEG-040 (204, datos borrados y conservados, reservas, bloqueos y recaudación iguales, token vigente 401, ingreso y renovación anteriores 401, correo reutilizado, segundo `DELETE` 404, falla de `cerrarTodas` sin cambios, log sin datos personales) y mismo 404 para empleado de B, dueño y cliente. Criterio de hecho: falla porque la ruta no existe.
+- [ ] 10g.2 RED: agregar la fila `DELETE` en `backend/tests/matrizDePermisos.test.ts`; en `backend/tests/telefonoDelPersonal.test.ts` el correo nulo de una cuenta eliminada en las siete operaciones, con nombre y apellido; en `backend/tests/respuestasListaBlanca.test.ts` el `select` con `eliminadoEn`, que no sale. Criterio de hecho: fallan.
+- [ ] 10g.3 RED: en `backend/tests/concurrenciaEmpleados.test.ts` cubrir en los dos órdenes ingreso, `PATCH /perfil` y edición contra la eliminación (D36); en `backend/tests/rutasPerfil.test.ts` y `backend/tests/edicionPerfil.test.ts`, `PATCH /perfil` de una cuenta inactiva o ausente responde 401 sin escribir (la simulación suma `$transaction` y `$queryRaw`; el caso `P2025` pasa a fila ausente). Criterio de hecho: fallan.
+- [ ] 10g.4 GREEN: crear `eliminar` en `backend/src/modules/empleados/empleados.service.ts` con `CONTRASENA_INUTILIZABLE` y correo `.invalid`, su método en `backend/src/modules/empleados/empleados.controller.ts` y `DELETE` en `backend/src/modules/admin/admin.routes.ts` (D35). Criterio de hecho: 10g.1 en verde.
+- [ ] 10g.5 GREEN: en `backend/src/modules/perfil/perfil.service.ts` pasar `editar` a una transacción con `bloquearUsuario` y exigir cuenta activa (D36). Criterio de hecho: 10g.3 en verde.
+- [ ] 10g.6 GREEN: en `backend/src/modules/bookings/vistaAdmin.ts` agregar `eliminadoEn` al `select` y devolver `email` nulo (D37). Criterio de hecho: 10g.2 en verde, sin consultas nuevas.
+- [ ] 10g.7 Mutaciones temporales: quitar `cerrarTodas` de la eliminación y escribir el perfil sin mirar `activo`. Criterio de hecho: cada una hace fallar una prueba, se deshace y la concurrencia corre tres veces en verde.
+- [ ] 10g.8 REFACTOR y cierre del backend (`tsc`, `test:unit` y `test:db` completos contra `reservas_prueba`, puerto 5434). Criterio de hecho: todo en verde, sin omitidas.
+- [ ] 10g.9 Con HTTP real contra `reservas_prueba`: eliminar un empleado con sesión, comprobar su 401 y crear otro con su correo. Criterio de hecho: 204, 401 y 201 registrados sin tokens ni contraseñas.
+- [ ] 10g.10 Cierre del servidor: revisar fugas entre negocios de T5c1 a T5c3 (incluidas edición y eliminación) con el agente `revisor-multitenant` (lo lanza el orquestador). Criterio de hecho: informe registrado y hallazgos corregidos o consultados.
+- [ ] 10g.11 Medir las líneas de T5c3. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [ ] 10g.12 (usuario) Commit: `feat(empleados): eliminar la cuenta de un empleado`.
+
+## Fase 10h: T5d1, rol, rutas y tema del empleado (170-230 líneas)
+
+Implementa D20, D21 y D23. Cubre AUT-012, AUT-014, AUT-041, ADM-009, ADM-057, ADM-059, NEG-029 y NEG-032. Hasta T5d2 un empleado vería el panel del dueño con errores 403.
+
+- [ ] 10h.1 En `frontend/scripts/coherencia-temas.mjs` agregar los cuatro casos del empleado y la comparación de la condición de `frontend/index.html` (read-only) con los roles del personal de la utilidad de roles (D23). Criterio de hecho: `verificar:temas` falla antes de 10h.6 y el fallo queda registrado.
+- [ ] 10h.2 Crear `frontend/src/utils/rol.ts` (D20), agregar `EMPLEADO` a `Rol` en `frontend/src/types/index.ts` y usar `ROLES` en `frontend/src/api/sesion.ts`. Criterio de hecho: la sesión de un empleado se conserva al recargar.
+- [ ] 10h.3 En `frontend/src/components/ProtectedRoute.tsx` cambiar `requiredRole` por `roles` y ajustar `frontend/src/App.tsx` (D21). Criterio de hecho: "Mis reservas" no se monta para el empleado.
+- [ ] 10h.4 Usar `esDelPersonal` en `frontend/src/context/NegocioContext.tsx`, `frontend/src/utils/negocioActual.ts` y `frontend/src/utils/tema.ts`, y agregar las opciones del empleado en `frontend/src/utils/opcionesNavegacion.ts`. Criterio de hecho: orden de ADM-057.
+- [ ] 10h.5 En `frontend/src/components/FormularioDatosPersonales.tsx` mostrar "Rol" como texto con `ETIQUETAS_ROL`. Criterio de hecho: los cuatro rótulos de AUT-041, sin campo editable.
+- [ ] 10h.6 En `frontend/index.html` incluir `EMPLEADO` en la condición del panel (D23). Criterio de hecho: `verificar:temas` en verde.
+- [ ] 10h.7 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
+- [ ] 10h.8 Guion G4 (orquestador). Criterio de hecho: cada paso registrado.
+- [ ] 10h.9 Medir las líneas de T5d1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [ ] 10h.10 (usuario) Commit: `feat(frontend): reconocer la cuenta de empleado`.
+
+## Fase 10i: T5d2, panel según los accesos (330-430 líneas)
+
+Implementa D22, D37 (pantalla), D38 y D39. Cubre ADM-009, ADM-010, ADM-016, ADM-017, ADM-019, ADM-022, ADM-035, ADM-039, ADM-045, ADM-067, AUT-032, AUT-042 y RES-049.
+
+- [ ] 10i.1 Crear `frontend/src/utils/accesos.ts` con `PERMISOS`, `Permiso`, `ACCESOS` y `alternarAcceso` (D38), sumar `permisos` a `PerfilPropio` en `frontend/src/types/index.ts` y comprobar `alternarAcceso` con un guion descartable fuera del repositorio. Criterio de hecho: orden de AUT-042 igual al de `backend/src/modules/auth/permisos.ts` (read-only) y dependencias en los dos sentidos.
+- [ ] 10i.2 En `frontend/src/utils/pestanasPanel.ts` agregar `requiere`, `pestanasDelPanel(esDueno, accesos)` y `pestanaInicial(esDueno, search)` (D22). Criterio de hecho: el empleado ignora `mercadopago`.
+- [ ] 10i.3 Crear `frontend/src/api/faltaDePermiso.ts`, el interceptor de `frontend/src/api/axios.ts`, `frontend/src/hooks/useAccesos.ts` y `frontend/src/components/PanelDelEmpleado.tsx` (D39): cargando, error con "Reintentar", aviso tras el 403 y nueva consulta. Criterio de hecho: sin `setState` síncrono en el efecto (comprobación sin verificar de React 19; si no, patrón de `frontend/src/pages/PerfilPage.tsx` (read-only)); otro 403 no dispara la consulta.
+- [ ] 10i.4 En `frontend/src/pages/AdminDashboard.tsx` separar el envoltorio con `key` por usuario y rol (D22), derivar `pestanaActiva` y aplicar la tabla de D39 (estadísticas, historial, "Reembolsar", cobro, bloqueos, canchas y configuración). Criterio de hecho: lo no permitido no se monta ni se pide.
+- [ ] 10i.5 Hacer opcionales `onRegistrar` y `onBorrar` de `CobroReserva` y `onLiberar` de `DetalleBloqueo` en `frontend/src/components/` (D39) y simplificar `contactoDeReserva`. Criterio de hecho: sin el acceso se ven importes, cobro, bloqueo y nota, sin botones.
+- [ ] 10i.6 En `frontend/src/types/index.ts` pasar `AdminBooking.user.email` a `string | null` y ajustar `nombreDeLaReserva`, el historial y el contacto en `frontend/src/pages/AdminDashboard.tsx` (D37). Criterio de hecho: una cuenta eliminada conserva su nombre, sin correo.
+- [ ] 10i.7 Comprobar que el dueño no pide `GET /perfil` al abrir el panel y que su panel no cambia. Criterio de hecho: consola de red registrada.
+- [ ] 10i.8 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
+- [ ] 10i.9 Guiones G3 y G9 (orquestador). Criterio de hecho: cada paso registrado.
+- [ ] 10i.10 Medir las líneas de T5d2. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [ ] 10i.11 (usuario) Commit: `feat(frontend): mostrar el panel según los accesos`.
+
+## Fase 11: T6a, sección "Empleados": lista, alta y estado (450-560 líneas)
+
+Implementa D24, D40 (alta) y D41 (lista y estado). Cubre ADM-066, ADM-068, AUT-041, AUT-042, NEG-035 a NEG-037.
+
+- [ ] 11.1 Agregar `Empleado` (con `permisos`) y `DatosDeEmpleado` en `frontend/src/types/index.ts` y crear `frontend/src/api/empleados.ts` con `listarEmpleados`, `crearEmpleado` y `cambiarEstadoDeEmpleado`. Criterio de hecho: sin `any`.
 - [ ] 11.2 Agregar `erroresPorCampo` en `frontend/src/utils/mensajeDeError.ts` y comprobarla con un guion descartable fuera del repositorio. Criterio de hecho: agrupa los `errors` de un 400 y devuelve vacío en otro caso.
-- [ ] 11.3 Crear `frontend/src/components/FormularioEmpleado.tsx` para la ventana de `frontend/src/components/VentanaDialogo.tsx` (read-only): cinco campos, prefijo de teléfono, nota de contraseña inicial, errores por campo con `aria-invalid` y `aria-describedby`, foco al primero y conservación de lo escrito (D24). Criterio de hecho: textos de ADM-068.
-- [ ] 11.4 Crear `frontend/src/components/SeccionEmpleados.tsx`: cargando, error con "Reintentar", vacío "Todavía no hay empleados.", tabla con "Admin" e insignia que se apila por debajo de `md`, botón "Agregar empleado", confirmación al desactivar y botones deshabilitados durante un pedido (D24). Criterio de hecho: la lista se actualiza sin recargar; no ofrece editar ni borrar.
-- [ ] 11.5 Montar la sección en `frontend/src/components/SeccionConfiguracion.tsx` como quinta, en el menú y en el selector. Criterio de hecho: orden de ADM-066.
+- [ ] 11.3 Crear `frontend/src/components/CasillasDeAccesos.tsx` y `frontend/src/components/FormularioEmpleado.tsx` (alta) para la ventana de `frontend/src/components/VentanaDialogo.tsx` (read-only): cinco campos, prefijo de teléfono, nota de contraseña inicial, seis casillas con ayuda y los cuatro iniciales marcados, errores por campo con `aria-invalid` y `aria-describedby`, 409 junto a "Correo", foco al primero y conservación de lo escrito (D40). Criterio de hecho: textos de ADM-068 y dependencias de las casillas.
+- [ ] 11.4 Crear `frontend/src/components/SeccionEmpleados.tsx` (D41): cargando, error con "Reintentar", vacío "Todavía no hay empleados.", tabla con `role` explícitos, accesos e insignia que se apila por debajo de `md`, "Agregar empleado" en su encabezado, confirmación al desactivar y botones deshabilitados durante un pedido. Criterio de hecho: la lista se actualiza sin recargar; "Editar" y "Eliminar" llegan en T6b.
+- [ ] 11.5 Montar la sección en `frontend/src/components/SeccionConfiguracion.tsx` como quinta, en el menú y en el selector, con la definición en `frontend/src/utils/seccionesConfiguracion.ts` y sin encabezado duplicado. Criterio de hecho: orden de ADM-066.
 - [ ] 11.6 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
 - [ ] 11.7 Guiones G5 y G6 (orquestador). Criterio de hecho: cada paso registrado.
-- [ ] 11.8 Medir las líneas de T6. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [ ] 11.8 Medir las líneas de T6a. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
 - [ ] 11.9 (usuario) Commit: `feat(frontend): gestionar empleados desde Configuración`.
+
+## Fase 11b: T6b, editar y eliminar (130-200 líneas)
+
+Implementa D40 (edición) y D41 (acciones). Cubre ADM-068, NEG-039 y NEG-040.
+
+- [ ] 11b.1 Agregar `editarEmpleado` y `eliminarEmpleado` en `frontend/src/api/empleados.ts`. Criterio de hecho: el `PUT` omite `password` si está vacía.
+- [ ] 11b.2 En `frontend/src/components/FormularioEmpleado.tsx` agregar la edición: datos y accesos precargados, "Nueva contraseña" vacía con su nota y `key` por empleado. Criterio de hecho: la contraseña actual no se muestra.
+- [ ] 11b.3 En `frontend/src/components/SeccionEmpleados.tsx` agregar "Editar" y "Eliminar" (separada, color de peligro, `aria-label` con el nombre, confirmación literal de ADM-068), foco y anuncio tras eliminar, y recarga de la lista ante un 404. Criterio de hecho: cancelar no envía pedidos.
+- [ ] 11b.4 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
+- [ ] 11b.5 Guion G10 (orquestador). Criterio de hecho: cada paso registrado.
+- [ ] 11b.6 Medir las líneas de T6b. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [ ] 11b.7 (usuario) Commit: `feat(frontend): editar y eliminar empleados`.
 
 ## Guiones del navegador
 
@@ -341,37 +484,41 @@ Todos contra `reservas_prueba`, con servidores propios. Salvo que se indique otr
 | G2 (T4b) | 1. Abrir el panel con `mercadopago=conectado` y la API demorada. 2. Igual con `error`. 3. Con un valor desconocido. 4. Cerrar el aviso. 5. Cambiar de pestaña y volver. 6. Desconectar con la política de seña. | 1 y 2. "Configuración" en la sección "Mercado Pago", y aviso de éxito o de error. 3. Grilla, sin aviso. 4. El parámetro desaparece. 5. Se abre en "Datos del negocio". 6. Aparece el aviso de la política. |
 | G7 (T4c) | 1. En datos, política y seña: modificar, descartar, modificar y guardar. 2. Escribir otra dirección, una en uso y ninguna. 3. Provocar un error al guardar la política. 4. Ver Mercado Pago conectado, sin conexión y revocado; cancelar las advertencias. 5. Repetir en los cinco temas y con teclado. | 1. "Sin cambios", "Cambios sin guardar" y "Cambios guardados"; descartar no envía pedidos. 2. Avisos y errores de ADM-055. 3. Mensaje y política anterior. 4. Textos y acciones de ADM-020 y ADM-021, sin pedidos al cancelar. 5. Utilizable y sin desborde. |
 | G8 (T4d) | 1. Con cada tema vigente, elegir los otros cuatro. 2. Descartar. 3. Guardar y abrir la página pública. 4. Provocar un error. | 1. La vista previa toma los colores del elegido y el resto del panel no cambia; "Vigente" no se mueve. 2. Vuelve al vigente. 3. Panel y página pública cambian, sin recargar el panel. 4. Mensaje, selección conservada y panel con su tema anterior. |
-| G3 (T5) | 1. Ingresar como empleado y abrir el panel con la consola de red. 2. Cargar, cobrar, bloquear, liberar y cancelar en la grilla. 3. Filtrar el historial y ver una devolución pendiente. 4. Editar una cancha y sus horarios. 5. Abrir el panel con `mercadopago=conectado`. 6. Ver una carga manual del dueño y una reserva de cliente. | 1. "Grilla del Día", "Canchas" y "Todas las Reservas", sin tarjetas. 2 a 4. Ningún 403 ni ruta solo del dueño; "Devolución pendiente" sin botón; importes visibles. 5. Grilla, sin aviso ni pedido a Mercado Pago. 6. La carga manual no muestra teléfono ni contacto; la de cliente, sí. |
-| G4 (T5) | 1. Revisar barra y menú del empleado. 2. Abrir la raíz, la dirección de "Mis reservas" y "Mi Perfil". 3. Recargar el panel y el perfil con un tema distinto de "Oscuro". 4. Dejar el panel del dueño en "Configuración" e ingresar el empleado en otra pestaña. 5. Abrir "Mi Perfil" con los cuatro roles. 6. Recorrer como cliente e invitado la reserva. | 1. "Turnos Disponibles", "Panel Canchero", "Mi Perfil" y "Cerrar sesión". 2. Raíz a su negocio; "Mis reservas" redirige sin pedir reservas. 3. Sin destello. 4. El panel pasa al del empleado. 5. "Súper admin", "Admin", "Cliente" y "Plataforma". 6. Sin cambios. |
-| G5 (T6) | 1. Dueño sin empleados abre la sección. 2. Envía el alta vacía y con datos inválidos. 3. Alta con un correo registrado. 4. Alta válida. 5. Desactivar y cancelar la confirmación. 6. Desactivar y confirmar; reactivar. 7. Repetir en los cinco temas y solo con teclado. | 1. "Todavía no hay empleados." y el botón "Agregar empleado". 2. Errores por campo y foco en el primero. 3. "El correo electrónico ya se encuentra en uso", sin perder lo escrito. 4. La ventana se cierra y aparece "Admin" activo. 5. Ningún pedido. 6. La insignia cambia sin recargar. 7. Utilizable y sin desborde. |
-| G6 (T6) | 1. Empleado con el panel abierto en otro navegador. 2. El dueño lo desactiva. 3. El empleado hace una acción. 4. Intenta ingresar con la contraseña correcta y con una incorrecta. 5. El dueño lo reactiva y el empleado ingresa. | 3. La acción no se ejecuta y va al ingreso. 4. "Tu cuenta está desactivada. Consulta con el dueño del negocio." y "Credenciales inválidas". 5. Ingresa y ve el panel. |
+| G3 (T5d2) | 1. Ingresar como empleado sin accesos, con los cuatro iniciales, con los seis y con cada uno solo, con la consola de red. 2. Usar todo lo que el panel ofrece (cargar, cancelar, marcar, cobrar, bloquear, liberar, historial, canchas, estadísticas y reembolso según el caso). 3. Abrir detalles de una reserva con saldo, de un bloqueo y de una devolución pendiente. 4. Abrir el panel con `mercadopago=conectado`. 5. Ver una carga del personal y una reserva de cliente. 6. Abrir el panel como dueño. | 1. Pestañas, tarjetas y botones según D39; "Configuración" nunca. 2. Ningún 403 ni ruta negada. 3. Sin el acceso, datos visibles sin botones. 4. Grilla, sin aviso ni pedido. 5. La carga no muestra contacto; la de cliente, sí. 6. Igual que antes y sin pedir `/perfil`. |
+| G4 (T5d1) | 1. Revisar barra y menú del empleado. 2. Abrir la raíz, la dirección de "Mis reservas" y "Mi Perfil". 3. Recargar el panel y el perfil con un tema distinto de "Oscuro". 4. Dejar el panel del dueño en "Configuración" e ingresar el empleado en otra pestaña (el paso 4 se repite en G3 con T5d2). 5. Abrir "Mi Perfil" con los cuatro roles. 6. Recorrer como cliente e invitado la reserva. | 1. "Turnos Disponibles", "Panel Canchero", "Mi Perfil" y "Cerrar sesión". 2. Raíz a su negocio; "Mis reservas" redirige sin pedir reservas. 3. Sin destello. 4. La barra pasa a la del empleado; el panel cambia recién con T5d2. 5. "Súper admin", "Admin", "Cliente" y "Plataforma". 6. Sin cambios. |
+| G5 (T6a) | 1. Dueño sin empleados abre la sección. 2. Envía el alta vacía y con datos inválidos. 3. Alta con un correo registrado. 4. Marcar y desmarcar "Reembolsar pagos" y "Ver todas las reservas" con teclado. 5. Alta válida sin tocar las casillas. 6. Desactivar y cancelar; desactivar, confirmar y reactivar. 7. Repetir en los cinco temas y solo con teclado. | 1. "Todavía no hay empleados." y "Agregar empleado". 2. Errores por campo y foco en el primero. 3. El mensaje junto a "Correo", sin perder lo escrito. 4. Dependencias de ADM-068. 5. "Admin" activo con los cuatro accesos. 6. Sin pedido al cancelar; insignia sin recargar. 7. Utilizable y sin desborde. |
+| G6 (T6a) | 1. Empleado con el panel abierto en otro navegador. 2. El dueño lo desactiva. 3. El empleado hace una acción. 4. Intenta ingresar con la contraseña correcta y con una incorrecta. 5. El dueño lo reactiva y el empleado ingresa. | 3. La acción no se ejecuta y va al ingreso. 4. "Tu cuenta está desactivada. Consulta con el dueño del negocio." y "Credenciales inválidas". 5. Ingresa y ve el panel. |
+| G9 (T5d2) | 1. Abrir el panel con `/perfil` lento y con error; "Reintentar". 2. Quitar `VER_RESERVAS` con el historial abierto, `COBRAR` con el detalle abierto y `BLOQUEAR_TURNOS` con turnos elegidos, y actuar. 3. Provocar otro 403 distinto. | 1. Carga, "No se pudieron cargar tus accesos." y nada más montado ni pedido. 2. Mensaje del servidor, pestañas y botones ajustados, grilla si corresponde y sesión abierta. 3. No se consultan los accesos. |
+| G10 (T6b) | 1. Editar datos, accesos y contraseña de un activo y de un desactivado; correo en uso. 2. Eliminar y cancelar; eliminar y aceptar. 3. Operar sobre una cuenta ya eliminada desde otra ventana. 4. Ver grilla e historial con una carga del eliminado. 5. Cinco temas y teclado. | 1. Precargado, "Nueva contraseña" vacía, fila actualizada; nada se guarda con el 409. 2. Sin pedido al cancelar; la fila sale y el foco va a "Agregar empleado". 3. Mensaje y lista recargada. 4. Nombre conservado, sin correo ni teléfono. 5. Utilizable y sin desborde. |
+
+Las cuentas de G3, G4 y G9 se cargan por la API contra `reservas_prueba`, porque la pantalla llega en T6a.
 
 ## Fase 12: verificación final
 
 - [ ] 12.1 Con el árbol limpio y la semilla recargada, correr las comprobaciones de cierre completas de backend y frontend. Criterio de hecho: todo en verde y sin omitidas, con los números frente a 0.4 y 0.5.
 - [ ] 12.2 Revisar el alcance con `git diff --stat f811279..HEAD`. Criterio de hecho: solo archivos previstos, sin dependencias nuevas; cada desvío explicado.
 - [ ] 12.3 Buscar en las líneas agregadas `any`, `eslint-disable`, `@ts-ignore` y `@ts-expect-error`. Criterio de hecho: ninguna aparición nueva.
-- [ ] 12.4 Repasar los 13 criterios de éxito de `openspec/changes/configuracion-y-empleados/proposal.md` (read-only) y los escenarios de las cinco delta specs con su evidencia. Criterio de hecho: tabla en `openspec/changes/configuracion-y-empleados/apply-progress.md`.
+- [ ] 12.4 Repasar los 15 criterios de éxito de `openspec/changes/configuracion-y-empleados/proposal.md` (read-only) y los escenarios de las cinco delta specs con su evidencia. Criterio de hecho: tabla en `openspec/changes/configuracion-y-empleados/apply-progress.md`.
 - [ ] 12.5 Registrar lo no verificado: Firefox, lector de pantalla y teléfono real. Criterio de hecho: lista anotada.
 - [ ] 12.6 Limpiar: recargar la semilla, detener los procesos propios, borrar guiones descartables y bases temporales, y recompilar el frontend sin `VITE_API_URL`. Criterio de hecho: puertos libres y árbol sin archivos sueltos.
 - [ ] 12.7 (usuario) Publicar `desarrollo` y confirmar la CI en verde. Criterio de hecho: ejecución anotada.
 
 ## Fase 13: documentación
 
-- [ ] 13.1 En `docs/producto/glosario.md` registrar la equivalencia de nombres (Súper admin = `DUENO`; Admin = `EMPLEADO`; Cliente = `JUGADOR`; Plataforma = `SUPER_ADMIN`), "Personal del negocio" y "Cuenta desactivada". Criterio de hecho: acorde con AUT-039 a AUT-041.
-- [ ] 13.2 En `docs/producto/decisiones.md` marcar la enmienda de DP-05 como vigente y en `docs/producto/vision.md` quitar "Sin empleados por ahora". Criterio de hecho: sin contradicciones con las specs.
+- [ ] 13.1 En `docs/producto/glosario.md` registrar la equivalencia de nombres (Súper admin = `DUENO`; Admin = `EMPLEADO`; Cliente = `JUGADOR`; Plataforma = `SUPER_ADMIN`), "Personal del negocio", "Cuenta desactivada", "Cuenta eliminada" y "Acceso (permiso)". Criterio de hecho: acorde con AUT-039 a AUT-042 y NEG-040.
+- [ ] 13.2 En `docs/producto/decisiones.md` marcar la enmienda de DP-05 como vigente y corregir su alcance (accesos por empleado, edición y eliminación), y en `docs/producto/vision.md` quitar "Sin empleados por ahora". Criterio de hecho: sin contradicciones con las specs.
 - [ ] 13.3 Actualizar los roles en `docs/arquitectura/adr/0002-multi-tenant.md`, `AGENTS.md` y `openspec/config.yaml`. Criterio de hecho: cuatro roles y quién tiene negocio.
-- [ ] 13.4 En `docs/arquitectura/vision-general.md` agregar el módulo `empleados`, sus tres rutas, la matriz resumida y la pestaña "Configuración". Criterio de hecho: rutas al día.
-- [ ] 13.5 Actualizar `.claude/skills/dominio-reservas/SKILL.md` (roles, permisos, desactivación, bloqueos de filas y teléfono del personal), `.claude/skills/prisma-migraciones/SKILL.md` (migraciones, restricciones y reversa) y `.claude/skills/testing-backend/SKILL.md` (roles de `payloadDePrueba` y la prueba de la matriz), sin tocar el frontmatter. Criterio de hecho: sin afirmaciones desactualizadas.
-- [ ] 13.6 En `docs/operacion/despliegue.md` documentar el orden de despliegue (migraciones antes del código), la reversa en orden (respaldo y copia del script, detener el backend, ejecutar el script, desplegar el código anterior), la deriva conocida del valor `EMPLEADO` y que las cuentas convertidas no recuperan su rol. Criterio de hecho: pasos completos; no ejecutados en producción.
+- [ ] 13.4 En `docs/arquitectura/vision-general.md` agregar el módulo `empleados`, sus cinco rutas, la matriz resumida con los seis permisos y la pestaña "Configuración". Criterio de hecho: rutas al día.
+- [ ] 13.5 Actualizar `.claude/skills/dominio-reservas/SKILL.md` (roles, permisos por empleado, desactivación, eliminación, bloqueos de filas, teléfono y correo del personal), `.claude/skills/prisma-migraciones/SKILL.md` (las tres migraciones, las cinco restricciones manuales de `users` y las dos reversas en orden) y `.claude/skills/testing-backend/SKILL.md` (roles de `payloadDePrueba` y la prueba de la matriz con permisos), sin tocar el frontmatter. Criterio de hecho: sin afirmaciones desactualizadas.
+- [ ] 13.6 En `docs/operacion/despliegue.md` documentar el orden de despliegue (las tres migraciones, después el backend y después el frontend), la reversa parcial (desactivar antes a quien no deba tener el acceso operativo completo) y la completa con las dos reversas en orden (respaldo y copia de los dos scripts, detener el backend, ejecutar primero `20261226120000_permisos_y_eliminacion` y después `20261225120100_empleados_y_cuenta_activa`, desplegar el código anterior), la deriva conocida del valor `EMPLEADO`, que las cuentas eliminadas no se recuperan y que las convertidas no recuperan su rol. Criterio de hecho: pasos completos; no ejecutados en producción.
 - [ ] 13.7 (usuario) Commit: `docs: documentar los empleados y la pestaña Configuración`.
 
 ## Fase 14: archivo (las ejecuta `sdd-archive`)
 
-- [ ] 14.1 Fusionar las delta de `openspec/specs/autenticacion/spec.md` y `openspec/specs/negocios/spec.md` con el puente de formato de los archivos anteriores, aplicando las "Indicaciones para el archivo" y corrigiendo la mención de `panel-super-admin` como N.º 21 (es el 22). Criterio de hecho: 41 y 38 requisitos, sin identificadores duplicados.
-- [ ] 14.2 Fusionar en `openspec/specs/administracion/spec.md`, `openspec/specs/reservas/spec.md` y `openspec/specs/canchas/spec.md`. Criterio de hecho: 68 y 49 requisitos; `canchas` con la misma cantidad que antes; los requisitos no tocados, idénticos.
-- [ ] 14.3 Marcar el N.º 21 como `hecho` en `docs/producto/hoja-de-ruta.md`, escribir `openspec/changes/configuracion-y-empleados/archive-report.md` con los pendientes y mover la carpeta a `openspec/changes/archive/`. Criterio de hecho: informe completo y casillas al día.
-- [ ] 14.4 (usuario) Commit: `docs(openspec): archivar configuracion-y-empleados y fusionar sus specs`. Recién con T5 o posterior cerrado se integra en `main`.
+- [ ] 14.1 Fusionar las delta de `openspec/specs/autenticacion/spec.md` y `openspec/specs/negocios/spec.md` con el puente de formato de los archivos anteriores, aplicando las "Indicaciones para el archivo" y corrigiendo la mención de `panel-super-admin` como N.º 21 (es el 22) y las de `calidad-ci` como N.º 23 (es el 24) en las specs vigentes que se fusionan. Criterio de hecho: `autenticacion` 42 (38 más AUT-039 a AUT-042) y `negocios` 40 (34 más NEG-035 a NEG-040), sin identificadores duplicados.
+- [ ] 14.2 Fusionar en `openspec/specs/administracion/spec.md`, `openspec/specs/reservas/spec.md` y `openspec/specs/canchas/spec.md`. Incluir los modificados ADM-002, ADM-026 y ADM-036. Criterio de hecho: `administracion` 68 (65 más ADM-066 a ADM-068), `reservas` 49 (48 más RES-049), `canchas` 23 y `pagos` 32 sin cambios; los requisitos no tocados, idénticos.
+- [ ] 14.3 Marcar el N.º 21 como `hecho` en `docs/producto/hoja-de-ruta.md` (comprobar que `recuperacion-contrasena` diga "AUT-043 en adelante"), escribir `openspec/changes/configuracion-y-empleados/archive-report.md` con los pendientes y mover la carpeta a `openspec/changes/archive/`. Criterio de hecho: informe completo y casillas al día.
+- [ ] 14.4 (usuario) Commit: `docs(openspec): archivar configuracion-y-empleados y fusionar sus specs`. No integrar en `main` hasta cerrar T5d2.
 
 ## Trazabilidad de requisitos
 
@@ -383,57 +530,63 @@ Requisitos nuevos y modificados de las delta specs.
 | AUT-005 (mensaje uniforme) | 6.1, 6.4, G6 |
 | AUT-006 (token de acceso) | 1.6, 1.7, 5.1 |
 | AUT-008 (verificación del token) | 6.1, 6.3 |
-| AUT-009 (acceso por rol) | 1.7, 3.1 a 3.4 |
-| AUT-012 (sesión en el cliente) | 10.6, G4 |
-| AUT-014 (rutas del frontend) | 10.7, G4 |
+| AUT-009 (acceso por rol) | 1.7, 3.1 a 3.4, 10d.1, 10d.5 |
+| AUT-012 (sesión en el cliente) | 10h.2, G4 |
+| AUT-014 (rutas del frontend) | 10h.3, G4 |
 | AUT-015 (roles y vínculo) | 1.3, 1.5, 1.7, 5.1 |
-| AUT-016 (sesiones) | 7.1, 7.4 |
+| AUT-016 (sesiones) | 7.1, 7.4, 10f.1, 10f.4, 10g.1, 10g.4 |
 | AUT-017 (renovación) | 6.1, 6.5 |
-| AUT-032 (consulta del perfil) | 4.3, 6.1 |
-| AUT-033 (edición del perfil) | 4.3 |
-| AUT-039 (personal y desactivado) | 6.1 a 6.5, 7.1, 7.3 |
-| AUT-040 (matriz) | 3.1 a 3.4, 4.1, 4.2, 5.2, 6.2, 7.2 |
-| AUT-041 (rol en "Mi Perfil") | 10.10, G4 |
+| AUT-032 (consulta del perfil) | 4.3, 6.1, 10e.2, 10e.4, 10i.1, 10i.3 |
+| AUT-033 (edición del perfil) | 4.3, 10e.2, 10g.3, 10g.5 |
+| AUT-039 (personal, desactivado y eliminado) | 6.1 a 6.5, 7.1, 7.3, 10g.1, G6 |
+| AUT-040 (matriz) | 3.1 a 3.4, 4.1, 4.2, 5.2, 6.2, 7.2, 10d.1, 10d.5, 10f.2, 10g.2 |
+| AUT-041 (rol en "Mi Perfil") | 10h.5, 11.4, G4 |
+| AUT-042 (permisos) | 10b.2 a 10b.6, 10d.1 a 10d.5, 10e.1 a 10e.4, 10f.1, 10i.1, 11.3, G3, G9 |
 | NEG-009 (un dueño, varios empleados) | 1.1 a 1.5 |
-| NEG-029 (nombre en la barra) | 10.8, G4 |
-| NEG-032 (destino de turnos) | 10.8, G4 |
-| NEG-035 (alta) | 5.1, 5.3 a 5.6 |
-| NEG-036 (listado) | 5.1, 5.5, 5.6 |
-| NEG-037 (desactivar y reactivar) | 7.1, 7.4 a 7.6 |
-| NEG-038 (aislamiento) | 5.1, 7.1, 7.5 |
-| ADM-001 (router de administración) | 3.1 a 3.3 |
-| ADM-008 (listado completo) | 4.1, 4.2, 10.1, 10.3 |
-| ADM-009 (acceso al panel) | 10.7, 10.8, G3, G4 |
-| ADM-010 (estructura del panel) | 9.1, 9.2, 9.5, G1 |
-| ADM-016 (invitado y contacto) | 10.3, 10.9, G3 |
-| ADM-017 (reembolso) | 3.1, 10.9, G3 |
+| NEG-029 (nombre en la barra) | 10h.4, G4 |
+| NEG-032 (destino de turnos) | 10h.4, G4 |
+| NEG-035 (alta) | 5.1, 5.3 a 5.6, 10e.1 a 10e.4, 11.3, G5 |
+| NEG-036 (listado) | 5.1, 5.5, 5.6, 10e.2, 10e.4, 11.4 |
+| NEG-037 (desactivar y reactivar) | 7.1, 7.4 a 7.6, 10f.4, 11.4, G5 |
+| NEG-038 (aislamiento) | 5.1, 7.1, 7.5, 10e.2, 10f.1, 10g.1 |
+| NEG-039 (editar) | 10e.1, 10f.1 a 10f.5, 11b.1 a 11b.3, G10 |
+| NEG-040 (eliminar) | 10b.2 a 10b.4, 10g.1 a 10g.6, 11b.1, 11b.3, G10 |
+| ADM-001 (router de administración) | 3.1 a 3.3, 10d.1, 10d.5 |
+| ADM-002 (métricas) | 10d.1, 10d.2, 10d.5 |
+| ADM-008 (listado completo) | 4.1, 4.2, 10.1, 10.3, 10d.2, 10d.5, 10g.2, 10g.6 |
+| ADM-009 (acceso al panel) | 10h.3, 10h.4, 10i.4, G3, G4 |
+| ADM-010 (estructura del panel) | 9.1, 9.2, 9.5, 10i.2, G1, G3 |
+| ADM-016 (invitado y contacto) | 10.3, 10i.5, 10i.6, G3 |
+| ADM-017 (reembolso) | 3.1, 10d.2, 10d.5, 10i.4, G3 |
 | ADM-018 (seña) | 8.1 a 8.3, 9b.3, G0, G1, G7 |
-| ADM-019 (solo su negocio) | 4.2, 10.9, G3 |
+| ADM-019 (solo su negocio) | 4.2, 10d.2, 10i.4, G3 |
 | ADM-020 (sección Mercado Pago) | 9.4, 9.5, 9b.4, G1, G7 |
 | ADM-021 (conectar y desconectar) | 9.4, 9b.4, G2, G7 |
-| ADM-022 (retorno de Mercado Pago) | 9.1, 9.4, 9.5, 9.6, G2 |
+| ADM-022 (retorno de Mercado Pago) | 9.1, 9.4, 9.5, 9.6, 10i.2, G2, G3 |
 | ADM-024 (política de cobro) | 8.2, 9.4, 9b.3, G0, G2, G7 |
-| ADM-035 (estadísticas del período) | 10.9, G3 |
-| ADM-039 (pestaña Estadísticas) | 9.1, 10.9, G1, G3 |
-| ADM-045 (detalle de la reserva) | 10.3, 10.9, G3 |
+| ADM-026 (recaudación) | 10d.1, 10d.2, 10d.5 |
+| ADM-035 (estadísticas del período) | 10i.4, G3 |
+| ADM-036 (ocupación) | 10d.1, 10d.2, 10d.5 |
+| ADM-039 (pestaña Estadísticas) | 9.1, 10i.2, 10i.4, G1, G3 |
+| ADM-045 (detalle de la reserva) | 10.3, 10i.5, G3 |
 | ADM-052 (consulta del negocio) | 3.3, 4.1 |
 | ADM-054 (acceso y aislamiento) | 3.1, 3.3, 4.1, 4.3 |
 | ADM-055 (datos del negocio) | 9.4, 9.5, 9b.2, G1, G7 |
-| ADM-057 (menú por rol) | 10.8, G4 |
-| ADM-059 (tema por negocio) | 10.5, 10.8, 10.11, G4 |
+| ADM-057 (menú por rol) | 10h.4, G4 |
+| ADM-059 (tema por negocio) | 10h.1, 10h.4, 10h.6, G4 |
 | ADM-062 (sección Tema) | 9.4, 9.5, 9c.1, 9c.2, G1, G8 |
 | ADM-066 (pestaña Configuración) | 9.2 a 9.5, 9b.1, 11.5, G1, G7 |
-| ADM-067 (panel según el rol) | 10.9, G3, G6 |
-| ADM-068 (sección Empleados) | 11.1 a 11.5, G5, G6 |
-| RES-013 (agenda diaria) | 4.1, 4.2, 10.1, 10.3 |
+| ADM-067 (panel según rol y accesos) | 10i.2 a 10i.6, G3, G6, G9 |
+| ADM-068 (sección Empleados) | 11.1 a 11.5, 11b.1 a 11b.3, G5, G6, G10 |
+| RES-013 (agenda diaria) | 4.1, 4.2, 10.1, 10.3, 10g.2 |
 | RES-014 (transiciones) | 4.2, 4.3 |
-| RES-016 (alta manual) | 4.1 a 4.3, 10.1 |
-| RES-017 (control de acceso) | 3.1, 3.4 |
-| RES-041 (pedido de bloqueo) | 3.1, 4.1, 4.2 |
-| RES-042 (vista previa) | 4.1, 4.3 |
-| RES-043 (creación en lote) | 3.6, 3.7, 4.1, 4.3 |
-| RES-044 (liberación) | 3.6, 3.7, 4.2, 4.3 |
+| RES-016 (alta manual) | 4.1 a 4.3, 10.1, 10g.2 |
+| RES-017 (control de acceso) | 3.1, 3.4, 10d.1, 10d.5 |
+| RES-041 (pedido de bloqueo) | 3.1, 4.1, 4.2, 10d.1, 10d.5 |
+| RES-042 (vista previa) | 4.1, 4.3, 10d.1, 10d.5 |
+| RES-043 (creación en lote) | 3.6, 3.7, 4.1, 4.3, 10d.2, 10d.5 |
+| RES-044 (liberación) | 3.6, 3.7, 4.2, 4.3, 10d.2, 10d.5 |
 | RES-045 (un bloqueo no es reserva) | 4.3 |
-| RES-049 (teléfono del personal) | 10.1 a 10.3, G3 |
-| CAN-011 (protección de canchas) | 3.1, 3.3, 4.1, 4.2 |
+| RES-049 (teléfono y correo del personal) | 10.1 a 10.3, 10g.2, 10g.6, 10i.6, G3, G10 |
+| CAN-011 (protección de canchas) | 3.1, 3.3, 4.1, 4.2, 10d.1, 10d.5 |
 | CAN-016 (canchas del panel) | 3.3, 4.1, 4.2 |

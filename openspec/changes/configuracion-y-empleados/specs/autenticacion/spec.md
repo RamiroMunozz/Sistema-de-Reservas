@@ -1,14 +1,14 @@
 # Delta spec: autenticacion (cambio `configuracion-y-empleados`)
 
-Aparece el rol `EMPLEADO`, con acceso a la operación diaria de su negocio y pérdida inmediata del acceso al desactivarse. Al archivar el cambio, esta delta se fusiona en `openspec/specs/autenticacion/spec.md`. Donde AUT-034 menciona "los tres roles", la regla rige también para un empleado.
+Aparece el rol `EMPLEADO`, con la operación diaria de su negocio, los accesos que el dueño le marca y pérdida inmediata del acceso al desactivarse o eliminarse. Al archivar el cambio, esta delta se fusiona en `openspec/specs/autenticacion/spec.md`. Donde AUT-034 menciona "los tres roles", la regla rige también para un empleado.
 
 ## AGREGADO
 
 ### AUT-039: Personal del negocio y cuenta desactivada
 
-"Personal del negocio" DEBE entenderse, en todas las specs, como la cuenta `DUENO` del negocio y las cuentas `EMPLEADO` **activas** del mismo negocio. Toda operación del personal DEBE actuar sobre el negocio de la cuenta autenticada, sin aceptar un negocio enviado por el cliente. Cuando un requisito vigente concede al `DUENO` una operación que AUT-040 concede al personal, rige igual para el empleado, con los mismos códigos y mensajes. Cuando AUT-040 la reserva al dueño, el empleado recibe 403.
+"Personal del negocio" DEBE entenderse, en todas las specs, como la cuenta `DUENO` del negocio y las cuentas `EMPLEADO` **activas** del mismo negocio. Una cuenta eliminada (NEG-040) es una cuenta desactivada que no se puede reactivar. Toda operación del personal DEBE actuar sobre el negocio de la cuenta autenticada, sin aceptar un negocio enviado por el cliente. Cuando un requisito vigente concede al `DUENO` una operación que AUT-040 concede al personal, rige igual para el empleado que tenga el permiso que esa fila exija (AUT-042), o para todo empleado activo si no exige ninguno, con los mismos códigos y mensajes; sin ese permiso, el empleado recibe 403. Cuando AUT-040 la reserva al dueño, el empleado recibe 403. Lo que el panel muestra según los accesos se rige por ADM-067.
 
-En toda ruta que exige sesión, incluidas las de cuenta propia, un pedido con un token de acceso de un `EMPLEADO` desactivado, o de una cuenta `EMPLEADO` que ya no existe, DEBE responder 401, aunque el token no haya vencido, sin leer ni modificar ningún dato del negocio ni de la cuenta. El efecto DEBE regir desde el primer pedido posterior a la desactivación. Las demás cuentas NO DEBEN cambiar de comportamiento. Las rutas públicas no se ven afectadas. Al reactivarlo, el empleado PUEDE ingresar de nuevo; las sesiones cerradas NO DEBEN volver a servir.
+En toda ruta que exige sesión, incluidas las de cuenta propia, un pedido con un token de acceso de un `EMPLEADO` desactivado o eliminado, o de una cuenta `EMPLEADO` que ya no existe, DEBE responder 401, aunque el token no haya vencido, sin leer ni modificar ningún dato del negocio ni de la cuenta. El efecto DEBE regir desde el primer pedido posterior a la desactivación. Las demás cuentas NO DEBEN cambiar de comportamiento. Las rutas públicas no se ven afectadas. Al reactivarlo, el empleado PUEDE ingresar de nuevo; las sesiones cerradas NO DEBEN volver a servir.
 
 Motivo: el dueño le quita el acceso al empleado en el momento, sin esperar el vencimiento del token.
 
@@ -44,62 +44,74 @@ Motivo: el dueño le quita el acceso al empleado en el momento, sin esperar el v
 
 ### AUT-040: Matriz de permisos por ruta
 
-El sistema DEBE responder según esta matriz (prefijo `/api/v1`). "Sí" significa que la ruta procesa el pedido sobre el propio negocio (o la propia cuenta) y responde según su requisito. Un empleado desactivado recibe 401 en todas las filas (AUT-039). Toda ruta que exija sesión DEBE pertenecer a una fila de la matriz.
+El sistema DEBE responder según esta matriz (prefijo `/api/v1`). "Sí" significa que la ruta procesa el pedido sobre el propio negocio (o la propia cuenta) y responde según su requisito. En la columna "Empleado", un permiso entre comillas invertidas significa que la ruta procesa el pedido solo si el empleado tiene ese permiso (AUT-042) y que, sin él, responde 403. Un empleado desactivado o eliminado recibe 401 en todas las filas (AUT-039). Toda ruta que exija sesión DEBE pertenecer a una fila de la matriz.
 
 | Ruta | Dueño | Empleado | Jugador | `SUPER_ADMIN` | Sin sesión |
 | --- | --- | --- | --- | --- | --- |
-| `POST /admin/courts` | Sí | Sí | 403 | 403 | 401 |
-| `PATCH /admin/courts/:id` | Sí | Sí | 403 | 403 | 401 |
-| `PUT /admin/courts/:id/horarios` | Sí | Sí | 403 | 403 | 401 |
+| `POST /admin/courts` | Sí | `ADMINISTRAR_CANCHAS` | 403 | 403 | 401 |
+| `PATCH /admin/courts/:id` | Sí | `ADMINISTRAR_CANCHAS` | 403 | 403 | 401 |
+| `PUT /admin/courts/:id/horarios` | Sí | `ADMINISTRAR_CANCHAS` | 403 | 403 | 401 |
 | `GET /admin/complexes` | Sí | Sí | 403 | 403 | 401 |
 | `GET /admin/negocio` | Sí | Sí | 403 | 403 | 401 |
 | `GET /bookings/admin/daily` | Sí | Sí | 403 | 403 | 401 |
-| `GET /bookings/admin/all` | Sí | Sí | 403 | 403 | 401 |
+| `GET /bookings/admin/all` | Sí | `VER_RESERVAS` | 403 | 403 | 401 |
 | `POST /bookings/admin/create` | Sí | Sí | 403 | 403 | 401 |
 | `PATCH /bookings/admin/:id/status` | Sí | Sí | 403 | 403 | 401 |
-| `PUT /bookings/admin/:id/cobro` | Sí | Sí | 403 | 403 | 401 |
-| `DELETE /bookings/admin/:id/cobro` | Sí | Sí | 403 | 403 | 401 |
-| `POST /bookings/admin/bloqueos/vista-previa` | Sí | Sí | 403 | 403 | 401 |
-| `POST /bookings/admin/bloqueos` | Sí | Sí | 403 | 403 | 401 |
-| `DELETE /bookings/admin/bloqueos/:id` | Sí | Sí | 403 | 403 | 401 |
-| `DELETE /bookings/admin/bloqueos/:id/serie` | Sí | Sí | 403 | 403 | 401 |
+| `PUT /bookings/admin/:id/cobro` | Sí | `COBRAR` | 403 | 403 | 401 |
+| `DELETE /bookings/admin/:id/cobro` | Sí | `COBRAR` | 403 | 403 | 401 |
+| `POST /bookings/admin/bloqueos/vista-previa` | Sí | `BLOQUEAR_TURNOS` | 403 | 403 | 401 |
+| `POST /bookings/admin/bloqueos` | Sí | `BLOQUEAR_TURNOS` | 403 | 403 | 401 |
+| `DELETE /bookings/admin/bloqueos/:id` | Sí | `BLOQUEAR_TURNOS` | 403 | 403 | 401 |
+| `DELETE /bookings/admin/bloqueos/:id/serie` | Sí | `BLOQUEAR_TURNOS` | 403 | 403 | 401 |
 | `PATCH /admin/negocio` | Sí | 403 | 403 | 403 | 401 |
 | `PATCH /admin/tema` | Sí | 403 | 403 | 403 | 401 |
 | `GET /admin/politica-cobro` | Sí | 403 | 403 | 403 | 401 |
 | `PATCH /admin/politica-cobro` | Sí | 403 | 403 | 403 | 401 |
 | `GET /admin/complexes/:id/deposit-percent` | Sí | 403 | 403 | 403 | 401 |
 | `PATCH /admin/complexes/:id/deposit-percent` | Sí | 403 | 403 | 403 | 401 |
-| `GET /admin/metrics` | Sí | 403 | 403 | 403 | 401 |
-| `GET /admin/recaudacion` | Sí | 403 | 403 | 403 | 401 |
-| `GET /admin/ocupacion` | Sí | 403 | 403 | 403 | 401 |
-| `POST /payments/admin/payments/:paymentId/refund` | Sí | 403 | 403 | 403 | 401 |
+| `GET /admin/metrics` | Sí | `VER_ESTADISTICAS` | 403 | 403 | 401 |
+| `GET /admin/recaudacion` | Sí | `VER_ESTADISTICAS` | 403 | 403 | 401 |
+| `GET /admin/ocupacion` | Sí | `VER_ESTADISTICAS` | 403 | 403 | 401 |
+| `POST /payments/admin/payments/:paymentId/refund` | Sí | `REEMBOLSAR` | 403 | 403 | 401 |
 | `GET /negocio/mercadopago` | Sí | 403 | 403 | 403 | 401 |
 | `POST /negocio/mercadopago/conectar` | Sí | 403 | 403 | 403 | 401 |
 | `DELETE /negocio/mercadopago` | Sí | 403 | 403 | 403 | 401 |
 | `GET /admin/empleados` | Sí | 403 | 403 | 403 | 401 |
 | `POST /admin/empleados` | Sí | 403 | 403 | 403 | 401 |
 | `PATCH /admin/empleados/:id` | Sí | 403 | 403 | 403 | 401 |
+| `PUT /admin/empleados/:id` | Sí | 403 | 403 | 403 | 401 |
+| `DELETE /admin/empleados/:id` | Sí | 403 | 403 | 403 | 401 |
 | `GET` y `PATCH /perfil`, `PUT /perfil/contrasena` | Sí | Sí | Sí | Sí | 401 |
 | `POST /bookings`, `GET /bookings/my-bookings`, `PATCH /bookings/:id/cancel`, `POST /payments/create-preference` | Sí | Sí | Sí | Sí | 401 |
 | Rutas de `/plataforma` | 403 | 403 | 403 | Sí | 401 |
 
 Las rutas de reserva y de pago de la tabla exigen sesión. Las vías de invitado son otras rutas (entre ellas `POST /negocios/:slug/bookings` y las de `/public/bookings/:token`), no exigen sesión y quedan fuera de la matriz, según `reservas` y `pagos`.
 
-Motivo: la matriz fija el alcance del empleado y permite comprobar ruta por ruta que no quede ninguna sin control.
+Motivo: la matriz fija el alcance de cada permiso y permite comprobar ruta por ruta que no quede ninguna sin control.
 
 #### Escenario: Recorrido de la matriz
-- Dados un dueño, un empleado activo, un jugador y un `SUPER_ADMIN`, y un pedido sin token
+- Dados un dueño, un jugador, un `SUPER_ADMIN`, un pedido sin token y, para cada ruta que exige un permiso, un empleado sin permisos, uno con solo el permiso de la ruta y uno con todos los demás
 - Cuando cada uno llama a cada ruta de la matriz con datos válidos
-- Entonces el código es el de su columna
+- Entonces el código es el de su columna: en una ruta con permiso, solo responde sin 403 el empleado que lo tiene (con `REEMBOLSAR`, que incluye `VER_RESERVAS` por AUT-042)
 
-#### Escenario: Empleado en una operación del dueño
-- Dado un empleado activo
+#### Escenario: Empleado en una operación solo del dueño
+- Dado un empleado activo con los seis permisos
+- Cuando llama a `PATCH /api/v1/admin/tema` o a `GET /api/v1/admin/empleados`
+- Entonces responde 403 con "No tienes los permisos necesarios para realizar esta acción", sin leer ni modificar datos
+
+#### Escenario: Empleado sin el permiso
+- Dado un empleado activo sin `VER_ESTADISTICAS` ni `REEMBOLSAR`
 - Cuando llama a `GET /api/v1/admin/metrics` o a `POST /api/v1/payments/admin/payments/:paymentId/refund`
 - Entonces responde 403 con "No tienes los permisos necesarios para realizar esta acción", sin leer datos ni llamar a Mercado Pago
 
+#### Escenario: Empleado con el permiso
+- Dado un empleado activo con `VER_ESTADISTICAS`
+- Cuando llama a `GET /api/v1/admin/metrics` con fechas válidas
+- Entonces responde 200 solo con datos de su negocio
+
 #### Escenario: Aislamiento del empleado
-- Dado un empleado de A y recursos de B
-- Cuando llama a una ruta permitida con el id de un recurso de B
+- Dado un empleado de A con todos los permisos y recursos de B
+- Cuando llama a una ruta permitida con el id de un recurso de B, incluido el reembolso de un pago de B
 - Entonces recibe la misma respuesta que para un recurso inexistente (NEG-010) y B no cambia
 
 ### AUT-041: Nombre del rol en "Mi Perfil"
@@ -112,6 +124,62 @@ Motivo: en pantalla hay tres roles y la persona debe saber con cuál ingresó.
 - Dadas cuentas `DUENO`, `EMPLEADO`, `JUGADOR` y `SUPER_ADMIN`
 - Cuando cada una abre `/perfil`
 - Entonces lee "Súper admin", "Admin", "Cliente" y "Plataforma" respectivamente, sin campo para cambiarlo
+
+### AUT-042: Permisos del empleado
+
+Cada cuenta `EMPLEADO` DEBE tener una lista de permisos, sin repetidos, formada solo por estos seis valores:
+
+| Permiso | Etiqueta en pantalla | Qué habilita |
+| --- | --- | --- |
+| `COBRAR` | "Cobrar" | Registrar, cambiar y borrar cobros en el lugar |
+| `BLOQUEAR_TURNOS` | "Bloquear turnos" | Bloquear y liberar turnos |
+| `VER_RESERVAS` | "Ver todas las reservas" | El historial ("Todas las Reservas") |
+| `ADMINISTRAR_CANCHAS` | "Administrar canchas y horarios" | Alta, edición, precios, horarios, activar y desactivar canchas |
+| `VER_ESTADISTICAS` | "Ver estadísticas y recaudación" | Métricas, recaudación, ocupación y tarjetas de resumen |
+| `REEMBOLSAR` | "Reembolsar pagos" | Devolver pagos en línea |
+
+Sin ningún permiso, todo empleado activo DEBE poder ver la agenda del día, cargar, cancelar, marcar y desmarcar turnos como jugados, consultar las canchas y los datos de su negocio, y usar "Mi Perfil". La configuración del negocio (datos, política de cobro y seña, Mercado Pago, tema y empleados) DEBE ser siempre solo del `DUENO`: ningún permiso la concede. El dueño DEBE poder siempre todo, sin permisos guardados.
+
+`REEMBOLSAR` DEBE exigir `VER_RESERVAS`. Una lista con un valor desconocido, un valor repetido o `REEMBOLSAR` sin `VER_RESERVAS` DEBE responder 400 con la lista `errors` que indica `permisos`, sin guardar nada. La lista vacía es válida. La base de datos DEBE rechazar una lista no vacía en una cuenta que no sea `EMPLEADO`. Las cuentas `EMPLEADO` que existan al aplicar el cambio DEBEN quedar con `COBRAR`, `BLOQUEAR_TURNOS`, `VER_RESERVAS` y `ADMINISTRAR_CANCHAS`.
+
+Un cambio de permisos DEBE regir desde el siguiente pedido del empleado, también con un token de acceso emitido antes, y NO DEBE cerrar sus sesiones. Un pedido sin el permiso necesario DEBE responder 403 con "No tienes los permisos necesarios para realizar esta acción", sin leer ni modificar datos del negocio. La correspondencia entre rutas y permisos es la de AUT-040.
+
+Motivo: el dueño elige a qué accede cada empleado.
+
+#### Escenario: Empleado sin permisos
+- Dado un empleado activo con la lista vacía
+- Cuando consulta la agenda del día, carga un turno, lo cancela y abre su perfil
+- Entonces cada pedido se procesa, y el historial, los cobros, los bloqueos, las canchas, las estadísticas y los reembolsos responden 403
+
+#### Escenario: Quitar un permiso con un token vigente
+- Dado un empleado con `COBRAR` y un token de acceso sin vencer
+- Cuando el dueño le quita `COBRAR` y el empleado llama a `PUT /api/v1/bookings/admin/:id/cobro`
+- Entonces responde 403, no se registra el cobro y su sesión sigue vigente
+
+#### Escenario: Sumar un permiso con un token vigente
+- Dado un empleado sin `VER_RESERVAS` y con un token de acceso sin vencer
+- Cuando el dueño le concede `VER_RESERVAS` y el empleado llama a `GET /api/v1/bookings/admin/all`
+- Entonces responde 200
+
+#### Escenario: Reembolsar sin ver las reservas
+- Dado el dueño de A
+- Cuando envía `permisos` con `REEMBOLSAR` y sin `VER_RESERVAS`, en un alta o en una edición
+- Entonces responde 400 con `errors` que indica `permisos` y no guarda nada
+
+#### Escenario: Valor desconocido o repetido
+- Dado el dueño de A
+- Cuando envía `permisos` con `CONFIGURAR`, o con `COBRAR` dos veces
+- Entonces responde 400 con `errors` que indica `permisos` y no guarda nada
+
+#### Escenario: Permisos en otro rol
+- Dado un intento directo en la base de guardar permisos en una cuenta `DUENO`, `JUGADOR` o `SUPER_ADMIN`
+- Cuando se ejecuta
+- Entonces la base lo rechaza
+
+#### Escenario: Empleados anteriores
+- Dado un empleado creado antes del cambio
+- Cuando se aplica la migración
+- Entonces queda con `COBRAR`, `BLOQUEAR_TURNOS`, `VER_RESERVAS` y `ADMINISTRAR_CANCHAS`, sin `VER_ESTADISTICAS` ni `REEMBOLSAR`
 
 ## MODIFICADO
 
@@ -217,7 +285,7 @@ Motivo: un token válido ya no alcanza para un empleado desactivado.
 
 ### AUT-009: Control de acceso por rol
 
-El sistema DEBE permitir el acceso a las rutas restringidas solo a los roles permitidos, y DEBE responder 403 con "No tienes los permisos necesarios para realizar esta acción" a un usuario autenticado con otro rol. Si no hay usuario en la petición, DEBE responder 401 con "Usuario no autenticado". Cada ruta bajo `/api/v1/admin` exige el rol `DUENO` o, cuando la matriz de AUT-040 la concede al personal, `DUENO` o `EMPLEADO`. Las operaciones de plataforma (alta de negocio, NEG-007) exigen el rol `SUPER_ADMIN`. Un token cuyo rol sea un valor anterior (`USER` o `ADMIN`) NO DEBE conceder acceso a ninguna ruta restringida por rol.
+El sistema DEBE permitir el acceso a las rutas restringidas solo a los roles permitidos, y DEBE responder 403 con "No tienes los permisos necesarios para realizar esta acción" a un usuario autenticado con otro rol. Si no hay usuario en la petición, DEBE responder 401 con "Usuario no autenticado". Cada ruta bajo `/api/v1/admin` exige el rol `DUENO` o, cuando la matriz de AUT-040 la concede al personal, `DUENO` o `EMPLEADO` con el permiso que esa fila indique (AUT-042). Las operaciones de plataforma (alta de negocio, NEG-007) exigen el rol `SUPER_ADMIN`. Un token cuyo rol sea un valor anterior (`USER` o `ADMIN`) NO DEBE conceder acceso a ninguna ruta restringida por rol.
 
 Motivo: el control deja de ser uno solo para todo `/api/v1/admin`. Además, el escenario del token con un rol anterior se corrige de 403 a 401, que es lo que ya hace el sistema: la verificación del token rechaza un rol desconocido antes de evaluar permisos (AUT-008).
 (Previously: todas las rutas bajo `/api/v1/admin` exigían el rol `DUENO`, y el escenario del token con un rol anterior indicaba 403.)
@@ -236,7 +304,7 @@ Motivo: el control deja de ser uno solo para todo `/api/v1/admin`. Además, el e
 
 #### Escenario: Empleado según la ruta
 
-- Dado un token de un empleado activo
+- Dado un token de un empleado activo sin `VER_ESTADISTICAS`
 - Cuando llama a `GET /api/v1/admin/complexes` y a `GET /api/v1/admin/metrics`
 - Entonces la primera responde 200 y la segunda 403
 
@@ -430,9 +498,9 @@ Motivo: el negocio puede tener otras personas con acceso limitado.
 
 ### AUT-016: Sesión y token de refresco
 
-El sistema DEBE crear una sesión nueva en cada registro o inicio de sesión exitoso y entregar un token de refresco opaco e impredecible asociado a ella. El sistema DEBE guardar del token de refresco únicamente su hash SHA-256: el valor en claro NO DEBE persistirse ni escribirse en los logs. Cada sesión es independiente de las demás sesiones del mismo usuario, con tres únicas excepciones: el máximo de sesiones activas (crear una sesión PUEDE cerrar la de última actividad más antigua, AUT-030), el cambio de contraseña, que cierra las demás sesiones (AUT-035), y la desactivación de un empleado, que cierra todas las suyas (NEG-037). Al borrarse un usuario DEBEN borrarse sus sesiones y tokens de refresco.
+El sistema DEBE crear una sesión nueva en cada registro o inicio de sesión exitoso y entregar un token de refresco opaco e impredecible asociado a ella. El sistema DEBE guardar del token de refresco únicamente su hash SHA-256: el valor en claro NO DEBE persistirse ni escribirse en los logs. Cada sesión es independiente de las demás sesiones del mismo usuario, con estas únicas excepciones: el máximo de sesiones activas (crear una sesión PUEDE cerrar la de última actividad más antigua, AUT-030); el cambio de la contraseña propia, que cierra las demás sesiones (AUT-035); y, para un empleado, la desactivación (NEG-037), la contraseña nueva puesta por el dueño (NEG-039) y la eliminación de la cuenta (NEG-040), que cierran todas las suyas. Al borrarse un usuario DEBEN borrarse sus sesiones y tokens de refresco.
 
-Motivo: desactivar un empleado le quita todas las sesiones.
+Motivo: desactivar o eliminar un empleado, o ponerle otra contraseña, le quita todas las sesiones.
 (Previously: las excepciones eran el máximo de sesiones activas y el cambio de contraseña.)
 
 #### Escenario: Solo se guarda el hash
@@ -463,6 +531,16 @@ Motivo: desactivar un empleado le quita todas las sesiones.
 #### Escenario: La desactivación cierra todas
 - Dado un empleado que inició sesión en dos dispositivos
 - Cuando el dueño lo desactiva
+- Entonces los tokens de refresco de ambos responden 401
+
+#### Escenario: La contraseña puesta por el dueño cierra todas
+- Dado un empleado que inició sesión en dos dispositivos
+- Cuando el dueño guarda una contraseña nueva para él
+- Entonces los tokens de refresco de ambos responden 401
+
+#### Escenario: La eliminación cierra todas
+- Dado un empleado que inició sesión en dos dispositivos
+- Cuando el dueño elimina su cuenta
 - Entonces los tokens de refresco de ambos responden 401
 
 ### AUT-017: Renovación de la sesión
@@ -499,15 +577,20 @@ Motivo: un empleado desactivado no puede renovar.
 
 ### AUT-032: Consulta del perfil propio
 
-El sistema DEBE permitir a un usuario autenticado, de cualquier rol (`JUGADOR`, `DUENO`, `EMPLEADO` o `SUPER_ADMIN`), consultar sus datos con `GET /api/v1/perfil`, y DEBE responder 200 con exactamente `{ id, email, firstName, lastName, phone, role }`. `phone` es el valor guardado, sin transformarlo, o `null` si la cuenta no tiene teléfono. La respuesta NO DEBE incluir `passwordHash` ni datos de otra cuenta. El usuario DEBE ser siempre el del token de acceso: ningún identificador enviado por el cliente DEBE tener efecto. Sin token, o con uno inválido o vencido, o de un empleado desactivado (AUT-039), DEBE responder 401 (AUT-008). Si el usuario del token ya no existe, `GET /api/v1/perfil`, `PATCH /api/v1/perfil` y `PUT /api/v1/perfil/contrasena` DEBEN responder 401 con detalle "La sesión no es válida. Iniciá sesión de nuevo." sin modificar nada. El teléfono NO DEBE agregarse al `user` del registro, del ingreso ni de la renovación.
+El sistema DEBE permitir a un usuario autenticado, de cualquier rol (`JUGADOR`, `DUENO`, `EMPLEADO` o `SUPER_ADMIN`), consultar sus datos con `GET /api/v1/perfil`, y DEBE responder 200 con exactamente `{ id, email, firstName, lastName, phone, role, permisos }`. `phone` es el valor guardado, sin transformarlo, o `null` si la cuenta no tiene teléfono. `permisos` es la lista vigente de permisos de un `EMPLEADO` (AUT-042), leída en ese pedido; para `DUENO`, `JUGADOR` y `SUPER_ADMIN` es una lista vacía, sin que eso limite al dueño. La respuesta NO DEBE incluir `passwordHash` ni datos de otra cuenta. El usuario DEBE ser siempre el del token de acceso: ningún identificador enviado por el cliente DEBE tener efecto. Sin token, o con uno inválido o vencido, o de un empleado desactivado (AUT-039), DEBE responder 401 (AUT-008). Si el usuario del token ya no existe, `GET /api/v1/perfil`, `PATCH /api/v1/perfil` y `PUT /api/v1/perfil/contrasena` DEBEN responder 401 con detalle "La sesión no es válida. Iniciá sesión de nuevo." sin modificar nada. El teléfono y los permisos NO DEBEN agregarse al `user` del registro, del ingreso ni de la renovación.
 
-Motivo: el empleado consulta su perfil.
-(Previously: los roles eran `JUGADOR`, `DUENO` y `SUPER_ADMIN`.)
+Motivo: el empleado consulta su perfil y el panel conoce sus accesos.
+(Previously: los roles eran `JUGADOR`, `DUENO` y `SUPER_ADMIN`, y la respuesta no tenía `permisos`.)
 
 #### Escenario: Cada rol obtiene su perfil
 - Dados un jugador, un dueño, un empleado y un `SUPER_ADMIN` con sesión
 - Cuando cada uno llama a `GET /api/v1/perfil`
-- Entonces cada uno responde 200 con sus propios `id`, `email`, `firstName`, `lastName`, `phone` y `role`, sin `passwordHash`
+- Entonces cada uno responde 200 con sus propios `id`, `email`, `firstName`, `lastName`, `phone`, `role` y `permisos`, sin `passwordHash`
+
+#### Escenario: Permisos en el perfil
+- Dados un empleado con `COBRAR` y `VER_RESERVAS`, un empleado sin permisos y un dueño
+- Cuando cada uno consulta su perfil
+- Entonces reciben `permisos` con `COBRAR` y `VER_RESERVAS`, vacío y vacío respectivamente
 
 #### Escenario: Cuenta sin teléfono
 - Dada una cuenta sin teléfono guardado

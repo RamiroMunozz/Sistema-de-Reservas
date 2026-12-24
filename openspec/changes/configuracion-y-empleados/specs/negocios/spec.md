@@ -1,16 +1,16 @@
 # Delta spec: negocios (cambio `configuracion-y-empleados`)
 
-Cada negocio puede tener empleados que su dueño crea, desactiva y reactiva. Al archivar el cambio, esta delta se fusiona en `openspec/specs/negocios/spec.md`.
+Cada negocio puede tener empleados que su dueño crea, edita, desactiva, reactiva y elimina, con los accesos que elige. Al archivar el cambio, esta delta se fusiona en `openspec/specs/negocios/spec.md`.
 
 ## Indicaciones para el archivo
 
-- "Fuera de alcance": en el punto "Empleados u otros roles por negocio; cobro de la plataforma a los negocios.", quitar "Empleados u" y dejar fuera los permisos personalizados, el borrado de empleados y la corrección de sus datos o contraseña por el dueño.
+- "Fuera de alcance": en el punto "Empleados u otros roles por negocio; cobro de la plataforma a los negocios.", reemplazar "Empleados u otros roles por negocio" por "Otros roles por negocio, permisos distintos de los de AUT-042, recuperar una cuenta eliminada e historial de quién hizo cada acción".
 
 ## AGREGADO
 
 ### NEG-035: Alta de un empleado
 
-El sistema DEBE permitir al `DUENO` crear una cuenta `EMPLEADO` de su negocio con `POST /api/v1/admin/empleados` y cuerpo `{ firstName, lastName, email, phone, password }`, todos obligatorios, con las reglas de validación del registro (AUT-002); el negocio sale siempre del token. La cuenta nace activa. DEBE responder 201 con `{ id, firstName, lastName, email, phone, activo }`, sin contraseña ni hash; 400 con `errors` ante un dato inválido; y 409 "El correo electrónico ya se encuentra en uso" si el correo ya pertenece a cualquier cuenta (de cualquier rol o negocio, incluidas las de cliente), sin crear ni modificar nada. Los campos `role`, `negocioId` y `activo` enviados NO DEBEN tener efecto. NO hay tope de empleados. El empleado cambia la contraseña inicial desde "Mi Perfil" (AUT-034).
+El sistema DEBE permitir al `DUENO` crear una cuenta `EMPLEADO` de su negocio con `POST /api/v1/admin/empleados` y cuerpo `{ firstName, lastName, email, phone, password, permisos }`, todos obligatorios; los datos de la cuenta siguen las reglas de validación del registro (AUT-002) y `permisos`, las de AUT-042 (la lista vacía es válida); el negocio sale siempre del token. La cuenta nace activa, con esos permisos. DEBE responder 201 con `{ id, firstName, lastName, email, phone, activo, permisos }`, sin contraseña ni hash; 400 con `errors` ante un dato inválido; y 409 "El correo electrónico ya se encuentra en uso" si el correo ya pertenece a cualquier cuenta (de cualquier rol o negocio, incluidas las de cliente), sin crear ni modificar nada. Los campos `role`, `negocioId` y `activo` enviados NO DEBEN tener efecto. NO hay tope de empleados. El empleado cambia la contraseña inicial desde "Mi Perfil" (AUT-034).
 
 Motivo: el dueño da acceso a quien atiende sin compartir su cuenta.
 
@@ -18,6 +18,16 @@ Motivo: el dueño da acceso a quien atiende sin compartir su cuenta.
 - Dado el dueño de A y un correo sin usar
 - Cuando crea el empleado con datos válidos
 - Entonces responde 201 con `activo` verdadero, la cuenta es `EMPLEADO` de A y puede ingresar con esa contraseña
+
+#### Escenario: Permisos ausentes
+- Dado el dueño de A
+- Cuando crea un empleado con datos válidos y sin `permisos`
+- Entonces responde 400 con `errors` que indica `permisos` y no crea la cuenta
+
+#### Escenario: Sin ningún permiso
+- Dado el dueño de A
+- Cuando crea un empleado con `permisos` vacío
+- Entonces responde 201 con `permisos` vacío y la cuenta puede ingresar
 
 #### Escenario: Teléfono ausente o inválido
 - Dado el dueño de A
@@ -41,14 +51,19 @@ Motivo: el dueño da acceso a quien atiende sin compartir su cuenta.
 
 ### NEG-036: Listado de empleados
 
-El sistema DEBE devolver con `GET /api/v1/admin/empleados` (solo `DUENO`) las cuentas `EMPLEADO` de su negocio, activas e inactivas, cada una con `{ id, firstName, lastName, email, phone, activo }`. NO DEBE incluir al dueño, a clientes ni a empleados de otros negocios, ni contraseñas o sesiones. Sin empleados responde 200 con una lista vacía.
+El sistema DEBE devolver con `GET /api/v1/admin/empleados` (solo `DUENO`) las cuentas `EMPLEADO` de su negocio, activas e inactivas, cada una con `{ id, firstName, lastName, email, phone, activo, permisos }`. NO DEBE incluir las cuentas eliminadas (NEG-040), al dueño, a clientes ni a empleados de otros negocios, ni contraseñas o sesiones. Sin empleados responde 200 con una lista vacía.
 
 Motivo: el dueño necesita ver quién tiene acceso.
 
 #### Escenario: Activos e inactivos
 - Dado el negocio A con un empleado activo y uno desactivado, y B con otro
 - Cuando el dueño de A consulta la lista
-- Entonces recibe los dos de A, cada uno con su `activo`, y ninguno de B
+- Entonces recibe los dos de A, cada uno con su `activo` y sus `permisos`, y ninguno de B
+
+#### Escenario: Eliminado fuera de la lista
+- Dado un empleado de A que el dueño eliminó
+- Cuando el dueño consulta la lista
+- Entonces no figura
 
 #### Escenario: Sin empleados
 - Dado un negocio sin empleados
@@ -57,9 +72,9 @@ Motivo: el dueño necesita ver quién tiene acceso.
 
 ### NEG-037: Desactivar y reactivar un empleado
 
-El sistema DEBE permitir al `DUENO` desactivar y reactivar un empleado de su negocio con `PATCH /api/v1/admin/empleados/:id` y cuerpo `{ activo }` (booleano), respondiendo 200 con el empleado actualizado. Desactivar DEBE, en una sola operación atómica, marcar la cuenta inactiva y cerrar todas sus sesiones; el acceso se pierde en el momento (AUT-039). Repetir el estado actual responde 200 sin otro efecto. Una cuenta de empleado NUNCA DEBE borrarse: sus reservas y bloqueos la referencian y se conservan. Este cambio NO permite al dueño modificar los datos ni la contraseña del empleado: cualquier otro campo del cuerpo NO DEBE tener efecto. Un `id` que no es UUID o un `activo` ausente o no booleano responde 400 sin cambios.
+El sistema DEBE permitir al `DUENO` desactivar y reactivar un empleado de su negocio con `PATCH /api/v1/admin/empleados/:id` y cuerpo `{ activo }` (booleano), respondiendo 200 con el empleado actualizado. Desactivar DEBE, en una sola operación atómica, marcar la cuenta inactiva y cerrar todas sus sesiones; el acceso se pierde en el momento (AUT-039). Repetir el estado actual responde 200 sin otro efecto. Desactivar NO DEBE cambiar sus datos ni sus permisos: al reactivarlo conserva los mismos accesos. Esta operación solo cambia el estado: cualquier otro campo del cuerpo NO DEBE tener efecto (los datos se editan con NEG-039). Un `id` que no es UUID o un `activo` ausente o no booleano responde 400 sin cambios. Una cuenta eliminada responde 404 (NEG-038).
 
-Motivo: el dueño quita el acceso sin perder el historial.
+Motivo: el dueño quita el acceso por un tiempo sin perder la cuenta ni el historial.
 
 #### Escenario: Desactivar
 - Dado un empleado activo de A con dos sesiones y reservas cargadas
@@ -69,9 +84,9 @@ Motivo: el dueño quita el acceso sin perder el historial.
 #### Escenario: Reactivar
 - Dado un empleado desactivado
 - Cuando el dueño envía `{ "activo": true }`
-- Entonces responde 200 y el empleado puede ingresar de nuevo
+- Entonces responde 200 y el empleado puede ingresar de nuevo, con los mismos permisos
 
-#### Escenario: Intento de editar datos
+#### Escenario: Campos ajenos en el cambio de estado
 - Dado un empleado activo
 - Cuando el dueño envía `{ "activo": true, "email": "otro@x.com", "password": "nueva123" }`
 - Entonces responde 200 y el correo y la contraseña no cambian
@@ -83,7 +98,7 @@ Motivo: el dueño quita el acceso sin perder el historial.
 
 ### NEG-038: Aislamiento de la gestión de empleados
 
-El sistema DEBE buscar al empleado por su id, el negocio del token y el rol `EMPLEADO` a la vez. Un id inexistente, de un empleado de otro negocio, del dueño (propio o ajeno) o de un cliente DEBE responder el mismo 404, sin modificar nada. Las rutas de empleados son solo del `DUENO` (AUT-040).
+Para cambiar el estado, editar o eliminar, el sistema DEBE buscar al empleado por su id, el negocio del token y el rol `EMPLEADO` a la vez, entre las cuentas no eliminadas. Un id inexistente, de un empleado de otro negocio, del dueño (propio o ajeno), de un cliente o de una cuenta eliminada DEBE responder el mismo 404, sin modificar nada. Las rutas de empleados son solo del `DUENO` (AUT-040): ningún permiso de empleado las concede.
 
 Motivo: un dueño no puede ver ni tocar cuentas ajenas, ni desactivarse a sí mismo.
 
@@ -102,10 +117,122 @@ Motivo: un dueño no puede ver ni tocar cuentas ajenas, ni desactivarse a sí mi
 - Cuando el dueño de A envía `{ "activo": false }`
 - Entonces responde 404 y el cliente no cambia
 
+#### Escenario: Editar o eliminar cuentas ajenas
+- Dados los ids de un empleado de B, del dueño de A y de un cliente con reservas en A
+- Cuando el dueño de A les envía `PUT` con un cuerpo válido, o `DELETE`
+- Entonces cada pedido responde 404, igual que para un id inexistente, y ninguna cuenta ni sesión cambia
+
 #### Escenario: Empleado intenta gestionar empleados
-- Dado un empleado activo de A
-- Cuando llama a `GET`, `POST` o `PATCH` de empleados
+- Dado un empleado activo de A con los seis permisos
+- Cuando llama a `GET`, `POST`, `PATCH`, `PUT` o `DELETE` de empleados
 - Entonces responde 403 y nada cambia
+
+### NEG-039: Editar la cuenta de un empleado
+
+El sistema DEBE permitir al `DUENO` editar un empleado de su negocio, activo o desactivado, con `PUT /api/v1/admin/empleados/:id` y cuerpo `{ firstName, lastName, email, phone, permisos, password }`. Todos son obligatorios salvo `password`. `firstName`, `lastName`, `email`, `phone` y `password`, cuando se envía, DEBEN cumplir las reglas del registro (AUT-002); `permisos`, las de AUT-042. Con `password` ausente o vacía la contraseña NO DEBE cambiar. La contraseña actual NUNCA DEBE poder consultarse.
+
+La edición DEBE ser todo o nada: ante cualquier error no se guarda ningún campo ni se cierra ninguna sesión. Un correo que ya pertenece a otra cuenta, de cualquier rol o negocio, DEBE responder 409 "El correo electrónico ya se encuentra en uso"; conservar el correo propio es válido. Al responder 200, con `{ id, firstName, lastName, email, phone, activo, permisos }`:
+
+- el empleado ingresa con el correo vigente y el anterior deja de servir;
+- con una contraseña nueva, la anterior deja de servir y se cierran todas sus sesiones (un token de acceso ya emitido sigue la regla de AUT-035); sin ella, sus sesiones se conservan;
+- los permisos rigen desde su siguiente pedido (AUT-042).
+
+La edición NO DEBE activar ni desactivar la cuenta ni cambiar su rol o su negocio: `activo`, `role` y `negocioId` enviados NO DEBEN tener efecto. Un `id` que no es UUID o un dato inválido responde 400 con `errors`. Cada edición que cambia algo DEBE dejar en el log una línea `[EMPLEADOS]` que diga qué cambió, sin datos personales ni contraseña; una edición sin cambios responde 200 y no la deja. La respuesta NUNCA DEBE incluir la contraseña ni el hash.
+
+Motivo: el dueño corrige los datos, repone la contraseña y ajusta los accesos.
+
+#### Escenario: Edición de datos y accesos
+- Dado un empleado activo de A con una sesión
+- Cuando el dueño cambia su nombre, apellido, teléfono y permisos, sin `password`
+- Entonces responde 200 con los valores nuevos, la sesión sigue renovando y la contraseña no cambia
+
+#### Escenario: Conservar el mismo correo
+- Dado un empleado activo
+- Cuando el dueño envía su correo actual, también con otras mayúsculas, junto con otro nombre
+- Entonces responde 200 y el nombre queda guardado
+
+#### Escenario: Correo nuevo
+- Dado un empleado activo
+- Cuando el dueño cambia su correo por uno sin usar
+- Entonces ingresa con el nuevo y con el anterior recibe 401 "Credenciales inválidas"
+
+#### Escenario: Correo en uso
+- Dado un correo de un cliente, de un dueño o de otro empleado
+- Cuando el dueño lo envía junto con un nombre, accesos y contraseña nuevos
+- Entonces responde 409 "El correo electrónico ya se encuentra en uso", no cambia ningún dato ni acceso ni contraseña, no se cierra ninguna sesión y la otra cuenta no cambia
+
+#### Escenario: Dos ediciones toman el mismo correo a la vez
+- Dadas dos ediciones simultáneas que asignan el mismo correo sin usar a dos empleados
+- Cuando terminan
+- Entonces una responde 200 y la otra 409 sin guardar ninguno de sus campos
+
+#### Escenario: Contraseña nueva
+- Dado un empleado con dos sesiones
+- Cuando el dueño guarda una `password` nueva
+- Entonces las dos sesiones quedan cerradas, el empleado ingresa con la nueva y la anterior responde 401 "Credenciales inválidas"
+
+#### Escenario: Editar un desactivado
+- Dado un empleado desactivado
+- Cuando el dueño cambia sus datos y su contraseña
+- Entonces responde 200 con `activo` falso y el empleado sigue sin poder ingresar
+
+#### Escenario: Permisos ausentes o inválidos
+- Dado un empleado activo
+- Cuando el dueño envía el cuerpo sin `permisos`, o con `REEMBOLSAR` sin `VER_RESERVAS`
+- Entonces responde 400 con `errors` que indica `permisos` y no cambia nada
+
+#### Escenario: Campos ajenos ignorados
+- Dado un empleado activo de A
+- Cuando el dueño envía además `role` `DUENO`, `negocioId` de B y `activo` falso
+- Entonces responde 200 y la cuenta sigue siendo un `EMPLEADO` activo de A
+
+#### Escenario: Cuenta eliminada
+- Dado un empleado eliminado
+- Cuando el dueño envía un `PUT` válido con su id
+- Entonces responde 404, igual que para un id inexistente
+
+### NEG-040: Eliminar la cuenta de un empleado
+
+El sistema DEBE permitir al `DUENO` eliminar un empleado de su negocio, activo o desactivado, con `DELETE /api/v1/admin/empleados/:id`, respondiendo 204 sin cuerpo. Eliminar DEBE, en una sola operación atómica: marcar la cuenta como eliminada y desactivada; quitarle sus permisos, su teléfono y su contraseña; reemplazar su correo por uno interno que ninguna persona pueda usar; y cerrar todas sus sesiones. DEBE conservar su nombre, apellido, rol y negocio, y la base de datos DEBE rechazar la marca de eliminada en una cuenta que no sea un `EMPLEADO` inactivo.
+
+Las reservas y los bloqueos que cargó DEBEN conservarse sin cambios y seguir en la agenda, el historial y la recaudación, con su nombre. El correo anterior DEBE quedar libre para otra cuenta. La eliminación NO se puede deshacer: la cuenta no figura en el listado (NEG-036) y editarla, reactivarla o eliminarla otra vez responde 404 (NEG-038). El acceso se pierde en el momento (AUT-039) y el ingreso con el correo anterior responde "Credenciales inválidas". Un `id` que no es UUID responde 400. Cada eliminación DEBE dejar en el log una línea `[EMPLEADOS]`, sin datos personales ni contraseña.
+
+Motivo: el dueño quita para siempre a quien ya no trabaja, sin perder el historial.
+
+#### Escenario: Eliminar con reservas y bloqueos
+- Dado un empleado de A que cargó reservas, cobros y bloqueos
+- Cuando el dueño lo elimina
+- Entonces responde 204, las reservas y los bloqueos siguen iguales con su nombre y la recaudación del negocio no cambia
+
+#### Escenario: Eliminar un desactivado
+- Dado un empleado desactivado
+- Cuando el dueño lo elimina
+- Entonces responde 204 y sale del listado
+
+#### Escenario: Acceso después de eliminar
+- Dado un empleado eliminado que tenía un token de acceso sin vencer
+- Cuando llama a una ruta con sesión, renueva o ingresa con su correo y contraseña anteriores
+- Entonces recibe 401, y el ingreso dice "Credenciales inválidas"
+
+#### Escenario: Correo reutilizable
+- Dado un empleado eliminado
+- Cuando el dueño crea otro empleado con su correo anterior
+- Entonces responde 201
+
+#### Escenario: Operar sobre una cuenta eliminada
+- Dado un empleado eliminado
+- Cuando el dueño envía `PATCH` con `{ "activo": true }`, `PUT` o `DELETE` con su id
+- Entonces cada uno responde 404, igual que para un id inexistente, y la cuenta sigue eliminada
+
+#### Escenario: Falla a mitad de la eliminación
+- Dado un error al cerrar las sesiones
+- Cuando el dueño elimina al empleado
+- Entonces responde 500 y la cuenta queda como estaba, con su correo, sus permisos y sus sesiones
+
+#### Escenario: Eliminación de otra cuenta en la base
+- Dado un intento directo en la base de marcar como eliminada una cuenta `DUENO`, `JUGADOR` o un `EMPLEADO` activo
+- Cuando se ejecuta
+- Entonces la base lo rechaza
 
 ## MODIFICADO
 

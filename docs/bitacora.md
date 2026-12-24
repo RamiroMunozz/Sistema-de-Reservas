@@ -36,7 +36,7 @@ Se actualiza al cerrar cada sesión con `/cerrar-sesion`.
 ## Próximo paso
 
 1. N.º 21 `configuracion-y-empleados`: empezar por la fase 0 y T1 de su `tasks.md`. Mismo flujo: `sdd-apply` (sonnet) por tramo, guion en el navegador por el orquestador y un commit del usuario por tramo; si un tramo pasa de 400 líneas, se consulta antes del commit.
-   - **No integrar `desarrollo` en `main` entre T1 y T5**: al cerrar una sesión en ese tramo, omitir el paso 5 de `/cerrar-sesion`.
+   - **No integrar `desarrollo` en `main` entre T1 y T5d2**: al cerrar una sesión en ese tramo, omitir el paso 5 de `/cerrar-sesion`.
    - Desde T1 el backend de desarrollo falla hasta migrar su base (fase 2 de `tasks.md`): respaldo y autorización expresa del usuario antes.
    - Al archivar: corregir en las specs las menciones a `calidad-ci` como N.º 23 y a `panel-super-admin` como N.º 21, y en la hoja de ruta el "AUT-039 en adelante" de `recuperacion-contrasena` (este cambio toma AUT-039 a AUT-041).
    Pendientes de `perfil-usuario` y `deporte-libre-canchas` (en sus `archive-report.md`): Firefox, lector de pantalla y teléfono real; gestores de contraseñas; reversas sin ensayar completas; consultar el slug `perfil` en cada base antes de desplegar; mensaje genérico en inglés de Zod si falta un campo; límites de intentos en memoria; secciones "Evidencia" de las specs desactualizadas.

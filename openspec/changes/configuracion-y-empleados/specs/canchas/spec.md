@@ -1,14 +1,14 @@
 # Delta spec: canchas (cambio `configuracion-y-empleados`)
 
-El empleado crea, edita, fija precios y horarios, activa y desactiva las canchas de su negocio. Al archivar el cambio, esta delta se fusiona en `openspec/specs/canchas/spec.md`.
+El empleado con el acceso `ADMINISTRAR_CANCHAS` crea, edita, fija precios y horarios, activa y desactiva las canchas de su negocio. Al archivar el cambio, esta delta se fusiona en `openspec/specs/canchas/spec.md`.
 
-En los requisitos que no se copian aquí y que nombran al `DUENO` o al "dueño" en la gestión de canchas (CAN-009, CAN-010, CAN-018 a CAN-021), la regla rige igual para un empleado del mismo negocio (AUT-039): mismos códigos y mensajes, y el negocio sale siempre del token.
+En los requisitos que no se copian aquí y que nombran al `DUENO` o al "dueño" en la gestión de canchas (CAN-009, CAN-010, CAN-018 a CAN-021), la regla rige igual para un empleado del mismo negocio con `ADMINISTRAR_CANCHAS` (AUT-039, AUT-042): mismos códigos y mensajes, y el negocio sale siempre del token.
 
 ## MODIFICADO
 
 ### CAN-011: Protección de la gestión de canchas
 
-El sistema DEBE exigir token válido y rol `DUENO` o `EMPLEADO` en `POST /api/v1/admin/courts`, `PATCH /api/v1/admin/courts/:id` y `PUT /api/v1/admin/courts/:id/horarios`: 401 sin token o con token inválido o vencido, o de un empleado desactivado (AUT-039), y 403 con "No tienes los permisos necesarios para realizar esta acción" para un `JUGADOR` o un `SUPER_ADMIN`. El porcentaje de seña del complejo (`/api/v1/admin/complexes/:id/deposit-percent`) sigue siendo solo del `DUENO` (ADM-015, AUT-040).
+El sistema DEBE exigir token válido y rol `DUENO` o `EMPLEADO` en `POST /api/v1/admin/courts`, `PATCH /api/v1/admin/courts/:id` y `PUT /api/v1/admin/courts/:id/horarios`: 401 sin token o con token inválido o vencido, o de un empleado desactivado (AUT-039), y 403 con "No tienes los permisos necesarios para realizar esta acción" para un `JUGADOR`, un `SUPER_ADMIN` o un `EMPLEADO` sin el permiso `ADMINISTRAR_CANCHAS` (AUT-042). El porcentaje de seña del complejo (`/api/v1/admin/complexes/:id/deposit-percent`) sigue siendo solo del `DUENO` (ADM-015, AUT-040).
 
 Motivo: el empleado gestiona las canchas; la seña es dinero del negocio y queda con el dueño.
 (Previously: exigía el rol `DUENO`.)
@@ -23,13 +23,18 @@ Motivo: el empleado gestiona las canchas; la seña es dinero del negocio y queda
 - Cuando llama a `PATCH /api/v1/admin/courts/:id`
 - Entonces responde 401 con "Token no proporcionado o inválido."
 
+#### Escenario: Empleado sin el permiso
+- Dado un empleado activo de A sin `ADMINISTRAR_CANCHAS`
+- Cuando llama a `POST`, `PATCH` o `PUT .../horarios`
+- Entonces responde 403 y ninguna cancha cambia
+
 #### Escenario: Empleado gestiona una cancha
-- Dado un empleado activo de A
+- Dado un empleado activo de A con `ADMINISTRAR_CANCHAS`
 - Cuando crea una cancha en un complejo de A, cambia su precio, sus horarios y la desactiva
 - Entonces cada pedido responde como para el dueño (201 y 200)
 
 #### Escenario: Empleado sobre una cancha de otro negocio
-- Dado un empleado de A y una cancha de B
+- Dado un empleado de A con `ADMINISTRAR_CANCHAS` y una cancha de B
 - Cuando llama a `PATCH` o a `PUT .../horarios` con su id
 - Entonces responde 404 con "Cancha no encontrada", igual que para una cancha inexistente, y la cancha de B no cambia
 
