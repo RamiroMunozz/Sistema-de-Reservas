@@ -178,20 +178,20 @@ Implementa D5 a D7. Cubre AUT-009, AUT-040, ADM-001, ADM-052, ADM-054, CAN-011 y
 - [x] 3.8 REFACTOR: limpiar con las pruebas en verde. Criterio de hecho: sin `any`; controladores sin reglas de rol.
 - [x] 3.9 Comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
 - [x] 3.10 Medir las líneas de T2a. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
-- [ ] 3.11 (usuario) Commit: `feat(permisos): abrir la operación diaria al empleado`.
+- [x] 3.11 (usuario) Commit: `feat(permisos): abrir la operación diaria al empleado`.
 
 ## Fase 4: T2b, operación del empleado con base (150-210 líneas)
 
 Cubre AUT-040, CAN-011, CAN-016, RES-013, RES-014, RES-016, RES-017, RES-041 a RES-045, ADM-008, ADM-019, ADM-052, ADM-054, AUT-032 y AUT-033. El teléfono del personal (RES-049) se cubre en T5.
 
-- [ ] 4.1 Crear `backend/tests/empleadoOperacion.test.ts` (proyecto `db`), agregarlo en `backend/tests/clasificacion/archivosConBase.ts` y crear los empleados directamente con Prisma; ajustar `backend/tests/ayudantes/negociosDePrueba.ts` solo si el borrado de un negocio no elimina a sus empleados. Criterio de hecho: las 15 rutas del personal responden 2xx sobre su negocio.
-- [ ] 4.2 En el mismo archivo, con ids de B: misma respuesta que para un recurso inexistente y B sin cambios (canchas, horarios, historial por cancha, estado, cobro, alta manual, bloqueos y liberación por turno y por serie). Criterio de hecho: cada ruta con id cubierta.
-- [ ] 4.3 En el mismo archivo: `userId` del empleado en la carga y el bloqueo, bloqueo creado por el dueño liberado por el empleado y al revés, desmarcar "jugado", vista previa, "Mis reservas" sin bloqueos, seña y métricas 403, y consulta y edición del propio perfil. Criterio de hecho: escenarios de las specs citados por ID.
-- [ ] 4.4 RED: como el código ya existe, observar el fallo por mutación temporal (devolver una ruta a `soloDueno` y, aparte, quitar el filtro por negocio en una búsqueda). Criterio de hecho: qué prueba falla con cada mutación queda registrado, también las que ninguna detecta.
-- [ ] 4.5 GREEN: deshacer las mutaciones. Criterio de hecho: sin cambios en código de producción y archivo en verde. Si algo falla sin mutación, detenerse: es un defecto de T1 o T2a.
-- [ ] 4.6 REFACTOR y comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
-- [ ] 4.7 Revisar fugas entre negocios de T2a y T2b con el agente `revisor-multitenant` (lo lanza el orquestador). Criterio de hecho: informe registrado y hallazgos corregidos o consultados.
-- [ ] 4.8 Medir las líneas de T2b. Criterio de hecho: número anotado.
+- [x] 4.1 Crear `backend/tests/empleadoOperacion.test.ts` (proyecto `db`), agregarlo en `backend/tests/clasificacion/archivosConBase.ts` y crear los empleados directamente con Prisma; ajustar `backend/tests/ayudantes/negociosDePrueba.ts` solo si el borrado de un negocio no elimina a sus empleados. Criterio de hecho: las 15 rutas del personal responden 2xx sobre su negocio.
+- [x] 4.2 En el mismo archivo, con ids de B: misma respuesta que para un recurso inexistente y B sin cambios (canchas, horarios, historial por cancha, estado, cobro, alta manual, bloqueos y liberación por turno y por serie). Criterio de hecho: cada ruta con id cubierta.
+- [x] 4.3 En el mismo archivo: `userId` del empleado en la carga y el bloqueo, bloqueo creado por el dueño liberado por el empleado y al revés, desmarcar "jugado", vista previa, "Mis reservas" sin bloqueos, seña y métricas 403, y consulta y edición del propio perfil. Criterio de hecho: escenarios de las specs citados por ID.
+- [x] 4.4 RED: como el código ya existe, observar el fallo por mutación temporal (devolver una ruta a `soloDueno` y, aparte, quitar el filtro por negocio en una búsqueda). Criterio de hecho: qué prueba falla con cada mutación queda registrado, también las que ninguna detecta.
+- [x] 4.5 GREEN: deshacer las mutaciones. Criterio de hecho: sin cambios en código de producción y archivo en verde. Si algo falla sin mutación, detenerse: es un defecto de T1 o T2a.
+- [x] 4.6 REFACTOR y comprobaciones de cierre del backend. Criterio de hecho: todo en verde, sin omitidas.
+- [x] 4.7 Revisar fugas entre negocios de T2a y T2b con el agente `revisor-multitenant` (lo lanza el orquestador). Criterio de hecho: informe registrado y hallazgos corregidos o consultados.
+- [x] 4.8 Medir las líneas de T2b. Criterio de hecho: número anotado.
 - [ ] 4.9 (usuario) Commit: `test(permisos): cubrir la operación del empleado en su negocio`.
 
 ## Fase 5: T3a, API de empleados (380-450 líneas)

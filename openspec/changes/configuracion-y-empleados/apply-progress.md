@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`) y tramo T2a (3.1 a 3.10).
-- Pendientes: 3.11 (commit del usuario) y T2b en adelante.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356.
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (3.1 a 3.11, en `59383d0`) y T2b (4.1 a 4.8).
+- Pendientes: 4.9 (commit del usuario) y T3a en adelante.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614 (supera 400: consultar antes del commit).
 
 ## Fase 0
 
@@ -156,3 +156,96 @@ Sin `openspec/`: 78 agregadas y 62 borradas en archivos seguidos (140) más 216 
 
 - Sin desvíos del diseño. Se sumaron dos casos de `personalDelNegocio` a la matriz y la mutación extra.
 - No verificado: respuestas 200 con datos reales y aislamiento del empleado (T2b), revisión multi-tenant (4.7) y la CI. El empleado desactivado todavía no se rechaza (T3b1).
+
+## T2b: operación del empleado con base (2026-12-24)
+
+Estado: hechas 4.1 a 4.6 y 4.8. Con lo anterior son 44 de 155 tareas. Solo pruebas: sin cambios de producción.
+
+### Archivos
+
+- Nuevo: `backend/tests/empleadoOperacion.test.ts` (23 pruebas, proyecto `db`).
+- Modificado: `backend/tests/clasificacion/archivosConBase.ts`.
+- `negociosDePrueba.ts` no cambió: `borrarNegocioDePrueba` ya elimina los usuarios del negocio, incluidos los empleados.
+
+### Cobertura
+
+| Caso | Requisitos |
+|---|---|
+| Las 15 rutas del personal en 2xx, más desactivar la cancha | AUT-040, CAN-011, CAN-016, ADM-008, RES-016, RES-041 a RES-044 |
+| 13 rutas con id: ajeno igual a inexistente, A y B sin cambios y control propio en 2xx | NEG-010, CAN-011, ADM-008, RES-014, RES-016, RES-041 a RES-044 |
+| Listas sin id (complejos, agenda, historial con día y mes, negocio con consulta ajena) | CAN-016, ADM-008, ADM-019, ADM-052, ADM-054, RES-013 |
+| Carga y bloqueo a nombre del empleado; el dueño los ve; el historial omite el bloqueo | RES-016, RES-043, RES-013, ADM-008 |
+| Liberación cruzada dueño y empleado, por turno y por serie | RES-044 |
+| Desmarcar "jugado" sin tocar cobro, monto ni horario | RES-014 |
+| Vista previa con un turno ocupado | RES-042 |
+| "Mis reservas" sin bloqueos | RES-045 |
+| Seña, métricas y edición del negocio en 403 sin cambios | AUT-040, ADM-054 |
+| Consulta y edición del propio perfil | AUT-032, AUT-033 |
+
+### Evidencia TDD
+
+El código ya existía (T2a): la primera corrida dio 23 de 23 en verde y el RED se obtuvo por mutación (4.4). Red de seguridad: línea de base de T2a (2686 de 2686); el único archivo modificado es la lista de clasificación.
+
+| Tarea | Prueba | Capa | RED | GREEN | Triangulación | REFACTOR |
+|---|---|---|---|---|---|---|
+| 4.1 a 4.3 | `empleadoOperacion.test.ts` | Base | Por mutación (4.4) | 23 de 23 | 13 rutas con id, ajeno, inexistente y propio | Cancha propia para la mudanza de complejo, sin arrastre entre casos; repetido en el cierre |
+
+### 4.4 y 4.5: mutaciones temporales
+
+Cada mutación se aplicó con un guion descartable que restaura el archivo; corre solo `empleadoOperacion.test.ts`. Al terminar, `git diff -- backend/src` quedó vacío.
+
+| Mutación | Resultado | Qué falla |
+|---|---|---|
+| A1: `POST /admin/courts` a `soloDueno` | 2 fallan | Las 15 rutas; POST courts |
+| A2: `PUT .../cobro` a `soloDueno` | 2 fallan | Las 15 rutas; PUT cobro |
+| B1: `buscarCanchaPropia` sin negocio | 2 fallan | PUT horarios; historial por cancha |
+| B2: `buscarReservaPropia` sin negocio | **Ninguna** | La segunda lectura, bajo el bloqueo, filtra por negocio |
+| B3: `buscarBloqueoPropio` sin negocio | 2 fallan | Liberar turno y serie |
+| B4: `buscarComplejoPropio` sin negocio | 2 fallan | Alta y mudanza de cancha a un complejo ajeno |
+| B5: `validarTurnoReservable` sin negocio | 1 falla | Alta manual |
+| B6: canchas del pedido de bloqueo sin negocio | 2 fallan | Vista previa y creación |
+| B7: `listarComplejos` sin negocio | 2 fallan | Las 15 rutas; listas sin id |
+| B8: agenda sin negocio | 1 falla | Listas sin id |
+| B9: historial sin negocio | 1 falla | Listas sin id |
+| B10: B2 más la lectura interna del cambio de estado | 1 falla | PATCH status |
+| B11: B2 más las lecturas internas del cobro | 2 fallan | PUT y DELETE cobro |
+| B12: B1 más el filtro de la escritura de la cancha | 3 fallan | PATCH courts, PUT horarios e historial por cancha |
+
+Con B1 sola, PATCH courts no falla porque la escritura también filtra por negocio (B12 lo confirma). No se mutaron el filtro del borrado de bloqueos ni los de conteos y ocupación.
+
+### 4.6: cierre del backend
+
+Dos variables en 5434, `migrate deploy` sin pendientes (17 migraciones) y semilla recargada antes y después; `tsc`, `unit` y `db` en paralelo.
+
+- `tsc --noEmit`: código 0.
+- `unit`: 1921 de 1921 (67 archivos), código 0, sin omitidas.
+- `db`: 788 de 788 (42 archivos), código 0, sin omitidas.
+- Total: 2709 en 109 archivos, los 109 de `backend/tests`.
+- El frontend no se tocó.
+
+### 4.8: líneas
+
+Sin `openspec/`: 1 agregada en archivo seguido más 613 del archivo nuevo. **Total: 614**, por encima de 400 (estimado: 150 a 210). Es una sola unidad cohesiva de pruebas y no se recortaron. Se recomienda `size:exception`; decide el usuario antes del commit.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Valor |
+|---|---|
+| Prueba específica | `npm run test:db -- tests/empleadoOperacion.test.ts`: 23 de 23 |
+| Verificación en ejecución | N/A: solo pruebas; recorren la aplicación con supertest sobre `reservas_prueba` |
+| Límite de reversa | El archivo nuevo y su línea en `archivosConBase.ts`; independiente del resto |
+
+### Desvíos y pendientes
+
+- Sin desvíos del diseño; el tramo supera la estimación y el límite de 400 líneas.
+- No verificado: teléfono del personal (RES-049, T5), empleado desactivado (T3b1), `reservasFuturas` con reservas de otro negocio, revisión multi-tenant (4.7) y la CI con PostgreSQL 15.
+
+### 4.7: revisión multi-tenant de T2a y T2b (2026-12-24)
+
+Agente `revisor-multitenant`, lectura estática, sin ejecutar pruebas. **Sin hallazgos** de ninguna severidad.
+
+- Las 15 rutas del personal toman el negocio del token y filtran por él en lecturas y escrituras, incluidos los conteos (`reservasFuturas` y fuera de horario) y el borrado de bloqueos, que ninguna mutación probó.
+- Ninguna consulta de `backend/src` busca usuarios por `negocioId`: sumar empleados no cambia quién es el dueño.
+- `GET /admin/complexes` incluye `depositPercent`. No es una fuga: el dato ya es público en los complejos del negocio.
+- El historial y la agenda muestran al empleado nombre y correo de quien cargó el turno, incluido el dueño. RES-049 (T5) solo trata el teléfono.
+- Corrección posterior en la prueba: un comentario decía "martes" y el 2033-03-07 es lunes.
