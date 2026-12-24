@@ -88,6 +88,18 @@ describe("Payload del JWT y roles (AUT-001, AUT-006, AUT-009, AUT-012, AUT-014, 
       expect(respuesta.body.message).toBe(MENSAJE_TOKEN_INVALIDO);
     });
 
+    it.each([
+      { descripcion: "sin negocioId", claims: {} },
+      { descripcion: "con negocioId que no es UUID", claims: { negocioId: "principal" } },
+    ])("un token EMPLEADO $descripcion recibe 401", async ({ claims }) => {
+      const respuesta = await request(app)
+        .get("/api/v1/admin/metrics")
+        .set(conToken({ userId: randomUUID(), role: "EMPLEADO", ...claims }));
+
+      expect(respuesta.status).toBe(401);
+      expect(respuesta.body.message).toBe(MENSAJE_TOKEN_INVALIDO);
+    });
+
     it("un token con userId que no es UUID recibe 401", async () => {
       const respuesta = await request(app)
         .get("/api/v1/admin/metrics")
@@ -108,6 +120,15 @@ describe("Payload del JWT y roles (AUT-001, AUT-006, AUT-009, AUT-012, AUT-014, 
       it(`JUGADOR recibe 403 en ${metodo.toUpperCase()} ${ruta}`, async () => {
         const respuesta = await request(app)[metodo](ruta).set(
           conToken({ userId: randomUUID(), role: "JUGADOR" }),
+        );
+
+        expect(respuesta.status).toBe(403);
+        expect(respuesta.body.detail).toBe(MENSAJE_PROHIBIDO);
+      });
+
+      it(`EMPLEADO recibe 403 en ${metodo.toUpperCase()} ${ruta}`, async () => {
+        const respuesta = await request(app)[metodo](ruta).set(
+          conToken({ userId: randomUUID(), role: "EMPLEADO", negocioId: randomUUID() }),
         );
 
         expect(respuesta.status).toBe(403);
@@ -144,6 +165,15 @@ describe("Payload del JWT y roles (AUT-001, AUT-006, AUT-009, AUT-012, AUT-014, 
       const payload = verifyAccessToken(firmar({ userId, role: "DUENO", negocioId }));
 
       expect(payload).toMatchObject({ userId, role: "DUENO", negocioId });
+    });
+
+    it("verifyAccessToken devuelve el payload de un EMPLEADO con negocioId", () => {
+      const userId = randomUUID();
+      const negocioId = randomUUID();
+
+      const payload = verifyAccessToken(firmar({ userId, role: "EMPLEADO", negocioId }));
+
+      expect(payload).toMatchObject({ userId, role: "EMPLEADO", negocioId });
     });
 
     it("el claim negocioId de un JUGADOR no llega al payload", () => {
@@ -191,10 +221,21 @@ describe("Payload del JWT y roles (AUT-001, AUT-006, AUT-009, AUT-012, AUT-014, 
       });
     });
 
-    it("lanza para un DUENO sin negocio", () => {
-      expect(() =>
-        armarPayloadJwt({ id: randomUUID(), role: "DUENO", negocioId: null }),
-      ).toThrow();
+    it("arma el payload del EMPLEADO con su negocio", () => {
+      const id = randomUUID();
+      const negocioId = randomUUID();
+
+      expect(armarPayloadJwt({ id, role: "EMPLEADO", negocioId })).toEqual({
+        userId: id,
+        role: "EMPLEADO",
+        negocioId,
+      });
+    });
+
+    it.each(["DUENO", "EMPLEADO"] as const)("lanza para un %s sin negocio", (role) => {
+      expect(() => armarPayloadJwt({ id: randomUUID(), role, negocioId: null })).toThrow(
+        "debe tener un negocio asignado",
+      );
     });
   });
 });

@@ -15,6 +15,7 @@ datasource db {
 enum Role {
   JUGADOR
   DUENO
+  EMPLEADO
   SUPER_ADMIN
 }
 
@@ -71,9 +72,10 @@ enum MedioCobro {
 // MODELOS
 // ------------------------------------
 
-// La migración 20261125120000_negocios agrega una restricción que Prisma no representa:
-// users_un_dueno_por_negocio (EXCLUDE parcial: a lo sumo un usuario por negocio_id no nulo) y
-// users_negocio_segun_rol (CHECK: solo el DUENO tiene negocio, migración 20261125120100_roles_negocio).
+// Restricciones que Prisma no representa (20261225120100_empleados_y_cuenta_activa):
+// - users_un_dueno_por_negocio: EXCLUDE parcial, a lo sumo un DUENO por negocio.
+// - users_negocio_segun_rol: CHECK, tienen negocio el DUENO y el EMPLEADO, y solo ellos.
+// - users_inactivo_solo_empleado: CHECK, solo un EMPLEADO puede estar inactivo (NEG-037).
 model User {
   id           String    @id @default(uuid()) @db.Uuid
   email        String    @unique @db.VarChar(255)
@@ -83,6 +85,7 @@ model User {
   phone        String?   @db.VarChar(30)
   role         Role      @default(JUGADOR)
   negocioId    String?   @map("negocio_id") @db.Uuid
+  activo       Boolean   @default(true)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
 
@@ -90,6 +93,7 @@ model User {
   bookings     Booking[]
   sesiones     SesionUsuario[]
 
+  @@index([negocioId])
   @@map("users")
 }
 

@@ -6,13 +6,19 @@ import { validarClaveDeCifrado } from "./cifrado.js";
 const SALT_ROUNDS = 12;
 const ALGORITMO_JWT = "HS256";
 
-export type Rol = "JUGADOR" | "DUENO" | "SUPER_ADMIN";
+export type Rol = "JUGADOR" | "DUENO" | "EMPLEADO" | "SUPER_ADMIN";
 
-// Solo el token del DUENO lleva el negocio (claim firmado, decisión 1 del diseño).
+/** Roles vinculados a un negocio (AUT-039). */
+export const ROLES_DEL_PERSONAL = ["DUENO", "EMPLEADO"] as const;
+export type RolDelPersonal = (typeof ROLES_DEL_PERSONAL)[number];
+export const esRolDelPersonal = (rol: Rol): rol is RolDelPersonal =>
+  ROLES_DEL_PERSONAL.some((candidato) => candidato === rol);
+
+// Solo el token del personal del negocio lleva el negocio (claim firmado, decisión 1 del diseño).
 export type JwtPayload =
   | { userId: string; role: "JUGADOR" }
   | { userId: string; role: "SUPER_ADMIN" }
-  | { userId: string; role: "DUENO"; negocioId: string };
+  | { userId: string; role: RolDelPersonal; negocioId: string };
 
 const payloadJwtSchema = z.discriminatedUnion("role", [
   z.object({ userId: z.uuid(), role: z.literal("JUGADOR") }),
@@ -20,6 +26,11 @@ const payloadJwtSchema = z.discriminatedUnion("role", [
   z.object({
     userId: z.uuid(),
     role: z.literal("DUENO"),
+    negocioId: z.uuid(),
+  }),
+  z.object({
+    userId: z.uuid(),
+    role: z.literal("EMPLEADO"),
     negocioId: z.uuid(),
   }),
 ]);
@@ -59,24 +70,24 @@ export const generateAccessToken = (payload: JwtPayload): string => {
   });
 };
 
-// Lanza si el token es inválido o si su payload no cumple el esquema (roles viejos, DUENO sin negocio).
+// Lanza si el token es inválido o si su payload no cumple el esquema (roles viejos, personal sin negocio).
 export const verifyAccessToken = (token: string): JwtPayload => {
   return payloadJwtSchema.parse(
     jwt.verify(token, obtenerSecretoJwt(), { algorithms: [ALGORITMO_JWT] }),
   );
 };
 
-// Lanza si un DUENO no tiene negocio (la restricción users_negocio_segun_rol lo impide en la base).
+// Lanza si un DUENO o un EMPLEADO no tiene negocio (la restricción users_negocio_segun_rol lo impide en la base).
 export const armarPayloadJwt = (usuario: {
   id: string;
   role: Rol;
   negocioId: string | null;
 }): JwtPayload => {
-  if (usuario.role === "DUENO") {
+  if (esRolDelPersonal(usuario.role)) {
     if (!usuario.negocioId) {
-      throw new Error("Un usuario DUENO debe tener un negocio asignado.");
+      throw new Error(`Un usuario ${usuario.role} debe tener un negocio asignado.`);
     }
-    return { userId: usuario.id, role: "DUENO", negocioId: usuario.negocioId };
+    return { userId: usuario.id, role: usuario.role, negocioId: usuario.negocioId };
   }
 
   return { userId: usuario.id, role: usuario.role };
