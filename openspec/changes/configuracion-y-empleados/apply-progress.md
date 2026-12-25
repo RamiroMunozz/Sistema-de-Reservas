@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) T5b2 (en `0d5bd56`, 643 líneas aceptadas, con 10d.10 sin hallazgos críticos, altos ni medios) T5c1 (en `2d079ca`, 342 líneas), T5c2 (en `337e8ea`, 910 líneas aceptadas) T5c3 (en `e2a081b`, 803 líneas aceptadas) y de T5d1 las tareas 10h.1 a 10h.9: 185 de 232 tareas.
-- Pendientes: el ingreso del dueño en la base de desarrollo, ya migrada (10c.4, usuario), el commit de T5d1 (10h.10, usuario) y de la fase 10i en adelante.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400; T5b2 mide 643; T5c1 mide 342; T5c2 mide 910 (aceptadas); T5c3 mide 803 (aceptadas); T5d1 mide 102.
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) T5b2 (en `0d5bd56`, 643 líneas aceptadas, con 10d.10 sin hallazgos críticos, altos ni medios) T5c1 (en `2d079ca`, 342 líneas), T5c2 (en `337e8ea`, 910 líneas aceptadas) T5c3 (en `e2a081b`, 803 líneas aceptadas) T5d1 (en `132bcd0`, 102 líneas) y de T5d2 las tareas 10i.1 a 10i.10, sin commitear: 196 de 232 tareas.
+- Pendientes: el ingreso del dueño en la base de desarrollo, ya migrada (10c.4, usuario), de T5d2 el commit (10i.11, usuario), y de la fase 11 en adelante.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400; T5b2 mide 643; T5c1 mide 342; T5c2 mide 910 (aceptadas); T5c3 mide 803 (aceptadas); T5d1 mide 102; T5d2 mide 521 (falta la decisión del usuario).
 
 ## Fase 0
 
@@ -1245,3 +1245,72 @@ Pendientes: G4 (10h.8), commit `feat(frontend): reconocer la cuenta de empleado`
   5. Rótulos: "Súper admin", "Admin", "Cliente" y "Plataforma", como texto.
   6. Reserva como cliente (figura en "Mis reservas") y como invitado: sin cambios.
 - Previsto hasta T5d2: el panel del empleado muestra las cinco pestañas, con 403 en las estadísticas.
+
+## T5d2: panel según los accesos (2026-12-25)
+
+Solo frontend. TDD estricto no aplica (es solo del backend, que no se tocó). Sin commitear.
+
+| Archivo | Cambio |
+|---|---|
+| `frontend/src/utils/accesos.ts` (nuevo) | `PERMISOS`, `Permiso`, `ACCESOS` y `alternarAcceso` (D38) |
+| `frontend/src/api/faltaDePermiso.ts` (nuevo), `frontend/src/api/axios.ts` | Segundo interceptor: solo el 403 con el `detail` exacto avisa a los suscriptores y rechaza como antes; el de renovación del 401 no cambia |
+| `frontend/src/hooks/useAccesos.ts` (nuevo) | `GET /perfil` al montar y tras un 403; una consulta a la vez, respuestas viejas descartadas, accesos reemplazados solo si cambiaron (D39) |
+| `frontend/src/components/PanelDelEmpleado.tsx` (nuevo) | Carga, "No se pudieron cargar tus accesos." con "Reintentar" y aviso del 403 con botón de cierre |
+| `frontend/src/utils/pestanasPanel.ts` | `requiere`, `pestanasDelPanel` y `pestanaInicial(esDueno, search)` (D22) |
+| `frontend/src/pages/AdminDashboard.tsx` | Envoltorio con `key` por usuario y rol, `PanelAdministrativo`, `pestanaActiva` y modo de bloqueo derivados, tabla de D39, `contactoDeReserva` sin el usuario actual y correo nulo (D37) |
+| `frontend/src/components/CobroReserva.tsx`, `DetalleBloqueo.tsx` | Acciones opcionales: sin el acceso, datos sin botones |
+| `frontend/src/types/index.ts` | `PerfilPropio.permisos` |
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run lint` | Sin avisos |
+| `npm run build` | Correcto (la primera corrida falló porque faltaba importar `Permiso` en `types/index.ts`; corregido) |
+| `npm run verificar:paleta` | Total 0 |
+| `npm run verificar:contraste` | Todos los pares cumplen en 5 temas |
+| `npm run verificar:temas` | 5 temas, 5 rutas fijas y 43 casos del script |
+
+Arnés descartable en el directorio temporal de la sesión (Vite en modo SSR sin puertos y el hook transpilado con `useState` y `useEffect` simulados), 43 de 43 correctas:
+
+- Orden de `PERMISOS` y `ACCESOS` igual al de `backend/src/modules/auth/permisos.ts`; dependencias en los dos sentidos.
+- Pestañas del dueño y del empleado sin accesos, con los cuatro iniciales y con los seis; el empleado ignora `mercadopago`.
+- Interceptor real con un adaptador falso: solo el 403 exacto avisa y el error se rechaza.
+- `useAccesos`: un 403 de la propia consulta no hace bucle; "Reintentar"; tres 403 juntos hacen una consulta; si la nueva consulta falla el panel no cambia; desmontado no escribe ni escucha; la respuesta de una pasada anterior del efecto se descarta.
+- Dibujo estático: `CobroReserva` y `DetalleBloqueo` sin acciones muestran datos sin botones; el primer dibujo del dueño trae las cinco pestañas sin carga de accesos y el del empleado, solo el aviso de carga.
+
+Trabajo por unidad: prueba enfocada, el arnés; ejecución real en el navegador pendiente (G3 y G9, del orquestador); reversa: revertir los 6 archivos modificados y borrar los 4 nuevos, sin efecto en servidor ni datos.
+
+Líneas: 521 (432 agregadas y 89 borradas, sin `openspec/`; 247 de archivos nuevos). Pasa de la estimación (330 a 430) y del presupuesto de 400; no se recortó ni se dividió. Entrega: tramo de la cadena `stacked-to-main`, con la decisión del usuario pendiente.
+
+10i.7 sin marcar: por lectura, solo `PanelDelEmpleado` monta `useAccesos` y el dueño recibe `PERMISOS` sin consultar, pero no se observó la consola de red.
+
+Desvíos del diseño:
+
+- `PanelDelEmpleado` recibe el panel como función hija en lugar de importarlo, para no crear una importación circular con `AdminDashboard.tsx`.
+- `AdminBooking` está declarado en `AdminDashboard.tsx`, no en `types/index.ts` como dice 10i.6.
+- En `DetalleBloqueo`, si un 403 al liberar quita el acceso, las acciones desaparecen y el mensaje del error queda dentro de la ventana.
+
+Riesgos y pendientes:
+
+- La pestaña y el modo de bloqueo se derivan: el estado elegido se conserva, así que si el acceso vuelve con el panel abierto (otro 403 posterior) reaparecen hasta que se cambie de pestaña.
+- El efecto de `useAccesos` sigue el patrón de `PerfilPage.tsx`; no se consultó la documentación de React 19 (Context7 no disponible).
+- En desarrollo, StrictMode pide `/perfil` dos veces al abrir el panel del empleado.
+- Pendientes: 10i.7, G3 y G9 (10i.9) y commit `feat(frontend): mostrar el panel según los accesos` (10i.11). Firefox y lector de pantalla sin verificar.
+
+### Revisión y guiones G3 y G9 de T5d2 (orquestador, 2026-12-25)
+
+- Diff leído completo contra D22, D37, D38 y D39, sin correcciones. `lint`, `build`, `verificar:paleta`, `verificar:contraste` y `verificar:temas` repetidos: código 0.
+- Entorno: Chromium, compilación aparte en 5190 y servidor en 3101 contra `reservas_prueba` (servidores detenidos y semilla recargada).
+- **G3 correcto:**
+  1. Nueve juegos de accesos (ninguno, los cuatro iniciales, los seis, cada uno solo y "Reembolsar" con "Ver todas las reservas"): pestañas, tarjetas y botones según D39, "Configuración" nunca, `GET /perfil` siempre primero y ningún pedido con 403.
+  2. Acciones con el acceso mínimo: cargar, cancelar, marcar y desmarcar jugado (sin accesos), registrar y borrar cobro, bloquear y liberar, y guardar horarios. "Reembolsar" llega al servidor, que responde 503 porque el negocio no tiene Mercado Pago conectado: el reembolso real no se probó. El alta y la edición de canchas no se enviaron.
+  3. Sin el acceso, la reserva con saldo, la cobrada y el bloqueo con su nota se ven sin botones; "Devolución pendiente" se ve sin "Reembolsar".
+  4. `/admin?mercadopago=conectado`: grilla, sin aviso ni pedido a Mercado Pago.
+  5. Las cargas del personal no ofrecen contacto; las del cliente, sí. La carga de una cuenta eliminada conserva el nombre en la grilla y en el historial.
+  6. Dueño: cinco pestañas, los pedidos de siempre y ningún `GET /perfil` (10i.7).
+- **G9 correcto:**
+  1. `/perfil` lento: solo "Cargando tus accesos...", sin otro pedido. Con error: "No se pudieron cargar tus accesos." y "Reintentar", que recupera el panel.
+  2. Quitar el acceso con turnos elegidos, el detalle de cobro abierto, el historial, el detalle de un bloqueo o los horarios abiertos: mensaje del servidor, una consulta de accesos, panel ajustado y sesión abierta. Dos 403 juntos en "Estadísticas" hacen una sola consulta.
+  3. Un 403 con otro texto (simulado en el navegador) no consulta los accesos.
+- Empleado desactivado con el panel abierto: la siguiente acción lo lleva a `/login`, sin sesión guardada.
+- A 360 px: sin desborde y botón de cerrar el aviso de 44x44 px.
+- Sin probar: Firefox y lector de pantalla.

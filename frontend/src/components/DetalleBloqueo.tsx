@@ -15,9 +15,9 @@ interface DetalleBloqueoProps {
   yaEmpezo: boolean;
   /**
    * Libera el turno o la serie. Devuelve el mensaje de error si falla y la ventana debe seguir abierta, o `null`
-   * si salió bien (el contenedor la cierra).
+   * si salió bien (el contenedor la cierra). Sin el acceso no llega y no hay acciones.
    */
-  onLiberar: (alcance: AlcanceLiberacion) => Promise<string | null>;
+  onLiberar?: (alcance: AlcanceLiberacion) => Promise<string | null>;
   onCerrar: () => void;
 }
 
@@ -76,6 +76,7 @@ export const DetalleBloqueo: React.FC<DetalleBloqueoProps> = ({
   }, [confirmando]);
 
   const confirmar = async (alcance: AlcanceLiberacion) => {
+    if (!onLiberar) return;
     setEnviando(true);
     setError(null);
     const mensaje = await onLiberar(alcance);
@@ -106,7 +107,7 @@ export const DetalleBloqueo: React.FC<DetalleBloqueoProps> = ({
           )}
         </dl>
 
-        {yaEmpezo ? (
+        {!onLiberar ? null : yaEmpezo ? (
           <p className="border-t border-borde pt-3 text-sm text-texto-suave">
             Este turno ya empezó y no se puede liberar.
           </p>
@@ -166,6 +167,12 @@ export const DetalleBloqueo: React.FC<DetalleBloqueoProps> = ({
               </p>
             )}
           </div>
+        )}
+        {/* Sin el acceso no hay acciones, pero el mensaje de un 403 sigue a la vista. */}
+        {!onLiberar && error && (
+          <p role="alert" className="text-sm text-error">
+            {error}
+          </p>
         )}
       </div>
     </VentanaDialogo>

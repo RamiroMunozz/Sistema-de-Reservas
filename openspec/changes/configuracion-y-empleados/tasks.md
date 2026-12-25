@@ -430,22 +430,22 @@ Implementa D20, D21 y D23. Cubre AUT-012, AUT-014, AUT-041, ADM-009, ADM-057, AD
 - [x] 10h.7 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
 - [x] 10h.8 Guion G4 (orquestador). Criterio de hecho: cada paso registrado.
 - [x] 10h.9 Medir las líneas de T5d1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit. Medido: 102 (82 agregadas y 20 borradas, sin `openspec/`).
-- [ ] 10h.10 (usuario) Commit: `feat(frontend): reconocer la cuenta de empleado`.
+- [x] 10h.10 (usuario) Commit: `feat(frontend): reconocer la cuenta de empleado`. Hecho en `132bcd0`, 102 líneas.
 
 ## Fase 10i: T5d2, panel según los accesos (330-430 líneas)
 
 Implementa D22, D37 (pantalla), D38 y D39. Cubre ADM-009, ADM-010, ADM-016, ADM-017, ADM-019, ADM-022, ADM-035, ADM-039, ADM-045, ADM-067, AUT-032, AUT-042 y RES-049.
 
-- [ ] 10i.1 Crear `frontend/src/utils/accesos.ts` con `PERMISOS`, `Permiso`, `ACCESOS` y `alternarAcceso` (D38), sumar `permisos` a `PerfilPropio` en `frontend/src/types/index.ts` y comprobar `alternarAcceso` con un guion descartable fuera del repositorio. Criterio de hecho: orden de AUT-042 igual al de `backend/src/modules/auth/permisos.ts` (read-only) y dependencias en los dos sentidos.
-- [ ] 10i.2 En `frontend/src/utils/pestanasPanel.ts` agregar `requiere`, `pestanasDelPanel(esDueno, accesos)` y `pestanaInicial(esDueno, search)` (D22). Criterio de hecho: el empleado ignora `mercadopago`.
-- [ ] 10i.3 Crear `frontend/src/api/faltaDePermiso.ts`, el interceptor de `frontend/src/api/axios.ts`, `frontend/src/hooks/useAccesos.ts` y `frontend/src/components/PanelDelEmpleado.tsx` (D39): cargando, error con "Reintentar", aviso tras el 403 y nueva consulta. Criterio de hecho: sin `setState` síncrono en el efecto (comprobación sin verificar de React 19; si no, patrón de `frontend/src/pages/PerfilPage.tsx` (read-only)); otro 403 no dispara la consulta.
-- [ ] 10i.4 En `frontend/src/pages/AdminDashboard.tsx` separar el envoltorio con `key` por usuario y rol (D22), derivar `pestanaActiva` y aplicar la tabla de D39 (estadísticas, historial, "Reembolsar", cobro, bloqueos, canchas y configuración). Criterio de hecho: lo no permitido no se monta ni se pide.
-- [ ] 10i.5 Hacer opcionales `onRegistrar` y `onBorrar` de `CobroReserva` y `onLiberar` de `DetalleBloqueo` en `frontend/src/components/` (D39) y simplificar `contactoDeReserva`. Criterio de hecho: sin el acceso se ven importes, cobro, bloqueo y nota, sin botones.
-- [ ] 10i.6 En `frontend/src/types/index.ts` pasar `AdminBooking.user.email` a `string | null` y ajustar `nombreDeLaReserva`, el historial y el contacto en `frontend/src/pages/AdminDashboard.tsx` (D37). Criterio de hecho: una cuenta eliminada conserva su nombre, sin correo.
-- [ ] 10i.7 Comprobar que el dueño no pide `GET /perfil` al abrir el panel y que su panel no cambia. Criterio de hecho: consola de red registrada.
-- [ ] 10i.8 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
-- [ ] 10i.9 Guiones G3 y G9 (orquestador). Criterio de hecho: cada paso registrado.
-- [ ] 10i.10 Medir las líneas de T5d2. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 10i.1 Crear `frontend/src/utils/accesos.ts` con `PERMISOS`, `Permiso`, `ACCESOS` y `alternarAcceso` (D38), sumar `permisos` a `PerfilPropio` en `frontend/src/types/index.ts` y comprobar `alternarAcceso` con un guion descartable fuera del repositorio. Criterio de hecho: orden de AUT-042 igual al de `backend/src/modules/auth/permisos.ts` (read-only) y dependencias en los dos sentidos.
+- [x] 10i.2 En `frontend/src/utils/pestanasPanel.ts` agregar `requiere`, `pestanasDelPanel(esDueno, accesos)` y `pestanaInicial(esDueno, search)` (D22). Criterio de hecho: el empleado ignora `mercadopago`.
+- [x] 10i.3 Crear `frontend/src/api/faltaDePermiso.ts`, el interceptor de `frontend/src/api/axios.ts`, `frontend/src/hooks/useAccesos.ts` y `frontend/src/components/PanelDelEmpleado.tsx` (D39): cargando, error con "Reintentar", aviso tras el 403 y nueva consulta. Criterio de hecho: sin `setState` síncrono en el efecto (comprobación sin verificar de React 19; si no, patrón de `frontend/src/pages/PerfilPage.tsx` (read-only)); otro 403 no dispara la consulta.
+- [x] 10i.4 En `frontend/src/pages/AdminDashboard.tsx` separar el envoltorio con `key` por usuario y rol (D22), derivar `pestanaActiva` y aplicar la tabla de D39 (estadísticas, historial, "Reembolsar", cobro, bloqueos, canchas y configuración). Criterio de hecho: lo no permitido no se monta ni se pide.
+- [x] 10i.5 Hacer opcionales `onRegistrar` y `onBorrar` de `CobroReserva` y `onLiberar` de `DetalleBloqueo` en `frontend/src/components/` (D39) y simplificar `contactoDeReserva`. Criterio de hecho: sin el acceso se ven importes, cobro, bloqueo y nota, sin botones.
+- [x] 10i.6 En `frontend/src/types/index.ts` pasar `AdminBooking.user.email` a `string | null` y ajustar `nombreDeLaReserva`, el historial y el contacto en `frontend/src/pages/AdminDashboard.tsx` (D37). Criterio de hecho: una cuenta eliminada conserva su nombre, sin correo.
+- [x] 10i.7 Comprobar que el dueño no pide `GET /perfil` al abrir el panel y que su panel no cambia. Criterio de hecho: consola de red registrada.
+- [x] 10i.8 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
+- [x] 10i.9 Guiones G3 y G9 (orquestador). Criterio de hecho: cada paso registrado.
+- [x] 10i.10 Medir las líneas de T5d2. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit. Medido: 521 (432 agregadas y 89 borradas, sin `openspec/`; 247 son de archivos nuevos); pasa de 400, falta la decisión del usuario.
 - [ ] 10i.11 (usuario) Commit: `feat(frontend): mostrar el panel según los accesos`.
 
 ## Fase 11: T6a, sección "Empleados": lista, alta y estado (450-560 líneas)

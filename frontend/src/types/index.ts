@@ -1,3 +1,5 @@
+import type { Permiso } from "../utils/accesos";
+
 export type Surface = "SINTETICO" | "CEMENTO" | "POLVO_LADRILLO" | "PARQUET";
 export type BookingStatus =
   | "PENDING"
@@ -338,6 +340,8 @@ export interface User {
 /** Perfil propio (`GET /perfil`): el `user` de la sesión más el teléfono, tal como está guardado. */
 export interface PerfilPropio extends User {
   phone: string | null;
+  /** Accesos vigentes de un empleado; vacía para los demás roles (AUT-032). */
+  permisos: Permiso[];
 }
 
 /** Cuerpo de `PATCH /perfil`: los tres campos son obligatorios (AUT-033). */

@@ -1,4 +1,5 @@
 import axios, { isAxiosError } from "axios";
+import { avisarSiFaltaPermiso } from "./faltaDePermiso";
 import { URL_BASE_API, consultarSesion, renovarSesion } from "./sesion";
 
 declare module "axios" {
@@ -58,6 +59,12 @@ api.interceptors.response.use(undefined, async (error: unknown) => {
 
   pedido.reintentoSesion = true;
   return api(pedido);
+});
+
+// Ante un 403 por falta de un acceso, el panel del empleado vuelve a consultarlos (ADM-067).
+api.interceptors.response.use(undefined, (error: unknown) => {
+  avisarSiFaltaPermiso(error);
+  return Promise.reject(error);
 });
 
 export default api;

@@ -26,9 +26,9 @@ interface CobroReservaProps {
   procesando: boolean;
   /** Error de la última acción de cobro de esta reserva. */
   error: string | null;
-  /** Registra el cobro del saldo o cambia el medio del registrado. */
-  onRegistrar: (medio: MedioCobro) => void;
-  onBorrar: () => void;
+  /** Registra el cobro del saldo o cambia el medio del registrado. Sin el acceso no llega. */
+  onRegistrar?: (medio: MedioCobro) => void;
+  onBorrar?: () => void;
 }
 
 const CLASE_BOTON =
@@ -38,7 +38,8 @@ const CLASE_BOTON =
  * Datos de cobro de una reserva y sus acciones (ADM-025): lo cobrado en línea,
  * el saldo y el medio final; registrar el cobro sin campo de monto (cubre
  * siempre el saldo exacto), cambiar el medio y borrarlo. Las llamadas a la API
- * y la confirmación del borrado las hace el contenedor.
+ * y la confirmación del borrado las hace el contenedor. Sin `onRegistrar` ni
+ * `onBorrar` muestra los datos sin botones (ADM-067).
  */
 export const CobroReserva: React.FC<CobroReservaProps> = ({
   estado,
@@ -56,7 +57,7 @@ export const CobroReserva: React.FC<CobroReservaProps> = ({
   const medioLugar = cobro.medioCobroLugar;
   const registrar = (medio: MedioCobro) => {
     setEligiendoMedio(false);
-    onRegistrar(medio);
+    onRegistrar?.(medio);
   };
 
   return (
@@ -78,7 +79,8 @@ export const CobroReserva: React.FC<CobroReservaProps> = ({
         </span>
       )}
 
-      {puedeRegistrarCobro(estado, cobro) &&
+      {onRegistrar &&
+        puedeRegistrarCobro(estado, cobro) &&
         (eligiendoMedio ? (
           <div className="flex flex-wrap items-center gap-1">
             {MEDIOS_COBRO.map((medio) => (
@@ -114,7 +116,7 @@ export const CobroReserva: React.FC<CobroReservaProps> = ({
           </button>
         ))}
 
-      {puedeCorregirCobro(estado, cobro) && medioLugar && (
+      {onRegistrar && onBorrar && puedeCorregirCobro(estado, cobro) && medioLugar && (
         <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"

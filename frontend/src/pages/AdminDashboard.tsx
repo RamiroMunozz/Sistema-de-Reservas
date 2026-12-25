@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { BarraPestanas } from "../components/BarraPestanas";
 import { SeccionConfiguracion } from "../components/SeccionConfiguracion";
+import { PanelDelEmpleado } from "../components/PanelDelEmpleado";
 import { CobroReserva } from "../components/CobroReserva";
 import { DetalleReserva } from "../components/DetalleReserva";
 import { VentanaDialogo } from "../components/VentanaDialogo";
@@ -68,7 +69,8 @@ import { fechaDelNegocio, horaDelNegocio } from "../utils/horaNegocio";
 import { rotuloDeporte } from "../utils/rotuloDeporte";
 import { turnosDelDia, textoDeMinutos, type TurnoDelDia } from "../utils/horarios";
 import { celdaDeLaGrilla, filasDeLaGrilla } from "../utils/grillaDelDia";
-import { PESTANAS, pestanaInicial, type IdPestana } from "../utils/pestanasPanel";
+import { pestanaInicial, pestanasDelPanel, type IdPestana } from "../utils/pestanasPanel";
+import { PERMISOS, type Permiso } from "../utils/accesos";
 import type { IdSeccion } from "../utils/seccionesConfiguracion";
 import { etiquetaDelDia } from "../utils/meses";
 import {
@@ -149,7 +151,8 @@ interface AdminBooking extends CobroReservaAdmin {
     id?: string;
     firstName?: string;
     lastName?: string;
-    email: string;
+    /** Nulo en una cuenta eliminada (RES-049). */
+    email: string | null;
     phone?: string | null;
   } | null;
   // Reserva de invitado (ADM-016): `userId` y `user` vienen nulos.
@@ -197,7 +200,7 @@ const nombreDelInvitado = (reserva: AdminBooking): string =>
 const nombreDeLaReserva = (reserva: AdminBooking): string =>
   reserva.user
     ? `${reserva.user.firstName || ""} ${reserva.user.lastName || ""}`.trim() ||
-      reserva.user.email.split("@")[0]
+      (reserva.user.email?.split("@")[0] ?? "Cuenta eliminada")
     : nombreDelInvitado(reserva);
 
 interface ContactoReserva {
@@ -205,12 +208,9 @@ interface ContactoReserva {
   nombre: string;
 }
 
-// Único punto que decide quién es contactable (ADM-016). La reserva cargada por el
-// propio dueño queda a su nombre (RES-016), así que no se ofrece contactarse a sí mismo.
-const contactoDeReserva = (
-  reserva: AdminBooking,
-  idUsuarioActual: string | undefined,
-): ContactoReserva | null => {
+// Único punto que decide quién es contactable (ADM-016). En las cargas del personal el
+// servidor ya envía el teléfono nulo (RES-049).
+const contactoDeReserva = (reserva: AdminBooking): ContactoReserva | null => {
   if (esInvitado(reserva)) {
     return reserva.guestPhone
       ? {
@@ -219,7 +219,7 @@ const contactoDeReserva = (
         }
       : null;
   }
-  if (!reserva.user?.phone || reserva.userId === idUsuarioActual) return null;
+  if (!reserva.user?.phone) return null;
   return {
     telefono: reserva.user.phone,
     nombre: reserva.user.firstName?.trim() || "jugador",
@@ -331,7 +331,8 @@ const formatearFechaUTC = (iso: string): string => formatearTurnoUTC(iso);
 interface ListaPagosProps {
   pagos: BookingPayment[];
   reembolsando: string | null;
-  onReembolsar: (pago: BookingPayment) => void;
+  /** Sin el acceso de reembolso no llega: quedan las etiquetas, sin botón (ADM-017). */
+  onReembolsar?: (pago: BookingPayment) => void;
 }
 
 const ListaPagos: React.FC<ListaPagosProps> = ({
@@ -374,7 +375,7 @@ const ListaPagos: React.FC<ListaPagosProps> = ({
                 Pago válido
               </span>
             )}
-            {pendiente && (
+            {pendiente && onReembolsar && (
               <button
                 type="button"
                 onClick={() => onReembolsar(pago)}
@@ -393,14 +394,55 @@ const ListaPagos: React.FC<ListaPagosProps> = ({
 };
 
 export const AdminDashboard: React.FC = () => {
-  const { user: usuarioActual } = useAuth();
+  const { user } = useAuth();
+  if (!user) return null;
+  // La clave descarta el panel de la cuenta anterior si la sesión cambia en otra pestaña.
+  const clave = `${user.id}-${user.role}`;
+  // El dueño no consulta sus accesos: su panel se arma con el rol (ADM-067).
+  return user.role === "DUENO" ? (
+    <PanelAdministrativo key={clave} esDueno accesos={PERMISOS} />
+  ) : (
+    <PanelDelEmpleado key={clave}>
+      {(accesos, aviso) => (
+        <PanelAdministrativo esDueno={false} accesos={accesos} aviso={aviso} />
+      )}
+    </PanelDelEmpleado>
+  );
+};
+
+interface PanelAdministrativoProps {
+  esDueno: boolean;
+  /** Lo que no está aquí no se monta ni se pide a la API (ADM-067). */
+  accesos: readonly Permiso[];
+  /** Aviso de un pedido negado por falta de un acceso. */
+  aviso?: React.ReactNode;
+}
+
+const PanelAdministrativo: React.FC<PanelAdministrativoProps> = ({
+  esDueno,
+  accesos,
+  aviso,
+}) => {
+  const puede = (permiso: Permiso): boolean => accesos.includes(permiso);
+  const puedeVerEstadisticas = puede("VER_ESTADISTICAS");
+  const puedeAdministrarCanchas = puede("ADMINISTRAR_CANCHAS");
+  const puedeBloquear = puede("BLOQUEAR_TURNOS");
+  const puedeCobrar = puede("COBRAR");
+  const puedeReembolsar = puede("REEMBOLSAR");
+  const pestanas = pestanasDelPanel(esDueno, accesos);
 
   const [activeTab, setActiveTab] = useState<IdPestana>(() =>
-    pestanaInicial(window.location.search),
+    pestanaInicial(esDueno, window.location.search),
   );
+  // Si se pierde el acceso a la pestaña abierta se muestra la grilla; se deriva al dibujar.
+  const pestanaActiva: IdPestana = pestanas.some((pestana) => pestana.id === activeTab)
+    ? activeTab
+    : "grid";
   // Sección con la que se abre "Configuración": "Mercado Pago" solo al volver de allí (D18).
   const [seccionInicial, setSeccionInicial] = useState<IdSeccion>(() =>
-    pestanaInicial(window.location.search) === "configuracion" ? "mercadopago" : "negocio",
+    pestanaInicial(esDueno, window.location.search) === "configuracion"
+      ? "mercadopago"
+      : "negocio",
   );
 
   // Estadísticas (ADM-033): sube tras una acción que mueve dinero o estados y lo vuelve a pedir.
@@ -459,6 +501,8 @@ export const AdminDashboard: React.FC = () => {
   // Modo "Bloquear turnos" (ADM-048) y su selección (ADM-049): estado del panel, no persiste.
   const [modoBloqueo, setModoBloqueo] = useState(false);
   const [seleccion, setSeleccion] = useState<EstadoSeleccion>(SELECCION_VACIA);
+  // El modo se apaga si se pierde el acceso: se deriva, sin tocar estado.
+  const modoBloqueoActivo = modoBloqueo && puedeBloquear;
   // Barra flotante (ADM-050): si la selección se completó con el teclado el foco pasa a su nota, y su alto
   // se guarda para dejar un espaciador al final de la página.
   const [enfocarNota, setEnfocarNota] = useState(false);
@@ -472,7 +516,7 @@ export const AdminDashboard: React.FC = () => {
   const botonModoBloqueoRef = useRef<HTMLButtonElement | null>(null);
   const haySeleccion = seleccion.fase !== "vacia";
   useEffect(() => {
-    if (!modoBloqueo) return;
+    if (!modoBloqueoActivo) return;
     const alPulsarTecla = (evento: KeyboardEvent) => {
       if (evento.key !== "Escape" || isManualModalOpen) return;
       if (document.querySelector("dialog[open]")) return;
@@ -485,7 +529,7 @@ export const AdminDashboard: React.FC = () => {
     };
     document.addEventListener("keydown", alPulsarTecla);
     return () => document.removeEventListener("keydown", alPulsarTecla);
-  }, [modoBloqueo, haySeleccion, isManualModalOpen]);
+  }, [modoBloqueoActivo, haySeleccion, isManualModalOpen]);
   const [manualCourtId, setManualCourtId] = useState("");
   // Inicio (ISO) del turno elegido; el turno efectivo se deriva en cada render.
   const [manualTime, setManualTime] = useState("");
@@ -582,7 +626,7 @@ export const AdminDashboard: React.FC = () => {
   useEffect(() => {
     let isMounted = true;
 
-    if (activeTab === "grid" && selectedDate) {
+    if (pestanaActiva === "grid" && selectedDate) {
       api
         .get<AdminBooking[]>(`/bookings/admin/daily?date=${selectedDate}`)
         .then((res) => {
@@ -610,13 +654,13 @@ export const AdminDashboard: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [activeTab, selectedDate, refreshGridKey]);
+  }, [pestanaActiva, selectedDate, refreshGridKey]);
 
   // 3. Cargar historial completo de reservas
   useEffect(() => {
     let isMounted = true;
 
-    if (activeTab === "bookings") {
+    if (pestanaActiva === "bookings") {
       api
         .get<AdminBooking[]>(`/bookings/admin/all${consultaHistorial}`)
         .then((res) => {
@@ -643,7 +687,7 @@ export const AdminDashboard: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [activeTab, consultaHistorial]);
+  }, [pestanaActiva, consultaHistorial]);
 
   // Reembolsar un pago (ADM-017): mueve plata real, pide confirmación
   const handleRefundPayment = async (
@@ -731,10 +775,15 @@ export const AdminDashboard: React.FC = () => {
       ocupado={cobroEnCurso !== null}
       procesando={cobroEnCurso === reserva.id}
       error={errorCobro?.idReserva === reserva.id ? errorCobro.mensaje : null}
-      onRegistrar={(medio) => handleRegistrarCobro(reserva.id, medio)}
-      onBorrar={() =>
-        reserva.medioCobroLugar &&
-        handleBorrarCobro(reserva.id, reserva.medioCobroLugar)
+      onRegistrar={
+        puedeCobrar ? (medio) => handleRegistrarCobro(reserva.id, medio) : undefined
+      }
+      onBorrar={
+        puedeCobrar
+          ? () =>
+              reserva.medioCobroLugar &&
+              handleBorrarCobro(reserva.id, reserva.medioCobroLugar)
+          : undefined
       }
     />
   );
@@ -996,7 +1045,7 @@ export const AdminDashboard: React.FC = () => {
     const celda = celdaEnPunto(punto);
     return celda !== null && esSeleccionable(celda, ahoraNegocio);
   };
-  const rectanguloSeleccionado = modoBloqueo ? rectanguloDeLaSeleccion(seleccion) : null;
+  const rectanguloSeleccionado = modoBloqueoActivo ? rectanguloDeLaSeleccion(seleccion) : null;
   const cantidadSeleccionada = rectanguloSeleccionado
     ? turnosDelRectangulo(rectanguloSeleccionado, filasDeHorario, columnas, esPuntoSeleccionable)
         .length
@@ -1016,7 +1065,7 @@ export const AdminDashboard: React.FC = () => {
   const contenedorGrillaRef = useRef<HTMLDivElement | null>(null);
   const manejadoresDeArrastre = useArrastreSeleccion({
     contenedorRef: contenedorGrillaRef,
-    activo: modoBloqueo,
+    activo: modoBloqueoActivo,
     alCambiarCelda: (inicio, actual) => {
       setAvisoGrilla(null);
       setSeleccion({ fase: "arrastrando", inicio, actual });
@@ -1034,7 +1083,7 @@ export const AdminDashboard: React.FC = () => {
   });
   // Barra flotante (ADM-050): aparece con una selección completa de al menos un turno libre.
   const turnosSeleccionados =
-    modoBloqueo && seleccion.fase === "completa"
+    modoBloqueoActivo && seleccion.fase === "completa"
       ? turnosDelRectangulo(seleccion.rectangulo, filasDeHorario, columnas, esPuntoSeleccionable)
       : [];
   const nombreDeCancha = (idCancha: string) =>
@@ -1066,7 +1115,7 @@ export const AdminDashboard: React.FC = () => {
     ? (dailyBookings.find((reserva) => reserva.id === idReservaDetalle) ?? null)
     : null;
   const contactoDetalle = reservaDetalle
-    ? contactoDeReserva(reservaDetalle, usuarioActual?.id)
+    ? contactoDeReserva(reservaDetalle)
     : null;
 
   // Igual para el bloqueo: si desaparece de la agenda (liberado desde otra pestaña) la ventana no se dibuja.
@@ -1103,11 +1152,13 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
 
-        <BarraPestanas pestanas={PESTANAS} activa={activeTab} onElegir={irAPestana} />
+        <BarraPestanas pestanas={pestanas} activa={pestanaActiva} onElegir={irAPestana} />
       </div>
 
+      {aviso}
+
       {/* Tablero de estadísticas: un filtro de día o mes, tarjetas y gráficos (ADM-039); no hay resumen sobre las pestañas (ADM-011) */}
-      {activeTab === "estadisticas" && (
+      {pestanaActiva === "estadisticas" && (
         <TableroEstadisticas
           filtro={filtroTablero}
           onCambioFiltro={setFiltroTablero}
@@ -1126,7 +1177,7 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* 1. PESTAÑA: GRILLA DIARIA (PANEL CANCHERO) */}
-      {activeTab === "grid" && (
+      {pestanaActiva === "grid" && (
         <div className="space-y-6">
           <div className="bg-superficie border border-borde rounded-panel p-4 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -1160,25 +1211,27 @@ export const AdminDashboard: React.FC = () => {
                 <Plus className="w-4 h-4" />
                 Cargar Turno Manual
               </button>
-              <button
-                type="button"
-                ref={botonModoBloqueoRef}
-                aria-pressed={modoBloqueo}
-                onClick={alternarModoBloqueo}
-                className={`w-full md:w-auto min-h-11 px-4 py-2 rounded-control text-sm font-bold flex items-center justify-center gap-2 border transition ${
-                  modoBloqueo
-                    ? "bg-bloqueo border-texto-fuerte text-sobre-acento"
-                    : "bg-superficie border-borde-fuerte text-texto hover:border-texto-tenue"
-                }`}
-              >
-                <Lock className="w-4 h-4" aria-hidden="true" />
-                Bloquear turnos
-                {modoBloqueo && (
-                  <span className="rounded-control bg-fondo px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-texto-fuerte">
-                    Activo
-                  </span>
-                )}
-              </button>
+              {puedeBloquear && (
+                <button
+                  type="button"
+                  ref={botonModoBloqueoRef}
+                  aria-pressed={modoBloqueoActivo}
+                  onClick={alternarModoBloqueo}
+                  className={`w-full md:w-auto min-h-11 px-4 py-2 rounded-control text-sm font-bold flex items-center justify-center gap-2 border transition ${
+                    modoBloqueoActivo
+                      ? "bg-bloqueo border-texto-fuerte text-sobre-acento"
+                      : "bg-superficie border-borde-fuerte text-texto hover:border-texto-tenue"
+                  }`}
+                >
+                  <Lock className="w-4 h-4" aria-hidden="true" />
+                  Bloquear turnos
+                  {modoBloqueoActivo && (
+                    <span className="rounded-control bg-fondo px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-texto-fuerte">
+                      Activo
+                    </span>
+                  )}
+                </button>
+              )}
               <button
                 onClick={() => {
                   setIdReservaDetalle(null);
@@ -1205,7 +1258,7 @@ export const AdminDashboard: React.FC = () => {
           </div>
 
           {/* Indicación de uso del modo y anuncio de la cantidad seleccionada (ADM-048, ADM-049) */}
-          {modoBloqueo && (
+          {modoBloqueoActivo && (
             <div className="space-y-2">
               <p
                 className={`rounded-panel px-4 py-3 text-sm ${clasesAviso("bloqueo")}`}
@@ -1223,7 +1276,7 @@ export const AdminDashboard: React.FC = () => {
           )}
 
           {/* Estadísticas del día elegido en la grilla (ADM-035) */}
-          {selectedDate && (
+          {puedeVerEstadisticas && selectedDate && (
             <EstadisticasDelPeriodo
               inicio={selectedDate}
               fin={selectedDate}
@@ -1253,7 +1306,7 @@ export const AdminDashboard: React.FC = () => {
           ) : (
             <div
               ref={contenedorGrillaRef}
-              {...(modoBloqueo ? manejadoresDeArrastre : {})}
+              {...(modoBloqueoActivo ? manejadoresDeArrastre : {})}
               {...estadoDeLaGrilla}
               className={`max-h-[max(20rem,calc(100dvh-10rem))] overflow-auto bg-superficie border border-borde rounded-panel ${atenuadoDeLaGrilla}`}
             >
@@ -1315,22 +1368,21 @@ export const AdminDashboard: React.FC = () => {
                           agenda,
                         );
                         const punto: PuntoDeGrilla = { fila: indiceFila, columna: indiceColumna };
-                        const seleccionable = modoBloqueo && esSeleccionable(celda, ahoraNegocio);
-                        const marca = modoBloqueo
+                        const seleccionable =
+                          modoBloqueoActivo && esSeleccionable(celda, ahoraNegocio);
+                        const marca = modoBloqueoActivo
                           ? marcaDeCelda(rectanguloSeleccionado, punto, seleccionable)
                           : "fuera";
                         const booking =
                           celda.tipo === "reserva" ? celda.reserva : undefined;
-                        const contacto = booking
-                          ? contactoDeReserva(booking, usuarioActual?.id)
-                          : null;
+                        const contacto = booking ? contactoDeReserva(booking) : null;
 
                         return (
                           <td
                             key={court.id}
                             style={{ padding: RELLENO_CELDA_GRILLA }}
                             /* Dentro del modo solo se selecciona: lo que no es "Libre" queda inerte (D17). */
-                            inert={modoBloqueo && celda.tipo !== "libre"}
+                            inert={modoBloqueoActivo && celda.tipo !== "libre"}
                             className={`min-w-0 border-b border-borde/60${marca === "omitida" ? " opacity-40" : ""}`}
                           >
                             {seleccionable ? (
@@ -1441,7 +1493,7 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* 2. PESTAÑA: CANCHAS */}
-      {activeTab === "courts" && (
+      {pestanaActiva === "courts" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-1 bg-superficie border border-borde p-6 rounded-panel h-fit">
             <h2 className="text-lg font-bold text-texto-fuerte mb-1 flex items-center gap-2">
@@ -1569,7 +1621,7 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* 3. PESTAÑA: TODAS LAS RESERVAS */}
-      {activeTab === "bookings" && (
+      {pestanaActiva === "bookings" && (
         <div>
           <FiltroReservas
             filtro={filtroHistorial}
@@ -1591,7 +1643,7 @@ export const AdminDashboard: React.FC = () => {
             }}
           />
           {/* Estadísticas del período del filtro; en "Todas" no se muestran (ADM-035) */}
-          {periodoHistorial && (
+          {puedeVerEstadisticas && periodoHistorial && (
             <div className="mb-6">
               <EstadisticasDelPeriodo
                 inicio={periodoHistorial.inicio}
@@ -1652,7 +1704,7 @@ export const AdminDashboard: React.FC = () => {
                   .getUTCMinutes()
                   .toString()
                   .padStart(2, "0");
-                const contacto = contactoDeReserva(b, usuarioActual?.id);
+                const contacto = contactoDeReserva(b);
 
                 return (
                   <div
@@ -1688,11 +1740,11 @@ export const AdminDashboard: React.FC = () => {
                             {b.court?.sport ? rotuloDeporte(b.court.sport) : "Deporte"}
                           </span>
                         </span>
-                        {b.user?.email && (
+                        {b.user && (
                           <span className="text-texto-suave">
                             (
                             {`${b.user.firstName || ""} ${b.user.lastName || ""}`.trim() ||
-                              b.user.email}
+                              (b.user.email ?? "Cuenta eliminada")}
                             )
                           </span>
                         )}
@@ -1723,8 +1775,10 @@ export const AdminDashboard: React.FC = () => {
                       <ListaPagos
                         pagos={b.payments ?? []}
                         reembolsando={reembolsando}
-                        onReembolsar={(pago) =>
-                          void handleRefundPayment(b.id, pago)
+                        onReembolsar={
+                          puedeReembolsar
+                            ? (pago) => void handleRefundPayment(b.id, pago)
+                            : undefined
                         }
                       />
                     </div>
@@ -1755,7 +1809,7 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* 4. PESTAÑA: CONFIGURACIÓN (ADM-066): sus secciones se montan solo al entrar */}
-      {activeTab === "configuracion" && (
+      {pestanaActiva === "configuracion" && (
         <SeccionConfiguracion
           complejos={complejos}
           errorComplejos={errorListaCanchas}
@@ -1792,13 +1846,17 @@ export const AdminDashboard: React.FC = () => {
           nota={bloqueoDetalle.nota ?? null}
           enSerie={Boolean(bloqueoDetalle.serieId)}
           yaEmpezo={new Date(bloqueoDetalle.startTime).getTime() <= ahoraNegocio.getTime()}
-          onLiberar={(alcance) => liberarBloqueo(bloqueoDetalle.id, alcance)}
+          onLiberar={
+            puedeBloquear
+              ? (alcance) => liberarBloqueo(bloqueoDetalle.id, alcance)
+              : undefined
+          }
           onCerrar={() => setIdBloqueoDetalle(null)}
         />
       )}
 
       {/* Editor de horarios de la cancha (ADM-047) */}
-      {canchaHorarios && (
+      {puedeAdministrarCanchas && canchaHorarios && (
         <EditorHorarios
           key={canchaHorarios.id}
           cancha={canchaHorarios}
@@ -1812,7 +1870,7 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {/* Modal Editar Cancha (CAN-018) */}
-      {canchaEditada && (
+      {puedeAdministrarCanchas && canchaEditada && (
         <div className="fixed inset-0 bg-velo backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-superficie border border-borde rounded-panel max-w-md w-full max-h-full overflow-y-auto p-6 relative">
             <button
