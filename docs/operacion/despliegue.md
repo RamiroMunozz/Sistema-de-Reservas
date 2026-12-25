@@ -46,5 +46,34 @@ Temas a resolver:
   3. Datos del perfil y slug: `7a75a7e` y `b7c0a76`. Después de este último, `perfil` vuelve a estar libre como slug.
 
   Los commits tocan también los documentos de `openspec/changes/perfil-usuario/`, así que el `git revert` puede pedir resolver conflictos en ellos. Los nombres, teléfonos y contraseñas ya cambiados siguen valiendo y las sesiones cerradas no se reabren. Si solo falla el cambio de contraseña, alcanza con revertir `fecbca2` y `f0a39cb`.
+- Empleados y accesos (cambio `configuracion-y-empleados`). Los pasos de despliegue y de reversa de este punto no se ejecutaron en producción; los scripts de reversa se probaron en `backend/tests/migracionEmpleados.test.ts` y `migracionPermisos.test.ts`, y la reversa completa se ensayó en una base descartable con el código de `8dacfd4` en ejecución (2026-12-25). La parcial no se ensayó con código anterior. En los comandos, `<contenedor>`, `<usuario>`, `<base>` y `<carpeta>` significan lo mismo que en la reversa del deporte libre.
+
+  **Despliegue**, en este orden:
+  1. Respaldar la base: `docker exec <contenedor> pg_dump -U <usuario> -Fc -f /tmp/antes_empleados.dump <base>` y `docker cp <contenedor>:/tmp/antes_empleados.dump <carpeta>`.
+  2. Aplicar las tres migraciones con `npx prisma migrate deploy`, desde `backend/`: `20261225120000_rol_empleado`, `20261225120100_empleados_y_cuenta_activa` y `20261226120000_permisos_y_eliminacion`. El código anterior ignora las columnas nuevas.
+  3. Desplegar el backend, con su cliente de Prisma regenerado.
+  4. Desplegar el frontend. Va después porque necesita `permisos` en `GET /perfil`.
+
+  **Reversa parcial** (solo los accesos, la edición y la eliminación; los empleados siguen existiendo):
+  1. Respaldar la base y ver quién quedaría con acceso: `SELECT "id", "negocio_id", "permisos" FROM "users" WHERE "role" = 'EMPLEADO' AND "activo";`. **Al revertir, todo empleado activo recupera el acceso operativo completo** (cobrar, bloquear, historial y canchas), también el que tenía menos accesos. Desactivar antes, desde "Configuración", a quien no deba tenerlo.
+  2. Copiar `backend/prisma/reversas/20261226120000_permisos_y_eliminacion.sql` fuera del repositorio **antes** de revertir el código: `docker cp backend/prisma/reversas/20261226120000_permisos_y_eliminacion.sql <contenedor>:/tmp/reversa_permisos.sql`.
+  3. Detener el backend.
+  4. Ejecutarlo en una sola transacción: `docker exec <contenedor> psql -U <usuario> -d <base> -1 -v ON_ERROR_STOP=1 -f /tmp/reversa_permisos.sql`.
+  5. Desplegar el código anterior a `4ab2e6e` (conservando el arreglo de registros `46fd8dd`), con `npx prisma generate`. Ese frontend no reconoce la cuenta de empleado ni tiene la sección "Empleados": los empleados activos solo pueden operar por la API.
+
+  Los accesos asignados y la marca de eliminada se pierden. Las cuentas eliminadas quedan como empleados desactivados con su correo interno, que ese código muestra y permite reactivar, aunque nadie puede ingresar con ellas.
+
+  **Reversa completa** (quita el rol de empleado), en este orden:
+  1. Respaldar la base y copiar **los dos** scripts antes de revertir el código: el de la reversa parcial y `docker cp backend/prisma/reversas/20261225120100_empleados_y_cuenta_activa.sql <contenedor>:/tmp/reversa_empleados.sql`.
+  2. Detener el backend. Es necesario: en ejecución se podrían crear empleados durante la reversa.
+  3. Ejecutar **primero** `20261226120000_permisos_y_eliminacion` (`reversa_permisos.sql`) y **después** `20261225120100_empleados_y_cuenta_activa` (`reversa_empleados.sql`), cada uno con el comando del paso 4 anterior. En el orden inverso, el segundo falla y no cambia nada. El segundo revoca las sesiones, anula las contraseñas, convierte a todos los empleados en `JUGADOR` y restaura las restricciones; borra además el registro de las dos primeras migraciones.
+  4. Desplegar el código anterior a `17d1e01` (conservando `46fd8dd`), con `npx prisma generate`, y comprobar que un dueño ingresa y que un ex empleado no.
+
+  Qué no se recupera:
+  - El valor `EMPLEADO` queda en el enum `Role`, porque PostgreSQL no permite quitarlo. `prisma migrate diff` contra el esquema anterior lo informa: es una deriva conocida. `migrate deploy` puede volver a aplicar las migraciones gracias a `IF NOT EXISTS`.
+  - **Las cuentas eliminadas no se recuperan**: ya perdieron correo, teléfono y contraseña. Solo quedan en un respaldo anterior a la eliminación.
+  - **Las cuentas convertidas no recuperan su rol** al volver a avanzar. Conservan su correo, así que hay que restaurar el respaldo o crear cuentas nuevas con otro correo. Sus reservas y bloqueos se conservan, y el teléfono de quien cargó un turno vuelve a mostrarse.
+
+  Sin ninguna cuenta `EMPLEADO` (tampoco desactivada o eliminada), se puede revertir solo el código, sin tocar la base.
 - Límite de intentos en memoria: los límites (también el del cambio de contraseña) se reinician con el proceso y no se comparten entre instancias; revisarlo al definir el despliegue.
 - Política de seguridad de contenido (CSP): `frontend/index.html` tiene un script en línea en el `<head>` que aplica el tema antes del primer pintado. Una CSP futura para el frontend debe permitirlo (por ejemplo, con su hash); si lo bloquea, la aplicación sigue funcionando, pero cada negocio abre en "Oscuro" hasta que responde la API.

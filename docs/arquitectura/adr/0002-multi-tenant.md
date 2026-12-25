@@ -25,6 +25,8 @@ El producto debe venderse a varios negocios. Antes del cambio `multi-tenant-nego
 
 Implementado en el cambio `multi-tenant-negocios` (N.º 5 de la hoja de ruta), pendiente de verificación final y archivo. El código ya no es single-tenant: el modelo `Negocio` existe y los datos de negocio le pertenecen. Las credenciales de Mercado Pago por negocio siguen pendientes (`mercadopago-por-negocio`).
 
+Nota posterior (cambio `configuracion-y-empleados`): la decisión sobre los roles se amplió con el empleado. Hoy son cuatro: `SUPER_ADMIN` (plataforma, sin negocio), `DUENO` (uno por negocio, con negocio), `EMPLEADO` (cualquier cantidad por negocio, con negocio) y `JUGADOR` (cuenta global, sin negocio). El token lleva `negocioId` para `DUENO` y `EMPLEADO`, y `users_negocio_segun_rol` exige negocio exactamente a esos dos roles. El detalle del cambio `multi-tenant-negocios`, a continuación, describe cómo se implementó entonces.
+
 ## Detalle de implementación
 
 Las decisiones están en `openspec/changes/multi-tenant-negocios/design.md`. Resumen de lo implementado:

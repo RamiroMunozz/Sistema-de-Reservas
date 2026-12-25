@@ -240,24 +240,24 @@ Los pasos 2 a 5 van en un script de `backend/prisma/reversas/`, probado contra l
 
 ## Criterios de éxito
 
-- [ ] La prueba de la matriz coincide con la tabla para el dueño, cada combinación de permisos indicada, los demás roles y sin token, y falla si se agrega una ruta sin clasificar.
-- [ ] Quitar un permiso con un token vigente responde 403 en el pedido siguiente.
-- [ ] La base acepta varios empleados por negocio y rechaza un segundo dueño, un empleado sin negocio, una cuenta inactiva o eliminada que no sea de empleado y permisos en otro rol.
-- [ ] Las migraciones corren desde cero y sobre la semilla sin deriva, los empleados existentes quedan con los cuatro permisos operativos y la reversa deja la base utilizable por el código anterior.
-- [ ] Un empleado desactivado o eliminado recibe 401 en su siguiente pedido, también en las rutas de cuenta propia, y no puede renovar ni ingresar. Reactivado, vuelve a ingresar.
-- [ ] El dueño de A recibe el mismo 404 para un empleado de B, para una cuenta eliminada y para un id inexistente, al editar, desactivar o eliminar.
-- [ ] Crear o editar con un correo registrado responde 409 y no guarda nada.
-- [ ] El dueño edita cada dato; una contraseña nueva sirve, la anterior no y las sesiones se cierran solo si cambia.
-- [ ] Al eliminar, las reservas, los bloqueos y la recaudación no cambian y el correo sirve para un alta nueva.
-- [ ] El empleado, con cada combinación probada de casillas, opera sin ningún 403 en la consola del navegador y ve solo lo que sus accesos permiten.
-- [ ] El dueño hace desde "Configuración" todo lo que hacía en "Canchas" y en "Mercado Pago", y al volver de Mercado Pago llega a esa sección.
-- [ ] Ninguna carga del personal muestra teléfono ni contacto, y una cuenta eliminada tampoco muestra correo.
-- [ ] El recorrido del cliente y el del invitado no cambian.
-- [ ] `tsc`, la suite completa del backend, el lint, el build y las verificaciones de paleta, contraste y temas terminan sin errores.
-- [ ] Las pantallas nuevas se usan sin desborde a 320, 360, 768 y 1400 px, en los cinco temas y con teclado.
+- [x] La prueba de la matriz coincide con la tabla para el dueño, cada combinación de permisos indicada, los demás roles y sin token, y falla si se agrega una ruta sin clasificar.
+- [x] Quitar un permiso con un token vigente responde 403 en el pedido siguiente.
+- [x] La base acepta varios empleados por negocio y rechaza un segundo dueño, un empleado sin negocio, una cuenta inactiva o eliminada que no sea de empleado y permisos en otro rol.
+- [x] Las migraciones corren desde cero y sobre la semilla sin deriva, los empleados existentes quedan con los cuatro permisos operativos y la reversa deja la base utilizable por el código anterior.
+- [x] Un empleado desactivado o eliminado recibe 401 en su siguiente pedido, también en las rutas de cuenta propia, y no puede renovar ni ingresar. Reactivado, vuelve a ingresar.
+- [x] El dueño de A recibe el mismo 404 para un empleado de B, para una cuenta eliminada y para un id inexistente, al editar, desactivar o eliminar.
+- [x] Crear o editar con un correo registrado responde 409 y no guarda nada.
+- [x] El dueño edita cada dato; una contraseña nueva sirve, la anterior no y las sesiones se cierran solo si cambia.
+- [x] Al eliminar, las reservas, los bloqueos y la recaudación no cambian y el correo sirve para un alta nueva.
+- [x] El empleado, con cada combinación probada de casillas, opera sin ningún 403 en la consola del navegador y ve solo lo que sus accesos permiten.
+- [x] El dueño hace desde "Configuración" todo lo que hacía en "Canchas" y en "Mercado Pago", y al volver de Mercado Pago llega a esa sección.
+- [x] Ninguna carga del personal muestra teléfono ni contacto, y una cuenta eliminada tampoco muestra correo.
+- [x] El recorrido del cliente y el del invitado no cambian.
+- [x] `tsc`, la suite completa del backend, el lint, el build y las verificaciones de paleta, contraste y temas terminan sin errores.
+- [x] Las pantallas nuevas se usan sin desborde a 320, 360, 768 y 1400 px, en los cinco temas y con teclado.
 
 ## Qué está verificado y qué no
 
-**Verificado:** lo implementado de T1 a T5a, según `apply-progress.md`.
+**Verificado:** los 15 criterios, según la fase 12 de `apply-progress.md`.
 
-**Sin verificar:** todo lo de la ampliación del 2026-12-24, que no tiene código; y Firefox, lector de pantalla y teléfono real.
+**Sin verificar:** el reembolso y la conexión de Mercado Pago reales, Firefox, lector de pantalla y teléfono real.

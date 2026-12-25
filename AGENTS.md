@@ -30,7 +30,7 @@ Estado actual: el código es multi-tenant (ver `docs/arquitectura/adr/0002-multi
 - Todo dato de negocio pertenece a un negocio.
 - Los servicios filtran siempre por negocio.
 - Nunca confiar en IDs enviados por el cliente sin verificar su pertenencia al negocio.
-- Roles: `SUPER_ADMIN` (plataforma), dueño (una cuenta por negocio) y jugador (cuenta global); en el esquema, `SUPER_ADMIN`, `DUENO` y `JUGADOR`.
+- Roles: `SUPER_ADMIN` (plataforma), dueño (una cuenta por negocio), empleado (cualquier cantidad por negocio) y jugador (cuenta global); en el esquema, `SUPER_ADMIN`, `DUENO`, `EMPLEADO` y `JUGADOR`. Solo el dueño y el empleado tienen negocio.
 - Un recurso de otro negocio responde igual que uno inexistente (404): se busca por id y por negocio a la vez (`backend/src/modules/negocios/pertenencia.ts`).
 
 ### Frontend (React)

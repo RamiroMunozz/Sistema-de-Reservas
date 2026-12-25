@@ -68,7 +68,7 @@ Aquí `DATABASE_URL` y `DATABASE_URL_PRUEBA` coinciden solo porque ambas apuntan
 
 ## Mercado Pago por negocio
 
-Cada negocio cobra con su propia cuenta de Mercado Pago, que el dueño conecta desde la pestaña "Mercado Pago" del panel (OAuth, cambio `mercadopago-por-negocio`). La plataforma solo tiene una aplicación en Mercado Pago; las cuatro variables `MERCADOPAGO_*` de arriba son las de esa aplicación. **`MERCADOPAGO_ACCESS_TOKEN` se retiró**: ya no existe una cuenta global, y definirla no tiene ningún efecto (ni evita el aviso de arranque ni sirve para cobrar). Si queda en tu `backend/.env` o en el `.env` de la raíz, se puede borrar.
+Cada negocio cobra con su propia cuenta de Mercado Pago, que el dueño conecta desde la sección "Mercado Pago" de la pestaña "Configuración" del panel (OAuth, cambio `mercadopago-por-negocio`). La plataforma solo tiene una aplicación en Mercado Pago; las cuatro variables `MERCADOPAGO_*` de arriba son las de esa aplicación. **`MERCADOPAGO_ACCESS_TOKEN` se retiró**: ya no existe una cuenta global, y definirla no tiene ningún efecto (ni evita el aviso de arranque ni sirve para cobrar). Si queda en tu `backend/.env` o en el `.env` de la raíz, se puede borrar.
 
 Sin alguna de las cuatro variables el backend arranca igual, avisa en la consola con el texto "Mercado Pago no está configurado (faltan: ...). Los pagos online responderán 503." y los pagos online responden 503.
 

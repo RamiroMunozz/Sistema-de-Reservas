@@ -15,9 +15,9 @@ Prisma 5 (`@prisma/client` y `prisma` ^5.22.0), PostgreSQL. Todos los comandos s
 4. Revisar siempre el `migration.sql` generado antes de confirmar.
 5. Los cambios de esquema que alteren el comportamiento van acompañados de una prueba y de la actualización de la spec correspondiente.
 
-Migraciones existentes en `backend/prisma/migrations/`: `20260826202621_init_schema`, `20261031231330_nueva_migracion`, `20261104120000_reservas_sin_solapamiento`, `20261119120000_reserva_invitado`, `20261119120100_sin_solapamiento_excluye_vencidas`, `20261125120000_negocios`, `20261125120100_roles_negocio`, `20261130120000_conexion_mercadopago`, `20261203120000_sesiones_usuario`, `20261208163641_politica_cobro`, `20261217120000_estado_bloqueado`, `20261217120100_bloqueo_de_turnos`, `20261218120000_direcciones_anteriores`, `20261222155720_tema_negocio` y `20261224120000_deporte_texto`.
+Migraciones existentes en `backend/prisma/migrations/`: `20260826202621_init_schema`, `20261031231330_nueva_migracion`, `20261104120000_reservas_sin_solapamiento`, `20261119120000_reserva_invitado`, `20261119120100_sin_solapamiento_excluye_vencidas`, `20261125120000_negocios`, `20261125120100_roles_negocio`, `20261130120000_conexion_mercadopago`, `20261203120000_sesiones_usuario`, `20261208163641_politica_cobro`, `20261217120000_estado_bloqueado`, `20261217120100_bloqueo_de_turnos`, `20261218120000_direcciones_anteriores`, `20261222155720_tema_negocio`, `20261224120000_deporte_texto`, `20261225120000_rol_empleado`, `20261225120100_empleados_y_cuenta_activa` y `20261226120000_permisos_y_eliminacion`.
 
-Los scripts de reversa ejecutables van en `backend/prisma/reversas/`, fuera de `migrations/` para que Prisma no los lea, con el mismo nombre que su migración. Hoy hay uno: `20261224120000_deporte_texto.sql`.
+Los scripts de reversa ejecutables van en `backend/prisma/reversas/`, fuera de `migrations/` para que Prisma no los lea, con el nombre de su migración. Hoy hay tres: `20261224120000_deporte_texto.sql`, `20261225120100_empleados_y_cuenta_activa.sql` (revierte también `rol_empleado`) y `20261226120000_permisos_y_eliminacion.sql`.
 
 ## Restricciones SQL manuales
 
@@ -38,11 +38,31 @@ Prisma **no las representa** en `schema.prisma` (hay un comentario sobre el mode
 
 Las migraciones `20261125120000_negocios` y `20261125120100_roles_negocio` agregan, con SQL manual que Prisma no modela:
 
-- `users_un_dueno_por_negocio`: `EXCLUDE USING btree (negocio_id WITH =) WHERE (negocio_id IS NOT NULL)`. Es una restricción y no un `CREATE UNIQUE INDEX` suelto porque Prisma 5 borra los índices que no modela, pero no las restricciones.
+- `users_un_dueno_por_negocio`: `EXCLUDE USING btree (negocio_id WITH =) WHERE (role = 'DUENO')` (hasta `empleados_y_cuenta_activa`, `WHERE (negocio_id IS NOT NULL)`). Es una restricción y no un `CREATE UNIQUE INDEX` suelto porque Prisma 5 borra los índices que no modela, pero no las restricciones.
 - Trigger `bookings_negocio_coherente` (función `bookings_validar_negocio`): antes de insertar o de modificar `court_id` o `negocio_id`, exige que la reserva pertenezca al negocio del complejo de su cancha.
-- `users_negocio_segun_rol`: `CHECK ((role = 'DUENO') = (negocio_id IS NOT NULL))`.
+- `users_negocio_segun_rol`: `CHECK ((role IN ('DUENO', 'EMPLEADO')) = (negocio_id IS NOT NULL))`.
 
 Mismas precauciones: no borrarlas al editar los modelos `User` o `Booking`, y rechazar cualquier SQL de Prisma que las elimine. Los roles se renombraron con `ALTER TYPE "Role" RENAME VALUE` (conserva los datos) y `SUPER_ADMIN` se agregó en una migración aparte, porque PostgreSQL no deja usar un valor agregado con `ADD VALUE` en la misma transacción.
+
+## Empleados, accesos y eliminación
+
+Tres migraciones, en este orden:
+
+1. `20261225120000_rol_empleado`: solo `ALTER TYPE "Role" ADD VALUE IF NOT EXISTS 'EMPLEADO'`. Va sola porque un valor agregado no se puede usar en la misma transacción, y no se puede quitar.
+2. `20261225120100_empleados_y_cuenta_activa`: columna `users.activo`, índice `users_negocio_id_idx` y reemplazo de las dos restricciones de la sección anterior.
+3. `20261226120000_permisos_y_eliminacion`: tipo `PermisoEmpleado`, columnas `users.permisos` (lista `NOT NULL`, vacía por defecto) y `users.eliminado_en`, y cuatro accesos para los empleados que ya existían.
+
+Las cinco restricciones manuales de `users`, que Prisma no modela (no borrarlas y rechazar cualquier SQL que las elimine):
+
+| Restricción | Regla |
+|---|---|
+| `users_un_dueno_por_negocio` | Un `DUENO` por negocio (`EXCLUDE`). |
+| `users_negocio_segun_rol` | Tienen negocio exactamente `DUENO` y `EMPLEADO`. |
+| `users_inactivo_solo_empleado` | `activo OR role = 'EMPLEADO'`. |
+| `users_permisos_solo_empleado` | `role = 'EMPLEADO' OR cardinality(permisos) = 0` (`cardinality`, no `array_length`, que da `NULL` con una lista vacía). |
+| `users_eliminado_solo_empleado_inactivo` | `eliminado_en IS NULL OR (role = 'EMPLEADO' AND NOT activo)`. |
+
+Las dos reversas se ejecutan en orden inverso: primero `20261226120000_permisos_y_eliminacion.sql` y después `20261225120100_empleados_y_cuenta_activa.sql`. Al revés, la segunda falla por los `CHECK` y no cambia nada. El procedimiento está en `docs/operacion/despliegue.md`.
 
 ## Restricción de la conexión de Mercado Pago
 

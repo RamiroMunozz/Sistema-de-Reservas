@@ -55,9 +55,19 @@ Las pruebas de aislamiento (`aislamiento*.test.ts`, `negociosPorSlug.test.ts`) u
 - `crearNegocioDePrueba()`: crea un negocio con slug único (`prueba-<id>`), distinto de `principal`. Se crean dos (A y B) y se opera como el dueño de A con ids de B.
 - `firmarToken(secreto, payload)`: firma un token con el secreto de la prueba (nunca el de `.env`).
 - `borrarNegocioDePrueba(idNegocio)`: borra el negocio y todo lo que le pertenece, en orden de dependencia; va en `afterAll`.
-- `tests/ayudantes/tokens.ts` (`payloadDePrueba`): arma el payload según el rol (`JUGADOR` o `DUENO`) para las pruebas sin base.
+- `tests/ayudantes/tokens.ts` (`payloadDePrueba`): arma el payload según el rol (`JUGADOR`, `DUENO`, `EMPLEADO` o `SUPER_ADMIN`) para las pruebas sin base; `DUENO` y `EMPLEADO` llevan `negocioId` (por defecto `ID_NEGOCIO_DE_PRUEBA`). Un empleado se confirma además en la base: sin base se simula `prisma.user.findUnique` (`activo`, `role`, `negocioId`, `permisos`), y con base la cuenta se crea con los `permisos` que la prueba necesita.
 
 Cada prueba de aislamiento comprueba que la respuesta con un id ajeno es la misma que con un id inexistente y que el recurso ajeno no cambió.
+
+## Matriz de permisos
+
+`tests/matrizDePermisos.test.ts` (proyecto `unit`) recorre las rutas registradas en `app` (AUT-040). Al agregar o cambiar una ruta:
+
+- Con sesión: una fila en `MATRIZ` con `"personal"`, `"dueno"`, `"cuenta"`, `"plataforma"` o `{ permiso: "..." }`. Se escribe a mano desde la spec, no se deriva de la ruta, para detectar un acceso equivocado.
+- Sin sesión: una entrada en `RUTAS_PUBLICAS`.
+- Un router nuevo suma su prefijo a `PREFIJOS_DE_MONTAJE`; un middleware montado con `use` se declara en `MIDDLEWARES_PROPIOS` o `MIDDLEWARES_DE_TERCEROS`.
+
+Comprueba 401 sin token, la matriz por rol (con un empleado sin accesos), en cada ruta con acceso el empleado con solo lo necesario y con todos los demás, las rutas cerradas con los seis, el empleado desactivado y que la lista de accesos coincida con el enum de Prisma. `REEMBOLSAR` incluye `VER_RESERVAS`.
 
 ## Pruebas con base (proyecto `db`)
 

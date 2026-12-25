@@ -4,8 +4,8 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) T5b2 (en `0d5bd56`, 643 líneas aceptadas, con 10d.10 sin hallazgos críticos, altos ni medios) T5c1 (en `2d079ca`, 342 líneas), T5c2 (en `337e8ea`, 910 líneas aceptadas) T5c3 (en `e2a081b`, 803 líneas aceptadas) T5d1 (en `132bcd0`, 102 líneas) T5d2 (en `31c68b1`, 521 líneas aceptadas), T6a (en `baa46c9`, 643 líneas aceptadas) y de T6b las tareas 11b.1 a 11b.6, sin commitear: 212 de 232 tareas.
-- Pendientes: el ingreso del dueño en la base de desarrollo, ya migrada (10c.4, usuario), de T6b el commit (11b.7, usuario), y de la fase 12 en adelante.
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) T5b2 (en `0d5bd56`, 643 líneas aceptadas, con 10d.10 sin hallazgos críticos, altos ni medios) T5c1 (en `2d079ca`, 342 líneas), T5c2 (en `337e8ea`, 910 líneas aceptadas) T5c3 (en `e2a081b`, 803 líneas aceptadas) T5d1 (en `132bcd0`, 102 líneas) T5d2 (en `31c68b1`, 521 líneas aceptadas), T6a (en `baa46c9`, 643 líneas aceptadas), T6b (en `5c078cd`, 290 líneas) y las fases 12 y 13, estas sin commitear: 226 de 232 tareas.
+- Pendientes: el ingreso del dueño en la base de desarrollo, ya migrada (10c.4, usuario), el commit de la documentación (13.7, usuario) y la fase 14.
 - T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400; T5b2 mide 643; T5c1 mide 342; T5c2 mide 910 (aceptadas); T5c3 mide 803 (aceptadas); T5d1 mide 102; T5d2 mide 521 (aceptadas); T6a mide 643 (aceptadas); T6b mide 290.
 
 ## Fase 0
@@ -1248,7 +1248,7 @@ Pendientes: G4 (10h.8), commit `feat(frontend): reconocer la cuenta de empleado`
 
 ## T5d2: panel según los accesos (2026-12-25)
 
-Solo frontend. TDD estricto no aplica (es solo del backend, que no se tocó). Sin commitear.
+Solo frontend. TDD estricto no aplica (es solo del backend, que no se tocó). Commit: `31c68b1`.
 
 | Archivo | Cambio |
 |---|---|
@@ -1317,7 +1317,7 @@ Riesgos y pendientes:
 
 ## T6a: sección "Empleados", lista, alta y estado (2026-12-25)
 
-Solo frontend. TDD estricto no aplica (es solo del backend, que no se tocó). Sin commitear.
+Solo frontend. TDD estricto no aplica (es solo del backend, que no se tocó). Commit: `baa46c9`.
 
 | Archivo | Cambio |
 |---|---|
@@ -1374,7 +1374,7 @@ Pendientes: G5 y G6 (11.7), commit `feat(frontend): gestionar empleados desde Co
 
 ## T6b: editar y eliminar empleados (2026-12-25)
 
-Solo frontend. TDD estricto no aplica (es solo del backend, que no se tocó). Sin commitear.
+Solo frontend. TDD estricto no aplica (es solo del backend, que no se tocó). Commit: `5c078cd`.
 
 | Archivo | Cambio |
 |---|---|
@@ -1418,3 +1418,73 @@ Pendientes: G10 (11b.5) y commit `feat(frontend): editar y eliminar empleados` (
   5. Con textos largos, sin desborde ni cortes a 320, 360, 768, 1024 y 1400 px en los cinco temas, tampoco en la ventana; las tres acciones miden 44 px de alto. Con teclado: orden de las acciones, Enter abre, `Esc` cierra y el foco vuelve a "Editar".
 - `Esc` con teclado real durante el envío (pedido demorado 6 s): la ventana sigue abierta y se cierra al terminar. Cierra lo pendiente de T6a.
 - Sin probar: Firefox, lector de pantalla y teléfono real.
+
+## Fase 12: verificación final (2026-12-25, orquestador)
+
+Sobre `5c078cd`, con la semilla recargada. CI en verde en ese commit.
+
+| Comprobación | Resultado | Línea de base (0.4 y 0.5) |
+|---|---|---|
+| `tsc` | 0 | 0 |
+| `unit`, con una base inalcanzable | 2090 de 2090 en 69 archivos | 1730 en 66 archivos |
+| `db` | 962 de 962 en 50 archivos, sin omitidas | 753 (2483 en total, 106 archivos) |
+| `lint`, `build` (sin `VITE_API_URL`) y los tres `verificar` | 0 | correctos |
+
+- **12.2:** 97 archivos fuera de `openspec/` (8596 líneas agregadas y 825 borradas, más de la mitad en pruebas). Sin dependencias nuevas. Desvío: `errorHandler.ts` y `cuerpoInvalido.test.ts`, el arreglo aparte de `46fd8dd`.
+- **12.3:** ninguna aparición. Las únicas coincidencias son cinco `expect.any(...)` de pruebas.
+
+### 12.4: criterios de éxito
+
+Repaso con `sdd-verify` y, después, los recorridos y el ensayo de abajo para lo que quedaba en parte.
+
+| N.º | Criterio | Estado | Evidencia |
+|---|---|---|---|
+| 1 | Matriz de permisos y ruta sin clasificar | Cumple | `matrizDePermisos.test.ts` |
+| 2 | Quitar un permiso rige en el pedido siguiente | Cumple | `empleadoOperacion.test.ts`, G9 |
+| 3 | Restricciones de la base | Cumple | `migracionEmpleados.test.ts`, `migracionPermisos.test.ts` |
+| 4 | Migraciones sin deriva y reversa utilizable | Cumple | Las anteriores, 1.9, 10b.7 y el ensayo de abajo. Deriva conocida: el valor `EMPLEADO` del enum |
+| 5 | Desactivado o eliminado: 401 | Cumple | `empleadoDesactivado.test.ts`, `eliminacionEmpleado.test.ts`, `concurrenciaDesactivacion.test.ts`, G6, G10 |
+| 6 | El mismo 404 para ajeno, eliminado e inexistente | Cumple | `edicionEmpleado.test.ts`, `empleadoDesactivado.test.ts`, `eliminacionEmpleado.test.ts` |
+| 7 | Correo registrado: 409 sin guardar | Cumple | `empleados.test.ts`, `edicionEmpleado.test.ts`, `concurrenciaEmpleados.test.ts` |
+| 8 | Edición de cada dato y de la contraseña | Cumple | `edicionEmpleado.test.ts`, G10 |
+| 9 | Eliminar conserva reservas y libera el correo | Cumple | `eliminacionEmpleado.test.ts`, G10 |
+| 10 | El empleado opera sin ningún 403 | Cumple | G3 y gestión de canchas de abajo. El reembolso llegó al servidor y respondió 503, sin Mercado Pago conectado |
+| 11 | "Configuración" reúne lo anterior y recibe el retorno de Mercado Pago | Cumple | G1, G2, G7, G8. El retorno se simuló por dirección |
+| 12 | Sin teléfono del personal ni correo del eliminado | Cumple | `telefonoDelPersonal.test.ts`, `respuestasListaBlanca.test.ts`, G3, G10 |
+| 13 | El cliente y el invitado no cambian | Cumple | G4 y recorridos de abajo; ninguna de sus páginas cambió |
+| 14 | Comprobaciones sin errores | Cumple | Tabla de arriba |
+| 15 | Sin desborde, cinco temas y teclado | Cumple | G1, G5, G7, G8, G10 y medición de abajo, en Chromium |
+
+**Escenarios:** 539 en las cinco delta specs: 145 nuevos, 102 con texto cambiado y 292 iguales. Los nuevos y cambiados se contrastaron por requisito con pruebas, guiones o código; los iguales no se revisaron uno por uno. Sin discrepancias entre specs y código en textos, códigos HTTP, permisos ni orden de secciones.
+
+### Recorridos agregados en el navegador
+
+- Con "Pago en el lugar": el invitado reserva y cancela desde su enlace; un cliente se registra, reserva y cancela desde "Mis reservas".
+- Empleado con "Administrar canchas y horarios": crea una cancha, cambia su precio y sus horarios, la desactiva y la reactiva, sin ningún 403.
+- El dueño cambia el tema y el empleado lo ve al recargar. En la página de otro negocio, el empleado ve el nombre y el tema de ese negocio, y la barra lo devuelve al suyo.
+- "Datos del negocio", "Política de cobro" con la seña, "Mercado Pago" y "Tema" a 320, 360, 768 y 1400 px, y el panel del empleado a 320, 768 y 1400 px, en los cinco temas: sin desborde.
+
+### Ensayo de la reversa completa con el código anterior
+
+Base temporal copiada de la semilla, con un empleado y una cuenta eliminada, cada uno con un turno. La reversa en el orden inverso falla por `users_permisos_solo_empleado` y no cambia nada; en el orden correcto, termina. Con el backend de `8dacfd4` en ejecución: el dueño ingresa, el ex empleado recibe 401, la grilla conserva los dos nombres, las canchas, el historial, las métricas, la recaudación y la ocupación responden 200, el dueño carga un turno y un cliente se registra.
+
+### 12.5: sin verificar
+
+- Firefox, lector de pantalla y teléfono real.
+- Con Mercado Pago real: conexión, desconexión y reembolso hechos por el dueño o por un empleado.
+- La reversa parcial con el código anterior.
+- Carreras de la eliminación con la renovación, el cambio de contraseña, el cambio de estado y un alta con el correo liberado: sin prueba.
+
+### Pendientes de severidad baja
+
+- `cambioContrasena.service.ts:31`: si la cuenta se elimina entre la autenticación y la lectura previa, respondería 400 por contraseña incorrecta y no 401 (deducido del código). La contraseña no cambia.
+- "Ingresá" en los avisos del teléfono y de `PorcentajeSena.tsx`: voseo anterior al cambio.
+- `CLAUDE.md`, el ADR 0002 y `openspec/config.yaml` todavía dan por pendiente el Mercado Pago por negocio, y `vision-general.md` describe pasos antiguos del webhook: anteriores a este cambio.
+
+### 12.6: limpieza
+
+Servidores propios detenidos, puertos libres, base temporal borrada, semilla recargada y guiones descartables eliminados. La base `reservas_sombra` del contenedor es de cambios anteriores: no se tocó.
+
+## Fase 13: documentación (2026-12-25)
+
+Hecha con `sdd-apply` y revisada contra las rutas, las migraciones, las reversas y `empleados.service.ts`. Además de lo pedido, `variables-entorno.md` pasa a llamar sección a "Mercado Pago".

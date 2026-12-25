@@ -6,7 +6,7 @@ Orden de aplicación, sin reordenar: T1, T2a, T2b, T3a, T3b1, T3b2, T4a, T4b, T4
 
 **No integrar en `main` hasta cerrar T5d2.** El cierre de sesión (`/cerrar-sesion`) integra `desarrollo` en `main`: si se cierra una sesión entre T1 y T5d2, hay que omitir esa integración.
 
-TDD estricto en el backend: cada comportamiento tiene tarea RED (fallo observado y registrado), GREEN y REFACTOR. El frontend no tiene ejecutor de pruebas (`calidad-ci`): se verifica con lint, build, `verificar:paleta`, `verificar:contraste`, `verificar:temas` y los guiones G0 a G8.
+TDD estricto en el backend: cada comportamiento tiene tarea RED (fallo observado y registrado), GREEN y REFACTOR. El frontend no tiene ejecutor de pruebas (`calidad-ci`): se verifica con lint, build, `verificar:paleta`, `verificar:contraste`, `verificar:temas` y los guiones G0 a G10.
 
 ## Review Workload Forecast
 
@@ -472,7 +472,7 @@ Implementa D40 (edición) y D41 (acciones). Cubre ADM-068, NEG-039 y NEG-040.
 - [x] 11b.4 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
 - [x] 11b.5 Guion G10 (orquestador). Criterio de hecho: cada paso registrado.
 - [x] 11b.6 Medir las líneas de T6b. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit. Medido: 290 (228 agregadas y 62 borradas, sin `openspec/`; no pasa de 400).
-- [ ] 11b.7 (usuario) Commit: `feat(frontend): editar y eliminar empleados`.
+- [x] 11b.7 (usuario) Commit: `feat(frontend): editar y eliminar empleados`. Hecho en `5c078cd`.
 
 ## Guiones del navegador
 
@@ -496,22 +496,22 @@ Las cuentas de G3, G4 y G9 se cargan por la API contra `reservas_prueba`, porque
 
 ## Fase 12: verificación final
 
-- [ ] 12.1 Con el árbol limpio y la semilla recargada, correr las comprobaciones de cierre completas de backend y frontend. Criterio de hecho: todo en verde y sin omitidas, con los números frente a 0.4 y 0.5.
-- [ ] 12.2 Revisar el alcance con `git diff --stat f811279..HEAD`. Criterio de hecho: solo archivos previstos, sin dependencias nuevas; cada desvío explicado.
-- [ ] 12.3 Buscar en las líneas agregadas `any`, `eslint-disable`, `@ts-ignore` y `@ts-expect-error`. Criterio de hecho: ninguna aparición nueva.
-- [ ] 12.4 Repasar los 15 criterios de éxito de `openspec/changes/configuracion-y-empleados/proposal.md` (read-only) y los escenarios de las cinco delta specs con su evidencia. Criterio de hecho: tabla en `openspec/changes/configuracion-y-empleados/apply-progress.md`.
-- [ ] 12.5 Registrar lo no verificado: Firefox, lector de pantalla y teléfono real. Criterio de hecho: lista anotada.
-- [ ] 12.6 Limpiar: recargar la semilla, detener los procesos propios, borrar guiones descartables y bases temporales, y recompilar el frontend sin `VITE_API_URL`. Criterio de hecho: puertos libres y árbol sin archivos sueltos.
-- [ ] 12.7 (usuario) Publicar `desarrollo` y confirmar la CI en verde. Criterio de hecho: ejecución anotada.
+- [x] 12.1 Con el árbol limpio y la semilla recargada, correr las comprobaciones de cierre completas de backend y frontend. Criterio de hecho: todo en verde y sin omitidas, con los números frente a 0.4 y 0.5.
+- [x] 12.2 Revisar el alcance con `git diff --stat f811279..HEAD`. Criterio de hecho: solo archivos previstos, sin dependencias nuevas; cada desvío explicado.
+- [x] 12.3 Buscar en las líneas agregadas `any`, `eslint-disable`, `@ts-ignore` y `@ts-expect-error`. Criterio de hecho: ninguna aparición nueva.
+- [x] 12.4 Repasar los 15 criterios de éxito de `openspec/changes/configuracion-y-empleados/proposal.md` (read-only) y los escenarios de las cinco delta specs con su evidencia. Criterio de hecho: tabla en `openspec/changes/configuracion-y-empleados/apply-progress.md`.
+- [x] 12.5 Registrar lo no verificado: Firefox, lector de pantalla y teléfono real. Criterio de hecho: lista anotada.
+- [x] 12.6 Limpiar: recargar la semilla, detener los procesos propios, borrar guiones descartables y bases temporales, y recompilar el frontend sin `VITE_API_URL`. Criterio de hecho: puertos libres y árbol sin archivos sueltos.
+- [x] 12.7 (usuario) Publicar `desarrollo` y confirmar la CI en verde. Criterio de hecho: ejecución anotada.
 
 ## Fase 13: documentación
 
-- [ ] 13.1 En `docs/producto/glosario.md` registrar la equivalencia de nombres (Súper admin = `DUENO`; Admin = `EMPLEADO`; Cliente = `JUGADOR`; Plataforma = `SUPER_ADMIN`), "Personal del negocio", "Cuenta desactivada", "Cuenta eliminada" y "Acceso (permiso)". Criterio de hecho: acorde con AUT-039 a AUT-042 y NEG-040.
-- [ ] 13.2 En `docs/producto/decisiones.md` marcar la enmienda de DP-05 como vigente y corregir su alcance (accesos por empleado, edición y eliminación), y en `docs/producto/vision.md` quitar "Sin empleados por ahora". Criterio de hecho: sin contradicciones con las specs.
-- [ ] 13.3 Actualizar los roles en `docs/arquitectura/adr/0002-multi-tenant.md`, `AGENTS.md` y `openspec/config.yaml`. Criterio de hecho: cuatro roles y quién tiene negocio.
-- [ ] 13.4 En `docs/arquitectura/vision-general.md` agregar el módulo `empleados`, sus cinco rutas, la matriz resumida con los seis permisos y la pestaña "Configuración". Criterio de hecho: rutas al día.
-- [ ] 13.5 Actualizar `.claude/skills/dominio-reservas/SKILL.md` (roles, permisos por empleado, desactivación, eliminación, bloqueos de filas, teléfono y correo del personal), `.claude/skills/prisma-migraciones/SKILL.md` (las tres migraciones, las cinco restricciones manuales de `users` y las dos reversas en orden) y `.claude/skills/testing-backend/SKILL.md` (roles de `payloadDePrueba` y la prueba de la matriz con permisos), sin tocar el frontmatter. Criterio de hecho: sin afirmaciones desactualizadas.
-- [ ] 13.6 En `docs/operacion/despliegue.md` documentar el orden de despliegue (las tres migraciones, después el backend y después el frontend), la reversa parcial (desactivar antes a quien no deba tener el acceso operativo completo) y la completa con las dos reversas en orden (respaldo y copia de los dos scripts, detener el backend, ejecutar primero `20261226120000_permisos_y_eliminacion` y después `20261225120100_empleados_y_cuenta_activa`, desplegar el código anterior), la deriva conocida del valor `EMPLEADO`, que las cuentas eliminadas no se recuperan y que las convertidas no recuperan su rol. Criterio de hecho: pasos completos; no ejecutados en producción.
+- [x] 13.1 En `docs/producto/glosario.md` registrar la equivalencia de nombres (Súper admin = `DUENO`; Admin = `EMPLEADO`; Cliente = `JUGADOR`; Plataforma = `SUPER_ADMIN`), "Personal del negocio", "Cuenta desactivada", "Cuenta eliminada" y "Acceso (permiso)". Criterio de hecho: acorde con AUT-039 a AUT-042 y NEG-040.
+- [x] 13.2 En `docs/producto/decisiones.md` marcar la enmienda de DP-05 como vigente y corregir su alcance (accesos por empleado, edición y eliminación), y en `docs/producto/vision.md` quitar "Sin empleados por ahora". Criterio de hecho: sin contradicciones con las specs.
+- [x] 13.3 Actualizar los roles en `docs/arquitectura/adr/0002-multi-tenant.md`, `AGENTS.md` y `openspec/config.yaml`. Criterio de hecho: cuatro roles y quién tiene negocio.
+- [x] 13.4 En `docs/arquitectura/vision-general.md` agregar el módulo `empleados`, sus cinco rutas, la matriz resumida con los seis permisos y la pestaña "Configuración". Criterio de hecho: rutas al día.
+- [x] 13.5 Actualizar `.claude/skills/dominio-reservas/SKILL.md` (roles, permisos por empleado, desactivación, eliminación, bloqueos de filas, teléfono y correo del personal), `.claude/skills/prisma-migraciones/SKILL.md` (las tres migraciones, las cinco restricciones manuales de `users` y las dos reversas en orden) y `.claude/skills/testing-backend/SKILL.md` (roles de `payloadDePrueba` y la prueba de la matriz con permisos), sin tocar el frontmatter. Criterio de hecho: sin afirmaciones desactualizadas.
+- [x] 13.6 En `docs/operacion/despliegue.md` documentar el orden de despliegue (las tres migraciones, después el backend y después el frontend), la reversa parcial (desactivar antes a quien no deba tener el acceso operativo completo) y la completa con las dos reversas en orden (respaldo y copia de los dos scripts, detener el backend, ejecutar primero `20261226120000_permisos_y_eliminacion` y después `20261225120100_empleados_y_cuenta_activa`, desplegar el código anterior), la deriva conocida del valor `EMPLEADO`, que las cuentas eliminadas no se recuperan y que las convertidas no recuperan su rol. Criterio de hecho: pasos completos; no ejecutados en producción.
 - [ ] 13.7 (usuario) Commit: `docs: documentar los empleados y la pestaña Configuración`.
 
 ## Fase 14: archivo (las ejecuta `sdd-archive`)
