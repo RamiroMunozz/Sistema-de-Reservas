@@ -35,3 +35,16 @@ export const camposConError = (error: unknown): string[] =>
   isAxiosError<ErrorDeApi>(error)
     ? (error.response?.data?.errors?.map((e) => e.field) ?? [])
     : [];
+
+/** Mensajes de un error de validación agrupados por campo; vacío en cualquier otro caso. */
+export const erroresPorCampo = (error: unknown): Record<string, string> => {
+  const porCampo: Record<string, string[]> = {};
+  if (isAxiosError<ErrorDeApi>(error)) {
+    for (const { field, message } of error.response?.data?.errors ?? []) {
+      (porCampo[field] ??= []).push(message.replace(/\.+$/, ""));
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(porCampo).map(([campo, mensajes]) => [campo, `${mensajes.join(". ")}.`]),
+  );
+};

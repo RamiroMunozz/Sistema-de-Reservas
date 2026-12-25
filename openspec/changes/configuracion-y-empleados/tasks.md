@@ -446,20 +446,20 @@ Implementa D22, D37 (pantalla), D38 y D39. Cubre ADM-009, ADM-010, ADM-016, ADM-
 - [x] 10i.8 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
 - [x] 10i.9 Guiones G3 y G9 (orquestador). Criterio de hecho: cada paso registrado.
 - [x] 10i.10 Medir las líneas de T5d2. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit. Medido: 521 (432 agregadas y 89 borradas, sin `openspec/`; 247 son de archivos nuevos); pasa de 400, falta la decisión del usuario.
-- [ ] 10i.11 (usuario) Commit: `feat(frontend): mostrar el panel según los accesos`.
+- [x] 10i.11 (usuario) Commit: `feat(frontend): mostrar el panel según los accesos`. Hecho en `31c68b1`, 521 líneas aceptadas.
 
 ## Fase 11: T6a, sección "Empleados": lista, alta y estado (450-560 líneas)
 
 Implementa D24, D40 (alta) y D41 (lista y estado). Cubre ADM-066, ADM-068, AUT-041, AUT-042, NEG-035 a NEG-037.
 
-- [ ] 11.1 Agregar `Empleado` (con `permisos`) y `DatosDeEmpleado` en `frontend/src/types/index.ts` y crear `frontend/src/api/empleados.ts` con `listarEmpleados`, `crearEmpleado` y `cambiarEstadoDeEmpleado`. Criterio de hecho: sin `any`.
-- [ ] 11.2 Agregar `erroresPorCampo` en `frontend/src/utils/mensajeDeError.ts` y comprobarla con un guion descartable fuera del repositorio. Criterio de hecho: agrupa los `errors` de un 400 y devuelve vacío en otro caso.
-- [ ] 11.3 Crear `frontend/src/components/CasillasDeAccesos.tsx` y `frontend/src/components/FormularioEmpleado.tsx` (alta) para la ventana de `frontend/src/components/VentanaDialogo.tsx` (read-only): cinco campos, prefijo de teléfono, nota de contraseña inicial, seis casillas con ayuda y los cuatro iniciales marcados, errores por campo con `aria-invalid` y `aria-describedby`, 409 junto a "Correo", foco al primero y conservación de lo escrito (D40). Criterio de hecho: textos de ADM-068 y dependencias de las casillas.
-- [ ] 11.4 Crear `frontend/src/components/SeccionEmpleados.tsx` (D41): cargando, error con "Reintentar", vacío "Todavía no hay empleados.", tabla con `role` explícitos, accesos e insignia que se apila por debajo de `md`, "Agregar empleado" en su encabezado, confirmación al desactivar y botones deshabilitados durante un pedido. Criterio de hecho: la lista se actualiza sin recargar; "Editar" y "Eliminar" llegan en T6b.
-- [ ] 11.5 Montar la sección en `frontend/src/components/SeccionConfiguracion.tsx` como quinta, en el menú y en el selector, con la definición en `frontend/src/utils/seccionesConfiguracion.ts` y sin encabezado duplicado. Criterio de hecho: orden de ADM-066.
-- [ ] 11.6 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
-- [ ] 11.7 Guiones G5 y G6 (orquestador). Criterio de hecho: cada paso registrado.
-- [ ] 11.8 Medir las líneas de T6a. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 11.1 Agregar `Empleado` (con `permisos`) y `DatosDeEmpleado` en `frontend/src/types/index.ts` y crear `frontend/src/api/empleados.ts` con `listarEmpleados`, `crearEmpleado` y `cambiarEstadoDeEmpleado`. Criterio de hecho: sin `any`.
+- [x] 11.2 Agregar `erroresPorCampo` en `frontend/src/utils/mensajeDeError.ts` y comprobarla con un guion descartable fuera del repositorio. Criterio de hecho: agrupa los `errors` de un 400 y devuelve vacío en otro caso.
+- [x] 11.3 Crear `frontend/src/components/CasillasDeAccesos.tsx` y `frontend/src/components/FormularioEmpleado.tsx` (alta) para la ventana de `frontend/src/components/VentanaDialogo.tsx` (read-only): cinco campos, prefijo de teléfono, nota de contraseña inicial, seis casillas con ayuda y los cuatro iniciales marcados, errores por campo con `aria-invalid` y `aria-describedby`, 409 junto a "Correo", foco al primero y conservación de lo escrito (D40). Criterio de hecho: textos de ADM-068 y dependencias de las casillas.
+- [x] 11.4 Crear `frontend/src/components/SeccionEmpleados.tsx` (D41): cargando, error con "Reintentar", vacío "Todavía no hay empleados.", tabla con `role` explícitos, accesos e insignia que se apila por debajo de `md`, "Agregar empleado" en su encabezado, confirmación al desactivar y botones deshabilitados durante un pedido. Criterio de hecho: la lista se actualiza sin recargar; "Editar" y "Eliminar" llegan en T6b.
+- [x] 11.5 Montar la sección en `frontend/src/components/SeccionConfiguracion.tsx` como quinta, en el menú y en el selector, con la definición en `frontend/src/utils/seccionesConfiguracion.ts` y sin encabezado duplicado. Criterio de hecho: orden de ADM-066.
+- [x] 11.6 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
+- [x] 11.7 Guiones G5 y G6 (orquestador). Criterio de hecho: cada paso registrado.
+- [x] 11.8 Medir las líneas de T6a. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit. Medido: 643 (641 agregadas y 2 borradas, sin `openspec/`; 592 son de archivos nuevos); pasa de 400, falta la decisión del usuario.
 - [ ] 11.9 (usuario) Commit: `feat(frontend): gestionar empleados desde Configuración`.
 
 ## Fase 11b: T6b, editar y eliminar (130-200 líneas)

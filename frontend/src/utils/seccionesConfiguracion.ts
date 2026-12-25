@@ -28,4 +28,9 @@ export const SECCIONES: readonly Seccion[] = [
     rotulo: "Tema",
     descripcion: "Los colores de todas las pantallas del negocio.",
   },
+  {
+    id: "empleados",
+    rotulo: "Empleados",
+    descripcion: "Las cuentas que usan el panel además del Súper admin.",
+  },
 ];

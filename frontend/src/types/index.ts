@@ -451,3 +451,24 @@ export interface OcupacionPorFecha {
   /** `dia` de 0 (domingo) a 6 (sábado). */
   porDiaSemana: { dia: number; turnos: number }[];
 }
+
+/** Cuenta de empleado del negocio, como la devuelve `/admin/empleados` (NEG-036). */
+export interface Empleado {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string | null;
+  activo: boolean;
+  permisos: Permiso[];
+}
+
+/** Cuerpo del alta de un empleado (NEG-035). */
+export interface DatosDeEmpleado {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  password: string;
+  permisos: Permiso[];
+}

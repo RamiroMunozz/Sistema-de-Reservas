@@ -4,6 +4,7 @@ import { clasesAviso } from "../utils/estilosEstado";
 import { SECCIONES, type IdSeccion } from "../utils/seccionesConfiguracion";
 import { EncabezadoSeccion } from "./EncabezadoSeccion";
 import { SeccionDatosNegocio } from "./SeccionDatosNegocio";
+import { SeccionEmpleados } from "./SeccionEmpleados";
 import { SeccionMercadoPago } from "./SeccionMercadoPago";
 import { SeccionPoliticaCobro } from "./SeccionPoliticaCobro";
 import { SeccionTema } from "./SeccionTema";
@@ -99,8 +100,15 @@ export const SeccionConfiguracion: React.FC<SeccionConfiguracionProps> = ({
         {SECCIONES.map((seccion) => (
           // Sin clases de `display`: anularían `hidden`.
           <div key={seccion.id} hidden={visible !== seccion.id}>
-            <EncabezadoSeccion titulo={seccion.rotulo} descripcion={seccion.descripcion} />
-            {contenidos[seccion.id]}
+            {seccion.id === "empleados" ? (
+              // Dibuja su propio encabezado, con "Agregar empleado" (D41).
+              <SeccionEmpleados titulo={seccion.rotulo} descripcion={seccion.descripcion} />
+            ) : (
+              <>
+                <EncabezadoSeccion titulo={seccion.rotulo} descripcion={seccion.descripcion} />
+                {contenidos[seccion.id]}
+              </>
+            )}
           </div>
         ))}
       </div>
