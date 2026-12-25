@@ -112,6 +112,7 @@ const MATRIZ: Record<string, Clase> = {
   "POST /api/v1/admin/empleados": "dueno",
   "PATCH /api/v1/admin/empleados/:id": "dueno",
   "PUT /api/v1/admin/empleados/:id": "dueno",
+  "DELETE /api/v1/admin/empleados/:id": "dueno",
   "POST /api/v1/payments/admin/payments/:paymentId/refund": { permiso: "REEMBOLSAR" },
   "GET /api/v1/negocio/mercadopago": "dueno",
   "POST /api/v1/negocio/mercadopago/conectar": "dueno",

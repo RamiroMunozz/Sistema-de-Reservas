@@ -9,6 +9,7 @@ import { OPCIONES_DE_TRANSACCION, SesionService } from "../src/modules/auth/sesi
 import type { EdicionEmpleadoDTO } from "../src/modules/empleados/empleados.dto.js";
 import { EmpleadosService } from "../src/modules/empleados/empleados.service.js";
 import { CambioContrasenaService } from "../src/modules/perfil/cambioContrasena.service.js";
+import { PerfilService } from "../src/modules/perfil/perfil.service.js";
 import {
   borrarNegocioDePrueba,
   crearNegocioDePrueba,
@@ -16,8 +17,8 @@ import {
 } from "./ayudantes/negociosDePrueba.js";
 import { enOrden } from "./ayudantes/retencionDeFilas.js";
 
-// Carreras de la edición de un empleado (NEG-039, AUT-016; diseño D36). Una transacción retiene la
-// fila y el orden de la cola decide quién gana. Solo corre contra la base descartable.
+// Carreras de la edición y la eliminación de un empleado (NEG-039, NEG-040, AUT-016; diseño D36). Una
+// transacción retiene la fila y el orden de la cola decide quién gana. Solo corre contra la base descartable.
 const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 const CONTRASENA = "ClaveSegura123";
 const PROPIA = "ClavePropia456";
@@ -31,13 +32,14 @@ const rechazada = (statusCode: number, message: string) => ({
   reason: { statusCode, message },
 });
 
-describe.skipIf(!URL_BASE_DE_PRUEBA)("Carreras de la edición de un empleado (base descartable)", () => {
+describe.skipIf(!URL_BASE_DE_PRUEBA)("Carreras de la cuenta de un empleado (base descartable)", () => {
   let negocio: NegocioDePrueba;
   const idDueno = randomUUID();
   const empleados = new EmpleadosService();
   const sesiones = new SesionService();
   const ingresos = new AuthService();
   const cambios = new CambioContrasenaService();
+  const perfiles = new PerfilService();
 
   const crearEmpleado = async () => {
     const id = randomUUID();
@@ -77,6 +79,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Carreras de la edición de un empleado (ba
       permisos: [],
       ...cambiosDeDatos,
     });
+
+  const eliminar = (empleado: Empleado) => () => empleados.eliminar(negocio.id, idDueno, empleado.id);
 
   // Con SQL propio: la retención no depende del bloqueo que usa la aplicación.
   const filaDelUsuario = (idUsuario: string) => (tx: Prisma.TransactionClient) =>
@@ -216,16 +220,153 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Carreras de la edición de un empleado (ba
 
   it("si la cuenta se elimina mientras la edición espera, responde 404 sin escribir", async () => {
     const empleado = await crearEmpleado();
-    const eliminar = async (tx: Prisma.TransactionClient) => {
+    const marcarEliminada = async (tx: Prisma.TransactionClient) => {
       await tx.user.update({
         where: { id: empleado.id },
         data: { activo: false, eliminadoEn: new Date() },
       });
     };
 
-    const resultados = await enOrden(eliminar, [editar(empleado, { firstName: "Otro" })]);
+    const resultados = await enOrden(marcarEliminada, [editar(empleado, { firstName: "Otro" })]);
 
     expect(resultados).toMatchObject([rechazada(404, "Empleado no encontrado.")]);
     expect((await cuentaDe(empleado.id)).firstName).toBe("Carrera");
+  });
+
+  describe("renovación contra una edición con contraseña", () => {
+    // La renovación bloquea la sesión y no la cuenta: la cola se forma sobre la sesión.
+    const preparar = async () => {
+      const empleado = await crearEmpleado();
+      const refreshToken = await abrirSesion(empleado.id);
+      const { id } = await prisma.sesionUsuario.findFirstOrThrow({
+        where: { usuarioId: empleado.id },
+        select: { id: true },
+      });
+      const filaDeLaSesion = (tx: Prisma.TransactionClient) =>
+        tx.$queryRaw`SELECT id FROM sesiones_usuario WHERE id = ${id}::uuid FOR UPDATE`;
+      return { empleado, refreshToken, filaDeLaSesion };
+    };
+
+    it("si termina antes que la edición, el token que emitió queda cerrado", async () => {
+      const { empleado, refreshToken, filaDeLaSesion } = await preparar();
+      let emitido = "";
+
+      const resultados = await enOrden(filaDeLaSesion, [
+        async () => {
+          emitido = (await sesiones.renovar(refreshToken)).refreshToken;
+        },
+        editar(empleado, { password: DEL_DUENO }),
+      ]);
+
+      expect(resultados).toMatchObject([CUMPLIDA, CUMPLIDA]);
+      expect(await contarActivas(empleado.id)).toBe(0);
+      await expect(sesiones.renovar(emitido)).rejects.toMatchObject({ statusCode: 401 });
+    });
+
+    it("si va detrás de la edición, se rechaza", async () => {
+      const { empleado, refreshToken, filaDeLaSesion } = await preparar();
+
+      const resultados = await enOrden(filaDeLaSesion, [
+        editar(empleado, { password: DEL_DUENO }),
+        () => sesiones.renovar(refreshToken),
+      ]);
+
+      expect(resultados).toMatchObject([CUMPLIDA, { status: "rejected", reason: { statusCode: 401 } }]);
+      expect(await contarActivas(empleado.id)).toBe(0);
+    });
+  });
+
+  describe("ingreso contra la eliminación", () => {
+    const ingresar = (empleado: Empleado) => () =>
+      ingresos.login({ email: empleado.email, password: CONTRASENA });
+
+    it("si termina antes, su sesión queda cerrada", async () => {
+      const empleado = await crearEmpleado();
+
+      const resultados = await enOrden(filaDelUsuario(empleado.id), [
+        ingresar(empleado),
+        eliminar(empleado),
+      ]);
+
+      expect(resultados).toMatchObject([CUMPLIDA, CUMPLIDA]);
+      expect(await contarSesiones(empleado.id)).toBe(1);
+      expect(await contarActivas(empleado.id)).toBe(0);
+    });
+
+    it("si va detrás, se rechaza sin crear sesión", async () => {
+      const empleado = await crearEmpleado();
+
+      const resultados = await enOrden(filaDelUsuario(empleado.id), [
+        eliminar(empleado),
+        ingresar(empleado),
+      ]);
+
+      expect(resultados).toMatchObject([CUMPLIDA, rechazada(401, "Credenciales inválidas")]);
+      expect(await contarSesiones(empleado.id)).toBe(0);
+    });
+  });
+
+  describe("edición del perfil propio contra la eliminación", () => {
+    const datos = { firstName: "Propio", lastName: "Nombre", phone: "5491155556666" };
+    const editarPerfil = (empleado: Empleado) => () => perfiles.editar(empleado.id, datos);
+
+    it("si termina antes, la eliminación borra el teléfono que guardó", async () => {
+      const empleado = await crearEmpleado();
+
+      const resultados = await enOrden(filaDelUsuario(empleado.id), [
+        editarPerfil(empleado),
+        eliminar(empleado),
+      ]);
+
+      expect(resultados).toMatchObject([CUMPLIDA, CUMPLIDA]);
+      expect(await cuentaDe(empleado.id)).toMatchObject({ firstName: "Propio", phone: null, activo: false });
+    });
+
+    it("si va detrás, responde 401 sin escribir", async () => {
+      const empleado = await crearEmpleado();
+
+      const resultados = await enOrden(filaDelUsuario(empleado.id), [
+        eliminar(empleado),
+        editarPerfil(empleado),
+      ]);
+
+      expect(resultados).toMatchObject([
+        CUMPLIDA,
+        rechazada(401, "La sesión no es válida. Iniciá sesión de nuevo."),
+      ]);
+      expect(await cuentaDe(empleado.id)).toMatchObject({
+        firstName: "Carrera",
+        lastName: "Prueba",
+        phone: null,
+      });
+    });
+  });
+
+  describe("edición del dueño contra la eliminación", () => {
+    it("si termina antes, la cuenta queda eliminada", async () => {
+      const empleado = await crearEmpleado();
+
+      const resultados = await enOrden(filaDelUsuario(empleado.id), [
+        editar(empleado, { firstName: "Otro" }),
+        eliminar(empleado),
+      ]);
+
+      expect(resultados).toMatchObject([CUMPLIDA, CUMPLIDA]);
+      const cuenta = await cuentaDe(empleado.id);
+      expect(cuenta).toMatchObject({ firstName: "Otro", activo: false, phone: null });
+      expect(cuenta.eliminadoEn).toBeInstanceOf(Date);
+    });
+
+    it("si va detrás, responde 404 sin escribir", async () => {
+      const empleado = await crearEmpleado();
+
+      const resultados = await enOrden(filaDelUsuario(empleado.id), [
+        eliminar(empleado),
+        editar(empleado, { firstName: "Otro", password: DEL_DUENO }),
+      ]);
+
+      expect(resultados).toMatchObject([CUMPLIDA, rechazada(404, "Empleado no encontrado.")]);
+      expect(await cuentaDe(empleado.id)).toMatchObject({ firstName: "Carrera", passwordHash: "!" });
+    });
   });
 });

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import { hashPassword } from "../../core/config/security.js";
@@ -19,6 +20,9 @@ const CAMPOS_DE_EMPLEADO = {
 } satisfies Prisma.UserSelect;
 
 const MENSAJE_EMPLEADO_NO_ENCONTRADO = "Empleado no encontrado.";
+
+// No es un hash: ninguna contraseña coincide con ella.
+const CONTRASENA_INUTILIZABLE = "!";
 
 export type Empleado = Prisma.UserGetPayload<{ select: typeof CAMPOS_DE_EMPLEADO }>;
 
@@ -217,6 +221,36 @@ export class EmpleadosService {
       );
     }
     return empleado;
+  }
+
+  /**
+   * Elimina la cuenta de un empleado propio, activo o desactivado, todo o nada (NEG-040). La fila no
+   * se borra: se anonimiza, así las reservas y los bloqueos siguen mostrando quién los cargó.
+   */
+  async eliminar(idNegocio: string, idDueno: string, id: string): Promise<void> {
+    const sesionesCerradas = await prisma.$transaction(async (tx) => {
+      // `FOR UPDATE` porque cambia `email`, que tiene índice único.
+      await bloquearEmpleado(tx, idNegocio, id, Prisma.sql`FOR UPDATE`);
+      await tx.user.update({
+        where: empleadoPropio(idNegocio, id),
+        data: {
+          eliminadoEn: new Date(),
+          activo: false,
+          permisos: [],
+          phone: null,
+          passwordHash: CONTRASENA_INUTILIZABLE,
+          // `.invalid` no recibe correo. Al azar: nadie puede registrarlo antes y trabar la baja.
+          email: `eliminado-${randomUUID()}@cuenta.invalid`,
+        },
+        select: { id: true },
+      });
+      return this.sesionService.cerrarTodas(tx, id);
+    }, OPCIONES_DE_TRANSACCION);
+
+    // Después de confirmar y sin datos personales.
+    console.info(
+      `[EMPLEADOS] El dueño ${idDueno} eliminó la cuenta de empleado ${id}. Sesiones cerradas: ${sesionesCerradas}.`,
+    );
   }
 
   private async insertar(

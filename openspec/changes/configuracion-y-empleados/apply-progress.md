@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) T5b2 (en `0d5bd56`, 643 líneas aceptadas, con 10d.10 sin hallazgos críticos, altos ni medios) T5c1 (en `2d079ca`, 342 líneas) y de T5c2 las tareas 10f.1 a 10f.10: 163 de 232 tareas.
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) T5b2 (en `0d5bd56`, 643 líneas aceptadas, con 10d.10 sin hallazgos críticos, altos ni medios) T5c1 (en `2d079ca`, 342 líneas), T5c2 (en `337e8ea`, 910 líneas aceptadas) y de T5c3 las tareas 10g.1 a 10g.11: 175 de 232 tareas.
 - Pendientes: el ingreso del dueño en la base de desarrollo, ya migrada (10c.4, usuario), 10f.11 (commit del usuario, `feat(empleados): editar la cuenta de un empleado`, con la decisión sobre las 911 líneas) y de la fase 10g en adelante. La base de desarrollo está migrada desde el 2026-12-24.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400; T5b2 mide 643; T5c1 mide 342; T5c2 mide 911.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400; T5b2 mide 643; T5c1 mide 342; T5c2 mide 910 (aceptadas); T5c3 mide 803.
 
 ## Fase 0
 
@@ -1150,3 +1150,43 @@ Sin `openspec/` ni `docs/`: producción 180 (157 agregadas y 23 borradas) y prue
 - El orquestador leyó el diff completo, quitó una importación sin uso de `concurrenciaEmpleados.test.ts` (total: 910 líneas) y repitió el cierre: `tsc` 0, `unit` 2072 de 2072 y `db` 929 de 929; después de quitarla, `tsc` 0 y ese archivo en verde.
 - `revisor-multitenant` (solo lectura): sin hallazgos críticos, altos ni medios. Queda sin prueba propia la renovación del token contra una edición con contraseña (D36): `cerrarTodas` la cubre por lectura; se agrega en T5c3.
 - **Defecto anterior a este cambio, reproducido:** un JSON mal formado en `POST /auth/login` responde 500 y `errorHandler.ts` registra el error completo, cuya propiedad `body` contiene la contraseña. Alcanza a toda ruta con cuerpo. La corrección se consulta al usuario.
+
+### Arreglo aparte: cuerpos ilegibles (2026-12-24, orquestador, commit propio)
+
+- Propuesto al usuario tras la revisión de T5c2; respondió que continuara. No es una tarea del cambio ni tiene requisito propio: al archivar, evaluar una observación en `autenticacion`.
+- `errorHandler.ts`: un error de body-parser responde su estado (400, 413 o 415) con un mensaje genérico y no se registra, porque su propiedad `body` lleva el contenido recibido.
+- `backend/tests/cuerpoInvalido.test.ts`: RED con 5 de 6 fallas (500 en lugar de 400, 413 y 415), GREEN 6 de 6. El error reproducido (contraseña en el log del ingreso) ya no ocurre.
+- `rutasSesion.test.ts`: dos casos fijaban el 500 anterior para un JSON inválido en `login` y `refresh`; ahora esperan 400. Siguen comprobando que solo `logout` lo absorbe.
+- Cierre: `tsc` 0, `unit` 2078 de 2078 y `db` 929 de 929. 97 líneas.
+
+## T5c3: eliminación de la cuenta (2026-12-25)
+
+Hechas 10g.1 a 10g.11. Pendiente 10g.12 (commit del usuario). Código y pruebas escritos por `sdd-apply` el 2026-12-24, interrumpido antes de su cierre; el orquestador leyó el diff completo contra D35 a D37 y NEG-040 e hizo el cierre. No hubo que corregir código.
+
+### Comportamiento
+
+`DELETE /api/v1/admin/empleados/:id` (solo `DUENO`) responde 204 sin cuerpo y anonimiza la cuenta: marca de eliminada, inactiva, sin accesos ni teléfono, contraseña inutilizable y correo interno al azar en `.invalid`; cierra sus sesiones en la misma transacción. Conserva nombre, apellido, rol, negocio, reservas y bloqueos. `PATCH /perfil` exige una cuenta activa bajo bloqueo (401). La vista del personal devuelve `email` nulo para una cuenta eliminada.
+
+### Evidencia
+
+- **RED sin registro:** el agente interrumpido no dejó constancia de haberlo observado, así que no se declara. Las mutaciones de 10g.7 muestran que las pruebas detectan la falta de cada comportamiento.
+- **10g.7, mutaciones** (128 pruebas en seis archivos; código restaurado con la misma suma SHA-256):
+
+| Mutación | Fallan |
+|---|---|
+| `eliminar` sin `cerrarTodas` | 3 |
+| `PATCH /perfil` sin mirar `activo` | 5 |
+| Correo visible de una cuenta eliminada (adicional) | 14 |
+
+  Después, `concurrenciaEmpleados` y `concurrenciaDesactivacion` tres veces: 23 de 23 en cada una.
+- **10g.8:** `tsc` 0, `unit` 2090 de 2090 (69 archivos) y `db` 962 de 962 (50 archivos), sin omitidas. Total: 3052.
+- **10g.9, HTTP real** (servidor propio en 3101 contra `reservas_prueba`, detenido; semilla recargada): eliminar 204; después, historial con el token vigente 401, renovación 401, ingreso 401, segundo `DELETE` 404, fuera del listado y alta con el mismo correo 201. El log no llevó correo, teléfono, nombre ni contraseña.
+- **10g.10, `revisor-multitenant`** (solo lectura, T5c1 a T5c3): sin fugas y sin hallazgos críticos, altos ni medios.
+- **10g.11, líneas:** producción 82 (66 agregadas y 16 borradas) y pruebas 721. Total: 803.
+
+### Pendientes (severidad baja, sin corregir)
+
+- `GET /perfil`: un pedido autenticado justo antes de la eliminación puede devolver a la propia cuenta su correo interno.
+- Cambio de contraseña propio: si la eliminación confirma antes de la lectura previa, responde 400 y no el 401 de D36; no escribe.
+- Carreras de D36 sin prueba propia: renovación, cambio de contraseña propio, cambio de estado y alta con el correo liberado, contra la eliminación.
+- No verificado: CI con PostgreSQL 15 y navegador (la pantalla llega en T5d2 y T6).

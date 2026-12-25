@@ -11,8 +11,8 @@ import { esRolDelPersonal } from "../../core/config/security.js";
 /**
  * Datos que lee la vista de administrador: la cancha completa, el titular y los
  * pagos registrados (decisión 11). El teléfono permite contactar al jugador con
- * cuenta (ADM-016); el rol y el negocio del titular solo deciden si se informa
- * (RES-049) y no salen en la respuesta.
+ * cuenta (ADM-016); el rol, el negocio y la marca de eliminada del titular solo
+ * deciden qué se informa (RES-049) y no salen en la respuesta.
  */
 export const incluirParaVistaAdmin = {
   court: true,
@@ -25,6 +25,7 @@ export const incluirParaVistaAdmin = {
       phone: true,
       role: true,
       negocioId: true,
+      eliminadoEn: true,
     },
   },
   payments: { orderBy: { createdAt: "asc" } },
@@ -50,7 +51,8 @@ export interface TitularDeReserva {
   id: string;
   firstName: string;
   lastName: string;
-  email: string;
+  /** `null` si la cuenta fue eliminada: su correo interno no se envía. */
+  email: string | null;
   phone: string | null;
 }
 
@@ -107,7 +109,7 @@ const armarTitular = ({ user, negocioId }: ReservaParaVistaAdmin): TitularDeRese
     id: user.id,
     firstName: user.firstName,
     lastName: user.lastName,
-    email: user.email,
+    email: user.eliminadoEn ? null : user.email,
     phone: esDelPersonal ? null : user.phone,
   };
 };

@@ -32,5 +32,6 @@ router.get("/empleados", empleadosController.listar);
 router.post("/empleados", empleadosController.crear);
 router.patch("/empleados/:id", empleadosController.cambiarEstado);
 router.put("/empleados/:id", empleadosController.editar);
+router.delete("/empleados/:id", empleadosController.eliminar);
 
 export { router as adminRoutes };

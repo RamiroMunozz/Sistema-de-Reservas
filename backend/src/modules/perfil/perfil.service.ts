@@ -1,8 +1,10 @@
-import { Prisma, type PermisoEmpleado } from "@prisma/client";
+import type { PermisoEmpleado } from "@prisma/client";
 import { prisma } from "../../core/config/prisma.js";
 import type { Rol } from "../../core/config/security.js";
 import { UnauthorizedError } from "../../core/errors/AppError.js";
+import { bloquearUsuario } from "../auth/bloqueoUsuario.js";
 import { MENSAJE_SESION_INVALIDA } from "../auth/mensajes.js";
+import { OPCIONES_DE_TRANSACCION } from "../auth/sesion.service.js";
 import type { EdicionPerfilDTO } from "./perfil.dto.js";
 
 export interface PerfilPropio {
@@ -42,23 +44,21 @@ export class PerfilService {
     return perfil;
   }
 
-  /** Lanza UnauthorizedError si el usuario del token ya no existe (AUT-032). */
+  /** Lanza UnauthorizedError si la cuenta ya no existe o está inactiva (AUT-033, AUT-039). */
   async editar(idUsuario: string, datos: EdicionPerfilDTO): Promise<PerfilPropio> {
     const { firstName, lastName, phone } = datos;
 
-    try {
-      return await prisma.user.update({
+    return prisma.$transaction(async (tx) => {
+      // Bajo el bloqueo: una eliminación simultánea no puede recibir después los datos de vuelta.
+      const vigente = await bloquearUsuario(tx, idUsuario);
+      if (!vigente?.activo) {
+        throw new UnauthorizedError(MENSAJE_SESION_INVALIDA);
+      }
+      return tx.user.update({
         where: { id: idUsuario },
         data: { firstName, lastName, phone },
         select: CAMPOS_DEL_PERFIL,
       });
-    } catch (error) {
-      // Sin la fila no hay sesión: es un 401 y no el 404 de `traducirNoEncontrado`.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
-        throw new UnauthorizedError(MENSAJE_SESION_INVALIDA);
-      }
-
-      throw error;
-    }
+    }, OPCIONES_DE_TRANSACCION);
   }
 }

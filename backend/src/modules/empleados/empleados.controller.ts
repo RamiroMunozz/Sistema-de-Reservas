@@ -57,6 +57,19 @@ export class EmpleadosController {
     }
   };
 
+  eliminar = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError("Usuario no autenticado");
+      }
+      const { id } = idEmpleadoSchema.parse(req.params);
+      await this.empleadosService.eliminar(obtenerIdNegocio(req), req.user.userId, id);
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  };
+
   cambiarEstado = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       if (!req.user) {

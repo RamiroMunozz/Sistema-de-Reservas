@@ -134,6 +134,23 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Edición del perfil en la base (AUT-033)",
     expect((await guardado(empleado.id)).permisos).toStrictEqual(["COBRAR"]);
   });
 
+  it("una cuenta ausente o inactiva responde 401 sin escribir", async () => {
+    const creado = await crearUsuario();
+    const inactivo = await prisma.user.update({
+      where: { id: creado.id },
+      data: { role: "EMPLEADO", negocioId: negocio.id, activo: false },
+    });
+
+    const ausente = await editar(randomUUID(), datosNuevos);
+    const desactivado = await request(app)
+      .patch(RUTA)
+      .set(tokenDe(payloadDePrueba("EMPLEADO", inactivo.id, negocio.id)))
+      .send(datosNuevos);
+
+    expect([ausente.status, desactivado.status]).toEqual([401, 401]);
+    expect(await guardado(inactivo.id)).toStrictEqual(inactivo);
+  });
+
   it("una cuenta sin teléfono no guarda el nombre hasta enviar uno válido", async () => {
     const usuario = await crearUsuario(null);
     const { firstName, lastName } = datosNuevos;

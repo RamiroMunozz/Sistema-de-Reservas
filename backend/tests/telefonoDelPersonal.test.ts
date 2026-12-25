@@ -317,6 +317,50 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Teléfono de las cargas del personal (RES-
     },
   );
 
+  // El alta manual no entra: una cuenta eliminada recibe 401 antes de poder cargar un turno. La forma
+  // de esa respuesta se cubre en `respuestasListaBlanca.test.ts`.
+  it.each(casos)(
+    "$nombre visto por el $mira conserva el nombre de una cuenta eliminada, sin correo ni teléfono",
+    async ({ pedir, preparacion, mira }) => {
+      // Listados chicos: con las reservas de los casos anteriores la respuesta crece y en Windows,
+      // contra el contenedor, a veces queda trabada hasta agotar el tiempo de la prueba.
+      await prisma.bookingPayment.deleteMany({ where: { booking: { negocioId: a.id } } });
+      await prisma.booking.deleteMany({ where: { negocioId: a.id } });
+      const correoInterno = `eliminado-${randomUUID()}@cuenta.invalid`;
+      const { id: idEliminado } = await prisma.user.create({
+        data: {
+          email: correoInterno,
+          passwordHash: "!",
+          firstName: "Nora",
+          lastName: "Eliminada",
+          role: "EMPLEADO",
+          negocioId: a.id,
+          activo: false,
+          eliminadoEn: new Date(),
+        },
+      });
+      const reserva = await crearReserva("jugador", preparacion);
+      await prisma.booking.update({ where: { id: reserva.id }, data: { userId: idEliminado } });
+
+      const respuesta = await pedir(reserva, mira);
+
+      expect(respuesta.status).toBe(200);
+      const devuelta = Array.isArray(respuesta.body)
+        ? (respuesta.body as ReservaDevuelta[]).find((fila) => fila.id === reserva.id)
+        : (respuesta.body as ReservaDevuelta);
+      expect(devuelta?.user).toStrictEqual({
+        id: idEliminado,
+        firstName: "Nora",
+        lastName: "Eliminada",
+        email: null,
+        phone: null,
+      });
+      const texto = JSON.stringify(respuesta.body);
+      expect(texto).not.toContain("cuenta.invalid");
+      expect(texto).not.toContain("eliminadoEn");
+    },
+  );
+
   it("la agenda informa el bloqueo de un empleado sin su teléfono (RES-013)", async () => {
     const bloqueo = await prisma.booking.create({
       data: {

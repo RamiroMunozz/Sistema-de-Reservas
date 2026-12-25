@@ -6,14 +6,27 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { JwtPayload } from "../src/core/config/security.js";
 import { ID_NEGOCIO_DE_PRUEBA, payloadDePrueba } from "./ayudantes/tokens.js";
 
-const { buscarUsuario, editarUsuario } = vi.hoisted(() => ({
+const { buscarUsuario, editarUsuario, bloquearFila } = vi.hoisted(() => ({
   buscarUsuario: vi.fn(),
   editarUsuario: vi.fn(),
+  // La lectura con bloqueo de la edición: recibe la plantilla SQL y el id.
+  bloquearFila: vi.fn(),
 }));
 
-vi.mock("../src/core/config/prisma.js", () => ({
-  prisma: { user: { findUnique: buscarUsuario, update: editarUsuario } },
-}));
+vi.mock("../src/core/config/prisma.js", () => {
+  const transaccion = {
+    $executeRaw: vi.fn(),
+    $queryRaw: bloquearFila,
+    user: { update: editarUsuario },
+  };
+  return {
+    prisma: {
+      user: { findUnique: buscarUsuario },
+      $transaction: (operacion: (tx: typeof transaccion) => Promise<unknown>) =>
+        operacion(transaccion),
+    },
+  };
+});
 
 const { default: app } = await import("../src/app.js");
 
@@ -132,6 +145,12 @@ describe("Perfil propio", () => {
         const hallado = filas.find((usuario) => usuario.id === where.id);
         return hallado ? elegir(hallado, select) : null;
       },
+    );
+    bloquearFila.mockReset();
+    bloquearFila.mockImplementation(async (_sql: TemplateStringsArray, id: string) =>
+      filas
+        .filter((usuario) => usuario.id === id)
+        .map(({ passwordHash, activo }) => ({ passwordHash, activo })),
     );
     editarUsuario.mockReset();
     // Como la base: sin fila que cumpla el `where`, Prisma lanza P2025.
@@ -390,13 +409,30 @@ describe("Perfil propio", () => {
       expect(editarUsuario).not.toHaveBeenCalled();
     });
 
-    it("con el usuario borrado y el token vigente responde 401", async () => {
+    it("con el usuario borrado y el token vigente responde 401 sin escribir", async () => {
       filas = [];
 
       const respuesta = await editar(jugador, datosValidos);
 
       expect(respuesta.status).toBe(401);
       expect(respuesta.body.detail).toBe(MENSAJE_SESION_INVALIDA);
+      expect(editarUsuario).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["JUGADOR", jugador],
+      ["DUENO", dueno],
+      ["SUPER_ADMIN", superAdmin],
+      ["EMPLEADO", empleado],
+    ])("un %s inactivo al momento de guardar responde 401 sin escribir", async (_rol, usuario) => {
+      // Solo la lectura con bloqueo lo ve inactivo: `authenticate` ya había dejado pasar al empleado.
+      bloquearFila.mockResolvedValue([{ passwordHash: usuario.passwordHash, activo: false }]);
+
+      const respuesta = await editar(usuario, datosValidos);
+
+      expect(respuesta.status).toBe(401);
+      expect(respuesta.body.detail).toBe(MENSAJE_SESION_INVALIDA);
+      expect(editarUsuario).not.toHaveBeenCalled();
     });
 
     it("otra falla de la base no se confunde con un usuario borrado", async () => {

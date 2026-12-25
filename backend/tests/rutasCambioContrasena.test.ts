@@ -14,9 +14,21 @@ const { cambiar, buscarUsuario, editarUsuario, renovar } = vi.hoisted(() => ({
   renovar: vi.fn(),
 }));
 
-vi.mock("../src/core/config/prisma.js", () => ({
-  prisma: { user: { findUnique: buscarUsuario, update: editarUsuario } },
-}));
+vi.mock("../src/core/config/prisma.js", () => {
+  // `PATCH /perfil` escribe en una transacción que primero bloquea una cuenta activa (AUT-033).
+  const transaccion = {
+    $executeRaw: vi.fn(),
+    $queryRaw: async () => [{ passwordHash: "hash", activo: true }],
+    user: { update: editarUsuario },
+  };
+  return {
+    prisma: {
+      user: { findUnique: buscarUsuario },
+      $transaction: (operacion: (tx: typeof transaccion) => Promise<unknown>) =>
+        operacion(transaccion),
+    },
+  };
+});
 
 vi.mock("../src/modules/perfil/cambioContrasena.service.js", () => ({
   CambioContrasenaService: class {

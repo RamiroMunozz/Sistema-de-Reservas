@@ -360,7 +360,11 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
 
   describe("POST /bookings/admin/create (RES-016)", () => {
     /** El alta devuelve del titular solo los campos del `select` pedido, como Prisma. */
-    const crearConTitular = (phone: string | null, idNegocioDelTitular: string = ID_NEGOCIO) => {
+    const crearConTitular = (
+      phone: string | null,
+      idNegocioDelTitular: string = ID_NEGOCIO,
+      eliminadoEn: Date | null = null,
+    ) => {
       const titular = {
         id: ID_USUARIO,
         firstName: "Bruno",
@@ -370,6 +374,7 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
         password: "hash-de-la-contrasena",
         role: "DUENO",
         negocioId: idNegocioDelTitular,
+        eliminadoEn,
       };
       crearReserva.mockImplementation(
         async ({ include }: { include: { user: { select: Record<string, boolean> } } }) =>
@@ -428,6 +433,7 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
           phone: true,
           role: true,
           negocioId: true,
+          eliminadoEn: true,
         },
       });
       expect(crearReserva.mock.calls[0][0].include.payments).toEqual({
@@ -450,6 +456,23 @@ describe("Respuestas con lista blanca de campos (RES-025, ADM-008)", () => {
         phone: "5491155551234",
       });
       expect(JSON.stringify(respuesta.body)).not.toContain(idOtroNegocio);
+    });
+
+    it("de una cuenta eliminada informa el nombre, sin correo ni la marca (RES-049)", async () => {
+      crearConTitular(null, ID_NEGOCIO, new Date("2030-01-01T00:00:00.000Z"));
+
+      const respuesta = await crearComoDueno();
+
+      expect(respuesta.status).toBe(201);
+      expect(respuesta.body.user).toStrictEqual({
+        id: ID_USUARIO,
+        firstName: "Bruno",
+        lastName: "Dueño",
+        email: null,
+        phone: null,
+      });
+      expect(JSON.stringify(respuesta.body)).not.toContain("bruno@ejemplo.test");
+      expect(JSON.stringify(respuesta.body)).not.toContain("eliminadoEn");
     });
 
     it("informa phone nulo cuando el dueño no tiene teléfono", async () => {
