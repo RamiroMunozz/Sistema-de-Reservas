@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) T5b2 (en `0d5bd56`, 643 líneas aceptadas, con 10d.10 sin hallazgos críticos, altos ni medios) T5c1 (en `2d079ca`, 342 líneas), T5c2 (en `337e8ea`, 910 líneas aceptadas) T5c3 (en `e2a081b`, 803 líneas aceptadas) T5d1 (en `132bcd0`, 102 líneas) T5d2 (en `31c68b1`, 521 líneas aceptadas) y de T6a las tareas 11.1 a 11.8, sin commitear: 205 de 232 tareas.
-- Pendientes: el ingreso del dueño en la base de desarrollo, ya migrada (10c.4, usuario), de T6a el commit (11.9, usuario), y de la fase 11b en adelante.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400; T5b2 mide 643; T5c1 mide 342; T5c2 mide 910 (aceptadas); T5c3 mide 803 (aceptadas); T5d1 mide 102; T5d2 mide 521 (aceptadas); T6a mide 643 (falta la decisión del usuario).
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) T5b2 (en `0d5bd56`, 643 líneas aceptadas, con 10d.10 sin hallazgos críticos, altos ni medios) T5c1 (en `2d079ca`, 342 líneas), T5c2 (en `337e8ea`, 910 líneas aceptadas) T5c3 (en `e2a081b`, 803 líneas aceptadas) T5d1 (en `132bcd0`, 102 líneas) T5d2 (en `31c68b1`, 521 líneas aceptadas), T6a (en `baa46c9`, 643 líneas aceptadas) y de T6b las tareas 11b.1 a 11b.6, sin commitear: 212 de 232 tareas.
+- Pendientes: el ingreso del dueño en la base de desarrollo, ya migrada (10c.4, usuario), de T6b el commit (11b.7, usuario), y de la fase 12 en adelante.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400; T5b2 mide 643; T5c1 mide 342; T5c2 mide 910 (aceptadas); T5c3 mide 803 (aceptadas); T5d1 mide 102; T5d2 mide 521 (aceptadas); T6a mide 643 (aceptadas); T6b mide 290.
 
 ## Fase 0
 
@@ -1370,4 +1370,51 @@ Pendientes: G5 y G6 (11.7), commit `feat(frontend): gestionar empleados desde Co
 - **G6 correcto:** la empleada desactivada intenta cargar un turno, queda en `/login` sin sesión y la reserva no se crea (0 en la base). Con la contraseña correcta ve "Tu cuenta está desactivada. Consulta con el dueño del negocio."; con una incorrecta, "Credenciales inválidas". Reactivada, ingresa y ve el panel.
 - El registro del servidor no contiene las contraseñas usadas.
 - Aceptado: el mensaje del teléfono con voseo ("Ingresá") es anterior y se comparte con el registro, el perfil y la reserva de invitado.
+- Sin probar: Firefox, lector de pantalla y teléfono real.
+
+## T6b: editar y eliminar empleados (2026-12-25)
+
+Solo frontend. TDD estricto no aplica (es solo del backend, que no se tocó). Sin commitear.
+
+| Archivo | Cambio |
+|---|---|
+| `frontend/src/api/empleados.ts` | `editarEmpleado` (sin la clave `password` si está vacía) y `eliminarEmpleado` |
+| `frontend/src/components/FormularioEmpleado.tsx` | Alta y edición en el mismo formulario: datos y accesos precargados, teléfono con el patrón del perfil, "Nueva contraseña" vacía sin `aria-required` y con la nota de D40, 409 junto a "Correo" y 404 de la edición delegado a la sección |
+| `frontend/src/components/SeccionEmpleados.tsx` | "Editar", "Desactivar" o "Reactivar" y "Eliminar" en columna (separada, color de peligro, `aria-label` con el nombre), confirmación literal de ADM-068, anuncio en un `role="status"` permanente, foco en "Agregar empleado", recarga ante un 404 y ventana con `key` por empleado |
+| `frontend/src/utils/telefono.ts`, `frontend/src/components/FormularioDatosPersonales.tsx` | `avisoDelTelefono` pasa a `telefono.ts`, sin cambios de texto, para que la usen los dos formularios |
+| `frontend/src/types/index.ts` | Comentario de `DatosDeEmpleado`: sirve para el alta y la edición |
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run lint` | Código 0 |
+| `npm run build` | Correcto, con el aviso de Vite por un fragmento de más de 500 kB (505,18 kB) |
+| `npm run verificar:paleta` | Total 0 |
+| `npm run verificar:contraste` | Todos los pares cumplen en 5 temas |
+| `npm run verificar:temas` | 5 temas, 5 rutas fijas y 43 casos del script |
+| Guion descartable de `api/empleados.ts` (directorio temporal de la sesión, Vite en modo SSR sin puertos, adaptador de axios simulado) | 3 de 3: `PUT` sin `password`, `PUT` con `password` y `DELETE` sin cuerpo |
+
+Trabajo por unidad: prueba enfocada, el guion de `api/empleados.ts`; ejecución real en el navegador pendiente (G10, del orquestador); reversa: revertir los 6 archivos modificados, sin efecto en servidor ni datos.
+
+Líneas: 290 (228 agregadas y 62 borradas, sin `openspec/`). Pasa de la estimación (130 a 200) y no del presupuesto de 400. Entrega: tramo de la cadena `stacked-to-main`.
+
+Desvíos y decisiones de implementación:
+
+- 404 con la ventana de edición abierta: la ventana se cierra, el mensaje del servidor queda en el aviso de la sección (`role="alert"`), se vuelve a pedir la lista y el foco va a "Agregar empleado", porque la fila y su botón "Editar" desaparecen. No queda tapado y lo escrito se descarta, porque la cuenta ya no existe.
+- El 404 al eliminar, desactivar o reactivar sigue el mismo camino; en desactivar y reactivar se suma el movimiento del foco.
+- El anuncio tras eliminar dice "Se eliminó la cuenta de <nombre>." y es solo para lectores de pantalla; a la vista, la fila sale y el foco queda en "Agregar empleado". El texto no está en las specs.
+- Teléfono guardado en otro formato: campo vacío con "Teléfono actual: ..." y se conserva si no se escribe otro. Ausente o no válido: nota del perfil y, si se envía vacío, el servidor lo rechaza en "Teléfono".
+
+Pendientes: G10 (11b.5) y commit `feat(frontend): editar y eliminar empleados` (11b.7). Sin verificar: navegador, anchos, cinco temas, teclado, foco, Firefox y lector de pantalla.
+
+### Revisión y guion G10 de T6b (orquestador, 2026-12-25)
+
+- Diff leído completo contra D40 y D41, sin correcciones. `lint`, `build`, `verificar:paleta`, `verificar:contraste` y `verificar:temas` repetidos: código 0.
+- Entorno: Chromium, compilación aparte en 5190 y servidor en 3101 contra `reservas_prueba` (servidores detenidos y semilla recargada).
+- **G10 correcto:**
+  1. Editar a un activo y a un desactivado: datos y accesos precargados, "Nueva contraseña" vacía y con su nota; la fila cambia sin recargar. Sin contraseña, el `PUT` no lleva la clave y la anterior sigue sirviendo. Con una nueva, la anterior da 401, la nueva ingresa y la sesión abierta no se puede renovar. Correo en uso: mensaje junto a "Correo", fila sin cambios. Un teléfono guardado en otro formato se informa y se conserva.
+  2. Eliminar: cancelar no envía pedidos; al aceptar, la fila sale, el foco va a "Agregar empleado", se anuncia y la cuenta ya no ingresa ("Credenciales inválidas").
+  3. Cuenta eliminada por otra vía mientras se editaba, y otra al eliminarla: "Empleado no encontrado.", ventana cerrada, lista recargada y foco en "Agregar empleado".
+  4. Una carga del eliminado conserva su nombre en la grilla, el detalle y el historial, sin correo ni teléfono.
+  5. Con textos largos, sin desborde ni cortes a 320, 360, 768, 1024 y 1400 px en los cinco temas, tampoco en la ventana; las tres acciones miden 44 px de alto. Con teclado: orden de las acciones, Enter abre, `Esc` cierra y el foco vuelve a "Editar".
+- `Esc` con teclado real durante el envío (pedido demorado 6 s): la ventana sigue abierta y se cierra al terminar. Cierra lo pendiente de T6a.
 - Sin probar: Firefox, lector de pantalla y teléfono real.

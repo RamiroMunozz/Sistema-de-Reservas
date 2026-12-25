@@ -1,12 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
-import { crearEmpleado } from "../api/empleados";
+import { crearEmpleado, editarEmpleado } from "../api/empleados";
 import type { Empleado } from "../types/index";
 import { ACCESOS, type Permiso } from "../utils/accesos";
 import { CLASES_ENTRADA_PERFIL, CLASES_ETIQUETA_PERFIL } from "../utils/clasesCampo";
 import { clasesAviso } from "../utils/estilosEstado";
 import { erroresPorCampo, mensajeDeError } from "../utils/mensajeDeError";
-import { MENSAJE_TELEFONO_INVALIDO, telefonoInternacional } from "../utils/telefono";
+import {
+  avisoDelTelefono,
+  clasificarTelefono,
+  MENSAJE_TELEFONO_INVALIDO,
+  telefonoAEnviar,
+} from "../utils/telefono";
 import { CasillasDeAccesos } from "./CasillasDeAccesos";
 import { VentanaDialogo } from "./VentanaDialogo";
 
@@ -22,24 +27,34 @@ interface Errores {
 }
 
 interface FormularioEmpleadoProps {
+  /** Cuenta a editar, o `null` en el alta. Quien lo monta le pone `key` por empleado. */
+  empleado: Empleado | null;
+  /** La cuenta que se editaba ya no está (D40). */
+  onNoEncontrado: (mensaje: string) => void;
   onGuardado: (empleado: Empleado) => void;
   onCerrar: () => void;
 }
 
-// Alta de un empleado en una ventana (ADM-068, D40).
+// Alta y edición de un empleado en una ventana (ADM-068, D40).
 export const FormularioEmpleado: React.FC<FormularioEmpleadoProps> = ({
+  empleado,
+  onNoEncontrado,
   onGuardado,
   onCerrar,
 }) => {
-  const [datos, setDatos] = useState<Record<CampoDeTexto, string>>({
-    firstName: "",
-    lastName: "",
-    email: "",
-    phone: "",
+  const telefonoGuardado = clasificarTelefono(empleado?.phone ?? null);
+  const notaDelTelefono = empleado ? avisoDelTelefono(telefonoGuardado) : null;
+  const [datos, setDatos] = useState<Record<CampoDeTexto, string>>(() => ({
+    firstName: empleado?.firstName ?? "",
+    lastName: empleado?.lastName ?? "",
+    email: empleado?.email ?? "",
+    phone: telefonoGuardado.tipo === "local" ? telefonoGuardado.digitos : "",
     password: "",
-  });
-  const [permisos, setPermisos] = useState<Permiso[]>(() =>
-    ACCESOS.filter((acceso) => acceso.inicial).map((acceso) => acceso.permiso),
+  }));
+  const [permisos, setPermisos] = useState<Permiso[]>(
+    () =>
+      empleado?.permisos ??
+      ACCESOS.filter((acceso) => acceso.inicial).map((acceso) => acceso.permiso),
   );
   const [errores, setErrores] = useState<Errores | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -104,10 +119,13 @@ export const FormularioEmpleado: React.FC<FormularioEmpleadoProps> = ({
     if (guardando) return;
     setErrores(null);
     setGuardando(true);
-    const phone = telefonoInternacional(datos.phone);
+    const phone = telefonoAEnviar(telefonoGuardado, datos.phone);
     try {
       // Sin 10 dígitos va vacío: el servidor lo rechaza y señala a la vez los demás campos.
-      onGuardado(await crearEmpleado({ ...datos, phone: phone ?? "", permisos }));
+      const cuerpo = { ...datos, phone: phone ?? "", permisos };
+      onGuardado(
+        empleado ? await editarEmpleado(empleado.id, cuerpo) : await crearEmpleado(cuerpo),
+      );
     } catch (error: unknown) {
       // El error no se registra: lleva el cuerpo del pedido, con la contraseña.
       const porCampo = erroresPorCampo(error);
@@ -120,7 +138,11 @@ export const FormularioEmpleado: React.FC<FormularioEmpleadoProps> = ({
         error,
         "Ocurrió un error inesperado al conectar con el servidor.",
       );
-      // En el alta, un 409 solo puede venir del correo.
+      if (empleado && isAxiosError(error) && error.response?.status === 404) {
+        onNoEncontrado(mensaje);
+        return;
+      }
+      // Un 409 solo puede venir del correo.
       if (isAxiosError(error) && error.response?.status === 409) campos.email = mensaje;
       mostrarErrores(
         Object.keys(campos).length > 0 ? { campos } : { campos, general: mensaje },
@@ -166,7 +188,11 @@ export const FormularioEmpleado: React.FC<FormularioEmpleadoProps> = ({
     );
 
   return (
-    <VentanaDialogo titulo="Agregar empleado" onCerrar={cerrar} ancho="ancha">
+    <VentanaDialogo
+      titulo={empleado ? "Editar empleado" : "Agregar empleado"}
+      onCerrar={cerrar}
+      ancho="ancha"
+    >
       <form ref={refFormulario} onSubmit={guardar} noValidate className="space-y-4">
         {errores?.general && (
           <div
@@ -217,25 +243,33 @@ export const FormularioEmpleado: React.FC<FormularioEmpleadoProps> = ({
                 type="tel"
                 inputMode="numeric"
                 placeholder="11 5555 1234"
-                {...atributosDe("phone")}
+                {...atributosDe("phone", notaDelTelefono ? "empleado-phone-nota" : undefined)}
                 className={`${CLASES_ENTRADA_PERFIL} flex-1 min-w-0`}
               />
             </div>
+            {notaDelTelefono && (
+              <p id="empleado-phone-nota" className="mt-1 text-xs text-texto-suave break-words">
+                {notaDelTelefono}
+              </p>
+            )}
             {errorDe("phone")}
           </div>
 
           <div className="min-w-0">
             <label htmlFor="empleado-password" className={CLASES_ETIQUETA_PERFIL}>
-              Contraseña inicial
+              {empleado ? "Nueva contraseña" : "Contraseña inicial"}
             </label>
             <input
               ref={refContrasena}
               type="password"
               {...atributosDe("password", "empleado-password-nota")}
               autoComplete="new-password"
+              aria-required={empleado ? undefined : true}
             />
             <p id="empleado-password-nota" className="mt-1 text-xs text-texto-suave">
-              El empleado puede cambiarla desde Mi Perfil.
+              {empleado
+                ? "Déjala vacía para no cambiarla. Si la cambias, se cierran las sesiones del empleado."
+                : "El empleado puede cambiarla desde Mi Perfil."}
             </p>
             {errorDe("password")}
           </div>

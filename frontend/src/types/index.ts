@@ -463,7 +463,7 @@ export interface Empleado {
   permisos: Permiso[];
 }
 
-/** Cuerpo del alta de un empleado (NEG-035). */
+/** Cuerpo del alta y de la edición de un empleado (NEG-035, NEG-039). */
 export interface DatosDeEmpleado {
   firstName: string;
   lastName: string;

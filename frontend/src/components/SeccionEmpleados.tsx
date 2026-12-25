@@ -1,6 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
-import { cambiarEstadoDeEmpleado, listarEmpleados } from "../api/empleados";
+import {
+  cambiarEstadoDeEmpleado,
+  eliminarEmpleado,
+  listarEmpleados,
+} from "../api/empleados";
 import type { Empleado } from "../types/index";
 import { ACCESOS, type Permiso } from "../utils/accesos";
 import { clasesAviso, clasesInsignia } from "../utils/estilosEstado";
@@ -29,6 +33,10 @@ const COLUMNAS = [
   { rotulo: "Acciones", ancho: "w-[16%]" },
 ] as const;
 
+const CLASES_BOTON =
+  "min-h-11 w-full px-2 py-2 border font-bold rounded-control text-xs transition aria-disabled:opacity-50";
+const CLASES_BOTON_NEUTRO = `${CLASES_BOTON} bg-superficie border-borde-fuerte text-texto hover:text-texto-fuerte`;
+
 interface CeldaProps {
   /** Se ve por debajo de `md`, donde no hay encabezado de columna a la vista. */
   rotulo: string;
@@ -55,8 +63,14 @@ interface SeccionEmpleadosProps {
 export const SeccionEmpleados: React.FC<SeccionEmpleadosProps> = ({ titulo, descripcion }) => {
   const [lista, setLista] = useState<Lista>({ estado: "cargando" });
   const [consulta, setConsulta] = useState(0);
-  const [agregando, setAgregando] = useState(false);
-  // Id del empleado cuyo estado se está cambiando.
+  // Ventana abierta: `empleado` nulo es el alta.
+  const [ventana, setVentana] = useState<{ empleado: Empleado | null } | null>(null);
+  const [anuncio, setAnuncio] = useState("");
+  // Objeto nuevo en cada pedido. El foco se mueve en un efecto: después de que la ventana,
+  // al desmontarse, lo devuelva al botón que la abrió.
+  const [irAAgregar, setIrAAgregar] = useState<object | null>(null);
+  const refAgregar = useRef<HTMLButtonElement>(null);
+  // Id del empleado con un pedido en curso.
   const [pendiente, setPendiente] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -74,18 +88,63 @@ export const SeccionEmpleados: React.FC<SeccionEmpleadosProps> = ({ titulo, desc
     };
   }, [consulta]);
 
+  useEffect(() => {
+    if (irAAgregar) refAgregar.current?.focus();
+  }, [irAAgregar]);
+
   const reintentar = () => {
     setLista({ estado: "cargando" });
     setConsulta((actual) => actual + 1);
   };
 
-  const agregado = (empleado: Empleado) => {
+  const abrir = (empleado: Empleado | null) => {
+    setError(null);
+    setAnuncio("");
+    setVentana({ empleado });
+  };
+
+  const reemplazar = (actualizado: Empleado) => {
     setLista((actual) =>
       actual.estado === "lista"
-        ? { estado: "lista", empleados: [...actual.empleados, empleado] }
+        ? {
+            estado: "lista",
+            empleados: actual.empleados.map((otro) =>
+              otro.id === actualizado.id ? actualizado : otro,
+            ),
+          }
         : actual,
     );
-    setAgregando(false);
+  };
+
+  const guardado = (empleado: Empleado) => {
+    if (ventana?.empleado) {
+      reemplazar(empleado);
+    } else {
+      setLista((actual) =>
+        actual.estado === "lista"
+          ? { estado: "lista", empleados: [...actual.empleados, empleado] }
+          : actual,
+      );
+    }
+    setVentana(null);
+  };
+
+  // La cuenta ya no está: se muestra el mensaje y se vuelve a pedir la lista (D40). Se cierra la
+  // ventana, si la hay, y el foco va a "Agregar empleado" porque su fila desaparece.
+  const yaNoEsta = (mensaje: string) => {
+    setVentana(null);
+    setError(mensaje);
+    setConsulta((actual) => actual + 1);
+    setIrAAgregar({});
+  };
+
+  const fallar = (fallo: unknown, porDefecto: string) => {
+    const mensaje = mensajeDeError(fallo, porDefecto);
+    if (isAxiosError(fallo) && fallo.response?.status === 404) {
+      yaNoEsta(mensaje);
+    } else {
+      setError(mensaje);
+    }
   };
 
   const cambiarEstado = async (empleado: Empleado) => {
@@ -101,24 +160,44 @@ export const SeccionEmpleados: React.FC<SeccionEmpleadosProps> = ({ titulo, desc
 
     setPendiente(empleado.id);
     setError(null);
+    setAnuncio("");
     try {
-      const actualizado = await cambiarEstadoDeEmpleado(empleado.id, !empleado.activo);
+      reemplazar(await cambiarEstadoDeEmpleado(empleado.id, !empleado.activo));
+    } catch (fallo: unknown) {
+      fallar(fallo, "No se pudo cambiar el estado del empleado.");
+    } finally {
+      setPendiente(null);
+    }
+  };
+
+  const eliminar = async (empleado: Empleado) => {
+    if (pendiente !== null) return;
+    const nombre = `${empleado.firstName} ${empleado.lastName}`;
+    if (
+      !window.confirm(
+        `¿Eliminar a ${nombre}? No se puede deshacer. Sus reservas se conservan.`,
+      )
+    ) {
+      return;
+    }
+
+    setPendiente(empleado.id);
+    setError(null);
+    setAnuncio("");
+    try {
+      await eliminarEmpleado(empleado.id);
       setLista((actual) =>
         actual.estado === "lista"
           ? {
               estado: "lista",
-              empleados: actual.empleados.map((otro) =>
-                otro.id === actualizado.id ? actualizado : otro,
-              ),
+              empleados: actual.empleados.filter((otro) => otro.id !== empleado.id),
             }
           : actual,
       );
+      setAnuncio(`Se eliminó la cuenta de ${nombre}.`);
+      setIrAAgregar({});
     } catch (fallo: unknown) {
-      setError(mensajeDeError(fallo, "No se pudo cambiar el estado del empleado."));
-      // La cuenta ya no está: se vuelve a pedir la lista (D40).
-      if (isAxiosError(fallo) && fallo.response?.status === 404) {
-        setConsulta((actual) => actual + 1);
-      }
+      fallar(fallo, "No se pudo eliminar al empleado.");
     } finally {
       setPendiente(null);
     }
@@ -133,9 +212,10 @@ export const SeccionEmpleados: React.FC<SeccionEmpleadosProps> = ({ titulo, desc
         descripcion={descripcion}
         accion={
           <button
+            ref={refAgregar}
             type="button"
             onClick={() => {
-              if (!sinAgregar) setAgregando(true);
+              if (!sinAgregar) abrir(null);
             }}
             aria-disabled={sinAgregar || undefined}
             className="min-h-11 px-4 py-2 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control text-sm transition aria-disabled:opacity-50"
@@ -146,6 +226,10 @@ export const SeccionEmpleados: React.FC<SeccionEmpleadosProps> = ({ titulo, desc
       />
 
       <div className="bg-superficie border border-borde rounded-panel p-4 space-y-4">
+        {/* La región existe siempre para que se anuncie el cambio de su texto. */}
+        <p role="status" className="sr-only">
+          {anuncio}
+        </p>
         {error && (
           <div role="alert" className={`p-3 rounded-panel text-xs break-words ${clasesAviso("error")}`}>
             {error}
@@ -206,16 +290,40 @@ export const SeccionEmpleados: React.FC<SeccionEmpleadosProps> = ({ titulo, desc
                       </span>
                     </Celda>
                     <Celda rotulo="Acciones">
-                      <button
-                        type="button"
-                        onClick={() => void cambiarEstado(empleado)}
-                        // `aria-disabled` y no `disabled`: no se pierde el foco del teclado.
-                        aria-disabled={pendiente !== null || undefined}
-                        aria-label={`${accion} a ${nombre}`}
-                        className="min-h-11 max-w-full px-2 py-2 bg-superficie border border-borde-fuerte text-texto hover:text-texto-fuerte font-bold rounded-control text-xs transition aria-disabled:opacity-50"
-                      >
-                        {accion}
-                      </button>
+                      {/* `aria-disabled` y no `disabled`: no se pierde el foco del teclado. */}
+                      <div className="flex max-w-40 flex-col gap-2 md:max-w-none">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (pendiente === null) abrir(empleado);
+                          }}
+                          aria-disabled={pendiente !== null || undefined}
+                          aria-label={`Editar a ${nombre}`}
+                          className={CLASES_BOTON_NEUTRO}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void cambiarEstado(empleado)}
+                          aria-disabled={pendiente !== null || undefined}
+                          aria-label={`${accion} a ${nombre}`}
+                          className={CLASES_BOTON_NEUTRO}
+                        >
+                          {accion}
+                        </button>
+                        <div className="border-t border-borde pt-2">
+                          <button
+                            type="button"
+                            onClick={() => void eliminar(empleado)}
+                            aria-disabled={pendiente !== null || undefined}
+                            aria-label={`Eliminar a ${nombre}`}
+                            className={`${CLASES_BOTON} border-error text-error hover:bg-error/10`}
+                          >
+                            Eliminar
+                          </button>
+                        </div>
+                      </div>
                     </Celda>
                   </tr>
                 );
@@ -225,8 +333,14 @@ export const SeccionEmpleados: React.FC<SeccionEmpleadosProps> = ({ titulo, desc
         )}
       </div>
 
-      {agregando && (
-        <FormularioEmpleado onGuardado={agregado} onCerrar={() => setAgregando(false)} />
+      {ventana && (
+        <FormularioEmpleado
+          key={ventana.empleado?.id ?? "alta"}
+          empleado={ventana.empleado}
+          onGuardado={guardado}
+          onNoEncontrado={yaNoEsta}
+          onCerrar={() => setVentana(null)}
+        />
       )}
     </>
   );

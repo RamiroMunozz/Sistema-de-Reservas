@@ -12,6 +12,23 @@ export const crearEmpleado = async (datos: DatosDeEmpleado): Promise<Empleado> =
   return res.data;
 };
 
+/** Edita la cuenta. Sin la clave `password`, la contraseña no cambia (NEG-039). */
+export const editarEmpleado = async (
+  id: string,
+  { password, ...datos }: DatosDeEmpleado,
+): Promise<Empleado> => {
+  const res = await api.put<Empleado>(
+    `/admin/empleados/${id}`,
+    password ? { ...datos, password } : datos,
+  );
+  return res.data;
+};
+
+/** Elimina la cuenta para siempre; sus reservas se conservan (NEG-040). */
+export const eliminarEmpleado = async (id: string): Promise<void> => {
+  await api.delete(`/admin/empleados/${id}`);
+};
+
 /** Desactiva o reactiva; desactivar cierra las sesiones del empleado (NEG-037). */
 export const cambiarEstadoDeEmpleado = async (
   id: string,

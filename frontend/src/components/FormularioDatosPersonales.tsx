@@ -7,10 +7,10 @@ import { clasesAviso } from "../utils/estilosEstado";
 import { camposConError, mensajeDeError } from "../utils/mensajeDeError";
 import { ETIQUETAS_ROL } from "../utils/rol";
 import {
+  avisoDelTelefono,
   clasificarTelefono,
   MENSAJE_TELEFONO_INVALIDO,
   telefonoAEnviar,
-  type TelefonoGuardado,
 } from "../utils/telefono";
 
 // En el orden en que se ven: el foco va al primero señalado.
@@ -19,19 +19,6 @@ type Campo = (typeof CAMPOS)[number];
 
 const ID_AVISO = "perfil-datos-error";
 const ID_AVISO_TELEFONO = "perfil-telefono-aviso";
-
-const avisoDelTelefono = (telefono: TelefonoGuardado): string | null => {
-  switch (telefono.tipo) {
-    case "otroFormato":
-      return `Teléfono actual: ${telefono.valor}`;
-    case "falta":
-      return "Falta el teléfono. Es obligatorio para guardar los datos.";
-    case "invalido":
-      return `El teléfono guardado (${telefono.valor}) no es válido. Es necesario escribir uno nuevo para guardar los datos.`;
-    case "local":
-      return null;
-  }
-};
 
 const camposDe = (perfil: PerfilPropio): Record<Campo, string> => {
   const telefono = clasificarTelefono(perfil.phone);

@@ -460,18 +460,18 @@ Implementa D24, D40 (alta) y D41 (lista y estado). Cubre ADM-066, ADM-068, AUT-0
 - [x] 11.6 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
 - [x] 11.7 Guiones G5 y G6 (orquestador). Criterio de hecho: cada paso registrado.
 - [x] 11.8 Medir las líneas de T6a. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit. Medido: 643 (641 agregadas y 2 borradas, sin `openspec/`; 592 son de archivos nuevos); pasa de 400, falta la decisión del usuario.
-- [ ] 11.9 (usuario) Commit: `feat(frontend): gestionar empleados desde Configuración`.
+- [x] 11.9 (usuario) Commit: `feat(frontend): gestionar empleados desde Configuración`. Hecho en `baa46c9`, 643 líneas aceptadas.
 
 ## Fase 11b: T6b, editar y eliminar (130-200 líneas)
 
 Implementa D40 (edición) y D41 (acciones). Cubre ADM-068, NEG-039 y NEG-040.
 
-- [ ] 11b.1 Agregar `editarEmpleado` y `eliminarEmpleado` en `frontend/src/api/empleados.ts`. Criterio de hecho: el `PUT` omite `password` si está vacía.
-- [ ] 11b.2 En `frontend/src/components/FormularioEmpleado.tsx` agregar la edición: datos y accesos precargados, "Nueva contraseña" vacía con su nota y `key` por empleado. Criterio de hecho: la contraseña actual no se muestra.
-- [ ] 11b.3 En `frontend/src/components/SeccionEmpleados.tsx` agregar "Editar" y "Eliminar" (separada, color de peligro, `aria-label` con el nombre, confirmación literal de ADM-068), foco y anuncio tras eliminar, y recarga de la lista ante un 404. Criterio de hecho: cancelar no envía pedidos.
-- [ ] 11b.4 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
-- [ ] 11b.5 Guion G10 (orquestador). Criterio de hecho: cada paso registrado.
-- [ ] 11b.6 Medir las líneas de T6b. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 11b.1 Agregar `editarEmpleado` y `eliminarEmpleado` en `frontend/src/api/empleados.ts`. Criterio de hecho: el `PUT` omite `password` si está vacía.
+- [x] 11b.2 En `frontend/src/components/FormularioEmpleado.tsx` agregar la edición: datos y accesos precargados, "Nueva contraseña" vacía con su nota y `key` por empleado. Criterio de hecho: la contraseña actual no se muestra.
+- [x] 11b.3 En `frontend/src/components/SeccionEmpleados.tsx` agregar "Editar" y "Eliminar" (separada, color de peligro, `aria-label` con el nombre, confirmación literal de ADM-068), foco y anuncio tras eliminar, y recarga de la lista ante un 404. Criterio de hecho: cancelar no envía pedidos.
+- [x] 11b.4 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
+- [x] 11b.5 Guion G10 (orquestador). Criterio de hecho: cada paso registrado.
+- [x] 11b.6 Medir las líneas de T6b. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit. Medido: 290 (228 agregadas y 62 borradas, sin `openspec/`; no pasa de 400).
 - [ ] 11b.7 (usuario) Commit: `feat(frontend): editar y eliminar empleados`.
 
 ## Guiones del navegador

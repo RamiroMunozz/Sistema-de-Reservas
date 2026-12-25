@@ -49,3 +49,17 @@ export const telefonoAEnviar = (
   // Solo un válido en otro formato se conserva con el campo vacío.
   return guardado.tipo === "otroFormato" ? guardado.valor : null;
 };
+
+/** Nota del campo de teléfono de un formulario que edita una cuenta, o `null` si no hace falta. */
+export const avisoDelTelefono = (telefono: TelefonoGuardado): string | null => {
+  switch (telefono.tipo) {
+    case "otroFormato":
+      return `Teléfono actual: ${telefono.valor}`;
+    case "falta":
+      return "Falta el teléfono. Es obligatorio para guardar los datos.";
+    case "invalido":
+      return `El teléfono guardado (${telefono.valor}) no es válido. Es necesario escribir uno nuevo para guardar los datos.`;
+    case "local":
+      return null;
+  }
+};
