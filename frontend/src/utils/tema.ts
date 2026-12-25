@@ -7,6 +7,7 @@
  */
 import type { EstadoNegocioDelDueno, Pantalla } from "./negocioActual";
 import type { Rol } from "../types/index";
+import { esDelPersonal } from "./rol";
 
 export type IdTema = "oscuro" | "claro" | "lino" | "bosque-suave" | "cacao";
 
@@ -46,7 +47,7 @@ export const MAXIMO_NEGOCIOS_EN_CACHE = 20;
 export interface CacheTemas {
   /** Pares `[slug, tema]`, del menos al más reciente. */
   negocios: ReadonlyArray<readonly [string, IdTema]>;
-  /** Negocio del último dueño que abrió la aplicación; su tema está en `negocios`. */
+  /** Negocio del último dueño o empleado que abrió la aplicación; su tema está en `negocios`. */
   panel: { usuario: string; slug: string } | null;
 }
 
@@ -142,8 +143,8 @@ export type TemaInformado =
 
 /**
  * Tema de una pantalla (ADM-059, RES-021). En las pantallas sin negocio propio sigue al
- * negocio que muestra la barra: el del dueño o, para visitantes y jugadores, el último
- * visitado. El script de `index.html` replica los casos previos a la API.
+ * negocio que muestra la barra: el propio para el dueño y el empleado o, para visitantes y
+ * jugadores, el último visitado. El script de `index.html` replica los casos previos a la API.
  */
 export const temaDePantalla = ({
   pantalla,
@@ -178,7 +179,7 @@ export const temaDePantalla = ({
         : TEMA_POR_DEFECTO;
     case "panel":
     case "otra":
-      if (rol === "DUENO") {
+      if (esDelPersonal(rol)) {
         if (negocioDelDueno.estado === "listo") {
           return normalizarTema(negocioDelDueno.datos.tema);
         }

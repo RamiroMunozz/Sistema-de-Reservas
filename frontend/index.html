@@ -32,8 +32,8 @@
               var rol = usuario && usuario.role;
               var panel = cache && cache.panel;
               slug = null;
-              if (rol === "DUENO") {
-                // Solo el tema del dueño que tiene la sesión guardada.
+              if (rol === "DUENO" || rol === "EMPLEADO") {
+                // Solo el tema de quien tiene la sesión guardada: dueño o empleado.
                 if (
                   panel && typeof panel.usuario === "string" &&
                   usuario.id === panel.usuario

@@ -325,7 +325,7 @@ export interface VistaPublicaReserva {
   negocio: { slug: string };
 }
 
-export type Rol = "SUPER_ADMIN" | "DUENO" | "JUGADOR";
+export type Rol = "SUPER_ADMIN" | "DUENO" | "EMPLEADO" | "JUGADOR";
 
 export interface User {
   id: string;

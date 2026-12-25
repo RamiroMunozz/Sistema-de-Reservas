@@ -23,6 +23,7 @@ import {
   type EstadoNegocioDelDueno,
   type EstadoRecordado,
 } from "../utils/negocioActual";
+import { esDelPersonal } from "../utils/rol";
 import {
   guardarUltimoNegocio,
   leerUltimoNegocio,
@@ -93,7 +94,7 @@ const esElMismoEstado = (
   a.tema === b.tema &&
   esElMismoNegocio(a.negocio, b.negocio);
 
-/** El negocio del dueño actualiza su tema en la caché y queda como el del panel. */
+/** El negocio propio (dueño o empleado) actualiza su tema en la caché y queda como el del panel. */
 const conNegocioDelDueno = (
   cache: CacheTemas,
   idUsuario: string,
@@ -157,7 +158,7 @@ export const NegocioProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [slugRecordado, verificacion]);
 
   useEffect(() => {
-    if (rol !== "DUENO" || idUsuario === undefined) return;
+    if (!esDelPersonal(rol) || idUsuario === undefined) return;
     let vivo = true;
 
     consultarNegocioDelDueno()
@@ -236,7 +237,7 @@ export const NegocioProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   let negocioDelDueno: EstadoNegocioDelDueno;
-  if (rol !== "DUENO") {
+  if (!esDelPersonal(rol)) {
     negocioDelDueno = { estado: "inactivo" };
   } else if (
     consultaDelDueno?.idUsuario !== idUsuario ||

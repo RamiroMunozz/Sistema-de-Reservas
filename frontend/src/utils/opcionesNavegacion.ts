@@ -18,5 +18,7 @@ export const opcionesDeNavegacion = (rol: Rol | null): OpcionNavegacion[] => {
   // El súper admin no pertenece a ningún negocio ni reserva (NEG-009).
   if (rol === "SUPER_ADMIN") return ["turnos", "usuario", "cerrarSesion"];
   if (rol === "DUENO") return ["turnos", "misReservas", "panel", "usuario", "cerrarSesion"];
+  // El empleado atiende, no reserva para sí (ADM-057).
+  if (rol === "EMPLEADO") return ["turnos", "panel", "usuario", "cerrarSesion"];
   return ["turnos", "misReservas", "usuario", "cerrarSesion"];
 };

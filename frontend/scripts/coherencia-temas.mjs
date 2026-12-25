@@ -103,6 +103,23 @@ comprobar(
   ]),
 );
 
+// Roles cuyo tema sigue al negocio del panel: la condición del script y utils/rol.ts.
+comprobar(
+  "Roles del personal en la condición del panel del script",
+  conjunto(
+    cadenas(extraer(script, /var rol = [^;]*;[\s\S]*?if \(([^)]*)\) \{/, "la condición del panel")),
+  ),
+  conjunto(
+    cadenas(
+      extraer(
+        leer(frontend, "src", "utils", "rol.ts"),
+        /ROLES_DEL_PERSONAL: readonly Rol\[\] = \[([^\]]*)\]/,
+        "ROLES_DEL_PERSONAL de utils/rol.ts",
+      ),
+    ),
+  ),
+);
+
 // 3. Comportamiento del script, con el navegador simulado.
 const ejecutar = ({ ruta, almacen = {}, bloqueado = false }) => {
   let tema = null;
@@ -141,6 +158,12 @@ const sesion = (id, role) => JSON.stringify({ id, role });
 const conCache = { cacheTemas: cache };
 const conSesion = (id, role = "DUENO") => ({ ...conCache, user: sesion(id, role) });
 const recordando = (slug, almacen = conCache) => ({ ...almacen, ultimoNegocio: slug });
+// La caché del panel se guarda por usuario: esta es la de un empleado de "principal".
+const cacheDeEmpleado = JSON.stringify({
+  ...JSON.parse(cache),
+  panel: { usuario: "empleado-1", slug: "principal" },
+});
+const conSesionDeEmpleado = (id) => ({ cacheTemas: cacheDeEmpleado, user: sesion(id, "EMPLEADO") });
 
 const CASOS = [
   ["negocio con caché", { ruta: "/principal", almacen: conCache }, "lino"],
@@ -153,6 +176,8 @@ const CASOS = [
   ["panel en mayúsculas", { ruta: "/ADMIN", almacen: conSesion("dueno-1") }, "lino"],
   ["panel con otro dueño", { ruta: "/admin", almacen: conSesion("dueno-2") }, "oscuro"],
   ["panel con un jugador", { ruta: "/admin", almacen: conSesion("dueno-1", "JUGADOR") }, "oscuro"],
+  ["panel de un empleado", { ruta: "/admin", almacen: conSesionDeEmpleado("empleado-1") }, "lino"],
+  ["panel con otro empleado", { ruta: "/admin", almacen: conSesionDeEmpleado("empleado-2") }, "oscuro"],
   ["panel sin sesión", { ruta: "/admin", almacen: conCache }, "oscuro"],
   ["ingreso de un visitante", { ruta: "/login", almacen: recordando("principal") }, "lino"],
   ["registro de un visitante", { ruta: "/registro", almacen: recordando("principal") }, "lino"],
@@ -163,6 +188,8 @@ const CASOS = [
   ["dueño en mis reservas con otro negocio visitado", { ruta: "/mis-reservas", almacen: recordando("sur", conSesion("dueno-1")) }, "lino"],
   ["dueño en la raíz sin negocio visitado", { ruta: "/", almacen: conSesion("dueno-1") }, "lino"],
   ["dueño sin su negocio en la caché", { ruta: "/login", almacen: recordando("sur", conSesion("dueno-2")) }, "oscuro"],
+  ["perfil de un empleado con otro negocio visitado", { ruta: "/perfil", almacen: recordando("sur", conSesionDeEmpleado("empleado-1")) }, "lino"],
+  ["empleado sin su negocio en la caché", { ruta: "/login", almacen: recordando("sur", conSesionDeEmpleado("empleado-2")) }, "oscuro"],
   ["súper admin", { ruta: "/mis-reservas", almacen: recordando("principal", conSesion("admin-1", "SUPER_ADMIN")) }, "oscuro"],
   ["perfil de un jugador", { ruta: "/perfil", almacen: recordando("principal", conSesion("jugador-1", "JUGADOR")) }, "lino"],
   ["perfil de un dueño con otro negocio visitado", { ruta: "/perfil", almacen: recordando("sur", conSesion("dueno-1")) }, "lino"],

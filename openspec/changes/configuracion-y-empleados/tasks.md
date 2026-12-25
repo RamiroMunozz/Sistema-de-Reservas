@@ -415,21 +415,21 @@ Implementa D35 a D37 (servidor). Cubre NEG-036, NEG-038, NEG-040, AUT-016, AUT-0
 - [x] 10g.9 Con HTTP real contra `reservas_prueba`: eliminar un empleado con sesión, comprobar su 401 y crear otro con su correo. Criterio de hecho: 204, 401 y 201 registrados sin tokens ni contraseñas.
 - [x] 10g.10 Cierre del servidor: revisar fugas entre negocios de T5c1 a T5c3 (incluidas edición y eliminación) con el agente `revisor-multitenant` (lo lanza el orquestador). Criterio de hecho: informe registrado y hallazgos corregidos o consultados.
 - [x] 10g.11 Medir las líneas de T5c3. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit. Medido: 803 (producción 82, pruebas 721); falta la decisión del usuario.
-- [ ] 10g.12 (usuario) Commit: `feat(empleados): eliminar la cuenta de un empleado`.
+- [x] 10g.12 (usuario) Commit: `feat(empleados): eliminar la cuenta de un empleado`.
 
 ## Fase 10h: T5d1, rol, rutas y tema del empleado (170-230 líneas)
 
 Implementa D20, D21 y D23. Cubre AUT-012, AUT-014, AUT-041, ADM-009, ADM-057, ADM-059, NEG-029 y NEG-032. Hasta T5d2 un empleado vería el panel del dueño con errores 403.
 
-- [ ] 10h.1 En `frontend/scripts/coherencia-temas.mjs` agregar los cuatro casos del empleado y la comparación de la condición de `frontend/index.html` (read-only) con los roles del personal de la utilidad de roles (D23). Criterio de hecho: `verificar:temas` falla antes de 10h.6 y el fallo queda registrado.
-- [ ] 10h.2 Crear `frontend/src/utils/rol.ts` (D20), agregar `EMPLEADO` a `Rol` en `frontend/src/types/index.ts` y usar `ROLES` en `frontend/src/api/sesion.ts`. Criterio de hecho: la sesión de un empleado se conserva al recargar.
-- [ ] 10h.3 En `frontend/src/components/ProtectedRoute.tsx` cambiar `requiredRole` por `roles` y ajustar `frontend/src/App.tsx` (D21). Criterio de hecho: "Mis reservas" no se monta para el empleado.
-- [ ] 10h.4 Usar `esDelPersonal` en `frontend/src/context/NegocioContext.tsx`, `frontend/src/utils/negocioActual.ts` y `frontend/src/utils/tema.ts`, y agregar las opciones del empleado en `frontend/src/utils/opcionesNavegacion.ts`. Criterio de hecho: orden de ADM-057.
-- [ ] 10h.5 En `frontend/src/components/FormularioDatosPersonales.tsx` mostrar "Rol" como texto con `ETIQUETAS_ROL`. Criterio de hecho: los cuatro rótulos de AUT-041, sin campo editable.
-- [ ] 10h.6 En `frontend/index.html` incluir `EMPLEADO` en la condición del panel (D23). Criterio de hecho: `verificar:temas` en verde.
-- [ ] 10h.7 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
-- [ ] 10h.8 Guion G4 (orquestador). Criterio de hecho: cada paso registrado.
-- [ ] 10h.9 Medir las líneas de T5d1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit.
+- [x] 10h.1 En `frontend/scripts/coherencia-temas.mjs` agregar los cuatro casos del empleado y la comparación de la condición de `frontend/index.html` (read-only) con los roles del personal de la utilidad de roles (D23). Criterio de hecho: `verificar:temas` falla antes de 10h.6 y el fallo queda registrado.
+- [x] 10h.2 Crear `frontend/src/utils/rol.ts` (D20), agregar `EMPLEADO` a `Rol` en `frontend/src/types/index.ts` y usar `ROLES` en `frontend/src/api/sesion.ts`. Criterio de hecho: la sesión de un empleado se conserva al recargar.
+- [x] 10h.3 En `frontend/src/components/ProtectedRoute.tsx` cambiar `requiredRole` por `roles` y ajustar `frontend/src/App.tsx` (D21). Criterio de hecho: "Mis reservas" no se monta para el empleado.
+- [x] 10h.4 Usar `esDelPersonal` en `frontend/src/context/NegocioContext.tsx`, `frontend/src/utils/negocioActual.ts` y `frontend/src/utils/tema.ts`, y agregar las opciones del empleado en `frontend/src/utils/opcionesNavegacion.ts`. Criterio de hecho: orden de ADM-057.
+- [x] 10h.5 En `frontend/src/components/FormularioDatosPersonales.tsx` mostrar "Rol" como texto con `ETIQUETAS_ROL`. Criterio de hecho: los cuatro rótulos de AUT-041, sin campo editable.
+- [x] 10h.6 En `frontend/index.html` incluir `EMPLEADO` en la condición del panel (D23). Criterio de hecho: `verificar:temas` en verde.
+- [x] 10h.7 Comprobaciones de cierre del frontend. Criterio de hecho: todo en verde.
+- [x] 10h.8 Guion G4 (orquestador). Criterio de hecho: cada paso registrado.
+- [x] 10h.9 Medir las líneas de T5d1. Criterio de hecho: número anotado; si pasa de 400, consultado antes del commit. Medido: 102 (82 agregadas y 20 borradas, sin `openspec/`).
 - [ ] 10h.10 (usuario) Commit: `feat(frontend): reconocer la cuenta de empleado`.
 
 ## Fase 10i: T5d2, panel según los accesos (330-430 líneas)

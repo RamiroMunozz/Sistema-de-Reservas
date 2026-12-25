@@ -5,6 +5,7 @@ import type { AvisoDeError, PerfilPropio } from "../types/index";
 import { CLASES_ENTRADA_PERFIL, CLASES_ETIQUETA_PERFIL } from "../utils/clasesCampo";
 import { clasesAviso } from "../utils/estilosEstado";
 import { camposConError, mensajeDeError } from "../utils/mensajeDeError";
+import { ETIQUETAS_ROL } from "../utils/rol";
 import {
   clasificarTelefono,
   MENSAJE_TELEFONO_INVALIDO,
@@ -171,6 +172,12 @@ export const FormularioDatosPersonales: React.FC<FormularioDatosPersonalesProps>
             value={vigente.email}
             className={CLASES_ENTRADA_PERFIL}
           />
+        </div>
+
+        {/* Texto y no campo: el rol no se edita (AUT-041). */}
+        <div>
+          <p className={CLASES_ETIQUETA_PERFIL}>Rol</p>
+          <p className="text-sm text-texto-fuerte">{ETIQUETAS_ROL[vigente.role]}</p>
         </div>
 
         <div>

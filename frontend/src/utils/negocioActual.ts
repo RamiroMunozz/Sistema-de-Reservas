@@ -1,4 +1,5 @@
 import type { NegocioDelDueno, NegocioVisible, Rol } from "../types/index";
+import { esDelPersonal } from "./rol";
 
 /** Marca de la plataforma: se muestra cuando ninguna pantalla aporta un negocio. */
 export const MARCA = "ReservaCanchas";
@@ -9,6 +10,7 @@ export type Pantalla =
   | { tipo: "panel" }
   | { tipo: "otra" };
 
+/** Negocio propio de quien lo usa: el dueño o un empleado. */
 export type EstadoNegocioDelDueno =
   | { estado: "inactivo" | "cargando" | "error" }
   | { estado: "listo"; datos: NegocioDelDueno };
@@ -59,7 +61,7 @@ export const negocioAMostrar = ({
     case "panel":
       return negocioDelDueno;
     case "otra":
-      if (rol === "DUENO") return negocioDelDueno;
+      if (esDelPersonal(rol)) return negocioDelDueno;
       return rol === "SUPER_ADMIN" ? null : recordado;
   }
 };
@@ -77,7 +79,7 @@ export const destinoDeTurnos = ({
   negocioDelDueno: EstadoNegocioDelDueno;
   recordado: EstadoRecordado;
 }): string | null => {
-  if (rol === "DUENO") {
+  if (esDelPersonal(rol)) {
     if (negocioDelDueno.estado === "listo") {
       return `/${negocioDelDueno.datos.slug}`;
     }

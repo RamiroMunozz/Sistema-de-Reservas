@@ -5,12 +5,13 @@ import type { Rol } from "../types/index";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
-  requiredRole?: Rol;
+  /** Sin lista, alcanza con tener sesión. */
+  roles?: readonly Rol[];
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
-  requiredRole,
+  roles,
 }) => {
   const { user, isAuthenticated, loading } = useAuth();
   const location = useLocation();
@@ -27,7 +28,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (requiredRole && user.role !== requiredRole) {
+  if (roles && !roles.includes(user.role)) {
     return <Navigate to="/" replace />;
   }
 

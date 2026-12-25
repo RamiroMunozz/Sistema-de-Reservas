@@ -1,6 +1,7 @@
 // Único dueño de la sesión en localStorage y de su renovación (AUT-012, AUT-024 a AUT-027).
 import axios, { isAxiosError } from "axios";
-import type { Rol, User } from "../types/index";
+import type { User } from "../types/index";
+import { ROLES } from "../utils/rol";
 
 export const URL_BASE_API: string =
   import.meta.env.VITE_API_URL || "http://localhost:3000/api/v1";
@@ -21,7 +22,6 @@ export interface SesionRecibida {
 export type ResultadoRenovacion = "renovada" | "cerrada" | "error";
 
 const CLAVES = ["token", "refreshToken", "user"] as const;
-const ROLES_VALIDOS: readonly Rol[] = ["SUPER_ADMIN", "DUENO", "JUGADOR"];
 const EVENTO_SESION = "sesion-cambiada";
 const CANDADO_RENOVACION = "sesion-renovacion";
 
@@ -40,7 +40,7 @@ const esUsuarioVigente = (valor: unknown): valor is User =>
   "id" in valor &&
   typeof valor.id === "string" &&
   "role" in valor &&
-  ROLES_VALIDOS.some((rol) => rol === valor.role);
+  ROLES.some((rol) => rol === valor.role);
 
 /** Con el almacenamiento bloqueado por el navegador no hay sesión guardada (ADM-059). */
 const leerClave = (clave: (typeof CLAVES)[number]): string | null => {

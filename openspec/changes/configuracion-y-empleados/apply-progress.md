@@ -4,9 +4,9 @@ Modo: TDD estricto. Entrega: `ask-on-risk`, cadena `stacked-to-main` (un commit 
 
 ## Estado
 
-- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) T5b2 (en `0d5bd56`, 643 líneas aceptadas, con 10d.10 sin hallazgos críticos, altos ni medios) T5c1 (en `2d079ca`, 342 líneas), T5c2 (en `337e8ea`, 910 líneas aceptadas) y de T5c3 las tareas 10g.1 a 10g.11: 175 de 232 tareas.
-- Pendientes: el ingreso del dueño en la base de desarrollo, ya migrada (10c.4, usuario), 10f.11 (commit del usuario, `feat(empleados): editar la cuenta de un empleado`, con la decisión sobre las 911 líneas) y de la fase 10g en adelante. La base de desarrollo está migrada desde el 2026-12-24.
-- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400; T5b2 mide 643; T5c1 mide 342; T5c2 mide 910 (aceptadas); T5c3 mide 803.
+- Hechas: fases 0 a 2 (T1 en `17d1e01`), T2a (en `59383d0`), T2b (en `450fe2b`, 614 líneas aceptadas), T3a (en `a32e0d5`, 481 líneas aceptadas), T3b1 (en `6449101`, 515 líneas aceptadas), T3b2 (en `69db6b1`, 603 líneas aceptadas, incluida la 7.11), T4a (en `4860c1a`, 358 líneas, con G0 correcto), T4b (en `f426186`, 403 líneas aceptadas, con G1 y G2 correctos), T4c (en `8465554`, 514 líneas aceptadas, con G7 correcto), T4d (en `cd2ee33`, 189 líneas, con G8 correcto), T5a (servidor, en `e6c5f56`, 440 líneas aceptadas, con 10.14 sin fugas), la documentación de la ampliación (`b6bafb9`) T5b1 (en `4ab2e6e`, 400 líneas) T5b2 (en `0d5bd56`, 643 líneas aceptadas, con 10d.10 sin hallazgos críticos, altos ni medios) T5c1 (en `2d079ca`, 342 líneas), T5c2 (en `337e8ea`, 910 líneas aceptadas) T5c3 (en `e2a081b`, 803 líneas aceptadas) y de T5d1 las tareas 10h.1 a 10h.9: 185 de 232 tareas.
+- Pendientes: el ingreso del dueño en la base de desarrollo, ya migrada (10c.4, usuario), el commit de T5d1 (10h.10, usuario) y de la fase 10i en adelante.
+- T1 midió 452 líneas y se aceptó en un solo commit; T2a mide 356; T2b mide 614; T3a mide 481; T3b1 mide 515; T3b2 mide 603; T4a mide 358; T4b mide 403 (aceptadas); T4c mide 514 (aceptadas); T4d mide 189; T5a mide 440; T5b1 mide 400; T5b2 mide 643; T5c1 mide 342; T5c2 mide 910 (aceptadas); T5c3 mide 803 (aceptadas); T5d1 mide 102.
 
 ## Fase 0
 
@@ -1190,3 +1190,58 @@ Hechas 10g.1 a 10g.11. Pendiente 10g.12 (commit del usuario). Código y pruebas 
 - Cambio de contraseña propio: si la eliminación confirma antes de la lectura previa, responde 400 y no el 401 de D36; no escribe.
 - Carreras de D36 sin prueba propia: renovación, cambio de contraseña propio, cambio de estado y alta con el correo liberado, contra la eliminación.
 - No verificado: CI con PostgreSQL 15 y navegador (la pantalla llega en T5d2 y T6).
+
+## T5d1: rol, rutas y tema del empleado (2026-12-25)
+
+Solo frontend. TDD estricto no aplica (es solo del backend, que no se tocó).
+
+| Archivo | Cambio |
+|---|---|
+| `frontend/src/utils/rol.ts` (nuevo) | `ETIQUETAS_ROL`, `ROLES`, `ROLES_DEL_PERSONAL`, `ROLES_CON_RESERVAS` y `esDelPersonal` (D20) |
+| `frontend/src/types/index.ts`, `frontend/src/api/sesion.ts` | `Rol` suma `EMPLEADO`; la sesión guardada se valida con `ROLES` |
+| `frontend/src/components/ProtectedRoute.tsx`, `frontend/src/App.tsx` | `requiredRole` pasa a `roles`; `/admin` para el personal y `/mis-reservas` para todos menos el empleado (D21) |
+| `frontend/src/context/NegocioContext.tsx`, `frontend/src/utils/negocioActual.ts`, `frontend/src/utils/tema.ts` | `esDelPersonal` en lugar de comparar con `DUENO`; comentarios al día |
+| `frontend/src/utils/opcionesNavegacion.ts` | Opciones del empleado: turnos, panel, usuario y cerrar sesión |
+| `frontend/src/components/FormularioDatosPersonales.tsx` | "Rol" como texto, sin campo |
+| `frontend/index.html`, `frontend/scripts/coherencia-temas.mjs` | El script del `<head>` incluye `EMPLEADO`; cuatro casos nuevos y comparación de la condición con `ROLES_DEL_PERSONAL` (D23) |
+
+Fallo previo observado de `verificar:temas`, en dos pasos:
+
+1. Solo con 10h.1: `ENOENT` al abrir `src/utils/rol.ts`, que todavía no existía.
+2. Con `rol.ts` y sin 10h.6: 4 incoherencias (roles de la condición `["DUENO"]` frente a `["DUENO","EMPLEADO"]`; "panel de un empleado" `oscuro` en lugar de `lino`; "perfil de un empleado con otro negocio visitado" `claro` en lugar de `lino`; "empleado sin su negocio en la caché" `claro` en lugar de `oscuro`). El cuarto caso nuevo, "panel con otro empleado", ya pasaba.
+
+| Comprobación | Resultado |
+|---|---|
+| `npm run lint` | Sin avisos |
+| `npm run build` | Correcto (la primera corrida falló porque faltaba importar `esDelPersonal` en `NegocioContext.tsx`; corregido) |
+| `npm run verificar:paleta` | Total 0 |
+| `npm run verificar:contraste` | Todos los pares cumplen en 5 temas |
+| `npm run verificar:temas` | 5 temas, 5 rutas fijas y 43 casos del script |
+
+Arnés temporal (módulos cargados con Vite en modo SSR, sin puertos, borrado al terminar):
+
+- Sesión guardada: se conserva con `EMPLEADO`, `DUENO`, `JUGADOR` y `SUPER_ADMIN`; se descarta con `ADMIN`.
+- Menú del empleado: turnos, panel, usuario y cerrar sesión; los demás roles sin cambios.
+- Destino del empleado: su negocio, o el recordado si su consulta falla; la barra muestra su negocio fuera de la página de otro.
+- Rutas: `/mis-reservas` no monta la página para el empleado; `/admin` monta solo para dueño y empleado; `/perfil` monta para los cuatro roles.
+- "Mi Perfil": "Súper admin", "Admin", "Cliente" y "Plataforma", con los mismos cuatro campos de entrada (ninguno para el rol).
+
+Trabajo por unidad: prueba enfocada `verificar:temas` (43 casos, correcto); ejecución real en el navegador pendiente (G4, del orquestador); reversa: revertir los 11 archivos modificados y borrar `rol.ts`, sin efecto en servidor ni datos.
+
+Líneas: 102 (82 agregadas y 20 borradas, sin `openspec/`), por debajo de la estimación de 170 a 230 y del presupuesto de 400.
+
+Desvíos del diseño: ninguno. Las búsquedas de roles en `frontend/src`, `index.html` y `scripts` no encontraron usos fuera de los que lista D20, D21 y D23.
+
+Pendientes: G4 (10h.8), commit `feat(frontend): reconocer la cuenta de empleado` (10h.10) y T5d2. Hasta T5d2, un empleado ve el panel del dueño con respuestas 403 en lo que no tiene permitido. Firefox y lector de pantalla sin verificar.
+
+### Revisión y guion G4 de T5d1 (orquestador, 2026-12-25)
+
+- Diff leído completo contra D20, D21 y D23, sin correcciones. `lint`, `build`, `verificar:paleta`, `verificar:contraste` y `verificar:temas` repetidos: código 0.
+- **G4 correcto** en Chromium, con una compilación aparte en 5190 y el servidor en 3101 contra `reservas_prueba` (tema "Lino"; servidores detenidos y semilla recargada):
+  1. Barra del empleado: "Turnos Disponibles", "Panel Canchero", "Mi Perfil" y cerrar sesión, en ese orden, también en el menú a 360 px y sin desborde.
+  2. La raíz y "Mis reservas" llevan a `/principal`; en la segunda no sale ningún pedido de reservas propias.
+  3. Al recargar el panel, "Lino" queda fijado a los 18,5 ms, sin `<body>` todavía y antes del primer pintado (52 ms): sin destello. En el perfil, la misma secuencia de valores.
+  4. Con el panel del dueño en "Configuración", cerrar sesión e ingresar el empleado en otra pestaña lleva la primera a `/login`, con la barra del empleado. Se repite en G3.
+  5. Rótulos: "Súper admin", "Admin", "Cliente" y "Plataforma", como texto.
+  6. Reserva como cliente (figura en "Mis reservas") y como invitado: sin cambios.
+- Previsto hasta T5d2: el panel del empleado muestra las cinco pestañas, con 403 en las estadísticas.

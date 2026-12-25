@@ -12,6 +12,7 @@ import { MyBookingsPage } from "./pages/MyBookingsPage";
 import { AdminDashboard } from "./pages/AdminDashboard";
 import { PerfilPage } from "./pages/PerfilPage";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import { ROLES_CON_RESERVAS, ROLES_DEL_PERSONAL } from "./utils/rol";
 
 export const App: React.FC = () => {
   return (
@@ -33,7 +34,7 @@ export const App: React.FC = () => {
                 <Route
                   path="/mis-reservas"
                   element={
-                    <ProtectedRoute>
+                    <ProtectedRoute roles={ROLES_CON_RESERVAS}>
                       <MyBookingsPage />
                     </ProtectedRoute>
                   }
@@ -49,7 +50,7 @@ export const App: React.FC = () => {
                 <Route
                   path="/admin"
                   element={
-                    <ProtectedRoute requiredRole="DUENO">
+                    <ProtectedRoute roles={ROLES_DEL_PERSONAL}>
                       <AdminDashboard />
                     </ProtectedRoute>
                   }
