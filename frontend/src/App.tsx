@@ -2,6 +2,7 @@ import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { NegocioProvider } from "./context/NegocioContext";
+import { AvisoServidorIniciando } from "./components/AvisoServidorIniciando";
 import { Navbar } from "./components/Navbar";
 import { RaizDelSitio } from "./components/RaizDelSitio";
 import { LoginPage } from "./pages/LoginPage";
@@ -21,6 +22,7 @@ export const App: React.FC = () => {
         <NegocioProvider>
           <div className="min-h-screen bg-fondo text-texto flex flex-col">
             <Navbar />
+            <AvisoServidorIniciando />
             <main className="flex-1">
               {/* Las rutas fijas se replican en `pantallaDeRuta` (utils/negocioActual.ts). */}
               <Routes>

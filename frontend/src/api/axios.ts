@@ -1,4 +1,5 @@
 import axios, { isAxiosError } from "axios";
+import { vigilarDemora } from "./esperaServidor";
 import { avisarSiFaltaPermiso } from "./faltaDePermiso";
 import { URL_BASE_API, consultarSesion, renovarSesion } from "./sesion";
 
@@ -16,6 +17,7 @@ const PREFIJO_BEARER = "Bearer ";
 const api = axios.create({
   baseURL: URL_BASE_API,
 });
+vigilarDemora(api);
 
 api.interceptors.request.use((config) => {
   const sesion = consultarSesion();

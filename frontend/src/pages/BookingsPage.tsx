@@ -136,6 +136,9 @@ const CLASES_CAMPO =
 const CLASES_ACCION =
   "w-full py-3 bg-acento hover:bg-acento-hover text-sobre-acento font-bold rounded-control transition text-sm flex items-center justify-center gap-2 disabled:opacity-50";
 
+const CLASES_REINTENTAR =
+  "min-h-11 px-3 py-1.5 rounded-control border border-error text-error text-xs font-semibold hover:bg-error/10 transition";
+
 export const BookingsPage: React.FC = () => {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -155,12 +158,15 @@ export const BookingsPage: React.FC = () => {
   );
   const [loading, setLoading] = useState(true);
   const [negocioNoEncontrado, setNegocioNoEncontrado] = useState(false);
+  // Falló la consulta del negocio o la de sus canchas, sin ser un 404 (CAN-013).
+  const [errorDeCarga, setErrorDeCarga] = useState(false);
   // Instante de referencia; se renueva al cargar la disponibilidad.
   const [ahora, setAhora] = useState<number>(() => Date.now());
 
   // Turnos reales del día por ID de cancha, en el orden del servidor (CAN-005).
+  // Nulo: falló la consulta de esa cancha (CAN-013).
   const [turnosPorCancha, setTurnosPorCancha] = useState<
-    Record<string, TurnoDisponible[]>
+    Record<string, TurnoDisponible[] | null>
   >({});
 
   // Estado del Modal de Pago
@@ -181,6 +187,7 @@ export const BookingsPage: React.FC = () => {
       try {
         setLoading(true);
         setNegocioNoEncontrado(false);
+        setErrorDeCarga(false);
 
         // 1. Obtener el negocio (política de cobro) y sus canchas; se releen con cada
         // carga para no ofrecer una acción de una política ya cambiada.
@@ -212,7 +219,7 @@ export const BookingsPage: React.FC = () => {
 
         // 2. Obtener disponibilidad para la fecha seleccionada
         if (loadedCourts.length > 0 && selectedDate) {
-          const availabilityMap: Record<string, TurnoDisponible[]> = {};
+          const availabilityMap: Record<string, TurnoDisponible[] | null> = {};
 
           await Promise.all(
             loadedCourts.map(async (court) => {
@@ -222,7 +229,7 @@ export const BookingsPage: React.FC = () => {
                 );
                 availabilityMap[court.id] = res.data.slots;
               } catch {
-                availabilityMap[court.id] = [];
+                availabilityMap[court.id] = null;
               }
             }),
           );
@@ -241,7 +248,10 @@ export const BookingsPage: React.FC = () => {
           }
         } else {
           console.error("Error al cargar datos y disponibilidad:", err);
-          if (isMounted) informarNegocioDeLaPantalla(pathname, "error");
+          if (isMounted) {
+            setErrorDeCarga(true);
+            informarNegocioDeLaPantalla(pathname, "error");
+          }
         }
       } finally {
         if (isMounted && !redirigiendo) {
@@ -294,6 +304,9 @@ export const BookingsPage: React.FC = () => {
     });
     setBookingError(null);
   };
+
+  // Repite la carga completa con la fecha y el filtro elegidos.
+  const handleReintentar = () => setRefreshKey((previo) => previo + 1);
 
   // Reserva con sesión (RES-020, PAG-019): la política del negocio decide el cobro. Si la
   // reserva nace PENDING se pide la preferencia y se redirige; si nace CONFIRMED (pago en el
@@ -482,6 +495,24 @@ export const BookingsPage: React.FC = () => {
         <div className="text-center py-12 text-texto-suave text-sm">
           Cargando canchas y disponibilidad...
         </div>
+      ) : errorDeCarga ? (
+        <div
+          role="alert"
+          className={`p-4 rounded-panel flex flex-wrap items-center justify-between gap-3 text-sm ${clasesAviso("error")}`}
+        >
+          <span>No se pudieron cargar las canchas.</span>
+          <button
+            type="button"
+            onClick={handleReintentar}
+            className={CLASES_REINTENTAR}
+          >
+            Reintentar
+          </button>
+        </div>
+      ) : courts.length === 0 ? (
+        <div className="bg-superficie border border-borde rounded-panel p-8 text-center text-texto-suave text-sm">
+          Este negocio todavía no tiene canchas disponibles.
+        </div>
       ) : filteredCourts.length === 0 ? (
         <div className="bg-superficie border border-borde rounded-panel p-8 text-center text-texto-suave text-sm">
           No se encontraron canchas disponibles para este filtro.
@@ -522,7 +553,20 @@ export const BookingsPage: React.FC = () => {
                   Horarios:
                 </span>
 
-                {(turnosPorCancha[court.id] ?? []).length === 0 ? (
+                {turnosPorCancha[court.id] === null ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-error">
+                      No se pudieron cargar los turnos.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleReintentar}
+                      className={CLASES_REINTENTAR}
+                    >
+                      Reintentar
+                    </button>
+                  </div>
+                ) : (turnosPorCancha[court.id] ?? []).length === 0 ? (
                   <p className="text-xs text-texto-tenue">
                     Esta cancha no ofrece turnos este día.
                   </p>

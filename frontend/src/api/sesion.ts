@@ -2,6 +2,7 @@
 import axios, { isAxiosError } from "axios";
 import type { User } from "../types/index";
 import { ROLES } from "../utils/rol";
+import { vigilarDemora } from "./esperaServidor";
 
 export const URL_BASE_API: string =
   import.meta.env.VITE_API_URL || "http://localhost:3000/api/v1";
@@ -33,6 +34,7 @@ const clienteSesion = axios.create({
   baseURL: URL_BASE_API,
   timeout: TIEMPO_MAXIMO_SESION_MS,
 });
+vigilarDemora(clienteSesion);
 
 const esUsuarioVigente = (valor: unknown): valor is User =>
   typeof valor === "object" &&
