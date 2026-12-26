@@ -64,27 +64,27 @@ No se pide `size:exception` por adelantado. Cada tramo se mide antes de su commi
 
 ## Fase 1: T1, compilación, blueprint y CI
 
-- [ ] 1.1 (usuario) Commitear la planificación. Mensaje sugerido: `docs(openspec): planificar despliegue con propuesta, specs, diseño y tareas`.
+- [x] 1.1 (usuario) Commitear la planificación. Mensaje sugerido: `docs(openspec): planificar despliegue con propuesta, specs, diseño y tareas`.
 - [x] 1.2 Línea de base: `tsc`, `test:unit`, `test:db` y los cinco comandos del frontend; anotar rama, commit y resultados en `openspec/changes/despliegue/apply-progress.md`.
 - [x] 1.3 RED: borrar la carpeta local `backend/dist`, ejecutar `npm run build` y registrar que emite `dist/src/server.js` y que no existe `dist/server.js`.
 - [x] 1.4 GREEN (D1): crear `backend/tsconfig.build.json`, cambiar `build` en `backend/package.json` y agregar `scripts/**/*` al `include` de `backend/tsconfig.json`; comprobar `dist/server.js`, sin `dist/src`, y que `npm start` contra `reservas_prueba` responde 200 en la ruta de salud.
 - [x] 1.5 Crear `render.yaml` según D5 a D8 (sin secretos ni variables de Mercado Pago), con los nombres confirmados por el orquestador; verificar el formato contra la documentación vigente del blueprint de Render.
 - [x] 1.6 Agregar a `.github/workflows/ci.yml` los pasos de D4: compilar para producción y arrancar el backend compilado antes de las pruebas `db`.
 - [x] 1.7 REFACTOR y cierre: `tsc`, `test:unit`, `test:db` y `build`; revisar el diff en busca de secretos y medir las líneas.
-- [ ] 1.8 (usuario) Commit: `build(despliegue): compilar para producción y declarar los servicios de Render`.
+- [x] 1.8 (usuario) Commit: `build(despliegue): compilar para producción y declarar los servicios de Render`.
 
 ## Fase 2: T2a, reglas y servicio de la carga inicial (NEG-041)
 
-- [ ] 2.1 Verificar con Context7 (Prisma 5.22) las opciones de la transacción interactiva, `datasourceUrl` y `migrate deploy` por CLI; anotar lo no confirmado.
-- [ ] 2.2 RED: crear `backend/tests/cargaInicialReglas.test.ts` (`unit`): correo mal formado, contraseña débil, cuenta sin teléfono, nombre de negocio inválido, complejo sin nombre o sin dirección, textos que quedan vacíos al recortar, topes 150, 255 y 30, teléfono del complejo vacío como ausente, correos iguales con distintas mayúsculas o espacios (error en `dueno.email`) y `leerDestino` sin credenciales y con cadenas mal formadas.
-- [ ] 2.3 GREEN: crear `backend/src/modules/negocios/cargaInicial.dto.ts` (D10), reutilizando `registerSchema` y `nombreNegocioSchema`.
-- [ ] 2.4 Crear `backend/tests/cargaInicial.test.ts` (`db`) con base temporal propia (nombre aleatorio, `migrate deploy`, borrado al final) y registrarlo en `backend/tests/clasificacion/archivosConBase.ts`.
-- [ ] 2.5 RED en ese archivo: carga correcta (slug, estado, política, tema y seña intactos, contraseñas como hash); segunda ejecución con otros datos; negativa con solo un usuario, solo un complejo, un segundo negocio o sin `principal`, sin cambios; fallo al escribir el complejo, sin cambios; dos cargas simultáneas con dos clientes (una carga y la otra se niega); ingreso de ambas cuentas y alta de una cancha por la API.
-- [ ] 2.6 GREEN: crear `backend/src/modules/negocios/cargaInicial.service.ts` con `motivoDeNegativa` y `cargarBaseNueva` según D11 (hashes antes de la transacción, `lock_timeout`, bloqueo `(6, 0)`).
-- [ ] 2.7 Comprobar por mutación que, sin el bloqueo, falla la prueba de cargas simultáneas; restaurar y anotar el resultado.
-- [ ] 2.8 REFACTOR: anotar el espacio de bloqueo 6 en `backend/src/modules/negocios/direcciones.ts` y limpiar sin cambiar comportamiento.
-- [ ] 2.9 Cierre: `tsc`, `test:unit` y `test:db` completos, sin omitidas, y medir las líneas.
-- [ ] 2.10 Lanzar el agente `revisor-multitenant` sobre el diff y resolver o registrar sus hallazgos.
+- [x] 2.1 Verificar con Context7 (Prisma 5.22) las opciones de la transacción interactiva, `datasourceUrl` y `migrate deploy` por CLI; anotar lo no confirmado. (Context7 no disponible: comprobado en los tipos instalados y en ejecución)
+- [x] 2.2 RED: crear `backend/tests/cargaInicialReglas.test.ts` (`unit`): correo mal formado, contraseña débil, cuenta sin teléfono, nombre de negocio inválido, complejo sin nombre o sin dirección, textos que quedan vacíos al recortar, topes 150, 255 y 30, teléfono del complejo vacío como ausente, correos iguales con distintas mayúsculas o espacios (error en `dueno.email`) y `leerDestino` sin credenciales y con cadenas mal formadas.
+- [x] 2.3 GREEN: crear `backend/src/modules/negocios/cargaInicial.dto.ts` (D10), reutilizando `registerSchema` y `nombreNegocioSchema`.
+- [x] 2.4 Crear `backend/tests/cargaInicial.test.ts` (`db`) con base temporal propia (nombre aleatorio, `migrate deploy`, borrado al final) y registrarlo en `backend/tests/clasificacion/archivosConBase.ts`.
+- [x] 2.5 RED en ese archivo: carga correcta (slug, estado, política, tema y seña intactos, contraseñas como hash); segunda ejecución con otros datos; negativa con solo un usuario, solo un complejo, un segundo negocio o sin `principal`, sin cambios; fallo al escribir el complejo, sin cambios; dos cargas simultáneas con dos clientes (una carga y la otra se niega); ingreso de ambas cuentas y alta de una cancha por la API.
+- [x] 2.6 GREEN: crear `backend/src/modules/negocios/cargaInicial.service.ts` con `motivoDeNegativa` y `cargarBaseNueva` según D11 (hashes antes de la transacción, `lock_timeout`, bloqueo `(6, 0)`).
+- [x] 2.7 Comprobar por mutación que, sin el bloqueo, falla la prueba de cargas simultáneas; restaurar y anotar el resultado.
+- [x] 2.8 REFACTOR: anotar el espacio de bloqueo 6 en `backend/src/modules/negocios/direcciones.ts` y limpiar sin cambiar comportamiento.
+- [x] 2.9 Cierre: `tsc`, `test:unit` y `test:db` completos, sin omitidas, y medir las líneas.
+- [x] 2.10 Lanzar el agente `revisor-multitenant` sobre el diff y resolver o registrar sus hallazgos.
 - [ ] 2.11 (usuario) Commit: `feat(negocios): agregar la carga inicial de una base nueva`.
 
 ## Fase 3: T2b, conversación, consola y script (depende de T2a)
