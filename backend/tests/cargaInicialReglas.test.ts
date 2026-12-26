@@ -103,6 +103,10 @@ describe("Destino de la cadena de conexión (NEG-041)", () => {
     "postgresql://usuario:12?secreta@servidor/base",
     "postgresql://usuario:12#secreta@servidor/base",
     "postgresql://usuario:secreta@servidor:puerto/base",
+    // Un fragmento o el parámetro `host` mostrarían un destino falso o parte de la contraseña.
+    "postgresql://usuario:secreta@servidor/base#resto",
+    "postgresql://usuario:secreta@servidor/base?host=otro.ejemplo.test",
+    "postgresql://usuario:secreta@servidor/base?sslmode=require&host=",
   ])("rechaza la cadena mal formada %j", (cadena) => {
     expect(leerDestino(cadena)).toBeNull();
   });

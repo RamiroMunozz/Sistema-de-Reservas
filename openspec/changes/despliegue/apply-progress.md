@@ -1,6 +1,6 @@
 # Avance: despliegue (N.º 25)
 
-**Estado:** T1 commiteado; T2a terminado, a la espera del commit del usuario. Rama `desarrollo`, base `e8df603`.
+**Estado:** T1 y T2a commiteados; T2b terminado, a la espera del ensayo y del commit del usuario. Rama `desarrollo`, base `e8df603`.
 
 ## Línea de base (1.2)
 
@@ -26,3 +26,15 @@ Commit de T1: `1857791` (planificación en `84b6e8c`). CI en verde, incluidos lo
 - **Tamaño:** unas 498 líneas (143 de código); el usuario aceptó un solo commit.
 - **Desvíos:** `negocio.update` filtra por `slug`, único. En 2.1, Context7 no estuvo disponible: las opciones de Prisma se comprobaron en los tipos instalados y en ejecución.
 - **Para T2b:** `leerDestino` debe rechazar también una cadena con fragmento (`#`) o con el parámetro `host`, que harían mostrar un destino falso o parte de la contraseña. Los errores de Prisma se propagan crudos: el flujo nunca imprime su mensaje (D15).
+
+Commit de T2a: `f84730a`, con la CI en verde.
+
+## T2b: conversación, consola y script (2026-12-25)
+
+- **RED:** flujo y consola, 37 fallan; `leerDestino` con fragmento o `host`, 3 fallan; conexión explícita, 8 fallan. **GREEN:** 77 de 77.
+- **Mutaciones detectadas:** sin `CARGAR`, imprimir `error.message`, sin comparar contraseñas, URL del entorno, eco activo, con historial y sin descartar lo tecleado entre preguntas.
+- **Cierre, repetido por el orquestador:** `tsc` sin errores, `unit` 2167 de 2167, `db` 971 de 971, `build` sin `scripts` en `dist` y salida 1 sin terminal interactiva.
+- **Agregado del orquestador, posterior a esas corridas:** reconectar antes de guardar, porque Neon suspende la base a los 5 minutos. RED 1 de 43, GREEN 43 de 43 y `tsc` sin errores. En una base real, al cortar la conexión antes de guardar: sin reconexión, error P1017 y nada guardado; con reconexión, carga completa.
+- **Desvíos:** `$connect()` explícito, porque Prisma 5.22 solo informa el código de una conexión fallida al conectar; una cadena mal formada se vuelve a pedir. En 3.1, Context7 no estuvo disponible: `readline` se comprobó en los tipos y en ejecución.
+- **Tamaño:** unas 681 líneas (295 de `scripts/`); el usuario aceptó un solo commit.
+- **Pendiente:** ensayo del usuario en PowerShell (3.8) contra la base temporal `ensayo_carga` (puerto 5434), que después borra el agente.

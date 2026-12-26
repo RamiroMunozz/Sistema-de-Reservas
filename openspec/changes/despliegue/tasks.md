@@ -85,17 +85,17 @@ No se pide `size:exception` por adelantado. Cada tramo se mide antes de su commi
 - [x] 2.8 REFACTOR: anotar el espacio de bloqueo 6 en `backend/src/modules/negocios/direcciones.ts` y limpiar sin cambiar comportamiento.
 - [x] 2.9 Cierre: `tsc`, `test:unit` y `test:db` completos, sin omitidas, y medir las líneas.
 - [x] 2.10 Lanzar el agente `revisor-multitenant` sobre el diff y resolver o registrar sus hallazgos.
-- [ ] 2.11 (usuario) Commit: `feat(negocios): agregar la carga inicial de una base nueva`.
+- [x] 2.11 (usuario) Commit: `feat(negocios): agregar la carga inicial de una base nueva`.
 
 ## Fase 3: T2b, conversación, consola y script (depende de T2a)
 
-- [ ] 3.1 Verificar con Context7 (Node 24) `readline` con `terminal`, `historySize` y salida silenciada.
-- [ ] 3.2 RED: crear `backend/tests/flujoCargaInicial.test.ts` (`unit`, con `Consola` y cliente falsos, y `vi.mock` que lanza si se importa `core/config/prisma.js`): se usa la cadena ingresada y no la del entorno; negativa antes de pedir datos; repetición de un campo inválido; contraseña que no coincide; correos iguales; resumen con servidor, base, negocio, complejo y correos; sin escribir `CARGAR` no se llama al servicio; resultados `CARGADA`, `NEGADA`, `CANCELADA` y `ERROR`.
-- [ ] 3.3 RED en el mismo archivo: cada código de D15 y el error sin código dan su mensaje; en toda salida (éxito, negativa, cancelación, error de conexión y de escritura) no aparecen las contraseñas, la cadena ni `error.message`.
-- [ ] 3.4 GREEN: crear `backend/scripts/flujoCargaInicial.ts` (D12, D13 y D15).
-- [ ] 3.5 Crear `backend/scripts/consola.ts` (D14): entrada visible y oculta, negativa sin TTY con código 1 y Ctrl+C con código 130.
-- [ ] 3.6 Crear `backend/scripts/carga-inicial.ts` y el script `carga:inicial` en `backend/package.json`; comprobar que sin terminal interactiva sale con código 1.
-- [ ] 3.7 REFACTOR y cierre: `tsc` (cubre `scripts`), `test:unit`, `test:db` y `build` (sin `scripts` en `dist`); medir las líneas.
+- [x] 3.1 Verificar con Context7 (Node 24) `readline` con `terminal`, `historySize` y salida silenciada. (Context7 no disponible: comprobado en los tipos instalados y en ejecución)
+- [x] 3.2 RED: crear `backend/tests/flujoCargaInicial.test.ts` (`unit`, con `Consola` y cliente falsos, y `vi.mock` que lanza si se importa `core/config/prisma.js`): se usa la cadena ingresada y no la del entorno; negativa antes de pedir datos; repetición de un campo inválido; contraseña que no coincide; correos iguales; resumen con servidor, base, negocio, complejo y correos; sin escribir `CARGAR` no se llama al servicio; resultados `CARGADA`, `NEGADA`, `CANCELADA` y `ERROR`.
+- [x] 3.3 RED en el mismo archivo: cada código de D15 y el error sin código dan su mensaje; en toda salida (éxito, negativa, cancelación, error de conexión y de escritura) no aparecen las contraseñas, la cadena ni `error.message`.
+- [x] 3.4 GREEN: crear `backend/scripts/flujoCargaInicial.ts` (D12, D13 y D15).
+- [x] 3.5 Crear `backend/scripts/consola.ts` (D14): entrada visible y oculta, negativa sin TTY con código 1 y Ctrl+C con código 130.
+- [x] 3.6 Crear `backend/scripts/carga-inicial.ts` y el script `carga:inicial` en `backend/package.json`; comprobar que sin terminal interactiva sale con código 1.
+- [x] 3.7 REFACTOR y cierre: `tsc` (cubre `scripts`), `test:unit`, `test:db` y `build` (sin `scripts` en `dist`); medir las líneas.
 - [ ] 3.8 (usuario) Ensayo en PowerShell con `npm run carga:inicial` contra una base local temporal ya migrada (la prepara y la borra el agente): entrada oculta, flecha arriba sin recuperar secretos, confirmación, carga y segunda ejecución negada.
 - [ ] 3.9 (usuario) Commit: `feat(negocios): ejecutar la carga inicial desde la consola`.
 

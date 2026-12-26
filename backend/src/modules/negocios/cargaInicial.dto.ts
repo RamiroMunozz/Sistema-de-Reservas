@@ -53,11 +53,13 @@ export const leerDestino = (cadena: string): { servidor: string; base: string } 
   // El error de `new URL` incluye el texto recibido: se descarta.
   if (!URL.canParse(cadena)) return null;
 
-  const { protocol, host, pathname } = new URL(cadena);
+  const { protocol, host, pathname, hash, searchParams } = new URL(cadena);
   const base = pathname.slice(1);
   const esPostgres = protocol === "postgresql:" || protocol === "postgres:";
   // Una barra o una arroba en la base delata una contraseña sin codificar: mostrarla la filtraría.
   if (!esPostgres || !host || !base || /[/@]/.test(base)) return null;
+  // Con un fragmento o con `host`, lo que se muestra no sería el destino real o incluiría la clave.
+  if (hash || searchParams.has("host")) return null;
 
   return { servidor: host, base };
 };
