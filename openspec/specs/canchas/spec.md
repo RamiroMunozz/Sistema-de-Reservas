@@ -2,7 +2,7 @@
 
 ## Propósito
 
-Describe el catálogo de canchas tal como está implementado hoy (multi-tenant): el modelo `Court`/`CourtSchedule`, la consulta pública (listado, detalle y disponibilidad por cancha), el alta y la modificación por parte de un administrador, y las pantallas del frontend que las muestran y las gestionan. El dueño edita el horario de cada cancha por día de la semana (apertura, cierre y duración del turno) y la disponibilidad genera los turnos de ese horario, incluido el cierre pasada la medianoche; una cancha sin horario cargado se comporta como el horario por defecto (08:00 a 23:00 con turnos de 60 minutos).
+Describe el catálogo de canchas tal como está implementado hoy (multi-tenant): el modelo `Court`/`CourtSchedule`, la consulta pública (listado, detalle y disponibilidad por cancha), el alta y la modificación por parte de un administrador, y las pantallas del frontend que las muestran y las gestionan. El dueño edita el horario de cada cancha por día de la semana (apertura, cierre y duración del turno) y la disponibilidad genera los turnos de ese horario, incluido el cierre pasada la medianoche; una cancha sin horario cargado se comporta como el horario por defecto (08:00 a 23:00 con turnos de 60 minutos). El empleado con el acceso `ADMINISTRAR_CANCHAS` (AUT-042) crea, edita, fija precios y horarios, y activa y desactiva las canchas de su negocio (CAN-011).
 
 ## Requisitos
 
@@ -451,12 +451,12 @@ Motivo: la modificación hereda la normalización del deporte del alta.
 
 ### CAN-011: Protección de la gestión de canchas
 
-El sistema DEBE exigir token válido y rol `DUENO` en `POST /api/v1/admin/courts` y `PATCH /api/v1/admin/courts/:id`: 401 sin token o con token inválido o vencido, y 403 con "No tienes los permisos necesarios para realizar esta acción" para un usuario sin rol `DUENO` (`JUGADOR` o `SUPER_ADMIN`). La protección es la misma que para el resto de `/admin/*` (ver `reservas`, RES de control de acceso, y `autenticacion`).
+El sistema DEBE exigir token válido y rol `DUENO` o `EMPLEADO` en `POST /api/v1/admin/courts`, `PATCH /api/v1/admin/courts/:id` y `PUT /api/v1/admin/courts/:id/horarios`: 401 sin token o con token inválido o vencido, o de un empleado desactivado (AUT-039), y 403 con "No tienes los permisos necesarios para realizar esta acción" para un `JUGADOR`, un `SUPER_ADMIN` o un `EMPLEADO` sin el permiso `ADMINISTRAR_CANCHAS` (AUT-042). El porcentaje de seña del complejo (`/api/v1/admin/complexes/:id/deposit-percent`) sigue siendo solo del `DUENO` (ADM-015, AUT-040).
 
-Motivo: roles nuevos (AUT-015).
-(Previously: exigía el rol `ADMIN`.)
+Motivo: el empleado gestiona las canchas; la seña es dinero del negocio y queda con el dueño.
+(Previously: exigía el rol `DUENO`.)
 
-#### Escenario: Usuario sin rol de dueño
+#### Escenario: Usuario sin rol del personal
 - Dado un usuario autenticado con rol `JUGADOR` o `SUPER_ADMIN`
 - Cuando llama a `POST /api/v1/admin/courts`
 - Entonces responde 403 con "No tienes los permisos necesarios para realizar esta acción"
@@ -465,6 +465,21 @@ Motivo: roles nuevos (AUT-015).
 - Dada una solicitud sin cabecera `Authorization`
 - Cuando llama a `PATCH /api/v1/admin/courts/:id`
 - Entonces responde 401 con "Token no proporcionado o inválido."
+
+#### Escenario: Empleado sin el permiso
+- Dado un empleado activo de A sin `ADMINISTRAR_CANCHAS`
+- Cuando llama a `POST`, `PATCH` o `PUT .../horarios`
+- Entonces responde 403 y ninguna cancha cambia
+
+#### Escenario: Empleado gestiona una cancha
+- Dado un empleado activo de A con `ADMINISTRAR_CANCHAS`
+- Cuando crea una cancha en un complejo de A, cambia su precio, sus horarios y la desactiva
+- Entonces cada pedido responde como para el dueño (201 y 200)
+
+#### Escenario: Empleado sobre una cancha de otro negocio
+- Dado un empleado de A con `ADMINISTRAR_CANCHAS` y una cancha de B
+- Cuando llama a `PATCH` o a `PUT .../horarios` con su id
+- Entonces responde 404 con "Cancha no encontrada", igual que para una cancha inexistente, y la cancha de B no cambia
 
 ### CAN-012: Modelo de datos de la cancha
 
@@ -642,15 +657,16 @@ Motivo: el requisito citaba rutas inexistentes; el comportamiento no cambia.
 
 ### CAN-016: Canchas del panel del dueño
 
-El sistema DEBE devolver con `GET /api/v1/admin/complexes` (solo `DUENO`) los complejos del negocio del dueño, ordenados por `createdAt` ascendente, cada uno con `id`, `name`, `address`, `depositPercent` y `courts`. `courts` DEBE contener todas las canchas del complejo, activas e inactivas, ordenadas por `name`, y cada cancha DEBE incluir, además de sus datos, `reservasFuturas`: un entero mayor o igual que 0. NO DEBE incluir complejos, canchas ni reservas de otros negocios. DEBE responder 401 sin token válido y 403 a un `JUGADOR` o un `SUPER_ADMIN`.
+El sistema DEBE devolver con `GET /api/v1/admin/complexes` (personal del negocio: `DUENO` o `EMPLEADO`) los complejos del negocio de quien consulta, ordenados por `createdAt` ascendente, cada uno con `id`, `name`, `address`, `depositPercent` y `courts`. `courts` DEBE contener todas las canchas del complejo, activas e inactivas, ordenadas por `name`, y cada cancha DEBE incluir, además de sus datos, `reservasFuturas`: un entero mayor o igual que 0. NO DEBE incluir complejos, canchas ni reservas de otros negocios. DEBE responder 401 sin token válido y 403 a un `JUGADOR` o un `SUPER_ADMIN`.
 
 `reservasFuturas` DEBE contar las reservas de esa cancha cuyo turno todavía no empezó y que están `CONFIRMED`, o `PENDING` no vencidas (`expiresAt` nulo o posterior al instante actual). "Todavía no empezó" significa `startTime` posterior al ahora del negocio (hora de reloj de `America/Argentina/Buenos_Aires` con rótulo UTC, RES-019), nunca al instante real. NO DEBE contar el turno en curso ni las reservas `COMPLETED`, `CANCELLED` o `EXPIRED`.
 
-Motivo: el panel necesita ver las canchas inactivas para reactivarlas y saber cuántas reservas conserva cada una antes de desactivarla.
+Motivo: el empleado necesita la lista de canchas para la grilla y para gestionarlas.
+(Previously: la lista era solo del `DUENO`.)
 
 #### Escenario: Activas e inactivas
 - Dado un complejo del negocio A con una cancha activa y una inactiva
-- Cuando el dueño de A llama a `GET /api/v1/admin/complexes`
+- Cuando el dueño o un empleado de A llama a `GET /api/v1/admin/complexes`
 - Entonces responde 200 y `courts` contiene las dos, cada una con su `isActive` y su `reservasFuturas`
 
 #### Escenario: Cancha sin reservas futuras
@@ -670,10 +686,10 @@ Motivo: el panel necesita ver las canchas inactivas para reactivarlas y saber cu
 
 #### Escenario: Aislamiento entre negocios
 - Dados los negocios A y B, cada uno con canchas activas, inactivas y reservas futuras
-- Cuando el dueño de A llama a `GET /api/v1/admin/complexes`
+- Cuando el dueño o un empleado de A llama a `GET /api/v1/admin/complexes`
 - Entonces la respuesta no contiene complejos ni canchas de B y los contadores solo reflejan reservas de A
 
-#### Escenario: Usuario sin rol de dueño
+#### Escenario: Usuario sin rol del personal
 - Dado un token con rol `JUGADOR` o `SUPER_ADMIN`
 - Cuando llama a `GET /api/v1/admin/complexes`
 - Entonces responde 403
@@ -1227,6 +1243,7 @@ Motivo: con texto libre, un mismo deporte escrito de formas distintas producirí
 15. Al editar el horario, las reservas que quedan fuera de él se conservan y solo se informa cuántas son (CAN-021): no se mueven, no se cancelan ni se avisa a sus titulares.
 16. El horario no contempla precios por franja, feriados ni excepciones por fecha; el bloqueo de turnos (`bloqueo-de-turnos`) ocupa turnos concretos pero no cambia el horario.
 17. Al editar el horario, los bloqueos futuros que quedan fuera de él se conservan y solo se informa cuántos son, aparte de las reservas (CAN-021): no se borran ni se mueven; el dueño los libera a mano si ya no los quiere.
+18. En los requisitos que nombran al `DUENO` o al "dueño" en la gestión de canchas (CAN-009, CAN-010 y CAN-018 a CAN-021), la regla rige igual para un empleado del mismo negocio con `ADMINISTRAR_CANCHAS` (AUT-039, AUT-042): mismos códigos y mensajes, y el negocio sale siempre del token.
 
 ## Evidencia
 
@@ -1249,3 +1266,5 @@ Motivo: con texto libre, un mismo deporte escrito de formas distintas producirí
 - CAN-014: `frontend/src/pages/AdminDashboard.tsx:66-72`, `:139-150`, `:283-320`, `:674-800`; `frontend/src/types/index.ts:13-23`.
 - Observación 8: `admin.dto.ts:9-13`; `admin.service.ts:58-61`; `backend/package.json:29`.
 - Observación 10: `AdminDashboard.tsx:147-149`, `:298-300`, `:705-713`, `:737-746`.
+- CAN-011 (`configuracion-y-empleados`): `backend/src/modules/admin/admin.routes.ts:15`, `backend/tests/matrizDePermisos.test.ts`, `backend/tests/empleadoOperacion.test.ts`.
+- CAN-016 (`configuracion-y-empleados`): `backend/src/modules/admin/admin.routes.ts:13`, `backend/tests/empleadoOperacion.test.ts`.
