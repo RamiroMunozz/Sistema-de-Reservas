@@ -96,26 +96,26 @@ No se pide `size:exception` por adelantado. Cada tramo se mide antes de su commi
 - [x] 3.5 Crear `backend/scripts/consola.ts` (D14): entrada visible y oculta, negativa sin TTY con código 1 y Ctrl+C con código 130.
 - [x] 3.6 Crear `backend/scripts/carga-inicial.ts` y el script `carga:inicial` en `backend/package.json`; comprobar que sin terminal interactiva sale con código 1.
 - [x] 3.7 REFACTOR y cierre: `tsc` (cubre `scripts`), `test:unit`, `test:db` y `build` (sin `scripts` en `dist`); medir las líneas.
-- [ ] 3.8 (usuario) Ensayo en PowerShell con `npm run carga:inicial` contra una base local temporal ya migrada (la prepara y la borra el agente): entrada oculta, flecha arriba sin recuperar secretos, confirmación, carga y segunda ejecución negada.
-- [ ] 3.9 (usuario) Commit: `feat(negocios): ejecutar la carga inicial desde la consola`.
+- [x] 3.8 (usuario) Ensayo en PowerShell con `npm run carga:inicial` contra una base local temporal ya migrada (la prepara y la borra el agente): entrada oculta, flecha arriba sin recuperar secretos, confirmación, carga y segunda ejecución negada.
+- [x] 3.9 (usuario) Commit: `feat(negocios): ejecutar la carga inicial desde la consola`.
 
 ## Fase 4: T3, aviso global y errores de carga (ADM-069, CAN-013)
 
-- [ ] 4.1 Verificar con Context7 `getAdapter` de la versión instalada de axios, y `useSyncExternalStore` y `popover` con React 19.
-- [ ] 4.2 Crear `frontend/src/api/esperaServidor.ts` (D16) y aplicarlo en `frontend/src/api/axios.ts` y `frontend/src/api/sesion.ts`, sin cambiar tiempos máximos ni reintentos.
-- [ ] 4.3 Crear `frontend/src/components/AvisoServidorIniciando.tsx` (D17) y montarlo una vez en `frontend/src/App.tsx`.
-- [ ] 4.4 En `frontend/src/pages/BookingsPage.tsx` (D18): `errorDeCarga`, orden de estados, mensajes literales de CAN-013 y "Reintentar" de 44 px como mínimo.
-- [ ] 4.5 En el mismo archivo: `null` para la consulta de turnos fallida, con su aviso y "Reintentar" por cancha.
-- [ ] 4.6 Cierre estático: los cinco comandos del frontend y medir las líneas.
-- [ ] 4.7 Guion del navegador G1 (ADM-069), con un proxy lento fuera del repositorio: espera de 40 s, respuesta rápida, tres pedidos que terminan de a uno, fallo con el aviso a la vista y sin repetición, renovación de sesión lenta, `<dialog>` abierto, foco en un campo, anuncio en la región `status`, cinco temas y 360 px.
-- [ ] 4.8 Guion del navegador G2 (CAN-013): error 500 y sin respuesta, reintento con éxito y con fallo, cambio de fecha con fallo, fallo de una sola cancha, negocio sin canchas, y regresión del filtro por deporte, negocio inexistente y rutas propias.
+- [x] 4.1 Verificar con Context7 `getAdapter` de la versión instalada de axios, y `useSyncExternalStore` y `popover` con React 19. (Context7 no disponible: comprobado en el código instalado y en ejecución)
+- [x] 4.2 Crear `frontend/src/api/esperaServidor.ts` (D16) y aplicarlo en `frontend/src/api/axios.ts` y `frontend/src/api/sesion.ts`, sin cambiar tiempos máximos ni reintentos.
+- [x] 4.3 Crear `frontend/src/components/AvisoServidorIniciando.tsx` (D17) y montarlo una vez en `frontend/src/App.tsx`.
+- [x] 4.4 En `frontend/src/pages/BookingsPage.tsx` (D18): `errorDeCarga`, orden de estados, mensajes literales de CAN-013 y "Reintentar" de 44 px como mínimo.
+- [x] 4.5 En el mismo archivo: `null` para la consulta de turnos fallida, con su aviso y "Reintentar" por cancha.
+- [x] 4.6 Cierre estático: los cinco comandos del frontend y medir las líneas.
+- [x] 4.7 Guion del navegador G1 (ADM-069), con un proxy lento fuera del repositorio: espera de 40 s, respuesta rápida, tres pedidos que terminan de a uno, fallo con el aviso a la vista y sin repetición, renovación de sesión lenta, `<dialog>` abierto, foco en un campo, anuncio en la región `status`, cinco temas y 360 px.
+- [x] 4.8 Guion del navegador G2 (CAN-013): error 500 y sin respuesta, reintento con éxito y con fallo, cambio de fecha con fallo, fallo de una sola cancha, negocio sin canchas, y regresión del filtro por deporte, negocio inexistente y rutas propias.
 - [ ] 4.9 (usuario) Commit: `feat(frontend): avisar que el servidor está iniciando y permitir reintentar la carga`.
 
 ## Fase 5: Docs
 
-- [ ] 5.1 Escribir `docs/operacion/despliegue.md`, guía paso a paso: blueprint, conexión directa de Neon (D8), comparación de direcciones y sus síntomas (D7), carga inicial en PowerShell sin compartir el enlace antes, elección de "pago en el lugar", Mercado Pago de prueba con la generación y el respaldo de la clave (D6) y medición de `TRUST_PROXY` (D9).
-- [ ] 5.2 En la misma guía: respaldo y restauración (D21), reversa, migraciones compatibles con el código anterior (D2), límites que se reinician al despertar y consumo de los planes gratuitos.
-- [ ] 5.3 Actualizar `docs/operacion/variables-entorno.md` con las variables de producción, sin valores secretos, y `docs/producto/hoja-de-ruta.md` con el estado del N.º 25.
+- [x] 5.1 Escribir `docs/operacion/despliegue.md`, guía paso a paso: blueprint, conexión directa de Neon (D8), comparación de direcciones y sus síntomas (D7), carga inicial en PowerShell sin compartir el enlace antes, elección de "pago en el lugar", Mercado Pago de prueba con la generación y el respaldo de la clave (D6) y medición de `TRUST_PROXY` (D9).
+- [x] 5.2 En la misma guía: respaldo y restauración (D21), reversa, migraciones compatibles con el código anterior (D2), límites que se reinician al despertar y consumo de los planes gratuitos.
+- [x] 5.3 Actualizar `docs/operacion/variables-entorno.md` con las variables de producción, sin valores secretos, y `docs/producto/hoja-de-ruta.md` con el estado del N.º 25.
 - [ ] 5.4 (usuario) Commit: `docs(despliegue): agregar la guía de publicación y las variables de producción`.
 
 ## Fase 6: Publicación

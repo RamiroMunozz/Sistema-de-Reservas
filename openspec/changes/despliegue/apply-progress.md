@@ -1,6 +1,6 @@
 # Avance: despliegue (N.º 25)
 
-**Estado:** T1 y T2a commiteados; T2b terminado, a la espera del ensayo y del commit del usuario. Rama `desarrollo`, base `e8df603`.
+**Estado:** código y documentación terminados; falta publicar (fase 6). Rama `desarrollo`, base `e8df603`.
 
 ## Línea de base (1.2)
 
@@ -38,3 +38,17 @@ Commit de T2a: `f84730a`, con la CI en verde.
 - **Desvíos:** `$connect()` explícito, porque Prisma 5.22 solo informa el código de una conexión fallida al conectar; una cadena mal formada se vuelve a pedir. En 3.1, Context7 no estuvo disponible: `readline` se comprobó en los tipos y en ejecución.
 - **Tamaño:** unas 681 líneas (295 de `scripts/`); el usuario aceptó un solo commit.
 - **Pendiente:** ensayo del usuario en PowerShell (3.8) contra la base temporal `ensayo_carga` (puerto 5434), que después borra el agente.
+
+## T3: aviso global y errores de carga (2026-12-25)
+
+- **Cierre estático:** lint, compilación con tipos y los tres `verificar`, correctos. 155 líneas.
+- **Contador, con un guion de Node:** respuesta, error, tiempo agotado, corte, cancelación y reintento tras 401: ningún pedido queda sin descontar. axios 1.20.0 respeta el adaptador envuelto (comprobado en el código instalado; Context7 no estuvo disponible).
+- **G1, hecho por el orquestador en Chrome, con proxy lento:** con 40 s, el aviso aparece a los 5,06 s y se va a los 40,06 s; respuesta rápida, sin aviso; tres pedidos de 7, 9 y 11 s, un solo aviso hasta el último; fallo con el aviso a la vista, se va y queda el error; foco conservado; texto en la región `status`; renovación de sesión de 8 s, aviso y sesión intacta; visible sobre un `<dialog>` abierto y con un solo `POST`. A 360 px sin desborde; contraste de 5,99 a 7,13 en los cinco temas.
+- **G2:** error 500 y sin respuesta, reintento con fallo y con éxito, fecha y filtro conservados, una sola cancha con fallo, negocio sin canchas, negocio inexistente, ingreso y registro: correctos. "Reintentar" mide 44 px.
+- **Desvío:** `bottom-auto` agregado a las clases de D17.
+- **Límites:** a 360 px la caja tapa el título de la página mientras dura la espera; si un `<dialog>` se abre con el aviso ya a la vista, lo tapa. Sin probar: Firefox, lector de pantalla y teléfono real.
+
+## Documentación (2026-12-25)
+
+- Commit de T2b: `6fdfa6a`, con la CI en verde. Ensayo del usuario en su terminal (3.8) contra `ensayo_carga`: la carga se completó, con las dos cuentas, el negocio y el complejo comprobados en la base; la segunda ejecución se negó. No informó el resultado de la flecha arriba. La base de ensayo se borró.
+- Guía en `docs/operacion/despliegue.md`, variables de producción en `docs/operacion/variables-entorno.md` y hoja de ruta actualizada (N.º 25 en curso y N.º 22 desde NEG-042 y ADM-070). Revisada completa por el orquestador. Lo que depende de Render, Neon o Mercado Pago está marcado "a comprobar al publicar".

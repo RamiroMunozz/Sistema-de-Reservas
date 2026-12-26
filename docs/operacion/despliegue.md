@@ -1,16 +1,228 @@
 # Despliegue
 
-**Pendiente.** El despliegue en producción se define en el cambio `despliegue` (ver [hoja de ruta](../producto/hoja-de-ruta.md)).
+Guía para publicar el sistema gratis: [Render](https://render.com) (backend y web) y [Neon](https://neon.com) (base PostgreSQL). Los comandos son para **PowerShell** en Windows.
 
-Hoy existen solo Dockerfiles (`backend/DockerFile`, `frontend/DockerFile`) y `docker-compose.yml`, orientados a desarrollo local (montan el código como volumen).
+**Estado:** la publicación todavía no se hizo. Lo marcado "a comprobar al publicar" no está verificado; los botones y menús de Render y Neon pueden llamarse distinto.
 
-Temas a resolver:
+**Secretos.** La cadena de conexión, las contraseñas y las claves se escriben solo en los paneles o en su propia terminal. Nunca en un chat, una captura ni un archivo del repositorio, que es público.
 
-- Plataforma de alojamiento y base de datos gestionada con soporte para `btree_gist`.
-- Gestión de secretos en producción. La rotación de `JWT_SECRET` ya está documentada en [variables de entorno](variables-entorno.md#rotación-de-jwt_secret).
-- Dominio, HTTPS y URL pública para el webhook de Mercado Pago.
-- Resolución de subdominio o ruta para el slug de cada negocio.
-- Integración continua (cambio `calidad-ci`).
+| Qué | Dirección |
+|---|---|
+| Web | `https://turnos-canchas-web.onrender.com` |
+| Backend (API) | `https://turnos-canchas-api.onrender.com` |
+
+## Antes de empezar
+
+1. Tenga cuentas en GitHub, Neon y Render, con GitHub conectado a Render.
+2. Compruebe que la integración continua está en verde en `desarrollo`.
+3. Publique ese código en `main`, que es la rama que Render usa:
+
+```powershell
+git switch main
+git merge --ff-only desarrollo
+git push origin main
+git switch desarrollo
+```
+
+## Primera publicación
+
+### 1. Crear la base en Neon
+
+1. Cree un proyecto con **PostgreSQL 16** y región de Virginia (este de EE. UU.).
+2. Copie la conexión **directa**: el nombre del servidor no debe contener `-pooler`.
+3. Agregue al final `&connect_timeout=15` (con `?` si la cadena no tiene ningún `?`). Da tiempo a que la base despierte.
+
+La cadena empieza con `postgresql://`. Guárdela en un gestor de contraseñas.
+
+### 2. Crear los servicios en Render
+
+1. Cree un "Blueprint" desde este repositorio, rama `main` (a comprobar al publicar). Render lee `render.yaml`.
+2. Cuando pida `DATABASE_URL`, pegue la cadena. Es el único valor que se le pide.
+3. Espere a que terminen los dos servicios. La compilación del backend aplica las migraciones al final.
+
+Se espera ver `turnos-canchas-api` y `turnos-canchas-web` publicados.
+
+Si las migraciones fallan por `channel_binding` (a comprobar al publicar), quite solo ese parámetro de `DATABASE_URL` y conserve `sslmode=require`.
+
+### 3. Comparar las direcciones
+
+Si un nombre está ocupado, Render puede agregar un sufijo (a comprobar al publicar). Compare las dos direcciones asignadas con la tabla de arriba. Si difieren:
+
+1. Corrija `BACKEND_URL`, `FRONTEND_URL` y `VITE_API_URL` en `render.yaml`, sin barra final.
+2. Commitee en `desarrollo` y publique en `main` (paso 3 de "Antes de empezar").
+3. Confirme que la web se volvió a compilar: `VITE_API_URL` queda fija al compilar.
+
+| Dirección mal puesta | Síntoma |
+|---|---|
+| `FRONTEND_URL` | La web carga, pero todo falla por CORS. |
+| `VITE_API_URL` | Falla toda carga de datos. |
+| `BACKEND_URL` | Falla solo Mercado Pago. |
+
+### 4. Comprobar el backend
+
+```powershell
+curl.exe https://turnos-canchas-api.onrender.com/health
+```
+
+Se espera una respuesta con `"status":"ok"`. Puede tardar si el servidor estaba dormido.
+
+### 5. Carga inicial
+
+**Hágala enseguida y no comparta el enlace antes.** Crea la cuenta de plataforma, la del dueño y el primer complejo. Si alguien se registra antes, la carga se niega.
+
+1. Abra **PowerShell** (no Git Bash) en la carpeta del repositorio, con el mismo código publicado. Cierre el backend local si está en marcha.
+2. Prepare y ejecute:
+
+```powershell
+cd backend
+npm.cmd ci
+npx.cmd prisma generate
+npm.cmd run carga:inicial
+```
+
+3. Pegue la cadena de conexión y presione Enter. **No se ve nada**, es correcto.
+4. Revise que "Servidor" y "Base" sean los de Neon.
+5. Complete las dos cuentas, con correos distintos. Cada contraseña pide 8 caracteres o más, una mayúscula y un número, y se escribe dos veces. Guárdelas: todavía no se pueden recuperar.
+6. Complete el negocio y el complejo.
+7. Revise el resumen y escriba `CARGAR`.
+
+Se espera ver "Carga completa. Ya puede ingresar en la web con las dos cuentas."
+
+**Si dice "No se puede cargar. La base ya tiene usuarios."** y el proyecto es nuevo y sin datos que conservar:
+
+1. En Neon, borre esa base y cree otra vacía, con PostgreSQL 16 (a comprobar al publicar).
+2. Actualice `DATABASE_URL` en Render con la nueva cadena.
+3. Publique otra vez el backend, para que aplique las migraciones.
+4. Repita la carga.
+
+No haga esto si la base ya tiene datos reales.
+
+### 6. Dejar el sistema listo para reservar
+
+El negocio nace con la política "Seña en línea". Sin Mercado Pago conectado, **las reservas públicas responden 503** porque no hay cómo cobrar la seña.
+
+1. Ingrese en la web con la cuenta del dueño.
+2. Vaya a "Configuración", sección "Política de cobro".
+3. Elija "Pago en el lugar" y presione "Guardar política". La otra salida es [conectar Mercado Pago](#mercado-pago-de-prueba-opcional).
+4. En la pestaña "Canchas", cree una cancha.
+5. Compruebe que la cuenta de plataforma ingresa.
+6. Compruebe que `admin@sportsbooking.com`, cuenta de desarrollo, **no** ingresa.
+
+### 7. Medir `TRUST_PROXY`
+
+Define cómo se reconoce la dirección de cada visitante para limitar intentos. Mídalo antes de compartir el enlace.
+
+1. Desde la red de casa, ejecute y anote el valor `pk` de la línea `RateLimit-Policy`. La respuesta puede ser un 404: no importa.
+
+```powershell
+$url = "https://turnos-canchas-api.onrender.com/api/v1/public/bookings/prueba"
+curl.exe -s -D - -o NUL $url
+curl.exe -s -D - -o NUL -H "X-Forwarded-For: 1.2.3.4" $url
+```
+
+2. Con la cabecera falsa (segundo comando, probado con dos direcciones distintas), `pk` **no** debe cambiar.
+3. Conecte la computadora a los datos del celular y repita el primer comando: `pk` **debe** cambiar.
+4. Repita varias veces desde la misma red: `pk` debe ser estable.
+5. Si falla el paso 3 o el 4, suba `TRUST_PROXY` en `render.yaml` a `2` (después `3`), publique como en el punto 3 y repita.
+6. Si falla el paso 2, el valor es demasiado alto: vuelva al anterior.
+
+Si ningún valor cumple, deje `1` y anote la limitación: varias personas compartirían el mismo límite.
+
+### 8. Probar desde el celular
+
+Con datos móviles y después de 15 minutos sin usar la web:
+
+1. Abra la web. Se espera el aviso "El servidor está iniciando. Puede demorar hasta un minuto."
+2. Recargue una ruta interna, por ejemplo `/principal`: no debe dar 404.
+3. Regístrese, reserve y mire "Mis reservas".
+4. Como dueño, compruebe que la reserva aparece en la grilla.
+
+Qué devuelve Render mientras despierta está a comprobar al publicar. Si muestra su propia página de carga, puede fallar la pantalla en lugar de aparecer el aviso: anótelo.
+
+## Mercado Pago de prueba (opcional)
+
+Sin esto, el sistema funciona con "Pago en el lugar".
+
+1. En Mercado Pago, cree una aplicación **distinta** de la local, con un vendedor de prueba. Siga [los pasos de la aplicación](variables-entorno.md#aplicación-en-el-panel-de-desarrolladores) con estas direcciones:
+   - `redirect_uri`: `https://turnos-canchas-api.onrender.com/api/v1/mercadopago/callback`
+   - Webhook: `https://turnos-canchas-api.onrender.com/api/v1/payments/webhook`
+2. [Genere una clave de cifrado nueva](variables-entorno.md#clave-de-cifrado-mercadopago_clave_cifrado) y **respáldela** en un gestor de contraseñas antes de usarla.
+3. En Render, en `turnos-canchas-api`, cargue a mano las cuatro variables `MERCADOPAGO_*` y publique de nuevo.
+4. Como dueño: "Configuración", "Mercado Pago", "Conectar con Mercado Pago".
+5. Vuelva a "Política de cobro" si quiere cobrar en línea.
+6. Haga un pago de prueba, también con el servidor dormido, y confirme que la reserva queda confirmada. Los plazos de espera y reintento de Mercado Pago están a comprobar al publicar.
+7. Tras el siguiente cambio de `render.yaml`, confirme que las cuatro variables siguen cargadas (a comprobar al publicar).
+
+## Respaldo y restauración
+
+El respaldo contiene datos personales: guárdelo **fuera del repositorio**. Se usa el PostgreSQL local de Docker, que debe ser versión 16.
+
+```powershell
+# Desde backend/: levanta el contenedor y muestra la versión.
+docker compose up -d
+docker exec sports_booking_postgres pg_dump --version
+# Respaldar. La contraseña de Neon se escribe cuando la pide.
+docker exec -it -e PGSSLMODE=require sports_booking_postgres pg_dump -h <servidor> -U <usuario> -d <base> -W -Fc --no-owner --no-acl -f /tmp/neon.dump
+docker cp sports_booking_postgres:/tmp/neon.dump <carpeta>
+# Ensayar la restauración en una base local aparte.
+docker exec sports_booking_postgres createdb -U dev_user ensayo_neon
+docker exec sports_booking_postgres pg_restore -U dev_user -d ensayo_neon --no-owner --no-acl --exit-on-error /tmp/neon.dump
+docker exec sports_booking_postgres psql -U dev_user -d ensayo_neon -c "SELECT (SELECT count(*) FROM users) AS usuarios, (SELECT count(*) FROM bookings) AS reservas;"
+docker exec sports_booking_postgres dropdb -U dev_user ensayo_neon
+docker exec sports_booking_postgres rm /tmp/neon.dump
+```
+
+`<servidor>`, `<usuario>` y `<base>` son las partes de `postgresql://usuario:contraseña@servidor/base`. El ensayo contra Neon está a comprobar al publicar.
+
+Para recuperar datos:
+
+1. Si el problema es reciente (hasta 6 horas; el plazo del plan está a comprobar al publicar), use el historial de Neon.
+2. Si no, cree una base **vacía** en Neon y copie el respaldo al contenedor: `docker cp <carpeta>\neon.dump sports_booking_postgres:/tmp/neon.dump`.
+3. Restaure: `docker exec -it -e PGSSLMODE=require sports_booking_postgres pg_restore -h <servidor> -U <usuario> -d <base> -W --no-owner --no-acl --exit-on-error /tmp/neon.dump`.
+4. Cambie `DATABASE_URL` en Render, publique de nuevo y borre `/tmp/neon.dump` del contenedor.
+
+## Volver atrás
+
+| Situación | Qué hacer |
+|---|---|
+| La publicación falla | Sigue en línea la versión anterior. Lea el registro, corrija y publique. |
+| La versión nueva anda mal | `git revert` del commit en `desarrollo` y publique en `main` como la primera vez. También puede volver a una publicación anterior desde Render (a comprobar al publicar). |
+| Problema grave o de seguridad | Suspenda los dos servicios. La base se conserva. |
+
+Volver el código atrás **no revierte las migraciones**. Si la migración no es compatible con el código anterior, restaure un respaldo.
+
+## Cambios con migraciones
+
+Las migraciones se aplican durante la compilación, con el código **anterior** todavía atendiendo. Por eso cada migración debe funcionar también con ese código. Si no puede (borrar o renombrar una columna, por ejemplo): respalde, suspenda el backend, publique y reactívelo (orden exacto en Render a comprobar al publicar).
+
+## Límites del plan gratuito
+
+- El backend se duerme a los 15 minutos sin tráfico y tarda hasta un minuto en despertar.
+- Dormido no corre el barrido de reservas vencidas. No retienen el turno: se descartan al consultar.
+- Los límites de intentos viven en memoria: se reinician al despertar y no se comparten entre instancias.
+- Las horas de Render y el cómputo y espacio de Neon tienen tope mensual. Revise el consumo en los dos paneles; las cifras están a comprobar al publicar.
+- No use servicios que mantengan despierto el backend: mientras está activo consulta la base cada minuto y gasta las horas de Neon.
+
+## Problemas frecuentes
+
+| Síntoma | Causa | Arreglo |
+|---|---|---|
+| `npm` no se puede ejecutar en PowerShell | Política de ejecución de scripts | Use `npm.cmd` y `npx.cmd`. |
+| "La carga inicial necesita una terminal interactiva." | Terminal no compatible | Use PowerShell. |
+| "La cadena no tiene el formato esperado." | Cadena incompleta, con comillas o texto de más | Cópiela de nuevo desde Neon. |
+| "No se pudo llegar al servidor." | Internet, cadena o base dormida | Revise la cadena y pruebe en un minuto. |
+| "Faltan las migraciones" | El backend no se publicó bien | Publique el backend y repita. |
+| "La base ya tiene usuarios." | Ya se cargó o alguien se registró | Vea el paso 5. |
+| Al reservar responde 503 | Política en línea sin Mercado Pago | Vea el paso 6. |
+| La primera pantalla tarda | Servidor dormido | Espere hasta un minuto. |
+| El backend no arranca tras cargar Mercado Pago | `MERCADOPAGO_CLAVE_CIFRADO` mal formada | Cargue la clave generada de 32 bytes en base64. |
+
+Otras cuestiones de seguridad: [rotación de `JWT_SECRET`](variables-entorno.md#rotación-de-jwt_secret). No hay dominio propio, correo ni CAPTCHA. Los `DockerFile` y `docker-compose.yml` son solo para desarrollo local.
+
+## Reversas y notas por cambio
+
+Son anteriores a la publicación. Una base nueva de Neon ya recibe todas las migraciones, así que los pasos de "antes de desplegar" no hacen falta en la primera publicación. Los comandos con `docker exec <contenedor>` son para una base en Docker: adaptarlos a Neon no se ensayó.
+
 - Reversa del bloqueo de turnos (cambio `bloqueo-de-turnos`). Las reservas no se tocan: los bloqueos se pueden borrar con `DELETE FROM bookings WHERE status = 'BLOCKED';`. Esa sentencia **borra todos los bloqueos de todos los negocios** (y libera sus turnos): antes hay que revisar el alcance con `SELECT negocio_id, count(*) FROM bookings WHERE status = 'BLOCKED' GROUP BY negocio_id;` y filtrar por `negocio_id` si no se quieren borrar todos. El valor `BLOCKED` del enum `BookingStatus` no se puede quitar; la migración `20261217120000_estado_bloqueado` usa `IF NOT EXISTS` para poder reaplicarse. Si además se revierte `20261217120100_bloqueo_de_turnos`, borrar antes los bloqueos, y recién después la restricción `bookings_bloqueo_coherente`, el índice y las columnas `nota` y `serie_id`.
 - Reversa de las direcciones anteriores del negocio (cambio `pagina-publica-negocio`, migración `20261218120000_direcciones_anteriores`; estos pasos no se ejecutaron). En este orden:
   1. Revertir el código, primero el frontend (la barra consulta `GET /admin/negocio`) y después el backend: el resolutor y el alta consultan la tabla, así que no se puede borrar con el código actual en ejecución.

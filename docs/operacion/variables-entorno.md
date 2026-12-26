@@ -37,6 +37,25 @@ Nota: `.env.example` no pudo leerse al redactar este documento; compare esta lis
 
 `docker-compose.yml` toma `JWT_SECRET` (obligatoria), `BACKEND_URL`, `FRONTEND_URL`, `MERCADOPAGO_CLIENT_ID`, `MERCADOPAGO_CLIENT_SECRET`, `MERCADOPAGO_WEBHOOK_SECRET` y `MERCADOPAGO_CLAVE_CIFRADO` del entorno. La conexión a la base y `VITE_API_URL` están fijadas en el propio archivo.
 
+## Producción (Render)
+
+Los valores públicos están en `render.yaml`; los secretos se escriben solo en el panel de Render. Los pasos están en la [guía de despliegue](despliegue.md).
+
+| Variable | Servicio | Secreta | Cómo se carga |
+|---|---|---|---|
+| `DATABASE_URL` | `turnos-canchas-api` | Sí | A mano al crear el blueprint: conexión directa de Neon. |
+| `JWT_SECRET` | `turnos-canchas-api` | Sí | La genera Render. Es distinta de la local. |
+| `BACKEND_URL` | `turnos-canchas-api` | No | `render.yaml`, sin barra final. |
+| `FRONTEND_URL` | `turnos-canchas-api` | No | `render.yaml`, sin barra final. |
+| `TRUST_PROXY` | `turnos-canchas-api` | No | `render.yaml`: `1` hasta medirlo. |
+| `VITE_API_URL` | `turnos-canchas-web` | No | `render.yaml`, termina en `/api/v1`. Cambiarla exige recompilar la web. |
+| `MERCADOPAGO_CLIENT_ID` | `turnos-canchas-api` | No | A mano, opcional. |
+| `MERCADOPAGO_CLIENT_SECRET` | `turnos-canchas-api` | Sí | A mano, opcional. |
+| `MERCADOPAGO_WEBHOOK_SECRET` | `turnos-canchas-api` | Sí | A mano, opcional. |
+| `MERCADOPAGO_CLAVE_CIFRADO` | `turnos-canchas-api` | Sí | A mano, opcional. Clave nueva y respaldada. |
+
+`render.yaml` fija además `NODE_VERSION` en `24` en los dos servicios; la usa Render, no el código. No se define `DATABASE_URL_PRUEBA` en producción. Las variables de límites y topes son opcionales y sin definirlas rigen los valores por defecto.
+
 ## Base descartable para pruebas
 
 Las pruebas del proyecto `db` (`npm run test:db` y `npm test`) borran reservas y deben apuntar a una base **distinta** de la de desarrollo. Tres de sus archivos tienen un gate (`describe.skipIf`) que depende de `DATABASE_URL_PRUEBA`; los otros tres (`integration.test.ts`, `secretosJwt.test.ts` y el primer `describe` de `rutasAdminReservas.test.ts`) usan la base sin ese gate y fallan sin base. Por eso `test:db` y `npm test` exigen la base descartable. `npm run test:unit` no usa la base y no necesita ninguna de las dos variables.
