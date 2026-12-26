@@ -109,26 +109,26 @@ No se pide `size:exception` por adelantado. Cada tramo se mide antes de su commi
 - [x] 4.6 Cierre estático: los cinco comandos del frontend y medir las líneas.
 - [x] 4.7 Guion del navegador G1 (ADM-069), con un proxy lento fuera del repositorio: espera de 40 s, respuesta rápida, tres pedidos que terminan de a uno, fallo con el aviso a la vista y sin repetición, renovación de sesión lenta, `<dialog>` abierto, foco en un campo, anuncio en la región `status`, cinco temas y 360 px.
 - [x] 4.8 Guion del navegador G2 (CAN-013): error 500 y sin respuesta, reintento con éxito y con fallo, cambio de fecha con fallo, fallo de una sola cancha, negocio sin canchas, y regresión del filtro por deporte, negocio inexistente y rutas propias.
-- [ ] 4.9 (usuario) Commit: `feat(frontend): avisar que el servidor está iniciando y permitir reintentar la carga`.
+- [x] 4.9 (usuario) Commit: `feat(frontend): avisar que el servidor está iniciando y permitir reintentar la carga`.
 
 ## Fase 5: Docs
 
 - [x] 5.1 Escribir `docs/operacion/despliegue.md`, guía paso a paso: blueprint, conexión directa de Neon (D8), comparación de direcciones y sus síntomas (D7), carga inicial en PowerShell sin compartir el enlace antes, elección de "pago en el lugar", Mercado Pago de prueba con la generación y el respaldo de la clave (D6) y medición de `TRUST_PROXY` (D9).
 - [x] 5.2 En la misma guía: respaldo y restauración (D21), reversa, migraciones compatibles con el código anterior (D2), límites que se reinician al despertar y consumo de los planes gratuitos.
 - [x] 5.3 Actualizar `docs/operacion/variables-entorno.md` con las variables de producción, sin valores secretos, y `docs/producto/hoja-de-ruta.md` con el estado del N.º 25.
-- [ ] 5.4 (usuario) Commit: `docs(despliegue): agregar la guía de publicación y las variables de producción`.
+- [x] 5.4 (usuario) Commit: `docs(despliegue): agregar la guía de publicación y las variables de producción`.
 
 ## Fase 6: Publicación
 
 Sigue "Orden de publicación" del diseño. Los secretos se escriben solo en los paneles o en la terminal del usuario, nunca en el chat ni en el repositorio.
 
 - [x] 6.1 (usuario) Crear el proyecto de Neon en Virginia y la cuenta de Render, y conectar GitHub.
-- [ ] 6.2 (usuario) Confirmar que el proyecto de Neon es PostgreSQL 16 y copiar la conexión directa (sin pooler), agregando el `connect_timeout` de D8.
-- [ ] 6.3 (agente) Comprobar la CI en verde en `desarrollo` con todos los tramos.
-- [ ] 6.4 (usuario) Integrar `desarrollo` en `main` por fast-forward y publicar.
-- [ ] 6.5 (usuario) Crear el blueprint desde `main`, pegar `DATABASE_URL` y comprobar que las migraciones se aplican y los dos servicios publican; anotar si hubo que quitar `channel_binding`.
-- [ ] 6.6 (usuario) Comparar las direcciones asignadas con `render.yaml`. Si difieren, (agente) corrige el archivo y (usuario) lo commitea y publica.
-- [ ] 6.7 (usuario) Comprobar la ruta de salud y ejecutar enseguida `npm run carga:inicial` en PowerShell.
+- [x] 6.2 (usuario) Confirmar que el proyecto de Neon es PostgreSQL 16 y copiar la conexión directa (sin pooler), agregando el `connect_timeout` de D8.
+- [x] 6.3 (agente) Comprobar la CI en verde en `desarrollo` con todos los tramos.
+- [x] 6.4 (usuario) Integrar `desarrollo` en `main` por fast-forward y publicar.
+- [x] 6.5 (usuario) Crear el blueprint desde `main`, pegar `DATABASE_URL` y comprobar que las migraciones se aplican y los dos servicios publican; anotar si hubo que quitar `channel_binding`.
+- [x] 6.6 (usuario) Comparar las direcciones asignadas con `render.yaml`. Si difieren, (agente) corrige el archivo y (usuario) lo commitea y publica.
+- [x] 6.7 (usuario) Comprobar la ruta de salud y ejecutar enseguida `npm run carga:inicial` en PowerShell.
 - [ ] 6.8 (usuario) Ingresar con las dos cuentas, elegir "pago en el lugar", crear una cancha y comprobar que las cuentas de la semilla no ingresan.
 - [ ] 6.9 (usuario, guiado) Medir `TRUST_PROXY` según D9. Si el valor cambia, (agente) actualiza `render.yaml` y (usuario) lo publica.
 - [ ] 6.10 (usuario, guiado) Desde el celular con datos móviles y con el servidor dormido: aviso a los 5 s, sesión conservada, recarga de una ruta interna sin 404, registro, reserva, "Mis reservas" y la reserva en la grilla del dueño. Si Render responde su página de carga en lugar de esperar, consultar antes de ampliar el alcance.

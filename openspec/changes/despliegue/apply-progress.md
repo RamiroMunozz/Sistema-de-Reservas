@@ -1,6 +1,6 @@
 # Avance: despliegue (N.º 25)
 
-**Estado:** código y documentación terminados; falta publicar (fase 6). Rama `desarrollo`, base `e8df603`.
+**Estado:** publicado y con la carga inicial hecha; falta terminar las comprobaciones de la fase 6. Rama `desarrollo`, base `e8df603`.
 
 ## Línea de base (1.2)
 
@@ -52,3 +52,13 @@ Commit de T2a: `f84730a`, con la CI en verde.
 
 - Commit de T2b: `6fdfa6a`, con la CI en verde. Ensayo del usuario en su terminal (3.8) contra `ensayo_carga`: la carga se completó, con las dos cuentas, el negocio y el complejo comprobados en la base; la segunda ejecución se negó. No informó el resultado de la flecha arriba. La base de ensayo se borró.
 - Guía en `docs/operacion/despliegue.md`, variables de producción en `docs/operacion/variables-entorno.md` y hoja de ruta actualizada (N.º 25 en curso y N.º 22 desde NEG-042 y ADM-070). Revisada completa por el orquestador. Lo que depende de Render, Neon o Mercado Pago está marcado "a comprobar al publicar".
+
+## Publicación (2026-12-25)
+
+- Commits de T3 y documentación: `4efb8b5` y `b2087cf`, con la CI en verde. `main` integrada por fast-forward en `b2087cf`, sin secretos en el rango publicado (búsqueda por patrones).
+- PostgreSQL 16 en Neon, confirmado por el usuario. Blueprint creado; las direcciones asignadas coinciden con `render.yaml`.
+- Comprobado por HTTP: `/health` 200, `GET /negocios/principal` 200 (migraciones aplicadas), CORS con el origen de la web, `/`, `/principal` y `/login` 200, y la web compilada con la dirección correcta de la API.
+- Carga inicial hecha por el usuario contra Neon. La cuenta de desarrollo de la semilla recibe 401.
+- `TRUST_PROXY=1`: `pk` estable en cinco pedidos y sin cambios con tres cabeceras `X-Forwarded-For` falsas. Falta comprobar que cambia desde otra red.
+- La contraseña del dueño no coincidía al ingresar. El usuario vació las cuentas en Neon con un SQL que se niega si hay reservas, canchas o más de dos usuarios (ensayado antes en una base temporal) y repitió la carga. El dueño ingresó.
+- 6.8 casi completa: comprobado por HTTP que el negocio tiene la política `EN_EL_LUGAR` y una cancha visible. Falta el ingreso de la cuenta de plataforma. El usuario dejó Mercado Pago (6.12) para más adelante.
