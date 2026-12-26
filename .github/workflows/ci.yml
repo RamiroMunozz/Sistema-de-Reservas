@@ -60,6 +60,12 @@ jobs:
       - name: Verificar tipos
         run: npx tsc --noEmit
 
+      - name: Compilar para producción
+        run: |
+          npm run build
+          test -f dist/server.js
+          test ! -e dist/src
+
       - name: Pruebas sin base (unit)
         env:
           # Puerto cerrado: si una prueba de "unit" usa la base, falla con error de conexión.
@@ -72,6 +78,14 @@ jobs:
 
       - name: Cargar la semilla
         run: npx prisma db seed
+
+      # Se detiene antes de las pruebas con base para que el barrido no interfiera.
+      - name: Arrancar el backend compilado
+        run: |
+          node dist/server.js &
+          pid=$!
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused http://localhost:3000/health
+          kill "$pid"
 
       - name: Pruebas con base (db)
         run: npm run test:db

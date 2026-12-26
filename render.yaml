@@ -1,0 +1,49 @@
+# Blueprint de Render. Sin secretos: solo nombres y valores públicos.
+# Mercado Pago (opcional) se carga después, a mano, en el panel de turnos-canchas-api:
+#   MERCADOPAGO_CLIENT_ID, MERCADOPAGO_CLIENT_SECRET, MERCADOPAGO_WEBHOOK_SECRET y
+#   MERCADOPAGO_CLAVE_CIFRADO. Ver docs/operacion/despliegue.md.
+services:
+  - type: web
+    name: turnos-canchas-api
+    runtime: node
+    plan: free
+    region: virginia
+    branch: main
+    rootDir: backend
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build && npx prisma migrate deploy
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # Las dos direcciones van sin barra final. Si Render asigna otra, corregirlas aquí.
+      - key: BACKEND_URL
+        value: https://turnos-canchas-api.onrender.com
+      - key: FRONTEND_URL
+        value: https://turnos-canchas-web.onrender.com
+      # Saltos de proxy: se mide con la web publicada antes de aumentarlo.
+      - key: TRUST_PROXY
+        value: "1"
+
+  - type: web
+    name: turnos-canchas-web
+    runtime: static
+    branch: main
+    rootDir: frontend
+    buildCommand: npm ci --include=dev && npm run build
+    staticPublishPath: dist
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: VITE_API_URL
+        value: https://turnos-canchas-api.onrender.com/api/v1
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
