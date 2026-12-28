@@ -131,13 +131,13 @@ Sigue "Orden de publicación" del diseño. Los secretos se escriben solo en los 
 - [x] 6.7 (usuario) Comprobar la ruta de salud y ejecutar enseguida `npm run carga:inicial` en PowerShell.
 - [x] 6.8 (usuario) Ingresar con las dos cuentas, elegir "pago en el lugar", crear una cancha y comprobar que las cuentas de la semilla no ingresan.
 - [x] 6.9 (usuario, guiado) Medir `TRUST_PROXY` según D9. Si el valor cambia, (agente) actualiza `render.yaml` y (usuario) lo publica.
-- [ ] 6.10 (usuario, guiado) Desde el celular con datos móviles y con el servidor dormido: aviso a los 5 s, sesión conservada, recarga de una ruta interna sin 404, registro, reserva, "Mis reservas" y la reserva en la grilla del dueño. Si Render responde su página de carga en lugar de esperar, consultar antes de ampliar el alcance.
+- [x] 6.10 (usuario, guiado) Desde el celular con datos móviles y con el servidor dormido: aviso a los 5 s, sesión conservada, recarga de una ruta interna sin 404, registro, reserva, "Mis reservas" y la reserva en la grilla del dueño. Si Render responde su página de carga en lugar de esperar, consultar antes de ampliar el alcance.
 - [x] 6.11 (usuario) Hacer un respaldo de Neon y ensayar su restauración según D21; guardarlo fuera del repositorio.
 - [ ] 6.12 (usuario, opcional) Crear la aplicación de prueba de Mercado Pago, cargar las cuatro variables, conectar al vendedor, probar un pago con el servidor dormido y confirmar que las variables sobreviven a otra sincronización del blueprint.
-- [ ] 6.13 (agente) Confirmar que no hay secretos en el repositorio y registrar en `openspec/changes/despliegue/apply-progress.md` lo verificado, los puntos abiertos del diseño y lo que no se pudo probar.
+- [x] 6.13 (agente) Confirmar que no hay secretos en el repositorio y registrar en `openspec/changes/despliegue/apply-progress.md` lo verificado, los puntos abiertos del diseño y lo que no se pudo probar.
 
 ## Fase 7: Archivo
 
-- [ ] 7.1 (agente) Fusionar las deltas en `openspec/specs/negocios/spec.md` (NEG-041), `openspec/specs/administracion/spec.md` (ADM-069) y `openspec/specs/canchas/spec.md` (CAN-013), y mover el cambio a `openspec/changes/archive/` con su `archive-report.md`.
-- [ ] 7.2 (agente) En `docs/producto/hoja-de-ruta.md`: marcar el N.º 25; anotar que el N.º 22 debe numerar desde NEG-042 y ADM-070, que un negocio dado de alta por la plataforma no tiene complejo y que la rotación de la clave de cifrado sigue pendiente. Sin editar la carpeta del cambio `panel-super-admin`.
+- [x] 7.1 (agente) Fusionar las deltas en `openspec/specs/negocios/spec.md` (NEG-041), `openspec/specs/administracion/spec.md` (ADM-069) y `openspec/specs/canchas/spec.md` (CAN-013), y mover el cambio a `openspec/changes/archive/` con su `archive-report.md`.
+- [x] 7.2 (agente) En `docs/producto/hoja-de-ruta.md`: marcar el N.º 25; anotar que el N.º 22 debe numerar desde NEG-042 y ADM-070, que un negocio dado de alta por la plataforma no tiene complejo y que la rotación de la clave de cifrado sigue pendiente. Sin editar la carpeta del cambio `panel-super-admin`.
 - [ ] 7.3 (usuario) Commit: `docs(openspec): archivar despliegue y fusionar sus specs`.

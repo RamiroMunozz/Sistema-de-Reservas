@@ -1645,8 +1645,8 @@ Motivo: el dueño elige a qué accede cada empleado.
 - Reglas de titularidad de reservas y pagos (ver `reservas` y `pagos`).
 - Multi-tenant, rol `SUPER_ADMIN` y cuenta global de jugador (objetivo, ADR 0002).
 - Recuperación de contraseña y verificación de correo (no implementadas).
-- Pantalla de sesiones abiertas, "cerrar todas las sesiones" y cookie `httpOnly` (cambio `despliegue`).
-- CAPTCHA y tope de registros exitosos en el registro (cambio `despliegue`).
+- Pantalla de sesiones abiertas, "cerrar todas las sesiones" y cookie `httpOnly` (sin cambio asignado).
+- CAPTCHA y tope de registros exitosos en el registro (CAPTCHA: `recuperacion-contrasena`, N.º 23).
 
 ## Observaciones
 

@@ -2,7 +2,7 @@
 
 Guía para publicar el sistema gratis: [Render](https://render.com) (backend y web) y [Neon](https://neon.com) (base PostgreSQL). Los comandos son para **PowerShell** en Windows.
 
-**Estado:** la publicación todavía no se hizo. Lo marcado "a comprobar al publicar" no está verificado; los botones y menús de Render y Neon pueden llamarse distinto.
+**Estado:** publicado el 2026-12-25 y probado hasta el 2026-12-28, sin Mercado Pago. Lo marcado "a comprobar al publicar" sigue sin verificar; los botones y menús de Render y Neon pueden llamarse distinto.
 
 **Secretos.** La cadena de conexión, las contraseñas y las claves se escriben solo en los paneles o en su propia terminal. Nunca en un chat, una captura ni un archivo del repositorio, que es público.
 
@@ -139,7 +139,9 @@ Con datos móviles y después de 15 minutos sin usar la web:
 3. Regístrese, reserve y mire "Mis reservas".
 4. Como dueño, compruebe que la reserva aparece en la grilla.
 
-Qué devuelve Render mientras despierta está a comprobar al publicar. Si muestra su propia página de carga, puede fallar la pantalla en lugar de aparecer el aviso: anótelo.
+Probado el 2026-12-28 desde un teléfono con datos móviles y sin inconvenientes. Si alguna vez Render muestra su propia página de carga, la pantalla puede fallar en lugar de mostrar el aviso: anótelo.
+
+Render publica solo cuando el commit cambia `backend/` o `frontend/` (`rootDir` de cada servicio). Un commit que solo toca documentación o `render.yaml` no genera una publicación.
 
 ## Mercado Pago de prueba (opcional)
 

@@ -1,6 +1,6 @@
 # Avance: despliegue (N.º 25)
 
-**Estado:** publicado y con la carga inicial hecha; falta terminar las comprobaciones de la fase 6. Rama `desarrollo`, base `e8df603`.
+**Estado:** terminado y archivado el 2026-12-28 (55 de 57 tareas; sin marcar la 6.12, opcional, y la 7.3, el commit del usuario). Rama `desarrollo`, base `e8df603`.
 
 ## Línea de base (1.2)
 
@@ -79,3 +79,10 @@ Commit de T2a: `f84730a`, con la CI en verde.
 - El usuario puso `3` en Render. 31 pedidos, 15 de ellos con cabeceras `X-Forwarded-For` falsas de una a tres direcciones: un solo `pk`, que no corresponde a los rangos de Cloudflare revisados. `render.yaml` y la guía actualizados.
 - Se pasó de `1` a `3` sin medir `2`.
 - Otra red (paso 3 de D9), medida por el cupo visto desde la casa mientras el usuario recargaba desde el celular: con datos móviles no hubo descuentos de más; con el Wi-Fi de la casa sí hubo 4, como corresponde. 6.9 hecha.
+
+## Cierre de la fase 6 (2026-12-28)
+
+- 6.10: el usuario probó la web publicada desde su teléfono, con datos móviles y tras dejar de usarla, e informó "salió todo bien" para toda la guía: aviso, registro, reserva, "Mis reservas", recarga y reserva en la grilla del dueño. No detalló cada paso.
+- 6.13: búsqueda por patrones (Neon, Mercado Pago, GitHub, Render, claves privadas y cadenas de conexión) en los archivos versionados y en todo el historial: la única coincidencia es un token inventado de `backend/tests/cifradoTokens.test.ts`. No hay volcados ni archivos `.env` versionados, salvo `.env.example`.
+- `4e82ce5` en `main`, con la CI en verde. No generó publicación, porque no cambia `backend/` ni `frontend/`; el código en línea es el de `b2087cf`, con `TRUST_PROXY=3` cargado en el panel.
+- Sin comprobar: `channel_binding=require` con Prisma contra Neon; que otra sincronización del blueprint conserve las variables cargadas a mano; restaurar un respaldo sobre Neon; Mercado Pago publicado (6.12); Firefox y lector de pantalla.

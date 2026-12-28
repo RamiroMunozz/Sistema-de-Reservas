@@ -366,9 +366,9 @@ T2 se divide porque completo rondaría las 550 a 740 líneas, por encima de las 
 
 Ninguno frena las tareas. A comprobar en la ejecución:
 
-- [ ] Comportamiento de Render con un pedido de la API al despertar.
+- [x] Comportamiento de Render con un pedido de la API al despertar: sin inconvenientes en la prueba del usuario (2026-12-28).
 - [ ] `channel_binding=require` de Prisma 5.22 contra Neon.
-- [ ] Valor de `TRUST_PROXY`.
+- [x] Valor de `TRUST_PROXY`: `3` (2026-12-28).
 - [x] Nombres: `turnos-canchas-api` y `turnos-canchas-web` respondían como libres el 2026-12-25 (`x-render-routing: no-server`); se descartó `reservacanchas-api`, que no responde como libre.
 - [ ] Si volver a sincronizar el blueprint conserva las variables cargadas a mano.
 - [x] El usuario de la base descartable puede crear bases (2026-12-25).
