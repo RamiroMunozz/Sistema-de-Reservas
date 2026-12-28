@@ -300,7 +300,7 @@ El anterior sale antes porque `users_un_dueno_por_negocio` no es diferible. Un `
 | Pedido del dueño anterior en curso | Puede terminar. El siguiente recibe 401 por D1 |
 | Token viejo del promovido | Dice `EMPLEADO` y la base `DUENO`: 401. Vuelve a ingresar |
 
-Se permite con el negocio suspendido. No toca la conexión de Mercado Pago.
+Se permite con el negocio suspendido. No toca la conexión de Mercado Pago, pero borra los `state` del negocio (`estados_oauth_mercadopago`) en la misma transacción: el callback no pasa por `authenticate` y, sin esto, el dueño anterior podría terminar una autorización ya iniciada y dejar los cobros en su cuenta. `guardarConexion` consume la misma fila: si el cambio la borró antes, no guarda nada (`StateNoDisponibleError`). Si la conexión se guardó antes del cambio, es la vigente y no cambia. Queda aceptado un `state` creado por un pedido del dueño anterior que ya estaba en curso al confirmarse el cambio.
 
 ## Eliminar
 

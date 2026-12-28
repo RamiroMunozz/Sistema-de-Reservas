@@ -361,7 +361,7 @@ describe("Matriz de permisos por ruta (AUT-009, AUT-040, ADM-001, ADM-052, ADM-0
   });
 
   describe("authenticate con los demás roles", () => {
-    it.each(["DUENO", "JUGADOR", "SUPER_ADMIN"] as const)(
+    it.each(["JUGADOR", "SUPER_ADMIN"] as const)(
       "deja pasar al %s en el mismo turno, sin consultar la base",
       (rol) => {
         const pedido = { headers: { authorization: conToken(rol).Authorization } };
@@ -374,6 +374,19 @@ describe("Matriz de permisos por ruta (AUT-009, AUT-040, ADM-001, ADM-052, ADM-0
         expect(buscarCuenta).not.toHaveBeenCalled();
       },
     );
+
+    it("deja pasar al DUENO solo después de confirmarlo en la base", async () => {
+      const pedido = { headers: { authorization: conToken("DUENO").Authorization } };
+      const siguiente = vi.fn();
+      buscarCuenta.mockClear();
+
+      const confirmacion = authenticate(pedido as express.Request, {} as express.Response, siguiente);
+
+      expect(siguiente).not.toHaveBeenCalled();
+      await confirmacion;
+      expect(siguiente).toHaveBeenCalledExactlyOnceWith();
+      expect(buscarCuenta).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("la lista de accesos del backend (AUT-042, D29)", () => {
@@ -439,17 +452,23 @@ describe("Matriz de permisos por ruta (AUT-009, AUT-040, ADM-001, ADM-052, ADM-0
       expect(respuesta.status).toBe(400);
       expect(buscarCuenta).toHaveBeenCalledExactlyOnceWith({
         where: { id: idUsuario },
-        select: { activo: true, role: true, negocioId: true, permisos: true },
+        select: {
+          activo: true,
+          role: true,
+          negocioId: true,
+          permisos: true,
+          negocio: { select: { activo: true } },
+        },
       });
     });
 
-    it("el dueño no provoca ninguna", async () => {
+    it("el dueño provoca una sola lectura", async () => {
       buscarCuenta.mockClear();
 
       const respuesta = await pedir(FILA, conToken("DUENO"));
 
       expect(respuesta.status).toBe(400);
-      expect(buscarCuenta).not.toHaveBeenCalled();
+      expect(buscarCuenta).toHaveBeenCalledTimes(1);
     });
   });
 

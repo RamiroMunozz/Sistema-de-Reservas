@@ -226,7 +226,7 @@ El sistema DEBE permitir al `SUPER_ADMIN` reemplazar al dueño de un negocio no 
 - **Cuenta nueva**, con correo, contraseña, nombre, apellido y teléfono según las reglas del registro (AUT-002). El correo del dueño saliente queda libre con la misma operación, así que la cuenta nueva PUEDE usarlo. El correo de cualquier cuenta distinta de la que se da de baja DEBE responder 409 "El correo electrónico ya se encuentra en uso": NO DEBE convertirse una cuenta existente.
 - **Empleado activo de ese negocio**, que pasa a ser `DUENO`, sin permisos guardados, conservando su nombre, correo, teléfono y contraseña; sus sesiones se cierran y vuelve a ingresar. Un identificador inexistente, de otro negocio, de un empleado desactivado o eliminado, del dueño o de un cliente DEBE responder 404 "Empleado no encontrado.".
 
-La cuenta anterior DEBE darse de baja como en NEG-040: no ingresa, pierde también su acceso como cliente, conserva su nombre en las reservas y los bloqueos que cargó y deja libre su correo. Pierde el acceso en su siguiente pedido (AUT-039). Los demás empleados y sus sesiones, las reservas, los pagos y la configuración NO DEBEN cambiar. La conexión de Mercado Pago NO DEBE cambiar: se sigue cobrando en la cuenta conectada hasta que alguien reconecte.
+La cuenta anterior DEBE darse de baja como en NEG-040: no ingresa, pierde también su acceso como cliente, conserva su nombre en las reservas y los bloqueos que cargó y deja libre su correo. Pierde el acceso en su siguiente pedido (AUT-039). Los demás empleados y sus sesiones, las reservas, los pagos y la configuración NO DEBEN cambiar. La conexión de Mercado Pago NO DEBE cambiar: se sigue cobrando en la cuenta conectada hasta que alguien reconecte. Las autorizaciones de Mercado Pago iniciadas antes del cambio y sin terminar DEBEN quedar sin efecto (NEG-017).
 
 La operación DEBE ser atómica y el negocio DEBE tener exactamente un dueño antes, después y ante operaciones simultáneas. Los turnos propios que la cuenta anterior haya reservado como cliente en cualquier negocio siguen reservados, sin teléfono de contacto.
 
@@ -281,6 +281,11 @@ Motivo: el negocio cambia de manos sin perder historial ni empleados.
 - Dado un negocio conectado
 - Cuando se cambia el dueño
 - Entonces la conexión sigue igual y el nuevo dueño puede reconectarla si el negocio está activo
+
+#### Escenario: Autorización de Mercado Pago sin terminar
+- Dado un dueño que inició la conexión de Mercado Pago y no la terminó
+- Cuando se cambia el dueño y después el anterior completa la autorización
+- Entonces no se guarda ninguna conexión y la del negocio sigue igual
 
 ### NEG-048: Eliminar un negocio
 

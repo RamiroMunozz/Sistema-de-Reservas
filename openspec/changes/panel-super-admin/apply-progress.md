@@ -208,3 +208,60 @@ Los tres fallos que quedan, en `tests/matrizDePermisos.test.ts`, son los que D3 
 - `backend/src` sin cambios. Lectura del diff completo: ninguna aserción modificada ni eliminada.
 - Medición: 199 líneas, todas de pruebas, por debajo del límite.
 - Tarea 4.5 cumplida. Queda 4.6, el commit del usuario.
+
+## T3b: `confirmarPersonal`, el dueño se confirma en la base (tareas 5.1 a 5.4)
+
+Modo: TDD estricto. Entrega `ask-on-risk`, un commit del usuario por tramo; dentro del presupuesto de 400 líneas. Base `788ce3d`.
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | Refactor |
+|---|---|---|---|---|---|---|---|
+| 5.1 | `tests/confirmacionPersonal.test.ts` (nuevo) | unit (supertest) | `unit` 2172 de 2172 (Cierre B de T3a2) | 13 casos fallan: el dueño pasa (200 en lugar de 401 y 500; 404 en la ruta real), el `select` no trae `negocio` y no existe `req.negocioSuspendido` | pasan | dueño y empleado; cinco motivos de 401; activo y suspendido | No hizo falta |
+| 5.2 | `tests/matrizDePermisos.test.ts` | unit | igual | 3 casos fallan: el dueño no consultaba la base y el `select` no traía `negocio` | pasan | jugador y plataforma siguen en el mismo turno | No hizo falta |
+| 5.3 | cubierta por 5.1 y 5.2 | unit y db | `empleadoDesactivado` y `concurrenciaDesactivacion`: 36 de 36 | ver 5.1 y 5.2 | `unit` 2193 de 2193 en 72 archivos | ver 5.1 | No hizo falta |
+| 5.4 | todo `tests/` | unit y db | igual | N/A: limpieza | sin referencias a `permisosDelEmpleado` en `backend/` | N/A | Se borró `estadoEmpleado.ts`; las simulaciones de empleado ya traían `negocio.activo` desde T3a2 |
+| Prueba con base pedida por el coordinador | `tests/empleadoDesactivado.test.ts` | db | 36 de 36 | con el `auth.ts` anterior restaurado de forma temporal: 200 en lugar de 401 | 325 de 325 en 14 archivos | agenda, alta de empleado (sin crear) y perfil | No hizo falta |
+
+Caracterización (pasaba antes del cambio): los rechazos y el 500 del empleado (incluido el token `EMPLEADO` de una cuenta que ya es `DUENO`), y que `JUGADOR` y `SUPER_ADMIN` no consultan.
+
+La primera corrida de la prueba con base falló por un motivo equivocado (la restricción `users_inactivo_solo_empleado` al desactivar al dueño) y se corrigió la preparación; el RED válido es el de la tabla, observado después de implementar.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Resultado |
+|---|---|
+| Pruebas específicas | `npm.cmd run test:unit` completo con `DATABASE_URL` inalcanzable: 2193 de 2193 en 72 archivos. `npm.cmd run test:db` de sesión, empleados y perfil (`empleadoDesactivado`, `concurrenciaDesactivacion`, `concurrenciaEmpleados`, `edicionEmpleado`, `eliminacionEmpleado`, `empleados`, `empleadoOperacion`, `telefonoDelPersonal`, `edicionPerfil`, `cambioContrasena`, `concurrenciaCambioContrasena`, `sesionPersistente`, `concurrenciaRenovacionSesion`, `guardaIngreso`), semilla recargada en `reservas_prueba`: 325 de 325 en 14 archivos. `npx.cmd tsc --noEmit`: sin errores |
+| Prueba en ejecución | N/A: supertest sobre la aplicación |
+| Reversa | Restaurar `auth.ts`, `express.d.ts` y `estadoEmpleado.ts`, borrar `estadoPersonal.ts` y las pruebas del tramo; revertir antes T4, T5, T8 y T9 |
+
+### Usos revisados
+
+- `permisosDelEmpleado` solo lo usaba `authenticate`. `req.permisos` solo lo lee `exigirPermiso`, y el dueño pasa por su rol.
+- `authenticate` es el único que verifica el token de acceso. Ingreso y renovación no pasan por él y no cambian (`rotar` ya rechaza cuentas inactivas).
+- `req.negocioSuspendido` todavía no lo lee nadie: un negocio suspendido conserva el acceso que tenía (T4a).
+
+### Desvíos
+
+- La base no admite un `DUENO` inactivo (`users_inactivo_solo_empleado`, citado en D15): la prueba con base da de baja al dueño como lo hará D15 (rol `EMPLEADO`, inactivo y eliminado). El caso "dueño con `activo: false`" queda solo como defensa en la prueba unitaria.
+- Una cuenta sin dato del negocio se informa como suspendida (cerrado ante la duda); la base lo impide.
+
+### Tamaño
+
+301 líneas agregadas más borradas sin `openspec/`, con los dos archivos nuevos: 78 de código y 223 de pruebas.
+
+### Pendiente
+
+- 5.5: Cierre B (la suite completa la ejecuta el coordinador) y 5.6: commit del usuario.
+- Fase 32: `dominio-reservas` todavía nombra `permisosDelEmpleado` y `estadoEmpleado.ts`, y `testing-backend` no menciona `negocio.activo` ni al dueño simulado.
+- Siguiente: T4a (tareas 6.1 a 6.7).
+
+### Cierre B de T3b (2026-12-28, repetido por el orquestador)
+
+- `test:unit` con `DATABASE_URL` inalcanzable: 2193 de 2193 en 72 archivos.
+- `test:db` completo en tres partes, cada una sobre una copia de `reservas_prueba` con la semilla recargada, borrada al terminar: 334, 249 y 404, en total 987 de 987 en 51 archivos.
+- Sin fallos ni pruebas omitidas. `tsc --noEmit` sin errores.
+- Un token del personal sin negocio no llega a la condición nueva de `authenticate`: `verifyAccessToken` lo rechaza antes (`payloadJwtSchema` exige `negocioId`).
+- Medición: 301 líneas (78 de código y 223 de pruebas), por debajo del límite.
+- Hallazgo para T8a2, comprobado en el código: el `state` de Mercado Pago no guarda qué cuenta lo inició. Se agregó a NEG-047, a D16 y a las tareas 22.1 y 22.4 que el cambio de dueño borre los `state`.
+- Tarea 5.5 cumplida. Queda 5.6, el commit del usuario.

@@ -175,6 +175,42 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Empleado desactivado sin acceso (AUT-039)"
       expect(await estado()).toStrictEqual(antes);
     });
 
+    it("responde 401 en el panel al dueño dado de baja, sin crear nada", async () => {
+      const dueno = await crearCuenta("DUENO");
+
+      try {
+        expect((await request(app).get(RUTA_AGENDA).set(dueno.token)).status).toBe(200);
+        // La base no admite un dueño inactivo: la baja lo deja como empleado eliminado (NEG-040).
+        await prisma.user.update({
+          where: { id: dueno.id },
+          data: { role: "EMPLEADO", activo: false, eliminadoEn: new Date() },
+        });
+        const cuentas = () => prisma.user.count({ where: { negocioId: negocio.id } });
+        const antes = await cuentas();
+
+        const respuestas = [
+          await request(app).get(RUTA_AGENDA).set(dueno.token),
+          await request(app).post(RUTA_EMPLEADOS).set(dueno.token).send({
+            email: `${randomUUID()}@prueba.test`,
+            password: CONTRASENA,
+            firstName: "Empleado",
+            lastName: "Nuevo",
+            phone: "1155550001",
+            permisos: [],
+          }),
+          await request(app).get(RUTA_PERFIL).set(dueno.token),
+        ];
+
+        for (const respuesta of respuestas) {
+          expect(respuesta.status).toBe(401);
+          expect(respuesta.body).toEqual({ message: MENSAJE_SESION_INVALIDA });
+        }
+        expect(await cuentas()).toBe(antes);
+      } finally {
+        await prisma.user.delete({ where: { id: dueno.id } });
+      }
+    });
+
     it.each([
       ["se borró", (id: string) => prisma.user.delete({ where: { id } })],
       [

@@ -155,15 +155,15 @@ npm run verificar:temas
 - [x] 4.3 Simularla en el resto: `backend/tests/complejosAdmin.test.ts`, `depositPercent.test.ts`, `metricasAdmin.test.ts`, `politicaCobroDueno.test.ts`, `temaNegocioDueno.test.ts`, `validacionCanchas.test.ts`, `reembolsoPago.test.ts`, `rutasMercadoPagoDueno.test.ts`, `rutasCambioContrasena.test.ts`, `rutasPerfil.test.ts`, `authRoles.test.ts` y `payloadJwt.test.ts`, donde un pedido del dueño llegue a `authenticate`.
 - [x] 4.4 Comprobar con una mutación temporal (confirmar también al dueño en `backend/src/core/middlewares/auth.ts`) que solo fallan las pruebas de la matriz previstas en D3; deshacerla. Criterio de hecho: resultado anotado.
 - [x] 4.5 Cierre B, incluido `test:unit` con `DATABASE_URL` inalcanzable, y medición.
-- [ ] 4.6 (usuario) Commit de T3a2.
+- [x] 4.6 (usuario) Commit de T3a2.
 
 ## Fase 5: T3b, `confirmarPersonal` (D1; AUT-039)
 
-- [ ] 5.1 RED: crear `backend/tests/confirmacionPersonal.test.ts` (unit): dueño inexistente, inactivo, con otro rol o negocio: 401 `MENSAJE_SESION_INVALIDA` sin leer datos; base caída: 500; una sola lectura por pedido; `JUGADOR` y `SUPER_ADMIN` no consultan; `req.permisos` solo para empleado y `req.negocioSuspendido` para todo el personal; token `EMPLEADO` de una cuenta que ya es `DUENO`: 401. Ejecutar `npm run test:unit -- tests/confirmacionPersonal.test.ts` y observar el fallo.
-- [ ] 5.2 RED: en `backend/tests/matrizDePermisos.test.ts` actualizar las tres pruebas que fijan que solo el empleado consulta la base. Criterio de hecho: fallo observado.
-- [ ] 5.3 GREEN: reemplazar `backend/src/modules/auth/estadoEmpleado.ts` por `backend/src/modules/auth/estadoPersonal.ts` (`confirmarPersonal`, `select` de D1); en `backend/src/core/middlewares/auth.ts` usar `esRolDelPersonal`; agregar `negocioSuspendido?: boolean` en `backend/src/core/types/express.d.ts`. Criterio de hecho: 5.1 y 5.2 en verde.
-- [ ] 5.4 REFACTOR: ajustar simulaciones de empleado en las pruebas que requieran `negocio.activo` (`backend/tests/`). Criterio de hecho: sin referencias a `permisosDelEmpleado`.
-- [ ] 5.5 Cierre B y medición.
+- [x] 5.1 RED: crear `backend/tests/confirmacionPersonal.test.ts` (unit): dueño inexistente, inactivo, con otro rol o negocio: 401 `MENSAJE_SESION_INVALIDA` sin leer datos; base caída: 500; una sola lectura por pedido; `JUGADOR` y `SUPER_ADMIN` no consultan; `req.permisos` solo para empleado y `req.negocioSuspendido` para todo el personal; token `EMPLEADO` de una cuenta que ya es `DUENO`: 401. Ejecutar `npm run test:unit -- tests/confirmacionPersonal.test.ts` y observar el fallo.
+- [x] 5.2 RED: en `backend/tests/matrizDePermisos.test.ts` actualizar las tres pruebas que fijan que solo el empleado consulta la base. Criterio de hecho: fallo observado.
+- [x] 5.3 GREEN: reemplazar `backend/src/modules/auth/estadoEmpleado.ts` por `backend/src/modules/auth/estadoPersonal.ts` (`confirmarPersonal`, `select` de D1); en `backend/src/core/middlewares/auth.ts` usar `esRolDelPersonal`; agregar `negocioSuspendido?: boolean` en `backend/src/core/types/express.d.ts`. Criterio de hecho: 5.1 y 5.2 en verde.
+- [x] 5.4 REFACTOR: ajustar simulaciones de empleado en las pruebas que requieran `negocio.activo` (`backend/tests/`). Criterio de hecho: sin referencias a `permisosDelEmpleado`.
+- [x] 5.5 Cierre B y medición.
 - [ ] 5.6 (usuario) Commit de T3b.
 
 ## Fase 6: T4a, `exigirNegocioActivo` y matriz (D2, D3; NEG-044, NEG-019, AUT-040, RES-016)
@@ -315,10 +315,10 @@ npm run verificar:temas
 
 ## Fase 22: T8a2, cambiar el dueño por una cuenta nueva (D9, D14, D16, D22; NEG-047, NEG-040, AUT-039)
 
-- [ ] 22.1 RED: crear `backend/tests/cambioDueno.test.ts` (db): la cuenta nueva es el único `DUENO`; el anterior queda como en NEG-040 (401, sin renovar, correo libre, pierde acceso de cliente, conserva nombre); empleados, reservas, pagos y conexión intactos; sus turnos en otros negocios siguen sin teléfono; también en suspendido; correo del saliente admitido; correo de otra cuenta 409 sin cambios; unión discriminada con `errors` por campo (400); 404 de negocio; registro con ids. Observar el fallo.
+- [ ] 22.1 RED: crear `backend/tests/cambioDueno.test.ts` (db): la cuenta nueva es el único `DUENO`; el anterior queda como en NEG-040 (401, sin renovar, correo libre, pierde acceso de cliente, conserva nombre); empleados, reservas, pagos y conexión intactos; un `state` de Mercado Pago iniciado antes del cambio ya no guarda una conexión; sus turnos en otros negocios siguen sin teléfono; también en suspendido; correo del saliente admitido; correo de otra cuenta 409 sin cambios; unión discriminada con `errors` por campo (400); 404 de negocio; registro con ids. Observar el fallo.
 - [ ] 22.2 RED: falla al crear la cuenta nueva deja al anterior con cuenta, correo y sesiones; el anterior no figura en empleados y editarlo, desactivarlo o eliminarlo responde 404; el correo anterior se puede registrar (201 sin heredar reservas). Criterio de hecho: fallo observado.
 - [ ] 22.3 RED: fila `PUT /plataforma/negocios/:id/dueno` en la matriz. Criterio de hecho: fallo observado.
-- [ ] 22.4 GREEN: crear `backend/src/modules/negocios/cambioDueno.service.ts` (hash y comprobaciones fuera; `lock_timeout` 5 s; fila del negocio `FOR NO KEY UPDATE` con segunda comprobación bajo el bloqueo, 404 "Negocio no encontrado." sin fila; filas de usuarios `FOR UPDATE ORDER BY id`; `darDeBaja` antes de `create`; `P2002` a 409 con `backend/src/core/errors/unicidad.ts` (read-only)). Ruta, controlador y unión `CambioDeDueno` en `plataforma.routes.ts`, `plataforma.controller.ts` y `plataforma.dto.ts`. La variante "empleado" responde 404 "Empleado no encontrado." hasta T8b.
+- [ ] 22.4 GREEN: crear `backend/src/modules/negocios/cambioDueno.service.ts` (hash y comprobaciones fuera; `lock_timeout` 5 s; fila del negocio `FOR NO KEY UPDATE` con segunda comprobación bajo el bloqueo, 404 "Negocio no encontrado." sin fila; filas de usuarios `FOR UPDATE ORDER BY id`; `darDeBaja` antes de `create`; borrar los `state` del negocio (D16); `P2002` a 409 con `backend/src/core/errors/unicidad.ts` (read-only)). Ruta, controlador y unión `CambioDeDueno` en `plataforma.routes.ts`, `plataforma.controller.ts` y `plataforma.dto.ts`. La variante "empleado" responde 404 "Empleado no encontrado." hasta T8b.
 - [ ] 22.5 RED y GREEN: la segunda comprobación bajo bloqueo: con un negocio sin dueño ni complejos, retener su fila, borrarlo por SQL antes de liberar y comprobar 404 sin crear la cuenta (`cambioDueno.test.ts`).
 - [ ] 22.6 REFACTOR, Cierre B y medición; consultar si supera 650.
 - [ ] 22.7 (usuario) Commit de T8a2.
