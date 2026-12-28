@@ -164,16 +164,16 @@ npm run verificar:temas
 - [x] 5.3 GREEN: reemplazar `backend/src/modules/auth/estadoEmpleado.ts` por `backend/src/modules/auth/estadoPersonal.ts` (`confirmarPersonal`, `select` de D1); en `backend/src/core/middlewares/auth.ts` usar `esRolDelPersonal`; agregar `negocioSuspendido?: boolean` en `backend/src/core/types/express.d.ts`. Criterio de hecho: 5.1 y 5.2 en verde.
 - [x] 5.4 REFACTOR: ajustar simulaciones de empleado en las pruebas que requieran `negocio.activo` (`backend/tests/`). Criterio de hecho: sin referencias a `permisosDelEmpleado`.
 - [x] 5.5 Cierre B y medición.
-- [ ] 5.6 (usuario) Commit de T3b.
+- [x] 5.6 (usuario) Commit de T3b.
 
 ## Fase 6: T4a, `exigirNegocioActivo` y matriz (D2, D3; NEG-044, NEG-019, AUT-040, RES-016)
 
-- [ ] 6.1 RED: en `backend/tests/matrizDePermisos.test.ts` tipar `Fila` con `suspendido: "permitido" | "bloqueado"` (escrito a mano desde AUT-040) y agregar el recorrido con negocio suspendido como dueño y empleado con el acceso: bloqueadas, 403 con el texto exacto y sin escrituras ni llamadas a Mercado Pago; permitidas, ni 401 ni ese 403; empleado sin el acceso, 403 de acceso; `/perfil` y reservas propias, sin cambios. Observar el fallo.
-- [ ] 6.2 RED: agregar casos unitarios del middleware: sin `req.negocioSuspendido` no pasa; orden 401, rol, acceso, suspensión, validación. Criterio de hecho: fallo observado.
-- [ ] 6.3 GREEN: en `backend/src/core/middlewares/negocio.ts` agregar `MENSAJE_NEGOCIO_SUSPENDIDO` y `exigirNegocioActivo`. Criterio de hecho: 6.2 en verde.
-- [ ] 6.4 GREEN: aplicarlo en `backend/src/modules/admin/admin.routes.ts` a las 8 rutas de D2 (canchas y horarios, política, tema, negocio, seña y alta de empleado). Criterio de hecho: ninguna ruta de lectura lo lleva.
-- [ ] 6.5 GREEN: aplicarlo en `backend/src/modules/bookings/booking.routes.ts` (vista previa, bloqueos y alta manual) y en `backend/src/modules/mercadopago/mercadoPago.routes.ts` (conectar y desconectar). Criterio de hecho: `npm run test:unit -- tests/matrizDePermisos.test.ts` en verde.
-- [ ] 6.6 REFACTOR, Cierre B y medición; consultar si supera 650.
+- [x] 6.1 RED: en `backend/tests/matrizDePermisos.test.ts` tipar `Fila` con `suspendido: "permitido" | "bloqueado"` (escrito a mano desde AUT-040) y agregar el recorrido con negocio suspendido como dueño y empleado con el acceso: bloqueadas, 403 con el texto exacto y sin escrituras ni llamadas a Mercado Pago; permitidas, ni 401 ni ese 403; empleado sin el acceso, 403 de acceso; `/perfil` y reservas propias, sin cambios. Observar el fallo.
+- [x] 6.2 RED: agregar casos unitarios del middleware: sin `req.negocioSuspendido` no pasa; orden 401, rol, acceso, suspensión, validación. Criterio de hecho: fallo observado.
+- [x] 6.3 GREEN: en `backend/src/core/middlewares/negocio.ts` agregar `MENSAJE_NEGOCIO_SUSPENDIDO` y `exigirNegocioActivo`. Criterio de hecho: 6.2 en verde.
+- [x] 6.4 GREEN: aplicarlo en `backend/src/modules/admin/admin.routes.ts` a las 8 rutas de D2 (canchas y horarios, política, tema, negocio, seña y alta de empleado). Criterio de hecho: ninguna ruta de lectura lo lleva.
+- [x] 6.5 GREEN: aplicarlo en `backend/src/modules/bookings/booking.routes.ts` (vista previa, bloqueos y alta manual) y en `backend/src/modules/mercadopago/mercadoPago.routes.ts` (conectar y desconectar). Criterio de hecho: `npm run test:unit -- tests/matrizDePermisos.test.ts` en verde.
+- [x] 6.6 REFACTOR, Cierre B y medición; consultar si supera 650.
 - [ ] 6.7 (usuario) Commit de T4a.
 
 ## Fase 7: T4b, dato `suspendido` y pruebas con base (D4; ADM-052, NEG-043, NEG-044)

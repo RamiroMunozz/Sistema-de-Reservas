@@ -265,3 +265,54 @@ La primera corrida de la prueba con base falló por un motivo equivocado (la res
 - Medición: 301 líneas (78 de código y 223 de pruebas), por debajo del límite.
 - Hallazgo para T8a2, comprobado en el código: el `state` de Mercado Pago no guarda qué cuenta lo inició. Se agregó a NEG-047, a D16 y a las tareas 22.1 y 22.4 que el cambio de dueño borre los `state`.
 - Tarea 5.5 cumplida. Queda 5.6, el commit del usuario.
+
+## T4a: `exigirNegocioActivo` y columna de suspensión en la matriz (tareas 6.1 a 6.5)
+
+Modo: TDD estricto. Entrega `ask-on-risk`, un commit del usuario por tramo. Base `bf60deb`.
+
+Las 13 rutas de D2 coinciden con las 13 marcadas "403" en AUT-040 y con las rutas registradas. Toda ruta de escritura del personal que no está entre ellas figura como "Permitido" en la spec. No hay contradicción entre spec y diseño.
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | Refactor |
+|---|---|---|---|---|---|---|---|
+| 6.1 | `tests/matrizDePermisos.test.ts` | unit (supertest) | 308 de 308 en el archivo | 38 casos fallan: las rutas bloqueadas responden 500, 409 o 400 en lugar de 403 | pasan | dueño y empleado con el acceso; cuerpo válido y cuerpo vacío | La fila de la matriz pasó a `Fila` |
+| 6.2 | mismo | unit | igual | 3 casos fallan: `exigirNegocioActivo is not a function` | pasan | suspendido, sin dato y activo | No hizo falta |
+| 6.3 a 6.5 | cubiertas por 6.1 y 6.2 | unit | igual | ver 6.1 y 6.2 | 432 de 432 en el archivo | ver 6.1 | Rutas largas en varias líneas |
+
+Caracterización (pasaba antes del cambio): las rutas permitidas, el 403 de acceso del empleado sin permiso con el negocio suspendido, las rutas de cuenta y los controles con el negocio activo.
+
+### Cómo se observa "sin escrituras" y "sin Mercado Pago"
+
+La simulación de Prisma ahora anota toda operación posterior a la confirmación de la cuenta (cualquier modelo, `$transaction` y consultas en crudo) y la hace fallar; el adaptador de Mercado Pago anota cada llamada. Las rutas bloqueadas exigen ambos registros vacíos y una sola lectura de la cuenta. Controles: con el negocio activo, el mismo pedido válido de las 13 rutas deja al menos una operación anotada, y conectar llega a `armarUrlAutorizacion`.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Resultado |
+|---|---|
+| Pruebas específicas | `npm.cmd run test:unit -- tests/matrizDePermisos.test.ts`: 432 de 432. `npm.cmd run test:unit` completo con `DATABASE_URL` inalcanzable: 2317 de 2317 en 72 archivos. `npm.cmd run test:db` de los archivos con negocios inactivos o dirección (`aislamientoReservasPagos`, `altaNegocio`, `concurrenciaRenovacionMercadoPago`, `edicionNegocio`, `negociosPorSlug`, `sesionPersistente`, `temaNegocio`, `concurrenciaSlugs`, `concurrenciaEmpleados`), `reservas_prueba` sin migraciones pendientes y con la semilla recargada: 233 de 233 en 9 archivos. `npx.cmd tsc --noEmit`: sin errores |
+| Prueba en ejecución | N/A: la matriz usa supertest sobre la aplicación |
+| Reversa | Quitar `exigirNegocioActivo` de `negocio.ts` y de los tres archivos de rutas, y restaurar la matriz; reactivar antes los negocios suspendidos |
+
+### Tamaño
+
+414 líneas agregadas más borradas sin `openspec/`: 67 de código y 347 de pruebas. Sin archivos nuevos. Debajo del límite de 650.
+
+### Observaciones
+
+- `express.json` corre antes de `authenticate`: un JSON ilegible responde 400 antes del 401 o del 403. Comportamiento global anterior, sin cambios.
+- Las rutas permitidas se comprueban solo como "ni 401 ni 403" con la base simulada; su funcionamiento con datos reales es la tarea 7.3 (T4b).
+
+### Pendiente
+
+- 6.6: el refactor está hecho; falta el Cierre B (lo ejecuta el coordinador). 6.7: commit del usuario.
+- Siguiente: T4b (tareas 7.1 a 7.6).
+
+### Cierre B de T4a (2026-12-28, repetido por el orquestador)
+
+- `test:unit` con `DATABASE_URL` inalcanzable: 2317 de 2317 en 72 archivos.
+- `test:db` completo en tres partes, cada una sobre una copia de `reservas_prueba` con la semilla recargada, borrada al terminar: 334, 249 y 404, en total 987 de 987 en 51 archivos.
+- Sin fallos ni pruebas omitidas. `tsc --noEmit` sin errores.
+- Lectura del diff completo y comparación de las 33 rutas del personal con AUT-040: 13 bloqueadas y 20 permitidas, sin diferencias.
+- Medición: 414 líneas (67 de código y 347 de pruebas), por debajo del límite de 650.
+- Tarea 6.6 cumplida. Queda 6.7, el commit del usuario.

@@ -2,7 +2,7 @@ import { Request, Response, NextFunction, type RequestHandler } from "express";
 import type { PermisoEmpleado } from "@prisma/client";
 import { authenticate } from "./auth.js";
 import { exigirPermiso, requireRole } from "./role.middleware.js";
-import { NotFoundError, UnauthorizedError } from "../errors/AppError.js";
+import { ForbiddenError, NotFoundError, UnauthorizedError } from "../errors/AppError.js";
 import { ROLES_DEL_PERSONAL, esRolDelPersonal } from "../config/security.js";
 import { esSlugValido } from "../../modules/negocios/slug.js";
 import { NegocioService } from "../../modules/negocios/negocio.service.js";
@@ -41,6 +41,15 @@ export const soloDueno = [
   requireRole(["DUENO"]),
   asignarNegocioDelPersonal,
 ];
+
+export const MENSAJE_NEGOCIO_SUSPENDIDO =
+  "El negocio está suspendido. Solo puedes atender las reservas existentes.";
+
+// Va al final de la cadena del personal, después del acceso y antes de validar el pedido (NEG-044).
+// Sin el estado que deja `authenticate` no pasa nadie: una ruta mal encadenada queda cerrada.
+export const exigirNegocioActivo: RequestHandler = (req, _res, next) => {
+  next(req.negocioSuspendido === false ? undefined : new ForbiddenError(MENSAJE_NEGOCIO_SUSPENDIDO));
+};
 
 // Los controladores leen el negocio con este ayudante. Si falta es un error de programación (500).
 export const obtenerIdNegocio = (req: Request): string => {

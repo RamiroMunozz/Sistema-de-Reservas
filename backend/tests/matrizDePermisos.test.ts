@@ -14,18 +14,65 @@ import {
 // Recorre las rutas registradas y comprueba la matriz de permisos (AUT-040, decisión D7). Verifica la
 // autorización, no el resultado: con Prisma simulado, un pedido autorizado puede responder 400, 404 o 500.
 
-const { buscarCuenta, permisosPorCuenta, duenos } = vi.hoisted(() => ({
+const simulacion = vi.hoisted(() => ({
   buscarCuenta: vi.fn(),
+  // Cuentas del personal cuyo negocio se responde como suspendido.
+  suspendidos: new Set<string>(),
+  // Todo lo que un pedido hace contra la base después de confirmar la cuenta, y contra Mercado Pago.
+  operaciones: [] as string[],
+  llamadasMercadoPago: [] as string[],
+  // Respuestas puntuales; una operación sin respuesta queda anotada y falla.
+  respuestas: new Map<string, unknown>(),
   // Cuentas firmadas como dueño; las demás se responden como empleado.
   duenos: new Set<string>(),
   // Accesos de cada empleado simulado; una cuenta sin entrada no tiene ninguno.
   permisosPorCuenta: new Map<string, readonly string[]>(),
 }));
+const { buscarCuenta, permisosPorCuenta, duenos, suspendidos, operaciones, respuestas, llamadasMercadoPago } =
+  simulacion;
 
-// Solo se simula la lectura que confirma la cuenta del personal (AUT-039).
-vi.mock("../src/core/config/prisma.js", () => ({
-  prisma: { user: { findUnique: buscarCuenta } },
-}));
+// Se simula la lectura que confirma la cuenta del personal (AUT-039). Cualquier otra operación queda
+// anotada: así "no lee ni escribe nada" se observa y no depende de que falte la simulación.
+vi.mock("../src/core/config/prisma.js", () => {
+  const operacion = (nombre: string) => async () => {
+    operaciones.push(nombre);
+    if (respuestas.has(nombre)) return respuestas.get(nombre);
+    throw new Error(`Operación sin simular: ${nombre}`);
+  };
+  const modelo = (nombre: string, propias: Record<string, unknown> = {}) =>
+    new Proxy(propias, {
+      get: (destino, metodo) => destino[String(metodo)] ?? operacion(`${nombre}.${String(metodo)}`),
+    });
+  const prisma = new Proxy(
+    {},
+    {
+      get: (_destino, clave) => {
+        const nombre = String(clave);
+        if (nombre.startsWith("$")) return operacion(nombre);
+        return modelo(nombre, nombre === "user" ? { findUnique: buscarCuenta } : {});
+      },
+    },
+  );
+
+  return { prisma };
+});
+
+// El adaptador es el único punto de contacto con Mercado Pago: cada llamada queda anotada.
+vi.mock("../src/core/integraciones/mercadoPago.js", async (importarOriginal) => {
+  const original = await importarOriginal<Record<string, unknown>>();
+
+  return Object.fromEntries(
+    Object.entries(original).map(([nombre, valor]) => [
+      nombre,
+      typeof valor !== "function"
+        ? valor
+        : (...argumentos: unknown[]) => {
+            llamadasMercadoPago.push(nombre);
+            return (valor as (...args: unknown[]) => unknown)(...argumentos);
+          },
+    ]),
+  );
+});
 
 const { default: app } = await import("../src/app.js");
 const { asignarNegocioDelPersonal, obtenerIdNegocio, personalDelNegocio } = await import(
@@ -34,12 +81,14 @@ const { asignarNegocioDelPersonal, obtenerIdNegocio, personalDelNegocio } = awai
 const { errorHandler } = await import("../src/core/middlewares/errorHandler.js");
 const { authRoutes } = await import("../src/modules/auth/auth.routes.js");
 const { authenticate } = await import("../src/core/middlewares/auth.js");
+const { exigirNegocioActivo } = await import("../src/core/middlewares/negocio.js");
 const { exigirPermiso, requireRole } = await import("../src/core/middlewares/role.middleware.js");
 const { DEPENDENCIAS, PERMISOS, ordenarPermisos } = await import("../src/modules/auth/permisos.js");
 
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const MENSAJE_SIN_TOKEN = "Token no proporcionado o inválido.";
 const MENSAJE_PROHIBIDO = "No tienes los permisos necesarios para realizar esta acción";
+const MENSAJE_SUSPENDIDO = "El negocio está suspendido. Solo puedes atender las reservas existentes.";
 const MENSAJE_SESION_INVALIDA = "La sesión no es válida. Iniciá sesión de nuevo.";
 const ID_DESACTIVADO = randomUUID();
 
@@ -89,49 +138,55 @@ const todosMenos = (permiso: Permiso): readonly Permiso[] =>
     (otro) => otro !== permiso && !(permiso === "VER_RESERVAS" && otro === "REEMBOLSAR"),
   );
 
-// Matriz de AUT-040 para las rutas existentes: toda ruta con sesión tiene aquí su fila.
-const MATRIZ: Record<string, Clase> = {
-  "POST /api/v1/admin/courts": { permiso: "ADMINISTRAR_CANCHAS" },
-  "PATCH /api/v1/admin/courts/:id": { permiso: "ADMINISTRAR_CANCHAS" },
-  "PUT /api/v1/admin/courts/:id/horarios": { permiso: "ADMINISTRAR_CANCHAS" },
-  "GET /api/v1/admin/complexes": "personal",
-  "GET /api/v1/admin/negocio": "personal",
-  "GET /api/v1/bookings/admin/daily": "personal",
-  "GET /api/v1/bookings/admin/all": { permiso: "VER_RESERVAS" },
-  "POST /api/v1/bookings/admin/create": "personal",
-  "PATCH /api/v1/bookings/admin/:id/status": "personal",
-  "PUT /api/v1/bookings/admin/:id/cobro": { permiso: "COBRAR" },
-  "DELETE /api/v1/bookings/admin/:id/cobro": { permiso: "COBRAR" },
-  "POST /api/v1/bookings/admin/bloqueos/vista-previa": { permiso: "BLOQUEAR_TURNOS" },
-  "POST /api/v1/bookings/admin/bloqueos": { permiso: "BLOQUEAR_TURNOS" },
-  "DELETE /api/v1/bookings/admin/bloqueos/:id": { permiso: "BLOQUEAR_TURNOS" },
-  "DELETE /api/v1/bookings/admin/bloqueos/:id/serie": { permiso: "BLOQUEAR_TURNOS" },
-  "PATCH /api/v1/admin/negocio": "dueno",
-  "PATCH /api/v1/admin/tema": "dueno",
-  "GET /api/v1/admin/politica-cobro": "dueno",
-  "PATCH /api/v1/admin/politica-cobro": "dueno",
-  "GET /api/v1/admin/complexes/:id/deposit-percent": "dueno",
-  "PATCH /api/v1/admin/complexes/:id/deposit-percent": "dueno",
-  "GET /api/v1/admin/metrics": { permiso: "VER_ESTADISTICAS" },
-  "GET /api/v1/admin/recaudacion": { permiso: "VER_ESTADISTICAS" },
-  "GET /api/v1/admin/ocupacion": { permiso: "VER_ESTADISTICAS" },
-  "GET /api/v1/admin/empleados": "dueno",
-  "POST /api/v1/admin/empleados": "dueno",
-  "PATCH /api/v1/admin/empleados/:id": "dueno",
-  "PUT /api/v1/admin/empleados/:id": "dueno",
-  "DELETE /api/v1/admin/empleados/:id": "dueno",
-  "POST /api/v1/payments/admin/payments/:paymentId/refund": { permiso: "REEMBOLSAR" },
-  "GET /api/v1/negocio/mercadopago": "dueno",
-  "POST /api/v1/negocio/mercadopago/conectar": "dueno",
-  "DELETE /api/v1/negocio/mercadopago": "dueno",
-  "GET /api/v1/perfil": "cuenta",
-  "PATCH /api/v1/perfil": "cuenta",
-  "PUT /api/v1/perfil/contrasena": "cuenta",
-  "POST /api/v1/bookings": "cuenta",
-  "GET /api/v1/bookings/my-bookings": "cuenta",
-  "PATCH /api/v1/bookings/:id/cancel": "cuenta",
-  "POST /api/v1/payments/create-preference": "cuenta",
-  "POST /api/v1/plataforma/negocios": "plataforma",
+// Qué pasa con la ruta cuando el negocio del personal está suspendido (NEG-044).
+type Suspendido = "permitido" | "bloqueado";
+type Fila =
+  | { clase: "cuenta" | "plataforma" }
+  | { clase: "personal" | "dueno" | { permiso: Permiso }; suspendido: Suspendido };
+
+// Matriz de AUT-040 para las rutas existentes, escrita a mano: toda ruta con sesión tiene aquí su fila.
+const MATRIZ: Record<string, Fila> = {
+  "POST /api/v1/admin/courts": { clase: { permiso: "ADMINISTRAR_CANCHAS" }, suspendido: "bloqueado" },
+  "PATCH /api/v1/admin/courts/:id": { clase: { permiso: "ADMINISTRAR_CANCHAS" }, suspendido: "bloqueado" },
+  "PUT /api/v1/admin/courts/:id/horarios": { clase: { permiso: "ADMINISTRAR_CANCHAS" }, suspendido: "bloqueado" },
+  "GET /api/v1/admin/complexes": { clase: "personal", suspendido: "permitido" },
+  "GET /api/v1/admin/negocio": { clase: "personal", suspendido: "permitido" },
+  "GET /api/v1/bookings/admin/daily": { clase: "personal", suspendido: "permitido" },
+  "GET /api/v1/bookings/admin/all": { clase: { permiso: "VER_RESERVAS" }, suspendido: "permitido" },
+  "POST /api/v1/bookings/admin/create": { clase: "personal", suspendido: "bloqueado" },
+  "PATCH /api/v1/bookings/admin/:id/status": { clase: "personal", suspendido: "permitido" },
+  "PUT /api/v1/bookings/admin/:id/cobro": { clase: { permiso: "COBRAR" }, suspendido: "permitido" },
+  "DELETE /api/v1/bookings/admin/:id/cobro": { clase: { permiso: "COBRAR" }, suspendido: "permitido" },
+  "POST /api/v1/bookings/admin/bloqueos/vista-previa": { clase: { permiso: "BLOQUEAR_TURNOS" }, suspendido: "bloqueado" },
+  "POST /api/v1/bookings/admin/bloqueos": { clase: { permiso: "BLOQUEAR_TURNOS" }, suspendido: "bloqueado" },
+  "DELETE /api/v1/bookings/admin/bloqueos/:id": { clase: { permiso: "BLOQUEAR_TURNOS" }, suspendido: "permitido" },
+  "DELETE /api/v1/bookings/admin/bloqueos/:id/serie": { clase: { permiso: "BLOQUEAR_TURNOS" }, suspendido: "permitido" },
+  "PATCH /api/v1/admin/negocio": { clase: "dueno", suspendido: "bloqueado" },
+  "PATCH /api/v1/admin/tema": { clase: "dueno", suspendido: "bloqueado" },
+  "GET /api/v1/admin/politica-cobro": { clase: "dueno", suspendido: "permitido" },
+  "PATCH /api/v1/admin/politica-cobro": { clase: "dueno", suspendido: "bloqueado" },
+  "GET /api/v1/admin/complexes/:id/deposit-percent": { clase: "dueno", suspendido: "permitido" },
+  "PATCH /api/v1/admin/complexes/:id/deposit-percent": { clase: "dueno", suspendido: "bloqueado" },
+  "GET /api/v1/admin/metrics": { clase: { permiso: "VER_ESTADISTICAS" }, suspendido: "permitido" },
+  "GET /api/v1/admin/recaudacion": { clase: { permiso: "VER_ESTADISTICAS" }, suspendido: "permitido" },
+  "GET /api/v1/admin/ocupacion": { clase: { permiso: "VER_ESTADISTICAS" }, suspendido: "permitido" },
+  "GET /api/v1/admin/empleados": { clase: "dueno", suspendido: "permitido" },
+  "POST /api/v1/admin/empleados": { clase: "dueno", suspendido: "bloqueado" },
+  "PATCH /api/v1/admin/empleados/:id": { clase: "dueno", suspendido: "permitido" },
+  "PUT /api/v1/admin/empleados/:id": { clase: "dueno", suspendido: "permitido" },
+  "DELETE /api/v1/admin/empleados/:id": { clase: "dueno", suspendido: "permitido" },
+  "POST /api/v1/payments/admin/payments/:paymentId/refund": { clase: { permiso: "REEMBOLSAR" }, suspendido: "permitido" },
+  "GET /api/v1/negocio/mercadopago": { clase: "dueno", suspendido: "permitido" },
+  "POST /api/v1/negocio/mercadopago/conectar": { clase: "dueno", suspendido: "bloqueado" },
+  "DELETE /api/v1/negocio/mercadopago": { clase: "dueno", suspendido: "bloqueado" },
+  "GET /api/v1/perfil": { clase: "cuenta" },
+  "PATCH /api/v1/perfil": { clase: "cuenta" },
+  "PUT /api/v1/perfil/contrasena": { clase: "cuenta" },
+  "POST /api/v1/bookings": { clase: "cuenta" },
+  "GET /api/v1/bookings/my-bookings": { clase: "cuenta" },
+  "PATCH /api/v1/bookings/:id/cancel": { clase: "cuenta" },
+  "POST /api/v1/payments/create-preference": { clase: "cuenta" },
+  "POST /api/v1/plataforma/negocios": { clase: "plataforma" },
 };
 
 // Rutas sin sesión, una por una: una ruta nueva no queda pública por compartir prefijo.
@@ -235,17 +290,62 @@ const conToken = (rol: RolDePrueba, idUsuario: string = randomUUID()) => {
   return { Authorization: `Bearer ${jwt.sign(payloadDePrueba(rol, idUsuario), SECRETO_DE_PRUEBA)}` };
 };
 
-const conPermisos = (permisos: readonly Permiso[]) => {
-  const idUsuario = randomUUID();
+const conPermisos = (permisos: readonly Permiso[], idUsuario: string = randomUUID()) => {
   permisosPorCuenta.set(idUsuario, permisos);
   return conToken("EMPLEADO", idUsuario);
 };
 
-const pedir = (fila: string, cabeceras: Record<string, string> = {}) => {
+const FUTURO = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+const TURNO = { courtId: randomUUID(), startTime: `${FUTURO}T10:00:00.000Z`, endTime: `${FUTURO}T11:00:00.000Z` };
+const BLOQUEO = { fecha: FUTURO, turnos: [{ idCancha: randomUUID(), horaInicio: "10:00" }] };
+
+// Un cuerpo válido por ruta bloqueada: sin la suspensión, cada pedido llega hasta la base.
+const CUERPOS_VALIDOS: Record<string, object> = {
+  "POST /api/v1/admin/courts": {
+    complexId: randomUUID(),
+    name: "Cancha 1",
+    sport: "Fútbol",
+    surface: "SINTETICO",
+    pricePerSlot: 1000,
+  },
+  "PATCH /api/v1/admin/courts/:id": { name: "Cancha 2" },
+  "PUT /api/v1/admin/courts/:id/horarios": {
+    schedules: [0, 1, 2, 3, 4, 5, 6].map((dayOfWeek) => ({
+      dayOfWeek,
+      openTime: "08:00",
+      closeTime: "23:00",
+      slotDurationMinutes: 60,
+    })),
+  },
+  "POST /api/v1/bookings/admin/create": TURNO,
+  "POST /api/v1/bookings/admin/bloqueos/vista-previa": BLOQUEO,
+  "POST /api/v1/bookings/admin/bloqueos": BLOQUEO,
+  "PATCH /api/v1/admin/negocio": { nombre: "Nombre nuevo" },
+  "PATCH /api/v1/admin/tema": { tema: "claro" },
+  "PATCH /api/v1/admin/politica-cobro": { politicaCobro: "EN_EL_LUGAR" },
+  "PATCH /api/v1/admin/complexes/:id/deposit-percent": { depositPercent: 30 },
+  "POST /api/v1/admin/empleados": {
+    firstName: "Ana",
+    lastName: "Pérez",
+    email: "ana@prueba.test",
+    password: "Clave1234",
+    phone: "3704123456",
+    permisos: [],
+  },
+  "POST /api/v1/negocio/mercadopago/conectar": {},
+  "DELETE /api/v1/negocio/mercadopago": {},
+};
+
+const suspender = (idUsuario: string = randomUUID()): string => {
+  suspendidos.add(idUsuario);
+  return idUsuario;
+};
+
+const pedir = (fila: string, cabeceras: Record<string, string> = {}, cuerpo: object = {}) => {
   const [metodo, plantilla] = fila.split(" ");
   const ruta = plantilla.replace(/:\w+/g, () => randomUUID());
 
-  return request(app)[metodo.toLowerCase() as Metodo](ruta).set(cabeceras).send({});
+  return request(app)[metodo.toLowerCase() as Metodo](ruta).set(cabeceras).send(cuerpo);
 };
 
 describe("Matriz de permisos por ruta (AUT-009, AUT-040, ADM-001, ADM-052, ADM-054, CAN-011, RES-017)", () => {
@@ -253,14 +353,17 @@ describe("Matriz de permisos por ruta (AUT-009, AUT-040, ADM-001, ADM-052, ADM-0
     vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
     // Con Prisma simulado, los pedidos autorizados fallan más adelante y el manejador lo registra.
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    buscarCuenta.mockImplementation(async ({ where }: { where: { id: string } }) => {
-      if (duenos.has(where.id)) return cuentaDeDuenoActivo();
+    buscarCuenta.mockImplementation(async ({ where, select }: { where: { id: string }; select?: object }) => {
+      // La confirmación de la cuenta pide el negocio; cualquier otra lectura de usuarios se anota.
+      if (!select || !("negocio" in select)) operaciones.push("user.findUnique");
+      const negocio = { activo: !suspendidos.has(where.id) };
+      if (duenos.has(where.id)) return { ...cuentaDeDuenoActivo(), negocio };
       return {
         activo: where.id !== ID_DESACTIVADO,
         role: "EMPLEADO",
         negocioId: ID_NEGOCIO_DE_PRUEBA,
         permisos: permisosPorCuenta.get(where.id) ?? [],
-        negocio: { activo: true },
+        negocio,
       };
     });
   });
@@ -298,7 +401,7 @@ describe("Matriz de permisos por ruta (AUT-009, AUT-040, ADM-001, ADM-052, ADM-0
     });
   });
 
-  const FILAS = Object.entries(MATRIZ).map(([fila, clase]) => ({ fila, clase, nombre: nombreDe(clase) }));
+  const FILAS = Object.entries(MATRIZ).map(([fila, { clase }]) => ({ fila, clase, nombre: nombreDe(clase) }));
 
   const esperarProhibido = (respuesta: request.Response) => {
     expect(respuesta.status).toBe(403);
@@ -325,7 +428,7 @@ describe("Matriz de permisos por ruta (AUT-009, AUT-040, ADM-001, ADM-052, ADM-0
     });
   });
 
-  const FILAS_CON_PERMISO = Object.entries(MATRIZ).flatMap(([fila, clase]) =>
+  const FILAS_CON_PERMISO = Object.entries(MATRIZ).flatMap(([fila, { clase }]) =>
     typeof clase === "string" ? [] : [{ fila, permiso: clase.permiso }],
   );
 
@@ -341,7 +444,7 @@ describe("Matriz de permisos por ruta (AUT-009, AUT-040, ADM-001, ADM-052, ADM-0
     });
   });
 
-  const FILAS_CERRADAS = Object.entries(MATRIZ).flatMap(([fila, clase]) =>
+  const FILAS_CERRADAS = Object.entries(MATRIZ).flatMap(([fila, { clase }]) =>
     clase === "dueno" || clase === "plataforma" ? [fila] : [],
   );
 
@@ -357,6 +460,134 @@ describe("Matriz de permisos por ruta (AUT-009, AUT-040, ADM-001, ADM-052, ADM-0
 
       expect(respuesta.status).toBe(401);
       expect(respuesta.body).toEqual({ message: MENSAJE_SESION_INVALIDA });
+    });
+  });
+
+  const esperarSuspendido = (respuesta: request.Response) => {
+    expect(respuesta.status).toBe(403);
+    expect(respuesta.body.detail).toBe(MENSAJE_SUSPENDIDO);
+  };
+
+  const limpiarRegistro = () => {
+    operaciones.length = 0;
+    llamadasMercadoPago.length = 0;
+    buscarCuenta.mockClear();
+  };
+
+  // El dueño siempre; además, el empleado que sin la suspensión podría usar la ruta.
+  const DEL_PERSONAL = Object.entries(MATRIZ).flatMap(([fila, datos]) => {
+    if (!("suspendido" in datos)) return [];
+    const { clase, suspendido } = datos;
+    const actores = [{ actor: "el dueño", firmar: () => conToken("DUENO", suspender()) }];
+
+    if (clase !== "dueno") {
+      actores.push({
+        actor: "el empleado con el acceso",
+        firmar: () => conPermisos(clase === "personal" ? [] : necesarios(clase.permiso), suspender()),
+      });
+    }
+
+    return actores.map((actor) => ({ fila, clase, suspendido, ...actor }));
+  });
+  const BLOQUEADAS = DEL_PERSONAL.filter(({ suspendido }) => suspendido === "bloqueado");
+  const PERMITIDAS = DEL_PERSONAL.filter(({ suspendido }) => suspendido === "permitido");
+
+  describe("con el negocio suspendido (NEG-044, AUT-040)", () => {
+    it("tiene un cuerpo válido para cada ruta bloqueada", () => {
+      expect([...new Set(BLOQUEADAS.map(({ fila }) => fila))].sort()).toEqual(
+        Object.keys(CUERPOS_VALIDOS).sort(),
+      );
+    });
+
+    it.each(BLOQUEADAS)(
+      "$fila responde 403 a $actor sin tocar la base ni Mercado Pago",
+      async ({ fila, firmar }) => {
+        const cabeceras = firmar();
+        limpiarRegistro();
+
+        esperarSuspendido(await pedir(fila, cabeceras, CUERPOS_VALIDOS[fila]));
+
+        expect(buscarCuenta).toHaveBeenCalledTimes(1);
+        expect(operaciones).toEqual([]);
+        expect(llamadasMercadoPago).toEqual([]);
+      },
+    );
+
+    it.each(BLOQUEADAS)("$fila responde 403 a $actor antes de validar el pedido", async ({ fila, firmar }) => {
+      esperarSuspendido(await pedir(fila, firmar()));
+    });
+
+    // Control: el mismo pedido con el negocio activo sí llega a la base, así que el registro vacío
+    // de arriba significa que la suspensión lo frenó.
+    it.each(Object.keys(CUERPOS_VALIDOS))("%s con el negocio activo llega a la base", async (fila) => {
+      const cabeceras = conToken("DUENO");
+      limpiarRegistro();
+
+      const respuesta = await pedir(fila, cabeceras, CUERPOS_VALIDOS[fila]);
+
+      expect([401, 403]).not.toContain(respuesta.status);
+      expect(operaciones.length).toBeGreaterThan(0);
+    });
+
+    it("conectar Mercado Pago con el negocio activo llega al adaptador", async () => {
+      for (const variable of ["CLIENT_ID", "CLIENT_SECRET", "WEBHOOK_SECRET", "CLAVE_CIFRADO"]) {
+        vi.stubEnv(`MERCADOPAGO_${variable}`, "valor-de-prueba");
+      }
+      vi.stubEnv("BACKEND_URL", "http://localhost:3000");
+      respuestas.set("negocio.findUnique", { activo: true });
+      limpiarRegistro();
+
+      await pedir("POST /api/v1/negocio/mercadopago/conectar", conToken("DUENO"));
+      respuestas.clear();
+
+      expect(llamadasMercadoPago).toContain("armarUrlAutorizacion");
+    });
+
+    it.each(PERMITIDAS)("$fila sigue permitida para $actor", async ({ fila, firmar }) => {
+      const respuesta = await pedir(fila, firmar());
+
+      expect([401, 403]).not.toContain(respuesta.status);
+    });
+
+    const SIN_ACCESO = Object.entries(MATRIZ).flatMap(([fila, { clase }]) => {
+      if (clase === "dueno") return [{ fila, permisos: TODOS_LOS_PERMISOS }];
+      return typeof clase === "string" ? [] : [{ fila, permisos: todosMenos(clase.permiso) }];
+    });
+
+    it.each(SIN_ACCESO)("$fila responde al empleado sin el acceso el 403 de acceso", async ({ fila, permisos }) => {
+      esperarProhibido(await pedir(fila, conPermisos(permisos, suspender())));
+    });
+
+    const DE_CUENTA = Object.entries(MATRIZ).flatMap(([fila, { clase }]) => (clase === "cuenta" ? [fila] : []));
+
+    it.each(DE_CUENTA)("%s no cambia para el dueño ni para el empleado", async (fila) => {
+      for (const cabeceras of [conToken("DUENO", suspender()), conToken("EMPLEADO", suspender())]) {
+        const respuesta = await pedir(fila, cabeceras);
+
+        expect([401, 403]).not.toContain(respuesta.status);
+      }
+    });
+  });
+
+  describe("exigirNegocioActivo (D2)", () => {
+    const ejecutar = (pedido: Partial<express.Request>) => {
+      const siguiente = vi.fn();
+      exigirNegocioActivo(pedido as express.Request, {} as express.Response, siguiente);
+      return siguiente;
+    };
+
+    it.each([
+      ["está suspendido", { negocioSuspendido: true }],
+      // Ante la duda, cerrado: sin el dato del negocio nadie pasa.
+      ["no se conoce", {}],
+    ])("rechaza con 403 cuando el estado del negocio %s", (_caso, pedido) => {
+      expect(ejecutar(pedido)).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ statusCode: 403, message: MENSAJE_SUSPENDIDO }),
+      );
+    });
+
+    it("deja pasar cuando el negocio está activo", () => {
+      expect(ejecutar({ negocioSuspendido: false })).toHaveBeenCalledExactlyOnceWith(undefined);
     });
   });
 
