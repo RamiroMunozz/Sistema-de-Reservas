@@ -316,3 +316,61 @@ La simulación de Prisma ahora anota toda operación posterior a la confirmació
 - Lectura del diff completo y comparación de las 33 rutas del personal con AUT-040: 13 bloqueadas y 20 permitidas, sin diferencias.
 - Medición: 414 líneas (67 de código y 347 de pruebas), por debajo del límite de 650.
 - Tarea 6.6 cumplida. Queda 6.7, el commit del usuario.
+
+## T4b: dato `suspendido` y pruebas con base (tareas 7.1 a 7.4)
+
+Modo: TDD estricto. Entrega `ask-on-risk`, un commit del usuario por tramo. Base `7f9e541`.
+
+`NegocioDelDueno` suma `suspendido` (`!activo`, D4). Lo entregan `GET` y `PATCH /admin/negocio`; `PATCH /admin/tema` responde solo `{ tema }` y no cambia. `activo` se lee pero no sale en la respuesta.
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | Refactor |
+|---|---|---|---|---|---|---|---|
+| 7.1 | `tests/limitesSuspendido.test.ts` (nuevo) | db (supertest) | N/A (nuevo); línea de base de T4a: `db` 987 de 987 | 2 casos fallan: el cuerpo no trae `suspendido`. El 404 de la página pública pasó (caracterización) | pasan | activo y suspendido, dueño y empleado | No hizo falta |
+| 7.2 | mismo, `edicionNegocio`, `temaNegocio`, `empleadoOperacion` | db | igual | 9 aserciones de cuerpo exacto fallan al sumar el campo; se actualizaron | ver abajo | ver 7.1 | No hizo falta |
+| 7.3 | `tests/limitesSuspendido.test.ts` | db | N/A | Sin RED: caracterización de T4a | 10 de 10 en el archivo | control de reactivación, empleado y negocio B | No hizo falta |
+| 7.4 | mismo | db | N/A | Sin RED: caracterización | pasan | jugador e invitado | No hizo falta |
+
+Las primeras corridas de 7.3 fallaron por errores de la preparación de la prueba (la conexión `CONECTADA` exige `venceEn`; la ruta es `/api/v1/negocio/mercadopago`), no del producto.
+
+### Qué se comprueba en la base
+
+- Bloqueadas: las 13 rutas como dueño y las 6 accesibles como empleado responden 403 con el texto exacto; la foto completa del negocio (canchas, horarios, reservas, pagos, cuentas, conexión, `state`, direcciones) no cambia; la conexión sigue `CONECTADA` y no se arma la URL de autorización. Control: tras reactivar, los 13 pedidos del dueño responden 2xx y la conexión queda `DESCONECTADA`.
+- Atención: agenda; cobro registrado, cambiado y borrado; estado `COMPLETED`, `CONFIRMED` y `CANCELLED`; devolución con `refundedAt` y el cliente del negocio en el doble; bloqueo y serie borrados; empleado editado, desactivado, reactivado y eliminado.
+- Token previo: 403, sin reserva nueva, sesión sin revocar, `/perfil` y renovación 200.
+- Aislamiento: el negocio B crea una cancha y responde `suspendido` falso.
+- Jugador e invitado consultan y cancelan; queda `CANCELLED`.
+
+Todavía no existe la ruta para suspender (es T5c, fase 12): se usa `negocio.activo = false` por Prisma, sobre negocios propios de la prueba.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Resultado |
+|---|---|
+| Pruebas específicas | `npm.cmd run test:db -- tests/limitesSuspendido.test.ts`: 10 de 10. Con `edicionNegocio`, `temaNegocio`, `empleadoOperacion`, `concurrenciaSlugs`, `aislamientoAdmin`, `altaNegocio` y `negociosPorSlug`: 189 de 189 en 8 archivos. `test:unit` con `DATABASE_URL` inalcanzable: 2317 de 2317 en 72 archivos. `npx.cmd tsc --noEmit`: sin errores |
+| Prueba en ejecución | N/A: supertest sobre la aplicación con la base `reservas_prueba` |
+| Reversa | Quitar `suspendido` de `negocio.service.ts`, restaurar las aserciones y borrar `limitesSuspendido.test.ts` y su línea en `archivosConBase.ts` |
+
+### Desvíos y observaciones
+
+- 7.2 nombra `temaNegocioDueno.test.ts`, que solo prueba `PATCH /admin/tema` y no necesitó cambios; las aserciones exactas estaban además en `temaNegocio.test.ts` y `empleadoOperacion.test.ts`.
+- El frontend no se tocó. El campo adicional no lo rompe (lectura del código, sin ejecutar): `NegocioContext` toma solo `slug` y `tema`, `SeccionDatosNegocio` arma los cambios desde el formulario y `SeccionTema` conserva el objeto recibido.
+
+### Tamaño
+
+551 líneas agregadas más borradas sin `openspec/`, con el archivo nuevo: 4 de código y 547 de pruebas. Debajo del límite de 650.
+
+### Pendiente
+
+- 7.5: Cierre B (la suite completa la ejecuta el coordinador) y 7.6: commit del usuario.
+- Siguiente: T6a (tareas 8.1 a 8.6).
+
+### Cierre B de T4b (2026-12-28, repetido por el orquestador)
+
+- `test:unit` con `DATABASE_URL` inalcanzable: 2317 de 2317 en 72 archivos.
+- `test:db` completo en tres partes, cada una sobre una copia de `reservas_prueba` con la semilla recargada, borrada al terminar: 349, 244 y 404, en total 997 de 997 en 52 archivos.
+- Sin fallos ni pruebas omitidas. `tsc --noEmit` sin errores.
+- Lectura del diff completo y de la prueba nueva.
+- Medición: 551 líneas (4 de código y 547 de pruebas), por debajo del límite de 650.
+- Tarea 7.5 cumplida. Queda 7.6, el commit del usuario.

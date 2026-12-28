@@ -28,6 +28,8 @@ export interface NegocioDelDueno {
   tema: TemaNegocio;
   // De la más antigua a la más reciente.
   direccionesAnteriores: string[];
+  // El panel muestra con esto el aviso de suspensión; `activo` no se expone (ADM-052).
+  suspendido: boolean;
 }
 
 const leerNegocioDelDueno = async (
@@ -40,6 +42,7 @@ const leerNegocioDelDueno = async (
       nombre: true,
       slug: true,
       tema: true,
+      activo: true,
       direccionesAnteriores: {
         select: { slug: true },
         orderBy: [{ createdAt: "asc" }, { slug: "asc" }],
@@ -56,6 +59,7 @@ const leerNegocioDelDueno = async (
     slug: negocio.slug,
     tema: temaDeLaBase(negocio.tema),
     direccionesAnteriores: negocio.direccionesAnteriores.map((direccion) => direccion.slug),
+    suspendido: !negocio.activo,
   };
 };
 

@@ -215,6 +215,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Tema del negocio", () => {
         slug: negocio.slug,
         direccionesAnteriores: [],
         tema: "oscuro",
+        suspendido: false,
       });
     });
 
@@ -230,6 +231,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Tema del negocio", () => {
         slug: negocio.slug,
         direccionesAnteriores: [],
         tema: "lino",
+        suspendido: false,
       });
     });
   });

@@ -516,6 +516,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Operación del empleado en su negocio (AUT
       slug: a.negocio.slug,
       direccionesAnteriores: [],
       tema: "oscuro",
+      suspendido: false,
     });
   });
 

@@ -174,15 +174,15 @@ npm run verificar:temas
 - [x] 6.4 GREEN: aplicarlo en `backend/src/modules/admin/admin.routes.ts` a las 8 rutas de D2 (canchas y horarios, política, tema, negocio, seña y alta de empleado). Criterio de hecho: ninguna ruta de lectura lo lleva.
 - [x] 6.5 GREEN: aplicarlo en `backend/src/modules/bookings/booking.routes.ts` (vista previa, bloqueos y alta manual) y en `backend/src/modules/mercadopago/mercadoPago.routes.ts` (conectar y desconectar). Criterio de hecho: `npm run test:unit -- tests/matrizDePermisos.test.ts` en verde.
 - [x] 6.6 REFACTOR, Cierre B y medición; consultar si supera 650.
-- [ ] 6.7 (usuario) Commit de T4a.
+- [x] 6.7 (usuario) Commit de T4a.
 
 ## Fase 7: T4b, dato `suspendido` y pruebas con base (D4; ADM-052, NEG-043, NEG-044)
 
-- [ ] 7.1 RED: crear `backend/tests/limitesSuspendido.test.ts` (db): `GET` del negocio trae `suspendido` falso y verdadero (dueño y empleado), sin `activo` ni id; `GET /negocios/:slug` sigue en 404 suspendido. Observar el fallo con `npm run test:db -- tests/limitesSuspendido.test.ts`.
-- [ ] 7.2 GREEN: en `backend/src/modules/negocios/negocio.service.ts` sumar `suspendido` a `NegocioDelDueno`; ajustar las pruebas de la respuesta exacta en `backend/tests/edicionNegocio.test.ts` y `backend/tests/temaNegocioDueno.test.ts`. Criterio de hecho: 7.1 en verde.
-- [ ] 7.3 Pruebas con datos reales en `limitesSuspendido.test.ts`: cada acción bloqueada no escribe (incluida desconexión, que sigue `CONECTADA`); la atención (cobrar, marcar, desmarcar, cancelar, reembolsar, liberar, editar y eliminar empleados) funciona; token previo a la suspensión responde 403 sin cerrar sesión; negocio B sin efecto. Criterio de hecho: en verde.
-- [ ] 7.4 En el mismo archivo: jugador e invitado consultan y cancelan sus reservas de un suspendido. Criterio de hecho: en verde.
-- [ ] 7.5 Cierre B y medición.
+- [x] 7.1 RED: crear `backend/tests/limitesSuspendido.test.ts` (db): `GET` del negocio trae `suspendido` falso y verdadero (dueño y empleado), sin `activo` ni id; `GET /negocios/:slug` sigue en 404 suspendido. Observar el fallo con `npm run test:db -- tests/limitesSuspendido.test.ts`.
+- [x] 7.2 GREEN: en `backend/src/modules/negocios/negocio.service.ts` sumar `suspendido` a `NegocioDelDueno`; ajustar las pruebas de la respuesta exacta en `backend/tests/edicionNegocio.test.ts` y `backend/tests/temaNegocioDueno.test.ts`. Criterio de hecho: 7.1 en verde.
+- [x] 7.3 Pruebas con datos reales en `limitesSuspendido.test.ts`: cada acción bloqueada no escribe (incluida desconexión, que sigue `CONECTADA`); la atención (cobrar, marcar, desmarcar, cancelar, reembolsar, liberar, editar y eliminar empleados) funciona; token previo a la suspensión responde 403 sin cerrar sesión; negocio B sin efecto. Criterio de hecho: en verde.
+- [x] 7.4 En el mismo archivo: jugador e invitado consultan y cancelan sus reservas de un suspendido. Criterio de hecho: en verde.
+- [x] 7.5 Cierre B y medición.
 - [ ] 7.6 (usuario) Commit de T4b.
 
 ## Fase 8: T6a, lista base (D9, D10; NEG-042, NEG-008, NEG-010)

@@ -36,6 +36,7 @@ export const ARCHIVOS_CON_BASE: readonly string[] = [
   "tests/horariosCanchaRutas.test.ts",
   "tests/integration.test.ts",
   "tests/liberarAlCrearReservaBase.test.ts",
+  "tests/limitesSuspendido.test.ts",
   "tests/listadoAdminFiltros.test.ts",
   "tests/migracionBloqueoTurnos.test.ts",
   "tests/migracionConexionMercadoPago.test.ts",
