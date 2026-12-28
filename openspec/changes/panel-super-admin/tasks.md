@@ -183,7 +183,7 @@ npm run verificar:temas
 - [x] 7.3 Pruebas con datos reales en `limitesSuspendido.test.ts`: cada acción bloqueada no escribe (incluida desconexión, que sigue `CONECTADA`); la atención (cobrar, marcar, desmarcar, cancelar, reembolsar, liberar, editar y eliminar empleados) funciona; token previo a la suspensión responde 403 sin cerrar sesión; negocio B sin efecto. Criterio de hecho: en verde.
 - [x] 7.4 En el mismo archivo: jugador e invitado consultan y cancelan sus reservas de un suspendido. Criterio de hecho: en verde.
 - [x] 7.5 Cierre B y medición.
-- [ ] 7.6 (usuario) Commit de T4b.
+- [x] 7.6 (usuario) Commit de T4b.
 
 ## Fase 8: T6a, lista base (D9, D10; NEG-042, NEG-008, NEG-010)
 
