@@ -222,15 +222,22 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
       expect(despues.ultimoError).toBe("renovacion_fallida");
     });
 
-    it("un negocio inactivo con el token vencido no renueva ni cambia la fila (NEG-022)", async () => {
+    it("un negocio inactivo con el token vencido renueva y guarda los dos tokens nuevos (NEG-022)", async () => {
       const idNegocio = await nuevoNegocioConectado("511", false);
-      const antes = await leerFila(idNegocio);
 
-      const error: unknown = await servicio.obtenerCliente(idNegocio).catch((e: unknown) => e);
+      const { cliente } = await servicio.obtenerCliente(idNegocio);
 
-      expect(error).toBeInstanceOf(SinConexionMercadoPagoError);
-      expect(refrescarOAuth).not.toHaveBeenCalled();
-      expect(await leerFila(idNegocio)).toEqual(antes);
+      expect(refrescarOAuth).toHaveBeenCalledTimes(1);
+      expect(cliente.accessToken).toBe("APP_USR-nuevo-511-1");
+      const fila = await leerFila(idNegocio);
+      expect(fila.estado).toBe("CONECTADA");
+      expect(descifrarToken(fila.accessTokenCifrado ?? "", { idNegocio, campo: "access" })).toBe(
+        "APP_USR-nuevo-511-1",
+      );
+      expect(descifrarToken(fila.refreshTokenCifrado ?? "", { idNegocio, campo: "refresh" })).toBe(
+        "TG-rotado-511-1",
+      );
+      expect(fila.renovadoEn).not.toBeNull();
     });
 
     it("desconectar espera la renovación en curso y deja la fila DESCONECTADA sin tokens", async () => {

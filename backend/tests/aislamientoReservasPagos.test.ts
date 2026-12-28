@@ -7,10 +7,15 @@ import { ejecutarBarridoDeVencidas } from "../src/modules/bookings/barridoVencid
 import {
   borrarNegocioDePrueba,
   crearNegocioDePrueba,
+  fijarPoliticaDeCobro,
   firmarToken,
   type NegocioDePrueba,
 } from "./ayudantes/negociosDePrueba.js";
-import { conectarNegocioFalso, reiniciarConexionesFalsas } from "./ayudantes/conexionMercadoPagoFalsa.js";
+import {
+  conectarNegocioFalso,
+  reiniciarConexionesFalsas,
+  solicitudesDeConexionFalsa,
+} from "./ayudantes/conexionMercadoPagoFalsa.js";
 import { payloadDePrueba } from "./ayudantes/tokens.js";
 
 // Mercado Pago, simulado: el aislamiento exige que un pago ajeno nunca llegue a él y que cada
@@ -554,6 +559,33 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de reservas y pagos entre nego
       expect(inactivo.status).toBe(400);
       expect(inactivo.body.detail).toBe("La cancha no existe.");
       expect(sinInstancia(inactivo.body)).toEqual(sinInstancia(inexistente.body));
+      expect(await prisma.booking.count({ where: { courtId: idCanchaInactivo } })).toBe(0);
+    });
+
+    it("en un negocio inactivo con cobro en línea y conexión no crea reserva ni preferencia, con cuenta ni como invitado (NEG-022)", async () => {
+      await fijarPoliticaDeCobro(negocioInactivo.id, "TOTAL_ONLINE");
+      conectarNegocioFalso(negocioInactivo.id);
+      const { courtId, startTime, endTime } = cuerpoDe(idCanchaInactivo, 9);
+
+      const conCuenta = await request(app)
+        .post("/api/v1/bookings")
+        .set(tokenJugador)
+        .send({ courtId, startTime, endTime });
+      const comoInvitado = await request(app)
+        .post(`/api/v1/negocios/${negocioInactivo.slug}/bookings`)
+        .send({
+          courtId,
+          startTime,
+          endTime,
+          guestFirstName: "Invitado",
+          guestLastName: "Suspendido",
+          guestPhone: "5492604000222",
+        });
+
+      expect(conCuenta.status).toBe(400);
+      expect(comoInvitado.status).toBe(404);
+      expect(solicitudesDeConexionFalsa()).toHaveLength(0);
+      expect(crearPreferencia).not.toHaveBeenCalled();
       expect(await prisma.booking.count({ where: { courtId: idCanchaInactivo } })).toBe(0);
     });
 

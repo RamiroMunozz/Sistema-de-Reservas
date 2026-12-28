@@ -348,16 +348,8 @@ export class ConexionMercadoPagoService {
       return { tipo: "vigente", conexion: actual };
     }
 
-    // Un negocio inactivo no renueva: se trata como sin conexión y la fila no cambia (NEG-022).
-    const negocio = await transaccion.negocio.findUnique({
-      where: { id: idNegocio },
-      select: { activo: true },
-    });
-
-    if (!negocio?.activo) {
-      return { tipo: "sin_conexion" };
-    }
-
+    // No se mira si el negocio está activo: un suspendido renueva para registrar los pagos en curso
+    // y hacer devoluciones (NEG-022). Las reservas nuevas se rechazan antes de llegar aquí.
     const refreshToken = this.descifrar(idNegocio, actual.refreshTokenCifrado, "refresh");
     let tokens: Awaited<ReturnType<typeof renovarTokens>>;
 

@@ -373,18 +373,42 @@ describe("ConexionMercadoPagoService", () => {
       expect(actualizarConexion).not.toHaveBeenCalled();
     });
 
-    it("negocio inactivo con el token por renovar: 503 sin llamar a Mercado Pago y sin modificar la fila (NEG-022)", async () => {
+    it.each([[2], [-1]])(
+      "negocio inactivo con el token a %s días de vencer: renueva, guarda los dos tokens y devuelve el cliente nuevo (NEG-022)",
+      async (dias) => {
+        buscarNegocio.mockResolvedValue({ activo: false });
+        leerDosVeces(conexion({ venceEn: dentroDe(dias) }));
+
+        const { cliente } = await servicio.obtenerCliente(ID_NEGOCIO);
+
+        expect(renovarTokens).toHaveBeenCalledExactlyOnceWith("TG-refresco-viejo");
+        expect(cliente).toEqual({ accessToken: "APP_USR-acceso-nuevo" });
+        const { data } = actualizarConexion.mock.calls[0][0];
+        expect(descifrarToken(data.accessTokenCifrado, { idNegocio: ID_NEGOCIO, campo: "access" })).toBe(
+          "APP_USR-acceso-nuevo",
+        );
+        expect(descifrarToken(data.refreshTokenCifrado, { idNegocio: ID_NEGOCIO, campo: "refresh" })).toBe(
+          "TG-refresco-nuevo",
+        );
+      },
+    );
+
+    it("negocio inactivo cuyo refresh token es rechazado: la conexión queda REVOCADA y responde 503 (NEG-022, NEG-023)", async () => {
       buscarNegocio.mockResolvedValue({ activo: false });
       leerDosVeces(conexion({ venceEn: dentroDe(2) }));
+      renovarTokens.mockRejectedValue(
+        new MPBadRequestError({ status: 400, message: "invalid_grant" }),
+      );
 
       const error: unknown = await servicio.obtenerCliente(ID_NEGOCIO).catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(SinConexionMercadoPagoError);
-      expect(error).toMatchObject({ statusCode: 503, message: MENSAJE_SIN_CONEXION });
-      expect(buscarNegocio.mock.calls[0][0].where).toEqual({ id: ID_NEGOCIO });
-      expect(renovarTokens).not.toHaveBeenCalled();
-      expect(actualizarConexion).not.toHaveBeenCalled();
-      expect(actualizarVarias).not.toHaveBeenCalled();
+      expect(actualizarConexion.mock.calls[0][0].data).toMatchObject({
+        estado: "REVOCADA",
+        accessTokenCifrado: null,
+        refreshTokenCifrado: null,
+        ultimoError: "renovacion_rechazada",
+      });
     });
 
     it("negocio inactivo con el token todavía vigente no se ve afectado (NEG-022)", async () => {

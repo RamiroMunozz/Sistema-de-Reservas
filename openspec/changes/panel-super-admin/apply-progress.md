@@ -57,3 +57,56 @@ T2 (tasks 2.1 to 2.6).
 - Sin fallos ni pruebas omitidas. `tsc --noEmit` sin errores.
 - Medición: 275 líneas (96 de código y 179 de pruebas), por debajo del límite.
 - Tareas 1.5 y 1.6 cumplidas. Queda 1.7, el commit del usuario.
+
+## T2: renovar el token de un negocio suspendido (tareas 2.1 a 2.4)
+
+Modo: TDD estricto. Entrega `ask-on-risk`, un commit del usuario por tramo; el tramo queda dentro del presupuesto de 400 líneas.
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | Refactor |
+|---|---|---|---|---|---|---|---|
+| 2.1 | `tests/conexionMercadoPago.test.ts` | unit | 9 archivos unit de Mercado Pago: 364 de 364 | 3 casos fallan: dos con 503 sin conexión y el del rechazo porque no se escribe `REVOCADA` | pasan | dos vencimientos (2 y -1 días) y refresh token rechazado | No hizo falta |
+| 2.2 | `concurrenciaRenovacionMercadoPago`, `webhookPago`, `reembolsoPago` | db y unit (supertest) | 4 archivos db: 55 de 55 | concurrencia: 503 sin conexión; webhook: 0 renovaciones; reembolso: 503 en lugar de 200 | pasan | consulta de pago, devolución y base real | No hizo falta |
+| 2.3 | cubierta por 2.1 y 2.2 | unit y db | igual | ver 2.1 y 2.2 | unit 368 de 368, db 56 de 56 | ver 2.1 y 2.2 | comentario de `errores.ts` |
+| 2.4 | `tests/aislamientoReservasPagos.test.ts`, `tests/oauthMercadoPago.test.ts` (sin cambios) | db y unit | igual | Caracterización: no hubo RED, el comportamiento ya existía | pasa | con cuenta (400) e invitado (404), sin reserva, sin pedir cliente y sin preferencia | No hizo falta |
+
+El ayudante `ConexionMercadoPagoServiceFalso` no distingue un negocio suspendido: los casos nuevos de `webhookPago` y `reembolsoPago` delegan `ejecutar` al servicio real (`vi.importActual`) con la base y la red simuladas, para que el fallo sea observable.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Resultado |
+|---|---|
+| Pruebas específicas | `npm.cmd run test:unit -- tests/conexionMercadoPago.test.ts tests/conexionMercadoPagoFalsa.test.ts tests/webhookPago.test.ts tests/reembolsoPago.test.ts tests/oauthMercadoPago.test.ts tests/rutasMercadoPagoDueno.test.ts tests/preferenciaPago.test.ts tests/adaptadorMercadoPago.test.ts tests/avisoConfiguracionMercadoPago.test.ts`: 368 de 368 en 9 archivos. `npm.cmd run test:db -- tests/concurrenciaRenovacionMercadoPago.test.ts tests/aislamientoMercadoPago.test.ts tests/aislamientoReservasPagos.test.ts tests/migracionConexionMercadoPago.test.ts` (semilla recargada, `reservas_prueba`): 56 de 56 en 4 archivos. `npx.cmd tsc --noEmit`: sin errores |
+| Prueba en ejecución | N/A: Mercado Pago simulado |
+| Reversa | Restaurar la condición en `renovarBajoBloqueo`, el comentario de `errores.ts` y las cinco pruebas; reactivar antes los negocios suspendidos |
+
+### Quién llama a la renovación
+
+`renovar` es privado; lo alcanzan `obtenerCliente` y `ejecutar`.
+
+- `obtenerCliente`: reserva con cuenta y reserva de invitado, siempre después de `validarTurnoReservable` (exige negocio activo; el invitado además resuelve el slug solo entre activos).
+- `ejecutar`: link de pago de una reserva `PENDING` existente (cuenta e invitado), alta de la preferencia del invitado recién creado, webhook, devolución e invalidación de links.
+- Pagar una `PENDING` que ya existía en un suspendido queda permitido (D8).
+- Suspender entre la validación y la inserción sigue abierto hasta T5a.
+
+### Tamaño
+
+266 líneas agregadas más borradas sin `openspec/`: 16 de código y 250 de pruebas. No hay archivos nuevos.
+
+### Pendiente
+
+- 2.5: Cierre B completo (lo ejecuta el coordinador) y 2.6: commit del usuario.
+- Sin prueba propia: el link de pago de una `PENDING` existente de un suspendido con el token por renovar.
+
+### Siguiente
+
+T3a1 (tareas 3.1 a 3.5), después de 2.5 y 2.6.
+
+### Cierre B de T2 (2026-12-28, repetido por el orquestador)
+
+- `test:unit` con `DATABASE_URL` inalcanzable: 2172 de 2172 en 71 archivos.
+- `test:db` completo en tres partes, cada una sobre una copia de `reservas_prueba` con la semilla recargada, borrada al terminar: 333, 249 y 404, en total 986 de 986 en 51 archivos.
+- Sin fallos ni pruebas omitidas. `tsc --noEmit` sin errores.
+- Medición: 266 líneas (16 de código y 250 de pruebas), por debajo del límite.
+- Tarea 2.5 cumplida. Queda 2.6, el commit del usuario.

@@ -3,7 +3,8 @@ import { Prisma } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { cifrarToken } from "../src/core/config/cifrado.js";
 import {
   conectarNegocioFalso,
   reiniciarConexionesFalsas,
@@ -17,18 +18,33 @@ const {
   releerReserva,
   obtenerPago,
   reembolsarPago,
+  buscarConexion,
+  actualizarConexion,
+  buscarNegocio,
+  renovarTokens,
 } = vi.hoisted(() => ({
   buscarPago: vi.fn(),
   marcarReembolsado: vi.fn(),
   releerReserva: vi.fn(),
   obtenerPago: vi.fn(),
   reembolsarPago: vi.fn(),
+  buscarConexion: vi.fn(),
+  actualizarConexion: vi.fn(),
+  buscarNegocio: vi.fn(),
+  renovarTokens: vi.fn(),
 }));
 
 vi.mock("../src/core/config/prisma.js", () => ({
   prisma: {
     bookingPayment: { findFirst: buscarPago, updateMany: marcarReembolsado },
     booking: { findUniqueOrThrow: releerReserva },
+    conexionMercadoPago: { findUnique: buscarConexion },
+    $transaction: (operacion: (transaccion: unknown) => Promise<unknown>) =>
+      operacion({
+        $executeRaw: async () => 0,
+        conexionMercadoPago: { findUnique: buscarConexion, update: actualizarConexion },
+        negocio: { findUnique: buscarNegocio },
+      }),
   },
 }));
 
@@ -36,6 +52,8 @@ vi.mock("../src/core/integraciones/mercadoPago.js", async (importOriginal) => ({
   crearPreferencia: vi.fn(),
   verificarAplicacionConfigurada: vi.fn(),
   expirarPreferencia: vi.fn(),
+  crearCliente: (accessToken: string) => ({ accessToken }),
+  renovarTokens,
   obtenerPago,
   reembolsarPago,
   estadoHttpDeMercadoPago: (
@@ -52,6 +70,7 @@ vi.mock("../src/modules/mercadopago/conexionMercadoPago.service.js", async () =>
 });
 
 const { default: app } = await import("../src/app.js");
+const { ConexionMercadoPagoServiceFalso } = await import("./ayudantes/conexionMercadoPagoFalsa.js");
 
 // El reembolso usa el token del negocio del dueño que lo pide (PAG-024, PAG-029).
 const CLIENTE_DEL_NEGOCIO = expect.objectContaining({
@@ -514,6 +533,63 @@ describe("Reembolso manual por pago (PAG-024)", () => {
       expect(JSON.stringify(respuesta.body)).not.toContain("timeout");
       expect(reembolsarPago).not.toHaveBeenCalled();
       expect(marcarReembolsado).not.toHaveBeenCalled();
+    });
+  });
+
+  // Con el servicio de conexión real: el ayudante no distingue un negocio suspendido.
+  describe("negocio suspendido con el token por renovar (NEG-022, PAG-007)", () => {
+    let espia: { mockRestore: () => void };
+
+    beforeEach(async () => {
+      vi.stubEnv("MERCADOPAGO_CLAVE_CIFRADO", Buffer.alloc(32, 7).toString("base64"));
+
+      const { ConexionMercadoPagoService } = await vi.importActual<
+        typeof import("../src/modules/mercadopago/conexionMercadoPago.service.js")
+      >("../src/modules/mercadopago/conexionMercadoPago.service.js");
+      const servicioReal = new ConexionMercadoPagoService();
+      espia = vi
+        .spyOn(ConexionMercadoPagoServiceFalso.prototype, "ejecutar")
+        .mockImplementation((idNegocio, operacion) =>
+          servicioReal.ejecutar(idNegocio, operacion),
+        );
+
+      const cifrar = (token: string, campo: "access" | "refresh") =>
+        cifrarToken(token, { idNegocio: ID_NEGOCIO_DE_PRUEBA, campo });
+      const fila = {
+        estado: "CONECTADA",
+        mpUserId: "100200300",
+        accessTokenCifrado: cifrar("acceso-viejo", "access"),
+        refreshTokenCifrado: cifrar("refresco-viejo", "refresh"),
+        venceEn: new Date(Date.now() + 60_000),
+      };
+      buscarConexion.mockReset().mockResolvedValue(fila);
+      actualizarConexion
+        .mockReset()
+        .mockImplementation(async ({ data }: { data: object }) => ({ ...fila, ...data }));
+      buscarNegocio.mockReset().mockResolvedValue({ activo: false });
+      renovarTokens.mockReset().mockResolvedValue({
+        accessToken: "acceso-nuevo",
+        refreshToken: "refresco-nuevo",
+        mpUserId: "100200300",
+        expiraEnSegundos: 15552000,
+      });
+    });
+
+    afterEach(() => {
+      espia.mockRestore();
+    });
+
+    it("renueva el token y procesa la devolución", async () => {
+      const respuesta = await request(app).post(ruta()).set(conToken("DUENO"));
+
+      expect(respuesta.status).toBe(200);
+      expect(renovarTokens).toHaveBeenCalledExactlyOnceWith("refresco-viejo");
+      expect(reembolsarPago).toHaveBeenCalledWith(
+        { accessToken: "acceso-nuevo" },
+        ID_MP,
+        expect.any(String),
+      );
+      expect(marcarReembolsado).toHaveBeenCalledTimes(1);
     });
   });
 });

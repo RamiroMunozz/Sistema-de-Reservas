@@ -21,8 +21,8 @@ export class StateNoDisponibleError extends Error {
 }
 
 /**
- * El negocio no tiene una conexión vigente: sin fila, desconectada, revocada, o con el token
- * por renovar y el negocio inactivo. Se distingue del 503 de la plataforma sin configurar.
+ * El negocio no tiene una conexión vigente: sin fila, desconectada o revocada. Se distingue del
+ * 503 de la plataforma sin configurar.
  */
 export class SinConexionMercadoPagoError extends ServiceUnavailableError {
   constructor() {

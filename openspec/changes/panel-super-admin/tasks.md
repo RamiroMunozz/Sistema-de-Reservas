@@ -129,15 +129,15 @@ npm run verificar:temas
 - [x] 1.4 GREEN: en `backend/src/modules/negocios/negocio.dto.ts` usar `registerSchema` para `dueno` y `complejoSchema` para `complejo`; en `negocio.service.ts` (`crearConDueno`) crear el complejo dentro de la transacción y devolver `complejo: { id, name, address }`; ajustar `negocio.controller.ts` en la misma carpeta. Criterio de hecho: 1.1 y 1.2 en verde y el 409 de slug conserva "El slug ya está en uso.".
 - [x] 1.5 REFACTOR y ajustar las demás pruebas que usan el alta. Criterio de hecho: Cierre B en verde.
 - [x] 1.6 Medir T1 y consultar si supera 650.
-- [ ] 1.7 (usuario) Commit de T1.
+- [x] 1.7 (usuario) Commit de T1.
 
 ## Fase 2: T2, renovar el token en suspendidos (D8; NEG-022, PAG-007, PAG-017, RES-023)
 
-- [ ] 2.1 RED: en `backend/tests/conexionMercadoPago.test.ts` invertir los casos de negocio inactivo con token por renovar (renueva y guarda los dos tokens) y agregar rechazo del refresh token (queda `REVOCADA`). Ejecutar `npm run test:unit -- tests/conexionMercadoPago.test.ts` y observar el fallo.
-- [ ] 2.2 RED: en `backend/tests/concurrenciaRenovacionMercadoPago.test.ts` invertir el caso de la línea de NEG-022 y en `backend/tests/webhookPago.test.ts` y `backend/tests/reembolsoPago.test.ts` agregar: pago aprobado de un suspendido con token vencido queda `CONFIRMED`; reembolso procesado. Criterio de hecho: fallos observados.
-- [ ] 2.3 GREEN: en `backend/src/modules/mercadopago/conexionMercadoPago.service.ts` quitar la condición de negocio activo de `renovarBajoBloqueo`; corregir el comentario de `backend/src/modules/mercadopago/errores.ts`. Criterio de hecho: 2.1 y 2.2 en verde.
-- [ ] 2.4 Comprobar que siguen verdes los rechazos de conexión (`guardarConexion` y OAuth) en `backend/tests/oauthMercadoPago.test.ts` (read-only) y que una reserva nueva de un inactivo se rechaza sin preferencia; agregar ese caso a `backend/tests/aislamientoReservasPagos.test.ts` si falta.
-- [ ] 2.5 Cierre B y medición.
+- [x] 2.1 RED: en `backend/tests/conexionMercadoPago.test.ts` invertir los casos de negocio inactivo con token por renovar (renueva y guarda los dos tokens) y agregar rechazo del refresh token (queda `REVOCADA`). Ejecutar `npm run test:unit -- tests/conexionMercadoPago.test.ts` y observar el fallo.
+- [x] 2.2 RED: en `backend/tests/concurrenciaRenovacionMercadoPago.test.ts` invertir el caso de la línea de NEG-022 y en `backend/tests/webhookPago.test.ts` y `backend/tests/reembolsoPago.test.ts` agregar: pago aprobado de un suspendido con token vencido queda `CONFIRMED`; reembolso procesado. Criterio de hecho: fallos observados.
+- [x] 2.3 GREEN: en `backend/src/modules/mercadopago/conexionMercadoPago.service.ts` quitar la condición de negocio activo de `renovarBajoBloqueo`; corregir el comentario de `backend/src/modules/mercadopago/errores.ts`. Criterio de hecho: 2.1 y 2.2 en verde.
+- [x] 2.4 Comprobar que siguen verdes los rechazos de conexión (`guardarConexion` y OAuth) en `backend/tests/oauthMercadoPago.test.ts` (read-only) y que una reserva nueva de un inactivo se rechaza sin preferencia; agregar ese caso a `backend/tests/aislamientoReservasPagos.test.ts` si falta.
+- [x] 2.5 Cierre B y medición.
 - [ ] 2.6 (usuario) Commit de T2.
 
 ## Fase 3: T3a1, dueños existentes en pruebas con base (D1; AUT-039)

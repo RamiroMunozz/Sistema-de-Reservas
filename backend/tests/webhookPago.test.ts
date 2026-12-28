@@ -7,7 +7,8 @@ import {
   MPServerError,
 } from "mercadopago";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { cifrarToken } from "../src/core/config/cifrado.js";
 
 const {
   buscarReserva,
@@ -18,6 +19,10 @@ const {
   crearPago,
   obtenerPago,
   clientesDelSdk,
+  buscarConexion,
+  actualizarConexion,
+  buscarNegocio,
+  refrescarOAuth,
 } = vi.hoisted(() => ({
   buscarReserva: vi.fn(),
   actualizarReservas: vi.fn(),
@@ -27,6 +32,10 @@ const {
   crearPago: vi.fn(),
   obtenerPago: vi.fn(),
   clientesDelSdk: [] as unknown[],
+  buscarConexion: vi.fn(),
+  actualizarConexion: vi.fn(),
+  buscarNegocio: vi.fn(),
+  refrescarOAuth: vi.fn(),
 }));
 
 vi.mock("../src/core/config/prisma.js", () => ({
@@ -35,6 +44,7 @@ vi.mock("../src/core/config/prisma.js", () => ({
       findFirst: buscarReserva,
       updateMany: actualizarReservas,
     },
+    conexionMercadoPago: { findUnique: buscarConexion },
     $transaction: (operacion: (transaccion: unknown) => Promise<unknown>) =>
       operacion({
         $executeRaw: async () => 0,
@@ -48,13 +58,22 @@ vi.mock("../src/core/config/prisma.js", () => ({
           findFirst: buscarPagoValido,
           create: crearPago,
         },
+        conexionMercadoPago: { findUnique: buscarConexion, update: actualizarConexion },
+        negocio: { findUnique: buscarNegocio },
       }),
   },
 }));
 
 vi.mock("mercadopago", async (importarOriginal) => ({
   ...(await importarOriginal<typeof import("mercadopago")>()),
-  MercadoPagoConfig: class {},
+  MercadoPagoConfig: class {
+    constructor(opciones?: object) {
+      Object.assign(this, opciones);
+    }
+  },
+  OAuth: class {
+    refresh = refrescarOAuth;
+  },
   Payment: class {
     constructor(cliente: unknown) {
       clientesDelSdk.push(cliente);
@@ -1081,6 +1100,66 @@ describe("POST /payments/webhook", () => {
       expect(respuesta.status).toBe(502);
       expect(obtenerPago).toHaveBeenCalledTimes(2);
       expect(crearPago).not.toHaveBeenCalled();
+    });
+  });
+
+  // Con el servicio de conexión real: el ayudante no distingue un negocio suspendido.
+  describe("negocio suspendido con el token vencido (NEG-022, PAG-017)", () => {
+    let espia: { mockRestore: () => void };
+
+    beforeEach(async () => {
+      vi.stubEnv("MERCADOPAGO_CLAVE_CIFRADO", Buffer.alloc(32, 7).toString("base64"));
+      vi.stubEnv("MERCADOPAGO_CLIENT_ID", "app-prueba");
+      vi.stubEnv("MERCADOPAGO_CLIENT_SECRET", "secreto-de-la-aplicacion-de-prueba");
+
+      const { ConexionMercadoPagoService } = await vi.importActual<
+        typeof import("../src/modules/mercadopago/conexionMercadoPago.service.js")
+      >("../src/modules/mercadopago/conexionMercadoPago.service.js");
+      const servicioReal = new ConexionMercadoPagoService();
+      espia = vi
+        .spyOn(ConexionMercadoPagoServiceFalso.prototype, "ejecutar")
+        .mockImplementation((idNegocio, operacion) =>
+          servicioReal.ejecutar(idNegocio, operacion),
+        );
+
+      const fila = {
+        estado: "CONECTADA",
+        mpUserId: ID_COLECTOR,
+        accessTokenCifrado: cifrarToken("acceso-viejo", { idNegocio: ID_NEGOCIO, campo: "access" }),
+        refreshTokenCifrado: cifrarToken("refresco-viejo", {
+          idNegocio: ID_NEGOCIO,
+          campo: "refresh",
+        }),
+        venceEn: new Date(Date.now() - 60_000),
+      };
+      buscarConexion.mockReset().mockResolvedValue(fila);
+      actualizarConexion
+        .mockReset()
+        .mockImplementation(async ({ data }: { data: object }) => ({ ...fila, ...data }));
+      buscarNegocio.mockReset().mockResolvedValue({ activo: false });
+      refrescarOAuth.mockReset().mockResolvedValue({
+        access_token: "acceso-nuevo",
+        refresh_token: "refresco-nuevo",
+        user_id: Number(ID_COLECTOR),
+        expires_in: 15552000,
+      });
+    });
+
+    afterEach(() => {
+      espia.mockRestore();
+    });
+
+    it("renueva el token, registra el pago aprobado y la reserva PENDING queda CONFIRMED", async () => {
+      obtenerPago.mockResolvedValue(pago("approved"));
+      buscarReserva.mockResolvedValue(reserva("PENDING"));
+
+      const respuesta = await enviarFirmado();
+
+      expect(respuesta.status).toBe(200);
+      expect(refrescarOAuth).toHaveBeenCalledTimes(1);
+      expect(clientesDelSdk[0]).toMatchObject({ accessToken: "acceso-nuevo" });
+      expect(crearPago).toHaveBeenCalledTimes(1);
+      expect(actualizarReservas).toHaveBeenCalledWith(confirmacion("PENDING"));
     });
   });
 });
