@@ -47,7 +47,7 @@ Los valores públicos están en `render.yaml`; los secretos se escriben solo en 
 | `JWT_SECRET` | `turnos-canchas-api` | Sí | La genera Render. Es distinta de la local. |
 | `BACKEND_URL` | `turnos-canchas-api` | No | `render.yaml`, sin barra final. |
 | `FRONTEND_URL` | `turnos-canchas-api` | No | `render.yaml`, sin barra final. |
-| `TRUST_PROXY` | `turnos-canchas-api` | No | `render.yaml`: `1` hasta medirlo. |
+| `TRUST_PROXY` | `turnos-canchas-api` | No | `render.yaml`: `3`, medido el 2026-12-28. |
 | `VITE_API_URL` | `turnos-canchas-web` | No | `render.yaml`, termina en `/api/v1`. Cambiarla exige recompilar la web. |
 | `MERCADOPAGO_CLIENT_ID` | `turnos-canchas-api` | No | A mano, opcional. |
 | `MERCADOPAGO_CLIENT_SECRET` | `turnos-canchas-api` | Sí | A mano, opcional. |

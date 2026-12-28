@@ -26,9 +26,9 @@ services:
         value: https://turnos-canchas-api.onrender.com
       - key: FRONTEND_URL
         value: https://turnos-canchas-web.onrender.com
-      # Saltos de proxy: se mide con la web publicada antes de aumentarlo.
+      # Saltos de proxy: medido en Render el 2026-12-28. Con 1 se veían servidores internos.
       - key: TRUST_PROXY
-        value: "1"
+        value: "3"
 
   - type: web
     name: turnos-canchas-web

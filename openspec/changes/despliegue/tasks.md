@@ -129,10 +129,10 @@ Sigue "Orden de publicación" del diseño. Los secretos se escriben solo en los 
 - [x] 6.5 (usuario) Crear el blueprint desde `main`, pegar `DATABASE_URL` y comprobar que las migraciones se aplican y los dos servicios publican; anotar si hubo que quitar `channel_binding`.
 - [x] 6.6 (usuario) Comparar las direcciones asignadas con `render.yaml`. Si difieren, (agente) corrige el archivo y (usuario) lo commitea y publica.
 - [x] 6.7 (usuario) Comprobar la ruta de salud y ejecutar enseguida `npm run carga:inicial` en PowerShell.
-- [ ] 6.8 (usuario) Ingresar con las dos cuentas, elegir "pago en el lugar", crear una cancha y comprobar que las cuentas de la semilla no ingresan.
-- [ ] 6.9 (usuario, guiado) Medir `TRUST_PROXY` según D9. Si el valor cambia, (agente) actualiza `render.yaml` y (usuario) lo publica.
+- [x] 6.8 (usuario) Ingresar con las dos cuentas, elegir "pago en el lugar", crear una cancha y comprobar que las cuentas de la semilla no ingresan.
+- [x] 6.9 (usuario, guiado) Medir `TRUST_PROXY` según D9. Si el valor cambia, (agente) actualiza `render.yaml` y (usuario) lo publica.
 - [ ] 6.10 (usuario, guiado) Desde el celular con datos móviles y con el servidor dormido: aviso a los 5 s, sesión conservada, recarga de una ruta interna sin 404, registro, reserva, "Mis reservas" y la reserva en la grilla del dueño. Si Render responde su página de carga en lugar de esperar, consultar antes de ampliar el alcance.
-- [ ] 6.11 (usuario) Hacer un respaldo de Neon y ensayar su restauración según D21; guardarlo fuera del repositorio.
+- [x] 6.11 (usuario) Hacer un respaldo de Neon y ensayar su restauración según D21; guardarlo fuera del repositorio.
 - [ ] 6.12 (usuario, opcional) Crear la aplicación de prueba de Mercado Pago, cargar las cuatro variables, conectar al vendedor, probar un pago con el servidor dormido y confirmar que las variables sobreviven a otra sincronización del blueprint.
 - [ ] 6.13 (agente) Confirmar que no hay secretos en el repositorio y registrar en `openspec/changes/despliegue/apply-progress.md` lo verificado, los puntos abiertos del diseño y lo que no se pudo probar.
 

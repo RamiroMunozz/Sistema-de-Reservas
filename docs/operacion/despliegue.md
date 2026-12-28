@@ -122,9 +122,11 @@ curl.exe -s -D - -o NUL -H "X-Forwarded-For: 1.2.3.4" $url
 
 2. Con la cabecera falsa (segundo comando, probado con dos direcciones distintas), `pk` **no** debe cambiar.
 3. Conecte la computadora a los datos del celular y repita el primer comando: `pk` **debe** cambiar.
-4. Repita varias veces desde la misma red: `pk` debe ser estable.
+4. Repita al menos 15 veces desde la misma red: `pk` debe ser siempre el mismo.
 5. Si falla el paso 3 o el 4, suba `TRUST_PROXY` en `render.yaml` a `2` (después `3`), publique como en el punto 3 y repita.
 6. Si falla el paso 2, el valor es demasiado alto: vuelva al anterior.
+
+En Render el valor es `3` (medido el 2026-12-28). Con `1`, los pedidos de una misma casa se repartían entre tres servidores internos de Render, y los visitantes compartían el límite; con pocos pedidos parecía estable.
 
 Si ningún valor cumple, deje `1` y anote la limitación: varias personas compartirían el mismo límite.
 
@@ -161,18 +163,24 @@ El respaldo contiene datos personales: guárdelo **fuera del repositorio**. Se u
 # Desde backend/: levanta el contenedor y muestra la versión.
 docker compose up -d
 docker exec sports_booking_postgres pg_dump --version
-# Respaldar. La contraseña de Neon se escribe cuando la pide.
-docker exec -it -e PGSSLMODE=require sports_booking_postgres pg_dump -h <servidor> -U <usuario> -d <base> -W -Fc --no-owner --no-acl -f /tmp/neon.dump
+# Pide la dirección completa de Neon (Connect, sin "Connection pooling", con la contraseña visible).
+$env:CADENA = [regex]::Match((Read-Host 'Pega la direccion de Neon'), 'postgres(ql)?://[^\s''"]+').Value.Replace('-pooler',''); if ($env:CADENA) { 'Direccion leida' } else { 'No se leyo' }
+# Respaldar: solo lee la base de Neon.
+docker exec -e CADENA sports_booking_postgres sh -c 'pg_dump -d $CADENA -Fc --no-owner --no-acl -f /tmp/neon.dump && echo RESPALDO LISTO'
 docker cp sports_booking_postgres:/tmp/neon.dump <carpeta>
-# Ensayar la restauración en una base local aparte.
+# Ensayar la restauración en una base local aparte, sin el parámetro propio de Neon.
 docker exec sports_booking_postgres createdb -U dev_user ensayo_neon
-docker exec sports_booking_postgres pg_restore -U dev_user -d ensayo_neon --no-owner --no-acl --exit-on-error /tmp/neon.dump
+docker exec sports_booking_postgres sh -c 'pg_restore --no-owner --no-acl -f /tmp/neon.sql /tmp/neon.dump'
+docker exec sports_booking_postgres sh -c 'grep -vE ''^ALTER TABLE ONLY [^ ]+ ALTER COLUMN [^ ]+ SET \(pg_attver=[0-9]+\);$'' /tmp/neon.sql > /tmp/neon_limpio.sql'
+docker exec sports_booking_postgres psql -U dev_user -d ensayo_neon -q -1 -v ON_ERROR_STOP=1 -f /tmp/neon_limpio.sql
 docker exec sports_booking_postgres psql -U dev_user -d ensayo_neon -c "SELECT (SELECT count(*) FROM users) AS usuarios, (SELECT count(*) FROM bookings) AS reservas;"
 docker exec sports_booking_postgres dropdb -U dev_user ensayo_neon
-docker exec sports_booking_postgres rm /tmp/neon.dump
+docker exec sports_booking_postgres rm /tmp/neon.dump /tmp/neon.sql /tmp/neon_limpio.sql
 ```
 
-`<servidor>`, `<usuario>` y `<base>` son las partes de `postgresql://usuario:contraseña@servidor/base`. El ensayo contra Neon está a comprobar al publicar.
+La dirección queda visible en la ventana: ciérrela al terminar.
+
+Neon agrega a cada columna el parámetro `pg_attver`, que PostgreSQL no reconoce: `pg_restore` directo sobre una base local falla con `unrecognized parameter "pg_attver"`. Por eso el ensayo quita esas líneas. Se comprobó el 2026-12-28 con PostgreSQL 16: la restauración terminó sin errores, con las 18 migraciones. Restaurar sobre una base de Neon (paso 3 de la lista siguiente) no se ensayó; si falla por lo mismo, use `neon_limpio.sql` con `psql`.
 
 Para recuperar datos:
 

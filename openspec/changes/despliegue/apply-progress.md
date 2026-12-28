@@ -62,3 +62,20 @@ Commit de T2a: `f84730a`, con la CI en verde.
 - `TRUST_PROXY=1`: `pk` estable en cinco pedidos y sin cambios con tres cabeceras `X-Forwarded-For` falsas. Falta comprobar que cambia desde otra red.
 - La contraseña del dueño no coincidía al ingresar. El usuario vació las cuentas en Neon con un SQL que se niega si hay reservas, canchas o más de dos usuarios (ensayado antes en una base temporal) y repitió la carga. El dueño ingresó.
 - 6.8 casi completa: comprobado por HTTP que el negocio tiene la política `EN_EL_LUGAR` y una cancha visible. Falta el ingreso de la cuenta de plataforma. El usuario dejó Mercado Pago (6.12) para más adelante.
+
+## Respaldo de Neon (2026-12-28)
+
+- 6.11 hecha: el usuario generó el respaldo desde su terminal con la dirección completa de Neon; la copia quedó fuera del repositorio, con la misma suma SHA-256 que el original.
+- El ensayo con `pg_restore` directo falló: `unrecognized parameter "pg_attver"`, un parámetro propio de Neon. Sin esas 115 líneas, la restauración en una base local temporal terminó sin errores: 13 tablas, 18 migraciones y las restricciones de exclusión presentes. La base y los archivos temporales se borraron.
+- Guía corregida en `docs/operacion/despliegue.md`. Sin ensayar: restaurar sobre una base de Neon.
+
+## Cuenta de plataforma (2026-12-28)
+
+- 6.8 hecha: el usuario ingresó en la web publicada con la cuenta de plataforma. Lo demás ya estaba comprobado en "Publicación".
+
+## `TRUST_PROXY` (2026-12-28)
+
+- Con `1`, 27 pedidos desde la misma red dieron tres `pk` distintos: correspondían a direcciones internas `10.x` de Render. La medición del 2026-12-25, con cinco pedidos, no lo mostró. Los visitantes compartían los límites de intentos.
+- El usuario puso `3` en Render. 31 pedidos, 15 de ellos con cabeceras `X-Forwarded-For` falsas de una a tres direcciones: un solo `pk`, que no corresponde a los rangos de Cloudflare revisados. `render.yaml` y la guía actualizados.
+- Se pasó de `1` a `3` sin medir `2`.
+- Otra red (paso 3 de D9), medida por el cupo visto desde la casa mientras el usuario recargaba desde el celular: con datos móviles no hubo descuentos de más; con el Wi-Fi de la casa sí hubo 4, como corresponde. 6.9 hecha.
