@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { PoliticaCobro } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { fijarPoliticaDeCobro } from "./ayudantes/negociosDePrueba.js";
+import { crearDuenoDePrueba, fijarPoliticaDeCobro } from "./ayudantes/negociosDePrueba.js";
 import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import {
   afterAll,
@@ -33,15 +33,19 @@ const fechasDe = (datos: { startTime: string; endTime: string }) => ({
 
 describe.skipIf(!URL_BASE_DE_PRUEBA)("Concurrencia de reservas", () => {
   let idUsuario: string;
+  let idDueno: string;
   let idComplejo: string;
   let idNegocio: string;
   let idCancha: string;
   let idOtraCancha: string;
   let politicaAnterior: PoliticaCobro = "SENA";
 
-  const conToken = (rol: RolDePrueba = "JUGADOR") => ({
-    Authorization: `Bearer ${jwt.sign(payloadDePrueba(rol, idUsuario, idNegocio), SECRETO_DE_PRUEBA)}`,
-  });
+  const conToken = (rol: RolDePrueba = "JUGADOR") => {
+    const idCuenta = rol === "DUENO" ? idDueno : idUsuario;
+    return {
+      Authorization: `Bearer ${jwt.sign(payloadDePrueba(rol, idCuenta, idNegocio), SECRETO_DE_PRUEBA)}`,
+    };
+  };
 
   const crearCancha = async (nombre: string) => {
     const cancha = await prisma.court.create({
@@ -89,6 +93,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Concurrencia de reservas", () => {
 
     const negocio = await prisma.negocio.findUniqueOrThrow({ where: { slug: "principal" } });
     idNegocio = negocio.id;
+    idDueno = await crearDuenoDePrueba(idNegocio);
     // Pago en el lugar: la reserva con cuenta nace CONFIRMED sin Mercado Pago (RES-037).
     politicaAnterior = negocio.politicaCobro;
     await fijarPoliticaDeCobro(idNegocio, "EN_EL_LUGAR");
@@ -102,8 +107,12 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Concurrencia de reservas", () => {
     idOtraCancha = await crearCancha("Cancha B");
   });
 
+  // Por cancha, no por titular: las cargas del dueño quedan a su nombre y no al del jugador.
+  const borrarReservas = () =>
+    prisma.booking.deleteMany({ where: { courtId: { in: [idCancha, idOtraCancha] } } });
+
   afterEach(async () => {
-    await prisma.booking.deleteMany({ where: { userId: idUsuario } });
+    await borrarReservas();
   });
 
   afterAll(async () => {
@@ -146,7 +155,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Concurrencia de reservas", () => {
 
       expect(respuestas.filter((r) => r.status === 201)).toHaveLength(1);
       expect(respuestas.filter((r) => r.status === 409)).toHaveLength(9);
-      await prisma.booking.deleteMany({ where: { userId: idUsuario } });
+      await borrarReservas();
     }
   });
 

@@ -5,6 +5,7 @@ import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
 import {
   borrarNegocioDePrueba,
+  crearDuenoDePrueba,
   crearNegocioDePrueba,
   firmarToken,
   type NegocioDePrueba,
@@ -13,6 +14,8 @@ import { payloadDePrueba } from "./ayudantes/tokens.js";
 
 // Consulta y edición del nombre y la dirección del negocio por su dueño (ADM-052 a ADM-054, NEG-004,
 // NEG-008, NEG-025, NEG-026, NEG-028). Solo corre contra la base descartable.
+type NegocioConDueno = NegocioDePrueba & { idDueno: string };
+
 const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const RUTA = "/api/v1/admin/negocio";
@@ -35,16 +38,16 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Edición del negocio por su dueño", () =>
     Authorization: `Bearer ${firmarToken(SECRETO_DE_PRUEBA, payload)}`,
   });
 
-  const tokenDe = (negocio: NegocioDePrueba) =>
-    firmarComo(payloadDePrueba("DUENO", randomUUID(), negocio.id));
+  const tokenDe = (negocio: NegocioConDueno) =>
+    firmarComo(payloadDePrueba("DUENO", negocio.idDueno, negocio.id));
 
   // Un slug libre y válido, distinto en cada llamada.
   const slugLibre = (etiqueta: string) => `ed-${sufijo}-${etiqueta}-${(contador += 1)}`;
 
-  const negocioNuevo = async (): Promise<NegocioDePrueba> => {
+  const negocioNuevo = async (): Promise<NegocioConDueno> => {
     const negocio = await crearNegocioDePrueba();
     idsNegocios.push(negocio.id);
-    return negocio;
+    return { ...negocio, idDueno: await crearDuenoDePrueba(negocio.id) };
   };
 
   const direccionAnterior = (negocioId: string, slug: string, createdAt: Date) =>
@@ -314,7 +317,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Edición del negocio por su dueño", () =>
       return slugs;
     };
 
-    const cambiarSlug = (negocio: NegocioDePrueba, slug: string, nombre?: string) =>
+    const cambiarSlug = (negocio: NegocioConDueno, slug: string, nombre?: string) =>
       request(app)
         .patch(RUTA)
         .set(tokenDe(negocio))

@@ -6,6 +6,7 @@ import type { JwtPayload } from "../src/core/config/security.js";
 import { prisma } from "../src/core/config/prisma.js";
 import {
   borrarNegocioDePrueba,
+  crearDuenoDePrueba,
   crearNegocioDePrueba,
   firmarToken,
   type NegocioDePrueba,
@@ -239,7 +240,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Edición del perfil en la base (AUT-033)",
     expect((await editar(jugador.id, datosNuevos)).status).toBe(200);
     const respuesta = await request(app)
       .get(RUTA_RESERVAS_DEL_DUENO)
-      .set(tokenDe(payloadDePrueba("DUENO", randomUUID(), negocio.id)));
+      .set(tokenDe(payloadDePrueba("DUENO", await crearDuenoDePrueba(negocio.id), negocio.id)));
 
     expect(respuesta.status).toBe(200);
     const reservas = respuesta.body as ReservaDelDueno[];

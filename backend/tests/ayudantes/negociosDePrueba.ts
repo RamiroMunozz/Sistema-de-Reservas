@@ -25,6 +25,33 @@ export const crearNegocioDePrueba = async (
 };
 
 /**
+ * Devuelve el id del dueño activo del negocio y lo crea si no tiene: la base admite uno solo por
+ * negocio. Un token de `DUENO` de una prueba con base debe ser de esta cuenta (AUT-039).
+ * `borrarNegocioDePrueba` la elimina junto con el negocio.
+ */
+export const crearDuenoDePrueba = async (idNegocio: string): Promise<string> => {
+  const existente = await prisma.user.findFirst({
+    where: { negocioId: idNegocio, role: "DUENO", activo: true },
+    select: { id: true },
+  });
+  if (existente) return existente.id;
+
+  const dueno = await prisma.user.create({
+    data: {
+      email: `dueno-${randomUUID()}@prueba.test`,
+      passwordHash: "sin_uso",
+      firstName: "Dueño",
+      lastName: "Prueba",
+      role: "DUENO",
+      negocioId: idNegocio,
+    },
+    select: { id: true },
+  });
+
+  return dueno.id;
+};
+
+/**
  * Cambia la política de cobro de un negocio. Quien la use sobre `principal` debe restaurarla en
  * `afterAll`: los archivos del proyecto `db` comparten la base y corren en serie.
  */

@@ -5,6 +5,12 @@ import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
+import {
+  borrarNegocioDePrueba,
+  crearDuenoDePrueba,
+  crearNegocioDePrueba,
+  type NegocioDePrueba,
+} from "./ayudantes/negociosDePrueba.js";
 
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const FECHA_SIN_RESERVAS = "2000-01-01";
@@ -74,6 +80,22 @@ describe("Rutas admin de reservas", () => {
   });
 
   describe("comportamiento que se mantiene", () => {
+    // Un negocio propio y sin reservas, con su dueño real (AUT-039).
+    let negocio: NegocioDePrueba;
+    let tokenDueno: { Authorization: string };
+
+    beforeAll(async () => {
+      negocio = await crearNegocioDePrueba();
+      const idDueno = await crearDuenoDePrueba(negocio.id);
+      tokenDueno = {
+        Authorization: `Bearer ${jwt.sign(payloadDePrueba("DUENO", idDueno, negocio.id), SECRETO_DE_PRUEBA)}`,
+      };
+    });
+
+    afterAll(async () => {
+      if (negocio) await borrarNegocioDePrueba(negocio.id);
+    });
+
     it("un pedido sin token recibe 401 en GET /admin/daily", async () => {
       const respuesta = await request(app).get(
         `/api/v1/bookings/admin/daily?date=${FECHA_SIN_RESERVAS}`,
@@ -91,7 +113,7 @@ describe("Rutas admin de reservas", () => {
     it("un DUENO lista todas las reservas en GET /admin/all, de la más reciente a la más antigua", async () => {
       const respuesta = await request(app)
         .get("/api/v1/bookings/admin/all")
-        .set(conToken("DUENO"));
+        .set(tokenDueno);
 
       expect(respuesta.status).toBe(200);
       expect(Array.isArray(respuesta.body)).toBe(true);
@@ -137,7 +159,7 @@ describe("Rutas admin de reservas", () => {
     it("un DUENO accede a GET /admin/daily", async () => {
       const respuesta = await request(app)
         .get(`/api/v1/bookings/admin/daily?date=${FECHA_SIN_RESERVAS}`)
-        .set(conToken("DUENO"));
+        .set(tokenDueno);
 
       expect(respuesta.status).toBe(200);
       expect(respuesta.body).toEqual([]);
@@ -146,7 +168,7 @@ describe("Rutas admin de reservas", () => {
     it("un DUENO recibe 400 si la cancha no existe en POST /admin/create", async () => {
       const respuesta = await request(app)
         .post("/api/v1/bookings/admin/create")
-        .set(conToken("DUENO"))
+        .set(tokenDueno)
         .send({
           courtId: randomUUID(),
           startTime: "2000-01-01T10:00:00.000Z",
@@ -223,9 +245,10 @@ describe.skipIf(!process.env.DATABASE_URL_PRUEBA)(
 
     // Las reservas de esta prueba son del negocio principal: el dueño firma ese negocio.
     let idNegocioPrincipal = "";
+    let idDuenoDePrincipal = "";
     const tokenDuenoDePrincipal = () => ({
       Authorization: `Bearer ${jwt.sign(
-        payloadDePrueba("DUENO", randomUUID(), idNegocioPrincipal),
+        payloadDePrueba("DUENO", idDuenoDePrincipal, idNegocioPrincipal),
         SECRETO_DE_PRUEBA,
       )}`,
     });
@@ -304,6 +327,7 @@ describe.skipIf(!process.env.DATABASE_URL_PRUEBA)(
       vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
 
       idNegocioPrincipal = (await prisma.negocio.findUniqueOrThrow({ where: { slug: "principal" } })).id;
+      idDuenoDePrincipal = await crearDuenoDePrueba(idNegocioPrincipal);
 
       await prisma.$executeRaw`
         INSERT INTO "users" ("id", "email", "password_hash", "first_name", "last_name", "updated_at")

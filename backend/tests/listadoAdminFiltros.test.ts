@@ -6,6 +6,7 @@ import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
 import {
   borrarNegocioDePrueba,
+  crearDuenoDePrueba,
   crearNegocioDePrueba,
   firmarToken,
   type NegocioDePrueba,
@@ -35,10 +36,13 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("GET /bookings/admin/all con filtros (ADM-0
   let canchaInactivaA: string;
   let canchaB: string;
 
+  let idDuenoA: string;
+  let idDuenoB: string;
+
   const tokenDueno = (idNegocio: string) => ({
     Authorization: `Bearer ${firmarToken(
       SECRETO_DE_PRUEBA,
-      payloadDePrueba("DUENO", randomUUID(), idNegocio),
+      payloadDePrueba("DUENO", idNegocio === negocioB.id ? idDuenoB : idDuenoA, idNegocio),
     )}`,
   });
 
@@ -101,6 +105,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("GET /bookings/admin/all con filtros (ADM-0
 
     negocioA = await crearNegocioDePrueba();
     negocioB = await crearNegocioDePrueba();
+    idDuenoA = await crearDuenoDePrueba(negocioA.id);
+    idDuenoB = await crearDuenoDePrueba(negocioB.id);
     canchaA = await crearCancha(negocioA.id);
     canchaB = await crearCancha(negocioB.id);
     canchaA2 = await crearCancha(negocioA.id);

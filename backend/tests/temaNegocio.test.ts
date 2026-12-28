@@ -5,6 +5,7 @@ import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
 import {
   borrarNegocioDePrueba,
+  crearDuenoDePrueba,
   crearNegocioDePrueba,
   firmarToken,
   type NegocioDePrueba,
@@ -14,6 +15,8 @@ import { payloadDePrueba } from "./ayudantes/tokens.js";
 // Tema del negocio en la base, en sus dos vistas de lectura y en su edición por el dueño
 // (NEG-034, NEG-001, NEG-006, NEG-007, ADM-052, ADM-061).
 // Solo corre contra la base descartable.
+type NegocioConDueno = NegocioDePrueba & { idDueno: string };
+
 const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const RUTA_DUENO = "/api/v1/admin/negocio";
@@ -25,16 +28,16 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Tema del negocio", () => {
   const sufijo = randomUUID().slice(0, 8);
   const idsNegocios: string[] = [];
 
-  const negocioNuevo = async (): Promise<NegocioDePrueba> => {
+  const negocioNuevo = async (): Promise<NegocioConDueno> => {
     const negocio = await crearNegocioDePrueba();
     idsNegocios.push(negocio.id);
-    return negocio;
+    return { ...negocio, idDueno: await crearDuenoDePrueba(negocio.id) };
   };
 
-  const tokenDe = (negocio: NegocioDePrueba) => ({
+  const tokenDe = (negocio: NegocioConDueno) => ({
     Authorization: `Bearer ${firmarToken(
       SECRETO_DE_PRUEBA,
-      payloadDePrueba("DUENO", randomUUID(), negocio.id),
+      payloadDePrueba("DUENO", negocio.idDueno, negocio.id),
     )}`,
   });
 

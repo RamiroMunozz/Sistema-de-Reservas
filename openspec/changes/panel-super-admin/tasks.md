@@ -138,14 +138,14 @@ npm run verificar:temas
 - [x] 2.3 GREEN: en `backend/src/modules/mercadopago/conexionMercadoPago.service.ts` quitar la condición de negocio activo de `renovarBajoBloqueo`; corregir el comentario de `backend/src/modules/mercadopago/errores.ts`. Criterio de hecho: 2.1 y 2.2 en verde.
 - [x] 2.4 Comprobar que siguen verdes los rechazos de conexión (`guardarConexion` y OAuth) en `backend/tests/oauthMercadoPago.test.ts` (read-only) y que una reserva nueva de un inactivo se rechaza sin preferencia; agregar ese caso a `backend/tests/aislamientoReservasPagos.test.ts` si falta.
 - [x] 2.5 Cierre B y medición.
-- [ ] 2.6 (usuario) Commit de T2.
+- [x] 2.6 (usuario) Commit de T2.
 
 ## Fase 3: T3a1, dueños existentes en pruebas con base (D1; AUT-039)
 
-- [ ] 3.1 Agregar `crearDuenoDePrueba(idNegocio)` a `backend/tests/ayudantes/negociosDePrueba.ts` (un dueño por negocio). Criterio de hecho: devuelve el id de un `DUENO` activo y `borrarNegocioDePrueba` lo elimina.
-- [ ] 3.2 Usar el ayudante en las pruebas con base que firman dueños inexistentes: `backend/tests/aislamientoAdmin.test.ts`, `cobroEnLugar.test.ts`, `concurrenciaSlugs.test.ts`, `edicionNegocio.test.ts`, `edicionPerfil.test.ts`, `listadoAdminFiltros.test.ts`, `ocupacionRutas.test.ts`, `recaudacionRutas.test.ts`, `rutasAdminReservas.test.ts` y `temaNegocio.test.ts`. Criterio de hecho: `npm run test:db` en verde.
-- [ ] 3.3 Listar con `rg` los demás tokens `DUENO` de pruebas con base y adaptar los que falten en `backend/tests/`. Criterio de hecho: lista vacía anotada.
-- [ ] 3.4 Cierre B, medición y registro de que no cambia código de producción.
+- [x] 3.1 Agregar `crearDuenoDePrueba(idNegocio)` a `backend/tests/ayudantes/negociosDePrueba.ts` (un dueño por negocio). Criterio de hecho: devuelve el id de un `DUENO` activo y `borrarNegocioDePrueba` lo elimina.
+- [x] 3.2 Usar el ayudante en las pruebas con base que firman dueños inexistentes: `backend/tests/aislamientoAdmin.test.ts`, `cobroEnLugar.test.ts`, `concurrenciaSlugs.test.ts`, `edicionNegocio.test.ts`, `edicionPerfil.test.ts`, `listadoAdminFiltros.test.ts`, `ocupacionRutas.test.ts`, `recaudacionRutas.test.ts`, `rutasAdminReservas.test.ts` y `temaNegocio.test.ts`. Criterio de hecho: `npm run test:db` en verde.
+- [x] 3.3 Listar con `rg` los demás tokens `DUENO` de pruebas con base y adaptar los que falten en `backend/tests/`. Criterio de hecho: lista vacía anotada.
+- [x] 3.4 Cierre B, medición y registro de que no cambia código de producción.
 - [ ] 3.5 (usuario) Commit de T3a1.
 
 ## Fase 4: T3a2, cuenta del dueño simulada en pruebas sin base (D1, D3; AUT-039)

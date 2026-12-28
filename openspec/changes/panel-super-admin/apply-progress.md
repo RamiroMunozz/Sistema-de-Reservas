@@ -110,3 +110,52 @@ T3a1 (tareas 3.1 a 3.5), después de 2.5 y 2.6.
 - Sin fallos ni pruebas omitidas. `tsc --noEmit` sin errores.
 - Medición: 266 líneas (16 de código y 250 de pruebas), por debajo del límite.
 - Tarea 2.5 cumplida. Queda 2.6, el commit del usuario.
+
+## T3a1: dueños existentes en las pruebas con base (tareas 3.1 a 3.3)
+
+Tramo solo de pruebas: `git diff --stat -- backend/src` vacío. No hay comportamiento nuevo, así que no hay RED de producción. Red de seguridad: la línea de base `db` de 986 de 986 (Cierre B de T2).
+
+### Comprobación con mutación temporal
+
+`backend/src/core/middlewares/auth.ts` (limpio antes de mutar) confirmó también al `DUENO` (cuenta existente, activa, con el mismo rol y negocio) y anotó cada rechazo, con su archivo y su ruta, en un registro temporal fuera del repositorio. La mutación se deshizo con `git checkout`.
+
+| Corrida `test:db` | Resultado |
+|---|---|
+| Mutación, pruebas sin adaptar | 198 fallos y 788 correctas; 13 archivos fallidos |
+| Mutación, primera adaptación | 3 fallos y 983 correctas (dueño de B sin convertir en `aislamientoAdmin`) |
+| Mutación, adaptación completa | 986 de 986 en 51 archivos y ningún rechazo anotado |
+| Sin mutación (final) | 986 de 986 en 51 archivos |
+
+Rechazos antes de adaptar: cuenta inexistente en `aislamientoAdmin`, `altaNegocio`, `cobroEnLugar`, `concurrenciaSlugs`, `edicionNegocio`, `edicionPerfil`, `listadoAdminFiltros`, `ocupacionRutas`, `recaudacionRutas`, `rutasAdminReservas` y `temaNegocio`; cuenta existente con otro rol (un jugador firmado como dueño) en `concurrenciaReservas` y `liberarAlCrearReservaBase`, que no figuraban en la tarea 3.2.
+
+### Cambios
+
+- `crearDuenoDePrueba(idNegocio)` en `tests/ayudantes/negociosDePrueba.ts`: devuelve el dueño activo del negocio y lo crea si no tiene. En `principal` devuelve el de la semilla. `borrarNegocioDePrueba` ya elimina la cuenta.
+- 13 archivos de prueba adaptados. Ninguna aserción cambió.
+- `rutasAdminReservas`: el primer bloque usa un negocio propio sin reservas en lugar del identificador de negocio inexistente.
+- `concurrenciaReservas`: la carga manual ya no queda a nombre del jugador, así que la limpieza borra por cancha y no por titular. En "usuario y admin simultáneos" los dos pedidos dejan de compartir el titular y siguen compartiendo la cancha.
+
+### Tokens `DUENO` restantes (tarea 3.3)
+
+Lista de pendientes vacía. Los demás tokens ya eran de cuentas creadas por la propia prueba (`aislamientoReservasPagos`, `bloqueoConsumidores`, `bloqueoLiberacion`, `bloqueoRutas`, el caso de recaudación de `cobroEnLugar`, `edicionEmpleado`, `eliminacionEmpleado`, `empleadoDesactivado`, `empleadoOperacion`, `empleados`, `horarioReservasRutas`, `horariosCanchaRutas` y `telefonoDelPersonal`). En `cargaInicial`, `contenidoSemilla`, `migracionEmpleados` y `sesionPersistente` las menciones son filas o aserciones de rol, no tokens firmados por la prueba.
+
+### Verificación y tamaño
+
+- `test:unit` con `DATABASE_URL` inalcanzable: 2172 de 2172 en 71 archivos.
+- `test:db` completo: 986 de 986 en 51 archivos. Después se reformatearon dos `conToken` (`concurrenciaReservas` y `liberarAlCrearReservaBase`), repetidos solos: 14 de 14.
+- `tsc --noEmit` (incluye `tests`): sin errores.
+- 197 líneas (155 agregadas y 42 borradas), sin `openspec/`.
+
+### Pendiente
+
+- 3.4: Cierre B del coordinador. 3.5: commit del usuario.
+- Siguiente: T3a2 (tareas 4.1 a 4.6).
+
+### Cierre B de T3a1 (2026-12-28, repetido por el orquestador)
+
+- `test:unit` con `DATABASE_URL` inalcanzable: 2172 de 2172 en 71 archivos.
+- `test:db` completo en tres partes, cada una sobre una copia de `reservas_prueba` con la semilla recargada, borrada al terminar: 333, 249 y 404, en total 986 de 986 en 51 archivos.
+- Sin fallos ni pruebas omitidas. `tsc --noEmit` sin errores. Después de las pruebas solo queda el dueño de la semilla: el ayudante no deja cuentas sueltas.
+- `backend/src` sin cambios. Lectura del diff completo: ninguna aserción modificada ni eliminada.
+- Medición: 197 líneas, todas de pruebas, por debajo del límite.
+- Tarea 3.4 cumplida. Queda 3.5, el commit del usuario.

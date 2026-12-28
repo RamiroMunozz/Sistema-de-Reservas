@@ -3,7 +3,12 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
-import { borrarNegocioDePrueba, firmarToken } from "./ayudantes/negociosDePrueba.js";
+import {
+  borrarNegocioDePrueba,
+  crearDuenoDePrueba,
+  crearNegocioDePrueba,
+  firmarToken,
+} from "./ayudantes/negociosDePrueba.js";
 import { payloadDePrueba } from "./ayudantes/tokens.js";
 
 // Alta de un negocio con su dueño por el SUPER_ADMIN (NEG-002 a NEG-004, NEG-007 a NEG-009,
@@ -46,10 +51,14 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Alta de negocio y dueño por SUPER_ADMIN",
     Authorization: `Bearer ${firmarToken(SECRETO_DE_PRUEBA, payload)}`,
   });
 
-  beforeAll(() => {
+  beforeAll(async () => {
     vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
     tokenSuperAdmin = firmarComo({ userId: randomUUID(), role: "SUPER_ADMIN" });
-    tokenDueno = firmarComo(payloadDePrueba("DUENO", randomUUID(), randomUUID()));
+    const negocioDelDueno = await crearNegocioDePrueba();
+    idsNegocios.push(negocioDelDueno.id);
+    tokenDueno = firmarComo(
+      payloadDePrueba("DUENO", await crearDuenoDePrueba(negocioDelDueno.id), negocioDelDueno.id),
+    );
     tokenJugador = firmarComo(payloadDePrueba("JUGADOR", randomUUID()));
   });
 

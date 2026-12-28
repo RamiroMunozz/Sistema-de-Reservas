@@ -5,7 +5,7 @@ import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
-import { fijarPoliticaDeCobro, firmarToken } from "./ayudantes/negociosDePrueba.js";
+import { crearDuenoDePrueba, fijarPoliticaDeCobro, firmarToken } from "./ayudantes/negociosDePrueba.js";
 
 // Solo corre contra una base descartable: escribe y borra reservas.
 const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
@@ -22,12 +22,16 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
     const fin = new Date("2030-03-20T11:00:00.000Z");
 
     let idNegocio: string;
+    let idDueno: string;
     let politicaAnterior: PoliticaCobro = "SENA";
 
     // El dueño pertenece al negocio de los fixtures (`principal`): la cancha es suya.
-    const conToken = (rol: RolDePrueba) => ({
-      Authorization: `Bearer ${firmarToken(SECRETO_DE_PRUEBA, payloadDePrueba(rol, idUsuario, idNegocio))}`,
-    });
+    const conToken = (rol: RolDePrueba) => {
+      const idCuenta = rol === "DUENO" ? idDueno : idUsuario;
+      return {
+        Authorization: `Bearer ${firmarToken(SECRETO_DE_PRUEBA, payloadDePrueba(rol, idCuenta, idNegocio))}`,
+      };
+    };
 
     const insertarVencida = async (id: string) => {
       const vencio = new Date(Date.now() - 30 * 60 * 1000);
@@ -57,6 +61,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)(
 
       const principal = await prisma.negocio.findUniqueOrThrow({ where: { slug: "principal" } });
       idNegocio = principal.id;
+      idDueno = await crearDuenoDePrueba(idNegocio);
       // Pago en el lugar: la reserva con cuenta nace CONFIRMED sin Mercado Pago (RES-037).
       politicaAnterior = principal.politicaCobro;
       await fijarPoliticaDeCobro(idNegocio, "EN_EL_LUGAR");

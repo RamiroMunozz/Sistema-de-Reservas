@@ -7,6 +7,7 @@ import { prisma } from "../src/core/config/prisma.js";
 import { fechaDelNegocio } from "../src/core/tiempo/horaNegocio.js";
 import {
   borrarNegocioDePrueba,
+  crearDuenoDePrueba,
   crearNegocioDePrueba,
   firmarToken,
   type NegocioDePrueba,
@@ -70,10 +71,13 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("GET /admin/recaudacion (ADM-026 a ADM-030)
   // Cada reserva ocupa un turno propio de su cancha: el contador avanza una hora por reserva.
   let turnosUsados = 0;
 
+  let idDuenoA: string;
+  let idDuenoB: string;
+
   const tokenDueno = (idNegocio: string) => ({
     Authorization: `Bearer ${firmarToken(
       SECRETO_DE_PRUEBA,
-      payloadDePrueba("DUENO", randomUUID(), idNegocio),
+      payloadDePrueba("DUENO", idNegocio === negocioB.id ? idDuenoB : idDuenoA, idNegocio),
     )}`,
   });
 
@@ -167,6 +171,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("GET /admin/recaudacion (ADM-026 a ADM-030)
 
     negocioA = await crearNegocioDePrueba();
     negocioB = await crearNegocioDePrueba();
+    idDuenoA = await crearDuenoDePrueba(negocioA.id);
+    idDuenoB = await crearDuenoDePrueba(negocioB.id);
     canchaA = await crearCancha(negocioA.id);
     canchaB = await crearCancha(negocioB.id);
   });

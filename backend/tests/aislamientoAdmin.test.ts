@@ -7,6 +7,7 @@ import { horaDelNegocio } from "../src/core/tiempo/horaNegocio.js";
 import * as pertenencia from "../src/modules/negocios/pertenencia.js";
 import {
   borrarNegocioDePrueba,
+  crearDuenoDePrueba,
   crearNegocioDePrueba,
   fijarPoliticaDeCobro,
   firmarToken,
@@ -56,6 +57,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
   let idReservaA: string;
   let idReservaB: string;
   let tokenDuenoA: { Authorization: string };
+  let tokenDuenoB: { Authorization: string };
   let tokenJugador: { Authorization: string };
   const idsUsuarios: string[] = [];
 
@@ -99,10 +101,10 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
     return reserva.id;
   };
 
-  const conToken = (negocioId: string) => ({
+  const conToken = (idDueno: string, negocioId: string) => ({
     Authorization: `Bearer ${firmarToken(
       SECRETO_DE_PRUEBA,
-      payloadDePrueba("DUENO", randomUUID(), negocioId),
+      payloadDePrueba("DUENO", idDueno, negocioId),
     )}`,
   });
 
@@ -139,7 +141,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
     idReservaA = await crearReserva(idCanchaA, negocioA.id, 1000);
     idReservaB = await crearReserva(idCanchaB, negocioB.id, 2500);
 
-    tokenDuenoA = conToken(negocioA.id);
+    tokenDuenoA = conToken(await crearDuenoDePrueba(negocioA.id), negocioA.id);
+    tokenDuenoB = conToken(await crearDuenoDePrueba(negocioB.id), negocioB.id);
     tokenJugador = {
       Authorization: `Bearer ${firmarToken(SECRETO_DE_PRUEBA, payloadDePrueba("JUGADOR", randomUUID()))}`,
     };
@@ -381,7 +384,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
         .patch(RUTA)
         .set(tokenDuenoA)
         .send({ politicaCobro: "EN_EL_LUGAR", id: negocioB.id, negocioId: negocioB.id });
-      const lecturaDeB = await request(app).get(RUTA).set(conToken(negocioB.id));
+      const lecturaDeB = await request(app).get(RUTA).set(tokenDuenoB);
 
       expect(respuesta.status).toBe(200);
       expect(respuesta.body).toEqual({ politicaCobro: "EN_EL_LUGAR" });
@@ -463,7 +466,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
     it("un dueño de otro negocio no ve los complejos de A", async () => {
       const respuesta = await request(app)
         .get("/api/v1/admin/complexes")
-        .set(conToken(negocioB.id));
+        .set(tokenDuenoB);
 
       expect(respuesta.status).toBe(200);
       expect((respuesta.body as Array<{ id: string }>).map((c) => c.id)).toEqual([idComplejoB]);
@@ -542,7 +545,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Aislamiento de la administración entre ne
     });
 
     it("la reserva futura de B cuenta para B y no para la cancha de A", async () => {
-      expect(await contadorDe(conToken(negocioB.id), idCanchaB)).toBe(1);
+      expect(await contadorDe(tokenDuenoB, idCanchaB)).toBe(1);
       expect(await contadorDe(tokenDuenoA, idCancha)).toBe(3);
       expect(await contadorDe(tokenDuenoA, idCanchaB)).toBeUndefined();
     });

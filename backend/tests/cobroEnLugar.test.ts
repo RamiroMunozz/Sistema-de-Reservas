@@ -9,6 +9,7 @@ import { derivarMedioFinal, saldoPendiente } from "../src/modules/bookings/polit
 import { generarToken, hashearToken } from "../src/modules/public/tokenAcceso.js";
 import {
   borrarNegocioDePrueba,
+  crearDuenoDePrueba,
   crearNegocioDePrueba,
   firmarToken,
   type NegocioDePrueba,
@@ -98,10 +99,13 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
   // Cada reserva ocupa un turno propio: el contador avanza una hora por reserva.
   let turnosUsados = 0;
 
+  // Dueño real de cada negocio de la prueba (AUT-039).
+  const idsDuenos = new Map<string, string>();
+
   const tokenDueno = (idNegocio: string) => ({
     Authorization: `Bearer ${firmarToken(
       SECRETO_DE_PRUEBA,
-      payloadDePrueba("DUENO", randomUUID(), idNegocio),
+      payloadDePrueba("DUENO", idsDuenos.get(idNegocio) as string, idNegocio),
     )}`,
   });
 
@@ -207,6 +211,9 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
 
     negocioA = await crearNegocioDePrueba();
     negocioB = await crearNegocioDePrueba();
+    for (const { id } of [negocioA, negocioB]) {
+      idsDuenos.set(id, await crearDuenoDePrueba(id));
+    }
     canchaA = await crearCancha(negocioA.id);
     canchaB = await crearCancha(negocioB.id);
   });
@@ -717,6 +724,7 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Cobro en el lugar (PAG-030, PAG-031)", () 
             negocioId: negocio.id,
           },
         });
+        idsDuenos.set(negocio.id, dueno.id);
         const token = {
           Authorization: `Bearer ${firmarToken(
             SECRETO_DE_PRUEBA,

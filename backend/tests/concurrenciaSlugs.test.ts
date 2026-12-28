@@ -5,6 +5,7 @@ import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
 import {
   borrarNegocioDePrueba,
+  crearDuenoDePrueba,
   crearNegocioDePrueba,
   firmarToken,
   type NegocioDePrueba,
@@ -28,21 +29,23 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Concurrencia de slugs", () => {
 
   const slugLibre = (etiqueta: string) => `cs-${sufijo}-${etiqueta}-${(contador += 1)}`;
 
-  const tokenDeDueno = (negocio: NegocioDePrueba) => ({
-    Authorization: `Bearer ${firmarToken(SECRETO_DE_PRUEBA, payloadDePrueba("DUENO", randomUUID(), negocio.id))}`,
+  type NegocioConDueno = NegocioDePrueba & { idDueno: string };
+
+  const tokenDeDueno = (negocio: NegocioConDueno) => ({
+    Authorization: `Bearer ${firmarToken(SECRETO_DE_PRUEBA, payloadDePrueba("DUENO", negocio.idDueno, negocio.id))}`,
   });
 
   const tokenSuperAdmin = () => ({
     Authorization: `Bearer ${firmarToken(SECRETO_DE_PRUEBA, { userId: randomUUID(), role: "SUPER_ADMIN" })}`,
   });
 
-  const negocioNuevo = async (): Promise<NegocioDePrueba> => {
+  const negocioNuevo = async (): Promise<NegocioConDueno> => {
     const negocio = await crearNegocioDePrueba();
     idsNegocios.push(negocio.id);
-    return negocio;
+    return { ...negocio, idDueno: await crearDuenoDePrueba(negocio.id) };
   };
 
-  const cambiarSlug = (negocio: NegocioDePrueba, slug: string) =>
+  const cambiarSlug = (negocio: NegocioConDueno, slug: string) =>
     request(app).patch(RUTA_NEGOCIO).set(tokenDeDueno(negocio)).send({ slug });
 
   const estados = (...respuestas: { status: number }[]) => respuestas.map((r) => r.status).sort();
