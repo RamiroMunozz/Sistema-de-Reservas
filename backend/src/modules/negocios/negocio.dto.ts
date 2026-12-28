@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { contrasenaSchema } from "../auth/auth.dto.js";
+import { registerSchema } from "../auth/auth.dto.js";
+import { complejoSchema } from "./complejo.dto.js";
 import {
   LONGITUD_MAXIMA_SLUG,
   LONGITUD_MINIMA_SLUG,
@@ -51,25 +52,9 @@ export const altaNegocioSchema = z.object({
     nombre: nombreNegocioSchema,
     slug: slugSchema,
   }),
-  dueno: z.object({
-    email: z
-      .string()
-      .email("Formato de correo electrónico inválido")
-      .toLowerCase()
-      .trim(),
-    password: contrasenaSchema,
-    firstName: z
-      .string()
-      .min(2, "El nombre debe tener al menos 2 caracteres")
-      .max(100, "El nombre debe tener como máximo 100 caracteres")
-      .trim(),
-    lastName: z
-      .string()
-      .min(2, "El apellido debe tener al menos 2 caracteres")
-      .max(100, "El apellido debe tener como máximo 100 caracteres")
-      .trim(),
-    phone: z.string().max(30, "El teléfono debe tener como máximo 30 caracteres").optional(),
-  }),
+  // Las mismas reglas del registro, con el teléfono obligatorio (NEG-007, AUT-002).
+  dueno: registerSchema,
+  complejo: complejoSchema,
 });
 
 export type AltaNegocioDTO = z.infer<typeof altaNegocioSchema>;

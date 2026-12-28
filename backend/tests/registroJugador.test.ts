@@ -140,7 +140,9 @@ describe("máximo de la contraseña fuera del registro (NEG-007, AUT-004)", () =
         password: CONTRASENA_DE_73_BYTES,
         firstName: "Ana",
         lastName: "Pérez",
+        phone: "5491155551234",
       },
+      complejo: { nombre: "Complejo Norte", direccion: "Calle Falsa 123" },
     });
 
     expect(resultado.success).toBe(false);

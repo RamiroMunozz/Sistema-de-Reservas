@@ -145,7 +145,7 @@ export class NegocioService {
     return negocio ? { ...negocio, tema: temaDeLaBase(negocio.tema) } : null;
   }
 
-  // Crea el negocio y su dueño en una sola transacción: si una parte falla no queda nada (NEG-008).
+  // Crea el negocio, su dueño y su primer complejo en una sola transacción: si una parte falla no queda nada (NEG-008).
   async crearConDueno(dto: AltaNegocioDTO) {
     const passwordHash = await hashPassword(dto.dueno.password);
 
@@ -180,7 +180,17 @@ export class NegocioService {
           },
         });
 
-        return { negocio, dueno };
+        const complejo = await tx.complex.create({
+          data: {
+            name: dto.complejo.nombre,
+            address: dto.complejo.direccion,
+            phone: dto.complejo.telefono,
+            negocioId: negocio.id,
+          },
+          select: { id: true, name: true, address: true },
+        });
+
+        return { negocio, dueno, complejo };
       });
     } catch (error) {
       if (

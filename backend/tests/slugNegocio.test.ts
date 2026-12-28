@@ -17,6 +17,7 @@ const dueno = (cambios: Record<string, unknown> = {}) => ({
   password: "Clave1234",
   firstName: "Ana",
   lastName: "Pérez",
+  phone: "5491155551234",
   ...cambios,
 });
 
@@ -26,6 +27,7 @@ const alta = (
 ) => ({
   negocio: { nombre: "Pádel Norte", slug: "padel-norte", ...negocio },
   dueno: dueno(duenoCambios),
+  complejo: { nombre: "Complejo Norte", direccion: "Calle Falsa 123" },
 });
 
 describe("formato del slug (NEG-002)", () => {

@@ -100,7 +100,9 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Tema del negocio", () => {
             password: "Clave1234",
             firstName: "Ana",
             lastName: "Pérez",
+            phone: "5491155551234",
           },
+          complejo: { nombre: "Complejo Central", direccion: "Calle Falsa 123" },
         });
 
       expect(respuesta.status).toBe(201);

@@ -115,20 +115,20 @@ npm run verificar:temas
 
 ## Fase 0: preparación
 
-- [ ] 0.1 (usuario) Commitear los artefactos del cambio. Mensaje sugerido: `docs(openspec): planificar panel-super-admin con propuesta, specs, diseño y tareas`. Criterio de hecho: árbol limpio.
-- [ ] 0.2 Confirmar rama `desarrollo` y commit base y anotarlos en `openspec/changes/panel-super-admin/apply-progress.md`.
-- [ ] 0.3 Comprobar `reservas_prueba` (puerto 5434): contenedor encendido, `migrate deploy` sin pendientes y semilla recargada (puede conservar datos de demostración). Criterio de hecho: estado y cantidad de migraciones anotados.
-- [ ] 0.4 Línea de base del backend (Cierre B). Criterio de hecho: números anotados, sin omitidas, y todo fallo previo identificado por nombre.
-- [ ] 0.5 Línea de base del frontend (lint, build y los tres `verificar`). Criterio de hecho: resultados anotados.
+- [x] 0.1 (usuario) Commitear los artefactos del cambio. Mensaje sugerido: `docs(openspec): planificar panel-super-admin con propuesta, specs, diseño y tareas`. Criterio de hecho: árbol limpio.
+- [x] 0.2 Confirmar rama `desarrollo` y commit base y anotarlos en `openspec/changes/panel-super-admin/apply-progress.md`.
+- [x] 0.3 Comprobar `reservas_prueba` (puerto 5434): contenedor encendido, `migrate deploy` sin pendientes y semilla recargada (puede conservar datos de demostración). Criterio de hecho: estado y cantidad de migraciones anotados.
+- [x] 0.4 Línea de base del backend (Cierre B). Criterio de hecho: números anotados, sin omitidas, y todo fallo previo identificado por nombre.
+- [x] 0.5 Línea de base del frontend (lint, build y los tres `verificar`). Criterio de hecho: resultados anotados.
 
 ## Fase 1: T1, alta con primer complejo (D9, D11; NEG-007)
 
-- [ ] 1.1 RED: en `backend/tests/altaNegocio.test.ts` cubrir: responde 201 con `negocio`, `dueno` y `complejo`; el dueño nuevo ingresa y carga una cancha; sin teléfono o con "abc", sin `complejo`, sin dirección, complejo o nombre del dueño en blanco, contraseña de 73 bytes: 400 con `errors` y ninguna fila; teléfono del complejo vacío queda nulo; correo recortado y en minúsculas; 409 de correo, de slug y de dirección anterior. Ejecutar `npm run test:db -- tests/altaNegocio.test.ts` y observar el fallo.
-- [ ] 1.2 RED: en el mismo archivo, falla al crear el complejo no deja negocio ni dueño. Criterio de hecho: fallo observado.
-- [ ] 1.3 GREEN: extraer `complejoSchema` de `backend/src/modules/negocios/cargaInicial.dto.ts` a `backend/src/modules/negocios/complejo.dto.ts` sin cambiar reglas. Criterio de hecho: `npm run test:db -- tests/cargaInicial.test.ts` en verde.
-- [ ] 1.4 GREEN: en `backend/src/modules/negocios/negocio.dto.ts` usar `registerSchema` para `dueno` y `complejoSchema` para `complejo`; en `negocio.service.ts` (`crearConDueno`) crear el complejo dentro de la transacción y devolver `complejo: { id, name, address }`; ajustar `negocio.controller.ts` en la misma carpeta. Criterio de hecho: 1.1 y 1.2 en verde y el 409 de slug conserva "El slug ya está en uso.".
-- [ ] 1.5 REFACTOR y ajustar las demás pruebas que usan el alta. Criterio de hecho: Cierre B en verde.
-- [ ] 1.6 Medir T1 y consultar si supera 650.
+- [x] 1.1 RED: en `backend/tests/altaNegocio.test.ts` cubrir: responde 201 con `negocio`, `dueno` y `complejo`; el dueño nuevo ingresa y carga una cancha; sin teléfono o con "abc", sin `complejo`, sin dirección, complejo o nombre del dueño en blanco, contraseña de 73 bytes: 400 con `errors` y ninguna fila; teléfono del complejo vacío queda nulo; correo recortado y en minúsculas; 409 de correo, de slug y de dirección anterior. Ejecutar `npm run test:db -- tests/altaNegocio.test.ts` y observar el fallo.
+- [x] 1.2 RED: en el mismo archivo, falla al crear el complejo no deja negocio ni dueño. Criterio de hecho: fallo observado.
+- [x] 1.3 GREEN: extraer `complejoSchema` de `backend/src/modules/negocios/cargaInicial.dto.ts` a `backend/src/modules/negocios/complejo.dto.ts` sin cambiar reglas. Criterio de hecho: `npm run test:db -- tests/cargaInicial.test.ts` en verde.
+- [x] 1.4 GREEN: en `backend/src/modules/negocios/negocio.dto.ts` usar `registerSchema` para `dueno` y `complejoSchema` para `complejo`; en `negocio.service.ts` (`crearConDueno`) crear el complejo dentro de la transacción y devolver `complejo: { id, name, address }`; ajustar `negocio.controller.ts` en la misma carpeta. Criterio de hecho: 1.1 y 1.2 en verde y el 409 de slug conserva "El slug ya está en uso.".
+- [x] 1.5 REFACTOR y ajustar las demás pruebas que usan el alta. Criterio de hecho: Cierre B en verde.
+- [x] 1.6 Medir T1 y consultar si supera 650.
 - [ ] 1.7 (usuario) Commit de T1.
 
 ## Fase 2: T2, renovar el token en suspendidos (D8; NEG-022, PAG-007, PAG-017, RES-023)

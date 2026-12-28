@@ -91,7 +91,14 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Concurrencia de slugs", () => {
           .set(tokenSuperAdmin())
           .send({
             negocio: { nombre: `Negocio ${deseado}`, slug: deseado },
-            dueno: { email: correo, password: "Clave1234", firstName: "Ana", lastName: "Pérez" },
+            dueno: {
+              email: correo,
+              password: "Clave1234",
+              firstName: "Ana",
+              lastName: "Pérez",
+              phone: "5491155551234",
+            },
+            complejo: { nombre: "Complejo Central", direccion: "Calle Falsa 123" },
           }),
         cambiarSlug(dueno, deseado),
       ]);

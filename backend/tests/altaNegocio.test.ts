@@ -12,6 +12,7 @@ const URL_BASE_DE_PRUEBA = process.env.DATABASE_URL_PRUEBA;
 const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const RUTA = "/api/v1/plataforma/negocios";
 const CONTRASENA = "Clave1234";
+const COMPLEJO = { nombre: "Complejo Central", direccion: "Calle Falsa 123", telefono: "11 4444-5555" };
 
 describe.skipIf(!URL_BASE_DE_PRUEBA)("Alta de negocio y dueño por SUPER_ADMIN", () => {
   const sufijo = randomUUID().slice(0, 8);
@@ -20,13 +21,22 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Alta de negocio y dueño por SUPER_ADMIN",
   let tokenDueno: { Authorization: string };
   let tokenJugador: { Authorization: string };
 
+  // Un cambio con valor `undefined` quita el campo: JSON no lo envía.
   const cuerpo = (
     slug: string,
     email: string,
-    cambios: { nombre?: string } = {},
+    cambios: { dueno?: Record<string, unknown>; complejo?: Record<string, unknown> } = {},
   ) => ({
-    negocio: { nombre: cambios.nombre ?? `Negocio ${slug}`, slug },
-    dueno: { email, password: CONTRASENA, firstName: "Ana", lastName: "Pérez" },
+    negocio: { nombre: `Negocio ${slug}`, slug },
+    dueno: {
+      email,
+      password: CONTRASENA,
+      firstName: "Ana",
+      lastName: "Pérez",
+      phone: "+54 9 11 5555-1234",
+      ...cambios.dueno,
+    },
+    complejo: { ...COMPLEJO, ...cambios.complejo },
   });
 
   const slugNuevo = (etiqueta: string) => `alta-${etiqueta}-${sufijo}`;
@@ -89,6 +99,154 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Alta de negocio y dueño por SUPER_ADMIN",
     ) as { role: string; negocioId?: string };
     expect(payload.role).toBe("DUENO");
     expect(payload.negocioId).toBe(alta.body.negocio.id);
+  });
+
+  it("crea el primer complejo del negocio y lo devuelve (NEG-007)", async () => {
+    const slug = slugNuevo("complejo");
+    const email = correoNuevo("complejo");
+
+    const respuesta = await request(app).post(RUTA).set(tokenSuperAdmin).send(cuerpo(slug, email));
+
+    expect(respuesta.status).toBe(201);
+    const complejos = await prisma.complex.findMany({
+      where: { negocioId: respuesta.body.negocio.id as string },
+    });
+    expect(complejos).toHaveLength(1);
+    expect(complejos[0]).toMatchObject({
+      name: COMPLEJO.nombre,
+      address: COMPLEJO.direccion,
+      phone: COMPLEJO.telefono,
+      depositPercent: 30,
+    });
+    expect(respuesta.body.complejo).toEqual({
+      id: complejos[0]?.id,
+      name: COMPLEJO.nombre,
+      address: COMPLEJO.direccion,
+    });
+
+    const dueno = await prisma.user.findUnique({ where: { email } });
+    expect(dueno?.phone).toBe("5491155551234");
+  });
+
+  it("el dueño nuevo ingresa y carga una cancha en su complejo (NEG-007)", async () => {
+    const email = correoNuevo("cancha");
+    const alta = await request(app)
+      .post(RUTA)
+      .set(tokenSuperAdmin)
+      .send(cuerpo(slugNuevo("cancha"), email));
+    expect(alta.status).toBe(201);
+    const sesion = await request(app).post("/api/v1/auth/login").send({ email, password: CONTRASENA });
+    expect(sesion.status).toBe(200);
+
+    const cancha = await request(app)
+      .post("/api/v1/admin/courts")
+      .set({ Authorization: `Bearer ${sesion.body.accessToken as string}` })
+      .send({
+        complexId: alta.body.complejo?.id,
+        name: "Cancha 1",
+        sport: "fútbol 5",
+        surface: "SINTETICO",
+        pricePerSlot: 1000,
+      });
+
+    expect(cancha.status).toBe(201);
+    expect(cancha.body.complexId).toBe(alta.body.complejo.id);
+  });
+
+  it.each([
+    { etiqueta: "vacío", telefono: "   " },
+    { etiqueta: "ausente", telefono: undefined },
+  ])("un teléfono del complejo $etiqueta queda nulo", async ({ telefono }) => {
+    const respuesta = await request(app)
+      .post(RUTA)
+      .set(tokenSuperAdmin)
+      .send(
+        cuerpo(slugNuevo(`sintel-${randomUUID().slice(0, 4)}`), correoNuevo(`sintel-${randomUUID().slice(0, 4)}`), {
+          complejo: { telefono },
+        }),
+      );
+
+    expect(respuesta.status).toBe(201);
+    const complejo = await prisma.complex.findFirstOrThrow({
+      where: { negocioId: respuesta.body.negocio.id as string },
+    });
+    expect(complejo.phone).toBeNull();
+  });
+
+  it("recorta el correo del dueño y lo pasa a minúsculas (AUT-002)", async () => {
+    const email = correoNuevo("recorte");
+
+    const respuesta = await request(app)
+      .post(RUTA)
+      .set(tokenSuperAdmin)
+      .send(cuerpo(slugNuevo("recorte"), `  ${email.toUpperCase()}  `));
+
+    expect(respuesta.status).toBe(201);
+    expect(respuesta.body.dueno.email).toBe(email);
+  });
+
+  it.each([
+    { caso: "dueño sin teléfono", campo: "dueno.phone", cambios: { dueno: { phone: undefined } } },
+    { caso: "teléfono del dueño no numérico", campo: "dueno.phone", cambios: { dueno: { phone: "abc" } } },
+    { caso: "nombre del dueño en blanco", campo: "dueno.firstName", cambios: { dueno: { firstName: "  " } } },
+    {
+      caso: "contraseña de 73 bytes",
+      campo: "dueno.password",
+      cambios: { dueno: { password: `Aa1${"x".repeat(70)}` } },
+    },
+    { caso: "complejo sin dirección", campo: "complejo.direccion", cambios: { complejo: { direccion: undefined } } },
+    { caso: "dirección en blanco", campo: "complejo.direccion", cambios: { complejo: { direccion: "  " } } },
+    { caso: "nombre del complejo en blanco", campo: "complejo.nombre", cambios: { complejo: { nombre: "  " } } },
+  ])("$caso: 400 con el campo $campo y sin crear nada (NEG-007)", async ({ campo, cambios }) => {
+    const slug = slugNuevo(`inv-${randomUUID().slice(0, 4)}`);
+    const email = correoNuevo(`inv-${randomUUID().slice(0, 4)}`);
+
+    const respuesta = await request(app).post(RUTA).set(tokenSuperAdmin).send(cuerpo(slug, email, cambios));
+
+    expect(respuesta.status).toBe(400);
+    expect((respuesta.body.errors as { field: string }[]).map((e) => e.field)).toContain(campo);
+    expect(await prisma.negocio.count({ where: { slug } })).toBe(0);
+    expect(await prisma.user.count({ where: { email } })).toBe(0);
+  });
+
+  it("sin complejo: 400 y sin crear nada (NEG-007)", async () => {
+    const slug = slugNuevo("sincomplejo");
+    const email = correoNuevo("sincomplejo");
+
+    const respuesta = await request(app)
+      .post(RUTA)
+      .set(tokenSuperAdmin)
+      .send({ ...cuerpo(slug, email), complejo: undefined });
+
+    expect(respuesta.status).toBe(400);
+    expect((respuesta.body.errors as { field: string }[]).map((e) => e.field)).toContain("complejo");
+    expect(await prisma.negocio.count({ where: { slug } })).toBe(0);
+    expect(await prisma.user.count({ where: { email } })).toBe(0);
+  });
+
+  it("si falla la escritura del complejo no queda el negocio ni el dueño (NEG-007)", async () => {
+    const slug = slugNuevo("atomica");
+    const email = correoNuevo("atomica");
+    const nombreRechazado = `Rechazado ${sufijo}`;
+    // Restricción temporal de la base descartable: hace fallar solo el complejo de esta prueba.
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE "complexes" ADD CONSTRAINT "prueba_alta_complejo_rechazado" CHECK ("name" <> '${nombreRechazado}') NOT VALID`,
+    );
+
+    try {
+      const respuesta = await request(app)
+        .post(RUTA)
+        .set(tokenSuperAdmin)
+        .send(cuerpo(slug, email, { complejo: { nombre: nombreRechazado } }));
+
+      expect(respuesta.status).toBe(500);
+      expect(await prisma.negocio.count({ where: { slug } })).toBe(0);
+      expect(await prisma.user.count({ where: { email } })).toBe(0);
+    } finally {
+      await prisma.$executeRawUnsafe(
+        `ALTER TABLE "complexes" DROP CONSTRAINT IF EXISTS "prueba_alta_complejo_rechazado"`,
+      );
+    }
   });
 
   it.each(["Cancha Norte", "ab", "-norte", "cancha--norte", "admin", "login", "mis-reservas"])(

@@ -1,18 +1,7 @@
 import { z } from "zod";
 import { registerSchema } from "../auth/auth.dto.js";
+import { complejoSchema } from "./complejo.dto.js";
 import { nombreNegocioSchema } from "./negocio.dto.js";
-
-// Largos de las columnas de `complexes`.
-const LARGO_MAXIMO_DE_NOMBRE_DE_COMPLEJO = 150;
-const LARGO_MAXIMO_DE_DIRECCION = 255;
-const LARGO_MAXIMO_DE_TELEFONO = 30;
-
-const textoObligatorio = (sujeto: string, maximo: number) =>
-  z
-    .string(`${sujeto} es obligatorio`)
-    .trim()
-    .min(1, `${sujeto} no puede quedar vacío`)
-    .max(maximo, `${sujeto} no puede superar los ${maximo} caracteres`);
 
 // Datos de la carga inicial de una base nueva (NEG-041).
 export const cargaInicialSchema = z
@@ -20,20 +9,7 @@ export const cargaInicialSchema = z
     plataforma: registerSchema,
     dueno: registerSchema,
     negocio: z.object({ nombre: nombreNegocioSchema }),
-    complejo: z.object({
-      nombre: textoObligatorio("El nombre del complejo", LARGO_MAXIMO_DE_NOMBRE_DE_COMPLEJO),
-      direccion: textoObligatorio("La dirección del complejo", LARGO_MAXIMO_DE_DIRECCION),
-      // Vacío equivale a ausente.
-      telefono: z
-        .string()
-        .trim()
-        .max(
-          LARGO_MAXIMO_DE_TELEFONO,
-          `El teléfono del complejo no puede superar los ${LARGO_MAXIMO_DE_TELEFONO} caracteres`,
-        )
-        .transform((telefono) => telefono || undefined)
-        .optional(),
-    }),
+    complejo: complejoSchema,
   })
   // Los correos ya llegan normalizados por registerSchema.
   .superRefine(({ plataforma, dueno }, contexto) => {
