@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { filaDeReservaDePrueba } from "./ayudantes/reservasDePrueba.js";
-import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
+import { type RolDePrueba, payloadDePrueba, buscarDuenoActivo } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { eventos, buscarCancha, liberarVencidas, crearReserva } = vi.hoisted(
@@ -37,6 +37,7 @@ vi.mock("../src/core/config/prisma.js", () => {
   return {
     prisma: {
       court: { findFirst: buscarCancha },
+      user: { findUnique: buscarDuenoActivo },
       $transaction: (operacion: (tx: typeof transaccion) => Promise<unknown>) =>
         operacion(transaccion),
     },

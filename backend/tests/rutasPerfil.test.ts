@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JwtPayload } from "../src/core/config/security.js";
-import { ID_NEGOCIO_DE_PRUEBA, payloadDePrueba } from "./ayudantes/tokens.js";
+import { ID_NEGOCIO_DE_PRUEBA, payloadDePrueba, cuentaDeDuenoActivo } from "./ayudantes/tokens.js";
 
 const { buscarUsuario, editarUsuario, bloquearFila } = vi.hoisted(() => ({
   buscarUsuario: vi.fn(),
@@ -50,6 +50,8 @@ interface FilaDeUsuario {
   createdAt: Date;
   activo: boolean;
   permisos: string[];
+  // La relación que se lee al confirmar al personal (AUT-039).
+  negocio?: { activo: boolean };
 }
 
 const fila = (cambios: Partial<FilaDeUsuario> = {}): FilaDeUsuario => ({
@@ -69,9 +71,8 @@ const fila = (cambios: Partial<FilaDeUsuario> = {}): FilaDeUsuario => ({
 
 const jugador = fila();
 const dueno = fila({
+  ...cuentaDeDuenoActivo(),
   email: "dueno@example.com",
-  role: "DUENO",
-  negocioId: ID_NEGOCIO_DE_PRUEBA,
 });
 const superAdmin = fila({ email: "admin@example.com", role: "SUPER_ADMIN" });
 const empleado = fila({
@@ -79,6 +80,7 @@ const empleado = fila({
   role: "EMPLEADO",
   negocioId: ID_NEGOCIO_DE_PRUEBA,
   permisos: ["COBRAR", "VER_RESERVAS"],
+  negocio: { activo: true },
 });
 
 let filas: FilaDeUsuario[] = [];

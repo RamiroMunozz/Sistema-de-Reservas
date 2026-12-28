@@ -4,18 +4,25 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { ID_NEGOCIO_DE_PRUEBA, payloadDePrueba, type RolDePrueba } from "./ayudantes/tokens.js";
+import {
+  ID_NEGOCIO_DE_PRUEBA,
+  payloadDePrueba,
+  type RolDePrueba,
+  cuentaDeDuenoActivo,
+} from "./ayudantes/tokens.js";
 
 // Recorre las rutas registradas y comprueba la matriz de permisos (AUT-040, decisión D7). Verifica la
 // autorización, no el resultado: con Prisma simulado, un pedido autorizado puede responder 400, 404 o 500.
 
-const { buscarCuenta, permisosPorCuenta } = vi.hoisted(() => ({
+const { buscarCuenta, permisosPorCuenta, duenos } = vi.hoisted(() => ({
   buscarCuenta: vi.fn(),
+  // Cuentas firmadas como dueño; las demás se responden como empleado.
+  duenos: new Set<string>(),
   // Accesos de cada empleado simulado; una cuenta sin entrada no tiene ninguno.
   permisosPorCuenta: new Map<string, readonly string[]>(),
 }));
 
-// Solo se simula la lectura que confirma la cuenta del empleado (AUT-039).
+// Solo se simula la lectura que confirma la cuenta del personal (AUT-039).
 vi.mock("../src/core/config/prisma.js", () => ({
   prisma: { user: { findUnique: buscarCuenta } },
 }));
@@ -223,9 +230,10 @@ const inventariar = (capas: readonly Capa[], base = ""): string[] =>
 const rutasRegistradas = (): string[] =>
   inventariar((app as unknown as { router: { stack: Capa[] } }).router.stack);
 
-const conToken = (rol: RolDePrueba, idUsuario: string = randomUUID()) => ({
-  Authorization: `Bearer ${jwt.sign(payloadDePrueba(rol, idUsuario), SECRETO_DE_PRUEBA)}`,
-});
+const conToken = (rol: RolDePrueba, idUsuario: string = randomUUID()) => {
+  if (rol === "DUENO") duenos.add(idUsuario);
+  return { Authorization: `Bearer ${jwt.sign(payloadDePrueba(rol, idUsuario), SECRETO_DE_PRUEBA)}` };
+};
 
 const conPermisos = (permisos: readonly Permiso[]) => {
   const idUsuario = randomUUID();
@@ -245,12 +253,16 @@ describe("Matriz de permisos por ruta (AUT-009, AUT-040, ADM-001, ADM-052, ADM-0
     vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
     // Con Prisma simulado, los pedidos autorizados fallan más adelante y el manejador lo registra.
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    buscarCuenta.mockImplementation(async ({ where }: { where: { id: string } }) => ({
-      activo: where.id !== ID_DESACTIVADO,
-      role: "EMPLEADO",
-      negocioId: ID_NEGOCIO_DE_PRUEBA,
-      permisos: permisosPorCuenta.get(where.id) ?? [],
-    }));
+    buscarCuenta.mockImplementation(async ({ where }: { where: { id: string } }) => {
+      if (duenos.has(where.id)) return cuentaDeDuenoActivo();
+      return {
+        activo: where.id !== ID_DESACTIVADO,
+        role: "EMPLEADO",
+        negocioId: ID_NEGOCIO_DE_PRUEBA,
+        permisos: permisosPorCuenta.get(where.id) ?? [],
+        negocio: { activo: true },
+      };
+    });
   });
 
   afterAll(() => {

@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { AppError } from "../src/core/errors/AppError.js";
 import { validarAnticipacion } from "../src/modules/bookings/anticipacion.js";
 import { filaDeReservaDePrueba } from "./ayudantes/reservasDePrueba.js";
-import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
+import { type RolDePrueba, payloadDePrueba, buscarDuenoActivo } from "./ayudantes/tokens.js";
 
 const { buscarCancha, crearReserva } = vi.hoisted(() => ({
   buscarCancha: vi.fn(),
@@ -24,6 +24,7 @@ vi.mock("../src/core/config/prisma.js", () => {
     prisma: {
       booking,
       court: { findFirst: buscarCancha },
+      user: { findUnique: buscarDuenoActivo },
       $transaction: (operacion: (transaccion: unknown) => Promise<unknown>) =>
         operacion({ $executeRaw: async () => 0, booking }),
     },

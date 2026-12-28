@@ -3,7 +3,12 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { type ConsultaDeReserva, leerRespetandoUsuario } from "./ayudantes/lecturaPorUsuario.js";
 import { filaDeReservaDePrueba } from "./ayudantes/reservasDePrueba.js";
-import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
+import {
+  ID_NEGOCIO_DE_PRUEBA,
+  type RolDePrueba,
+  payloadDePrueba,
+  buscarDuenoActivo,
+} from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   conectarNegocioFalso,
@@ -47,6 +52,7 @@ vi.mock("../src/core/config/prisma.js", () => {
   return {
     prisma: {
       booking: { findUnique: buscarCanchaFuera, findFirst: buscarCanchaFuera },
+      user: { findUnique: buscarDuenoActivo },
       $transaction: async (
         operacion: (tx: typeof transaccion) => Promise<unknown>,
       ) => {

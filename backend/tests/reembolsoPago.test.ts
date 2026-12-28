@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
+import {
+  ID_NEGOCIO_DE_PRUEBA,
+  type RolDePrueba,
+  payloadDePrueba,
+  cuentaDeDuenoActivo,
+} from "./ayudantes/tokens.js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cifrarToken } from "../src/core/config/cifrado.js";
 import {
@@ -34,8 +39,15 @@ const {
   renovarTokens: vi.fn(),
 }));
 
+// Negocio de cada dueño firmado, para confirmarlo en el mismo negocio de su token (AUT-039).
+const { negocioDeCadaDueno } = vi.hoisted(() => ({ negocioDeCadaDueno: new Map<string, string>() }));
+
 vi.mock("../src/core/config/prisma.js", () => ({
   prisma: {
+    user: {
+      findUnique: async ({ where }: { where: { id: string } }) =>
+        cuentaDeDuenoActivo(negocioDeCadaDueno.get(where.id)),
+    },
     bookingPayment: { findFirst: buscarPago, updateMany: marcarReembolsado },
     booking: { findUniqueOrThrow: releerReserva },
     conexionMercadoPago: { findUnique: buscarConexion },
@@ -90,9 +102,13 @@ const FORMATO_CLAVE = new RegExp(
   `^reembolso-${ID_PAGO}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`,
 );
 
-const conToken = (rol: RolDePrueba, idNegocio: string = ID_NEGOCIO_DE_PRUEBA) => ({
-  Authorization: `Bearer ${jwt.sign(payloadDePrueba(rol, randomUUID(), idNegocio), SECRETO_DE_PRUEBA)}`,
-});
+const conToken = (rol: RolDePrueba, idNegocio: string = ID_NEGOCIO_DE_PRUEBA) => {
+  const idUsuario = randomUUID();
+  negocioDeCadaDueno.set(idUsuario, idNegocio);
+  return {
+    Authorization: `Bearer ${jwt.sign(payloadDePrueba(rol, idUsuario, idNegocio), SECRETO_DE_PRUEBA)}`,
+  };
+};
 
 const ruta = (id: string = ID_PAGO) => `/api/v1/payments/admin/payments/${id}/refund`;
 

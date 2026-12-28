@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { MedioCobro, PoliticaCobro, Prisma } from "@prisma/client";
 import request from "supertest";
-import { ID_NEGOCIO_DE_PRUEBA, payloadDePrueba } from "./ayudantes/tokens.js";
+import { ID_NEGOCIO_DE_PRUEBA, payloadDePrueba, buscarDuenoActivo } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { filtroNoVencida } from "../src/modules/bookings/filtrosReserva.js";
 
@@ -13,6 +13,7 @@ const { buscarReservas } = vi.hoisted(() => ({
 vi.mock("../src/core/config/prisma.js", () => ({
   prisma: {
     booking: { findMany: buscarReservas },
+    user: { findUnique: buscarDuenoActivo },
   },
 }));
 

@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
+import {
+  ID_NEGOCIO_DE_PRUEBA,
+  type RolDePrueba,
+  payloadDePrueba,
+  buscarDuenoActivo,
+} from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { buscarComplejo, actualizarComplejo } = vi.hoisted(() => ({
@@ -11,7 +16,10 @@ const { buscarComplejo, actualizarComplejo } = vi.hoisted(() => ({
 }));
 
 vi.mock("../src/core/config/prisma.js", () => ({
-  prisma: { complex: { findFirst: buscarComplejo, update: actualizarComplejo } },
+  prisma: {
+    complex: { findFirst: buscarComplejo, update: actualizarComplejo },
+    user: { findUnique: buscarDuenoActivo },
+  },
 }));
 
 const { default: app } = await import("../src/app.js");

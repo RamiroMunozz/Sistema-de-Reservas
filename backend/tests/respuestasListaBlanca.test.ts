@@ -5,7 +5,7 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { conectarCualquierNegocioFalso } from "./ayudantes/conexionMercadoPagoFalsa.js";
 import { type FilaDeReservaDePrueba, filaDeReservaDePrueba } from "./ayudantes/reservasDePrueba.js";
-import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
+import { type RolDePrueba, payloadDePrueba, buscarDuenoActivo } from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { buscarCanchaFuera, leerDentro, leerFinal, buscarCancha, crearReserva, listarReservas } =
@@ -42,6 +42,7 @@ vi.mock("../src/core/config/prisma.js", () => {
         findMany: listarReservas,
       },
       court: { findFirst: buscarCancha },
+      user: { findUnique: buscarDuenoActivo },
       $transaction: (operacion: (tx: typeof transaccion) => Promise<unknown>) =>
         operacion(transaccion),
     },

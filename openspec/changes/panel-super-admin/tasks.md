@@ -146,15 +146,15 @@ npm run verificar:temas
 - [x] 3.2 Usar el ayudante en las pruebas con base que firman dueños inexistentes: `backend/tests/aislamientoAdmin.test.ts`, `cobroEnLugar.test.ts`, `concurrenciaSlugs.test.ts`, `edicionNegocio.test.ts`, `edicionPerfil.test.ts`, `listadoAdminFiltros.test.ts`, `ocupacionRutas.test.ts`, `recaudacionRutas.test.ts`, `rutasAdminReservas.test.ts` y `temaNegocio.test.ts`. Criterio de hecho: `npm run test:db` en verde.
 - [x] 3.3 Listar con `rg` los demás tokens `DUENO` de pruebas con base y adaptar los que falten en `backend/tests/`. Criterio de hecho: lista vacía anotada.
 - [x] 3.4 Cierre B, medición y registro de que no cambia código de producción.
-- [ ] 3.5 (usuario) Commit de T3a1.
+- [x] 3.5 (usuario) Commit de T3a1.
 
 ## Fase 4: T3a2, cuenta del dueño simulada en pruebas sin base (D1, D3; AUT-039)
 
-- [ ] 4.1 Agregar en `backend/tests/ayudantes/tokens.ts` una respuesta reutilizable de `prisma.user.findUnique` para un dueño activo (`activo`, `role`, `negocioId`, `permisos`, `negocio.activo`). Criterio de hecho: sin `any`.
-- [ ] 4.2 Simularla en las pruebas de reservas: `backend/tests/anticipacionReserva.test.ts`, `cancelacionBajoBloqueo.test.ts`, `cobroEnLugarRutas.test.ts`, `liberarAlCrearReserva.test.ts`, `reservaCuentaSegunPolitica.test.ts`, `respuestasListaBlanca.test.ts`, `validacionReservas.test.ts` y `preferenciaPago.test.ts`.
-- [ ] 4.3 Simularla en el resto: `backend/tests/complejosAdmin.test.ts`, `depositPercent.test.ts`, `metricasAdmin.test.ts`, `politicaCobroDueno.test.ts`, `temaNegocioDueno.test.ts`, `validacionCanchas.test.ts`, `reembolsoPago.test.ts`, `rutasMercadoPagoDueno.test.ts`, `rutasCambioContrasena.test.ts`, `rutasPerfil.test.ts`, `authRoles.test.ts` y `payloadJwt.test.ts`, donde un pedido del dueño llegue a `authenticate`.
-- [ ] 4.4 Comprobar con una mutación temporal (confirmar también al dueño en `backend/src/core/middlewares/auth.ts`) que solo fallan las pruebas de la matriz previstas en D3; deshacerla. Criterio de hecho: resultado anotado.
-- [ ] 4.5 Cierre B, incluido `test:unit` con `DATABASE_URL` inalcanzable, y medición.
+- [x] 4.1 Agregar en `backend/tests/ayudantes/tokens.ts` una respuesta reutilizable de `prisma.user.findUnique` para un dueño activo (`activo`, `role`, `negocioId`, `permisos`, `negocio.activo`). Criterio de hecho: sin `any`.
+- [x] 4.2 Simularla en las pruebas de reservas: `backend/tests/anticipacionReserva.test.ts`, `cancelacionBajoBloqueo.test.ts`, `cobroEnLugarRutas.test.ts`, `liberarAlCrearReserva.test.ts`, `reservaCuentaSegunPolitica.test.ts`, `respuestasListaBlanca.test.ts`, `validacionReservas.test.ts` y `preferenciaPago.test.ts`.
+- [x] 4.3 Simularla en el resto: `backend/tests/complejosAdmin.test.ts`, `depositPercent.test.ts`, `metricasAdmin.test.ts`, `politicaCobroDueno.test.ts`, `temaNegocioDueno.test.ts`, `validacionCanchas.test.ts`, `reembolsoPago.test.ts`, `rutasMercadoPagoDueno.test.ts`, `rutasCambioContrasena.test.ts`, `rutasPerfil.test.ts`, `authRoles.test.ts` y `payloadJwt.test.ts`, donde un pedido del dueño llegue a `authenticate`.
+- [x] 4.4 Comprobar con una mutación temporal (confirmar también al dueño en `backend/src/core/middlewares/auth.ts`) que solo fallan las pruebas de la matriz previstas en D3; deshacerla. Criterio de hecho: resultado anotado.
+- [x] 4.5 Cierre B, incluido `test:unit` con `DATABASE_URL` inalcanzable, y medición.
 - [ ] 4.6 (usuario) Commit de T3a2.
 
 ## Fase 5: T3b, `confirmarPersonal` (D1; AUT-039)

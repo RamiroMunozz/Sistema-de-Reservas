@@ -12,7 +12,7 @@ import {
   solicitudesDeConexionFalsa,
 } from "./ayudantes/conexionMercadoPagoFalsa.js";
 import { filaDeReservaDePrueba } from "./ayudantes/reservasDePrueba.js";
-import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
+import { type RolDePrueba, payloadDePrueba, buscarDuenoActivo } from "./ayudantes/tokens.js";
 
 // Reserva con cuenta según la política de cobro del negocio (RES-001, RES-003, RES-006, RES-037).
 // Prisma, Mercado Pago y la conexión del negocio se simulan: no usa la base.
@@ -40,6 +40,7 @@ vi.mock("../src/core/config/prisma.js", () => {
   return {
     prisma: {
       court: { findFirst: buscarCancha },
+      user: { findUnique: buscarDuenoActivo },
       $transaction: async (operacion: (tx: typeof transaccion) => Promise<unknown>) => {
         transaccionIniciada();
         return operacion(transaccion);

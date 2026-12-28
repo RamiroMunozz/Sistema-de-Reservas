@@ -159,3 +159,52 @@ Lista de pendientes vacía. Los demás tokens ya eran de cuentas creadas por la 
 - `backend/src` sin cambios. Lectura del diff completo: ninguna aserción modificada ni eliminada.
 - Medición: 197 líneas, todas de pruebas, por debajo del límite.
 - Tarea 3.4 cumplida. Queda 3.5, el commit del usuario.
+
+## T3a2: cuenta del dueño simulada en las pruebas sin base (tareas 4.1 a 4.4)
+
+Modo: TDD estricto. Tramo solo de pruebas, sin comportamiento nuevo: no hay RED de producción. La evidencia es la mutación temporal de 4.4. Red de seguridad: `unit` 2172 de 2172 (Cierre B de T3a1). `git diff --stat -- backend/src` vacío al terminar.
+
+### Comprobación con mutación temporal
+
+`backend/src/core/middlewares/auth.ts` (limpio antes de cada mutación) confirmó también al `DUENO` con la lectura de D1 (`activo`, `role`, `negocioId`, `permisos` y `negocio.activo`), leyendo `negocio.activo` de la respuesta, y anotó cada rechazo en un registro temporal fuera del repositorio. Se deshizo con `git checkout` después de cada corrida.
+
+| Corrida `test:unit` | Resultado |
+|---|---|
+| Mutación, pruebas sin adaptar | 383 fallos y 1789 correctas; 20 archivos fallidos |
+| Mutación, primera adaptación | 13 fallos: 3 de la matriz, 9 de `rutasMercadoPagoDueno` (el token lleva su propio negocio) y 1 de `validacionReservas` (bloque que heredaba la respuesta nula del ingreso) |
+| Mutación, adaptación completa | 3 fallos y 2169 correctas; los demás rechazos anotados son los 401 del empleado desactivado, previstos por la matriz |
+| Sin mutación (final) | 2172 de 2172 en 71 archivos |
+
+Los tres fallos que quedan, en `tests/matrizDePermisos.test.ts`, son los que D3 prevé cambiar en T3b (tarea 5.2):
+
+1. "authenticate con los demás roles > deja pasar al DUENO en el mismo turno, sin consultar la base".
+2. "lectura de la cuenta en una ruta con acceso (D29) > el empleado provoca una sola lectura, que trae sus accesos": fija el `select` sin `negocio`.
+3. "lectura de la cuenta en una ruta con acceso (D29) > el dueño no provoca ninguna".
+
+### Cambios
+
+- `tests/ayudantes/tokens.ts`: `cuentaDeDuenoActivo(negocioId)` y `buscarDuenoActivo`.
+- 19 archivos de prueba de 4.2 y 4.3 más `tests/matrizDePermisos.test.ts`, que ahora responde como dueño a las cuentas firmadas como tal. Ninguna aserción cambió ni se quitó.
+- `authRoles.test.ts` no necesitó cambios: ningún pedido del dueño llega a `authenticate`.
+- Donde `user.findUnique` ya servía para otra cosa: `rutasPerfil` responde por cuenta, `rutasCambioContrasena` cambia la respuesta solo en el caso del dueño (el ingreso sigue sin encontrar la cuenta) y `validacionReservas` conserva la respuesta nula en la prueba del límite de ingreso.
+- Adelanto menor de 5.4: las simulaciones de empleado de `matrizDePermisos`, `payloadJwt` y `rutasPerfil` ya incluyen `negocio: { activo: true }`, para que la mutación mostrara solo lo previsto en D3.
+
+### Verificación y tamaño
+
+- `test:unit` con `DATABASE_URL` inalcanzable: 2172 de 2172 en 71 archivos.
+- `tsc --noEmit`: sin errores.
+- 199 líneas (150 agregadas y 49 borradas) en 21 archivos, sin `openspec/`.
+
+### Pendiente
+
+- 4.5: Cierre B (lo ejecuta el coordinador; `test:db` no se corrió en este tramo) y 4.6: commit del usuario.
+- Siguiente: T3b (tareas 5.1 a 5.6).
+
+### Cierre B de T3a2 (2026-12-28, repetido por el orquestador)
+
+- `test:unit` con `DATABASE_URL` inalcanzable: 2172 de 2172 en 71 archivos.
+- `test:db` completo en tres partes, cada una sobre una copia de `reservas_prueba` con la semilla recargada, borrada al terminar: 333, 249 y 404, en total 986 de 986 en 51 archivos.
+- Sin fallos ni pruebas omitidas. `tsc --noEmit` sin errores.
+- `backend/src` sin cambios. Lectura del diff completo: ninguna aserción modificada ni eliminada.
+- Medición: 199 líneas, todas de pruebas, por debajo del límite.
+- Tarea 4.5 cumplida. Queda 4.6, el commit del usuario.

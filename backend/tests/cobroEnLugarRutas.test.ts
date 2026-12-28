@@ -3,7 +3,7 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JwtPayload } from "../src/core/config/security.js";
-import { payloadDePrueba } from "./ayudantes/tokens.js";
+import { payloadDePrueba, buscarDuenoActivo } from "./ayudantes/tokens.js";
 
 // Ruta del cobro en el lugar (PAG-030, PAG-031): control de acceso y validación del pedido, sin base.
 // Ninguno de estos pedidos debe llegar a la base: Prisma se simula para comprobarlo.
@@ -16,6 +16,7 @@ const { buscarReserva, ejecutarEnTransaccion } = vi.hoisted(() => ({
 vi.mock("../src/core/config/prisma.js", () => ({
   prisma: {
     booking: { findFirst: buscarReserva },
+    user: { findUnique: buscarDuenoActivo },
     $transaction: ejecutarEnTransaccion,
   },
 }));

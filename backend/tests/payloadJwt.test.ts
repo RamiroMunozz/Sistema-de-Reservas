@@ -3,22 +3,30 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { cuentaDeDuenoActivo } from "./ayudantes/tokens.js";
 
-// Negocio de la cuenta simulada con la que se confirma al empleado (AUT-039).
-const { ID_NEGOCIO_DEL_EMPLEADO } = vi.hoisted(() => ({
+// Negocio de la cuenta simulada con la que se confirma al empleado y negocio de cada dueño que se
+// confirma (AUT-039).
+const { ID_NEGOCIO_DEL_EMPLEADO, negocioDeCadaDueno } = vi.hoisted(() => ({
   ID_NEGOCIO_DEL_EMPLEADO: "3b2f6c1a-9d4e-4f7a-8c25-1e0a6b7d9f42",
+  negocioDeCadaDueno: new Map<string, string>(),
 }));
 
 vi.mock("../src/core/config/prisma.js", () => ({
   prisma: {
     user: {
-      findUnique: async () => ({
-        activo: true,
-        role: "EMPLEADO",
-        negocioId: ID_NEGOCIO_DEL_EMPLEADO,
-        // Sin accesos: las rutas que piden uno siguen respondiendo 403.
-        permisos: [],
-      }),
+      findUnique: async ({ where }: { where: { id: string } }) => {
+        const idNegocio = negocioDeCadaDueno.get(where.id);
+        if (idNegocio) return cuentaDeDuenoActivo(idNegocio);
+        return {
+          activo: true,
+          role: "EMPLEADO",
+          negocioId: ID_NEGOCIO_DEL_EMPLEADO,
+          // Sin accesos: las rutas que piden uno siguen respondiendo 403.
+          permisos: [],
+          negocio: { activo: true },
+        };
+      },
     },
   },
 }));
@@ -171,10 +179,12 @@ describe("Payload del JWT y roles (AUT-001, AUT-006, AUT-009, AUT-012, AUT-014, 
   describe("DUENO con negocioId válido", () => {
     it("pasa la autenticación y deja el negocio del claim en req.idNegocio", async () => {
       const idNegocio = randomUUID();
+      const userId = randomUUID();
+      negocioDeCadaDueno.set(userId, idNegocio);
 
       const respuesta = await request(appDelDueno)
         .get("/prueba")
-        .set(conToken({ userId: randomUUID(), role: "DUENO", negocioId: idNegocio }));
+        .set(conToken({ userId, role: "DUENO", negocioId: idNegocio }));
 
       expect(respuesta.status).toBe(200);
       expect(respuesta.body).toEqual({ idNegocio });

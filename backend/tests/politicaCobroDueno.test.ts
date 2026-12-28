@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JwtPayload } from "../src/core/config/security.js";
-import { ID_NEGOCIO_DE_PRUEBA, payloadDePrueba } from "./ayudantes/tokens.js";
+import { ID_NEGOCIO_DE_PRUEBA, payloadDePrueba, buscarDuenoActivo } from "./ayudantes/tokens.js";
 
 const { buscarNegocio, actualizarNegocio } = vi.hoisted(() => ({
   buscarNegocio: vi.fn(),
@@ -12,7 +12,10 @@ const { buscarNegocio, actualizarNegocio } = vi.hoisted(() => ({
 }));
 
 vi.mock("../src/core/config/prisma.js", () => ({
-  prisma: { negocio: { findUniqueOrThrow: buscarNegocio, update: actualizarNegocio } },
+  prisma: {
+    negocio: { findUniqueOrThrow: buscarNegocio, update: actualizarNegocio },
+    user: { findUnique: buscarDuenoActivo },
+  },
 }));
 
 const { default: app } = await import("../src/app.js");

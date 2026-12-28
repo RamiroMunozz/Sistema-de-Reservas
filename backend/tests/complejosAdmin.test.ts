@@ -3,12 +3,15 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JwtPayload } from "../src/core/config/security.js";
-import { ID_NEGOCIO_DE_PRUEBA, payloadDePrueba } from "./ayudantes/tokens.js";
+import { ID_NEGOCIO_DE_PRUEBA, payloadDePrueba, buscarDuenoActivo } from "./ayudantes/tokens.js";
 
 const { buscarComplejos } = vi.hoisted(() => ({ buscarComplejos: vi.fn() }));
 
 vi.mock("../src/core/config/prisma.js", () => ({
-  prisma: { complex: { findMany: buscarComplejos } },
+  prisma: {
+    complex: { findMany: buscarComplejos },
+    user: { findUnique: buscarDuenoActivo },
+  },
 }));
 
 const { default: app } = await import("../src/app.js");

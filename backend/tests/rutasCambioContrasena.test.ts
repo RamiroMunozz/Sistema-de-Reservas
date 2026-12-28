@@ -3,7 +3,7 @@ import express, { type ErrorRequestHandler, type Express } from "express";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ID_NEGOCIO_DE_PRUEBA } from "./ayudantes/tokens.js";
+import { ID_NEGOCIO_DE_PRUEBA, cuentaDeDuenoActivo } from "./ayudantes/tokens.js";
 
 // Ruta del cambio de contraseña y su límite por usuario (AUT-034, AUT-036), sin base: el servicio
 // del cambio se reemplaza, así que acá solo se prueba lo que hace la petición HTTP.
@@ -169,6 +169,7 @@ describe("PUT /perfil/contrasena", () => {
       "responde 204 sin cuerpo para el rol %s",
       async (role) => {
         const userId = randomUUID();
+        if (role === "DUENO") buscarUsuario.mockResolvedValue(cuentaDeDuenoActivo());
 
         const respuesta = await request(app)
           .put(RUTA)

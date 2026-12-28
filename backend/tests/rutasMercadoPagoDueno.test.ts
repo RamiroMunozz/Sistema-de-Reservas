@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { payloadDePrueba } from "./ayudantes/tokens.js";
+import { payloadDePrueba, cuentaDeDuenoActivo } from "./ayudantes/tokens.js";
 
 const {
   buscarNegocio,
@@ -41,6 +41,7 @@ vi.mock("../src/core/config/prisma.js", () => {
 
   return {
     prisma: {
+      user: { findUnique: async () => cuentaDeDuenoActivo(ID_NEGOCIO) },
       negocio: { findUnique: buscarNegocio },
       estadoOAuthMercadoPago: {
         findUnique: buscarEstado,

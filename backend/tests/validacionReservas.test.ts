@@ -3,7 +3,12 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { leerRespetandoUsuario } from "./ayudantes/lecturaPorUsuario.js";
 import { filaDeReservaDePrueba } from "./ayudantes/reservasDePrueba.js";
-import { ID_NEGOCIO_DE_PRUEBA, type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
+import {
+  ID_NEGOCIO_DE_PRUEBA,
+  type RolDePrueba,
+  payloadDePrueba,
+  buscarDuenoActivo,
+} from "./ayudantes/tokens.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -120,6 +125,7 @@ describe("Validación de reservas", () => {
       simulado.mockReset();
     }
     contarReservas.mockResolvedValue(0);
+    buscarUsuario.mockImplementation(buscarDuenoActivo);
     buscarCancha.mockResolvedValue(canchaActiva);
     crearReserva.mockResolvedValue(filaDeReservaDePrueba({ id: ID_RESERVA }));
   });
@@ -788,6 +794,7 @@ describe("validarTurnoReservable: turno dentro del horario de la cancha (RES-004
   beforeAll(() => {
     vi.stubEnv("JWT_SECRET", SECRETO_DE_PRUEBA);
     vi.stubEnv("FRONTEND_URL", "https://reservas.ejemplo.test");
+    buscarUsuario.mockReset().mockImplementation(buscarDuenoActivo);
   });
 
   afterAll(() => {

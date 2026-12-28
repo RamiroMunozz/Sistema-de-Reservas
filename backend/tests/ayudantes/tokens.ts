@@ -1,3 +1,4 @@
+import type { PermisoEmpleado } from "@prisma/client";
 import type { JwtPayload } from "../../src/core/config/security.js";
 
 // Ayudante de las pruebas HTTP: arma el payload firmado según el rol, sin tocar la base.
@@ -15,3 +16,18 @@ export const payloadDePrueba = (
   negocioId: string = ID_NEGOCIO_DE_PRUEBA,
 ): JwtPayload =>
   rol === "DUENO" || rol === "EMPLEADO" ? { userId, role: rol, negocioId } : { userId, role: rol };
+
+/**
+ * Lo que entrega `prisma.user.findUnique` al confirmar en la base a un dueño activo (AUT-039). El
+ * negocio debe ser el mismo que el del token.
+ */
+export const cuentaDeDuenoActivo = (negocioId: string = ID_NEGOCIO_DE_PRUEBA) => ({
+  activo: true,
+  role: "DUENO" as const,
+  negocioId,
+  permisos: [] as PermisoEmpleado[],
+  negocio: { activo: true },
+});
+
+/** `findUnique` simulado para las pruebas sin base cuyo único dueño es el del negocio de prueba. */
+export const buscarDuenoActivo = async () => cuentaDeDuenoActivo();

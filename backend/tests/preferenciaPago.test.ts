@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { leerRespetandoUsuario } from "./ayudantes/lecturaPorUsuario.js";
-import { type RolDePrueba, payloadDePrueba } from "./ayudantes/tokens.js";
+import { type RolDePrueba, payloadDePrueba, buscarDuenoActivo } from "./ayudantes/tokens.js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MENSAJE_EN_EL_LUGAR,
@@ -40,6 +40,7 @@ vi.mock("../src/core/config/prisma.js", () => ({
       findUnique: buscarReserva,
       updateMany: actualizarReservas,
     },
+    user: { findUnique: buscarDuenoActivo },
   },
 }));
 
