@@ -374,3 +374,57 @@ Todavía no existe la ruta para suspender (es T5c, fase 12): se usa `negocio.act
 - Lectura del diff completo y de la prueba nueva.
 - Medición: 551 líneas (4 de código y 547 de pruebas), por debajo del límite de 650.
 - Tarea 7.5 cumplida. Queda 7.6, el commit del usuario.
+
+## T6a: lista base de la plataforma (tareas 8.1 a 8.4)
+
+Modo: TDD estricto. Entrega `ask-on-risk`, un commit del usuario por tramo. Base `482b85c`.
+
+`GET /api/v1/plataforma/negocios` (solo `SUPER_ADMIN`) devuelve los negocios ordenados por nombre e id, con `id`, `nombre`, `slug`, `activo`, `createdAt`, `dueno`, `canchasActivas`, `mercadoPagoConectado` y `empleadosActivos`. `PlataformaService` tiene `listar` y `obtener` (D10) y `ConexionMercadoPagoService` suma `negociosConectados(ids)`.
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | Refactor |
+|---|---|---|---|---|---|---|---|
+| 8.1 | `tests/plataformaLista.test.ts` (nuevo) | db | `altaNegocio` 32 de 32 | La suite falla: no existe `plataforma.service.js` | 10 de 10 | activo y suspendido, con y sin dueño, dos negocios, conexión en tres estados, orden con nombres iguales, inexistente | Restauración de los espías en `afterEach` |
+| 8.2 | `tests/matrizDePermisos.test.ts` | unit | 432 de 432 | 1 falla de 439: la fila no existe en la aplicación | 439 de 439 | cuatro roles, sin token, empleado con los seis y desactivado | No hizo falta |
+| 8.3 | `tests/plataformaLista.test.ts` | db | `conexionMercadoPago` (unit) | Incluido en el RED de 8.1 | pasa | `CONECTADA`, `REVOCADA`, `DESCONECTADA` y sin fila; una sola lectura | No hizo falta |
+| 8.4 | mismo | db | N/A (nuevos) | Incluido en el RED de 8.1 | pasa | ver 8.1 | No hizo falta |
+
+El RED de 8.1 es de módulo inexistente: no hubo fallos de aserción caso por caso. En la matriz, los casos de 401 y 403 ya pasaban antes de crear la ruta porque el router de la plataforma los responde primero.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Resultado |
+|---|---|
+| Pruebas específicas | `npm.cmd run test:db -- tests/plataformaLista.test.ts tests/altaNegocio.test.ts tests/limitesSuspendido.test.ts tests/aislamientoMercadoPago.test.ts tests/concurrenciaRenovacionMercadoPago.test.ts` (semilla recargada): 74 de 74 en 5 archivos. `test:unit` de `conexionMercadoPago`, `matrizDePermisos`, `oauthMercadoPago`, `rutasMercadoPagoDueno` y `controlClasificacion`: 578 de 578. `test:unit` completo con `DATABASE_URL` inalcanzable: 2324 de 2324 en 72 archivos. `npx.cmd tsc --noEmit`: sin errores |
+| Prueba en ejecución | N/A: supertest sobre la aplicación con la base `reservas_prueba` |
+| Reversa | Borrar `plataforma.service.ts`, `plataforma.controller.ts`, `plataforma.dto.ts` y `plataformaLista.test.ts`; quitar la ruta, `negociosConectados`, la fila de la matriz y la línea de `archivosConBase.ts` |
+
+### Desvíos y observaciones
+
+- Lista vacía: la base es compartida y no se vacía; la prueba simula solo `prisma.negocio.findMany`. El diseño no decía cómo probarlo.
+- `obtener` todavía no tiene quien lo llame (lo usan T5c, T7 y T8, D10); tiene sus dos pruebas.
+- `empleadosActivos` sale sin orden fijado: ni la spec ni el diseño piden uno.
+
+### Lo que falta de NEG-042 (T6b)
+
+- `proximasReservas` (turnos por jugar, D18) y `devoluciones { obligatorias, aCriterio }`: no están en la respuesta ni en el tipo. T6b debe sumarlos a `NegocioDePlataforma` y a las dos aserciones de claves exactas de `plataformaLista.test.ts`.
+- Excluir los negocios eliminados es de T9 (la columna todavía no existe).
+
+### Tamaño
+
+392 líneas agregadas más borradas sin `openspec/`, con los archivos nuevos: 134 de código y 258 de pruebas (incluida la clasificación). Debajo del límite de 650.
+
+### Pendiente
+
+- 8.5: falta la suite `db` completa (la ejecuta el coordinador). 8.6: commit del usuario.
+- Siguiente: T6b (tareas 9.1 a 9.5).
+
+### Cierre B de T6a (2026-12-29, ejecutado por el orquestador)
+
+- `test:unit` con `DATABASE_URL` inalcanzable: 2324 de 2324 en 72 archivos.
+- `test:db` completo en tres partes, cada una sobre una copia de `reservas_prueba` con la semilla recargada, borrada al terminar: 349, 312 y 346, en total 1007 de 1007 en 53 archivos.
+- Sin fallos ni pruebas omitidas. `tsc --noEmit` sin errores.
+- Lectura del diff completo, contrastado con D9, D10 y NEG-042.
+- Medición: 392 líneas (134 de código y 258 de pruebas).
+- Tarea 8.5 cumplida. Queda 8.6, el commit del usuario.

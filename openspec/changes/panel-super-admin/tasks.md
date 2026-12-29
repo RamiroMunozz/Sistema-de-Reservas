@@ -187,11 +187,11 @@ npm run verificar:temas
 
 ## Fase 8: T6a, lista base (D9, D10; NEG-042, NEG-008, NEG-010)
 
-- [ ] 8.1 RED: crear `backend/tests/plataformaLista.test.ts` (db): orden por nombre e id; activos y suspendidos; dueño (nulo si no hay); canchas activas; `empleadosActivos` sin desactivados, eliminados, teléfono ni permisos; `mercadoPagoConectado`; lista vacía; `fecha` ISO; igualdad exacta de claves. Observar el fallo.
-- [ ] 8.2 RED: en `backend/tests/matrizDePermisos.test.ts` agregar la fila `GET /plataforma/negocios` (plataforma: 403 a los demás, 401 sin token). Criterio de hecho: fallo observado.
-- [ ] 8.3 GREEN: en `backend/src/modules/mercadopago/conexionMercadoPago.service.ts` agregar `negociosConectados(ids)`.
-- [ ] 8.4 GREEN: crear `backend/src/modules/negocios/plataforma.service.ts` (`listar`, `obtener`, armado campo por campo, sin consultas por negocio), `plataforma.controller.ts` y `plataforma.dto.ts` en la misma carpeta, y la ruta en `plataforma.routes.ts`. Criterio de hecho: 8.1 y 8.2 en verde.
-- [ ] 8.5 REFACTOR, Cierre B y medición.
+- [x] 8.1 RED: crear `backend/tests/plataformaLista.test.ts` (db): orden por nombre e id; activos y suspendidos; dueño (nulo si no hay); canchas activas; `empleadosActivos` sin desactivados, eliminados, teléfono ni permisos; `mercadoPagoConectado`; lista vacía; `fecha` ISO; igualdad exacta de claves. Observar el fallo.
+- [x] 8.2 RED: en `backend/tests/matrizDePermisos.test.ts` agregar la fila `GET /plataforma/negocios` (plataforma: 403 a los demás, 401 sin token). Criterio de hecho: fallo observado.
+- [x] 8.3 GREEN: en `backend/src/modules/mercadopago/conexionMercadoPago.service.ts` agregar `negociosConectados(ids)`.
+- [x] 8.4 GREEN: crear `backend/src/modules/negocios/plataforma.service.ts` (`listar`, `obtener`, armado campo por campo, sin consultas por negocio), `plataforma.controller.ts` y `plataforma.dto.ts` en la misma carpeta, y la ruta en `plataforma.routes.ts`. Criterio de hecho: 8.1 y 8.2 en verde.
+- [x] 8.5 REFACTOR, Cierre B y medición. (Refactor, verificación focalizada, `test:unit` y medición hechos; falta la suite `db` completa, que ejecuta el coordinador.)
 - [ ] 8.6 (usuario) Commit de T6a.
 
 ## Fase 9: T6b, turnos por jugar y devoluciones (D10, D18; NEG-042)

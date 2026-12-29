@@ -186,6 +186,7 @@ const MATRIZ: Record<string, Fila> = {
   "GET /api/v1/bookings/my-bookings": { clase: "cuenta" },
   "PATCH /api/v1/bookings/:id/cancel": { clase: "cuenta" },
   "POST /api/v1/payments/create-preference": { clase: "cuenta" },
+  "GET /api/v1/plataforma/negocios": { clase: "plataforma" },
   "POST /api/v1/plataforma/negocios": { clase: "plataforma" },
 };
 

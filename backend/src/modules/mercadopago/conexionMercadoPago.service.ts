@@ -288,6 +288,16 @@ export class ConexionMercadoPagoService {
     };
   }
 
+  /** De los negocios dados, los que tienen la conexión CONECTADA, en una sola consulta (NEG-042). */
+  async negociosConectados(ids: string[]): Promise<Set<string>> {
+    const filas = await prisma.conexionMercadoPago.findMany({
+      where: { negocioId: { in: ids }, estado: EstadoConexionMercadoPago.CONECTADA },
+      select: { negocioId: true },
+    });
+
+    return new Set(filas.map((fila) => fila.negocioId));
+  }
+
   private async leerConexionVigente(idNegocio: string): Promise<ConexionConTokens> {
     verificarAplicacionConfigurada();
 
