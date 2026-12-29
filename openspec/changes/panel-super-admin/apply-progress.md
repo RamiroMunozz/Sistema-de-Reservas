@@ -428,3 +428,52 @@ El RED de 8.1 es de módulo inexistente: no hubo fallos de aserción caso por ca
 - Lectura del diff completo, contrastado con D9, D10 y NEG-042.
 - Medición: 392 líneas (134 de código y 258 de pruebas).
 - Tarea 8.5 cumplida. Queda 8.6, el commit del usuario.
+
+## T6b: turnos por jugar y devoluciones (tareas 9.1 a 9.3)
+
+Modo: TDD estricto. Entrega `ask-on-risk`, un commit del usuario por tramo. Base `4922b54`.
+
+Cada negocio de `GET /api/v1/plataforma/negocios` suma `proximasReservas` y `devoluciones { obligatorias, aCriterio }`. `filtroTurnoPorJugar` (D18) queda en `filtrosReserva.ts`, para la lista y, en T9, para la eliminación. El conteo va en la consulta de negocios (`_count` filtrado) y las devoluciones en una sola consulta de `bookingPayment` limitada a los negocios que se arman: tres consultas en total.
+
+### Evidencia del ciclo TDD
+
+| Tarea | Archivo de prueba | Capa | Red de seguridad | RED | GREEN | Triangulación | Refactor |
+|---|---|---|---|---|---|---|---|
+| 9.1 | `tests/filtrosReserva.test.ts` | unit | 10 de 10 | 3 fallos de 13: `filtroTurnoPorJugar is not a function` | 13 de 13 | estados, fin contra hora del negocio, vencimiento contra instante real | No hizo falta |
+| 9.2 | `tests/plataformaLista.test.ts` | db | 10 de 10 | 14 fallos de 22: faltan las claves nuevas, el filtro no existe y la consulta de pagos no se hace | 22 de 22 | en curso, seis límites con instante fijo, estados que no cuentan, cuatro motivos obligatorios y a criterio, dos negocios, sin datos de clientes | Cuenta de jugador borrada en `afterAll`; importes de prueba de 8 dígitos para evitar coincidencias casuales |
+| 9.3 | ambos | unit y db | ver 9.1 y 9.2 | ver 9.1 y 9.2 | pasa | ver 9.1 y 9.2 | No hizo falta |
+
+En el primer GREEN quedó una falla por datos de la propia prueba: dos pagos válidos sin devolver sobre la misma reserva (restricción `booking_payments_un_pago_valido`). Se corrigió repartiéndolos en reservas distintas.
+
+### Evidencia de la unidad de trabajo
+
+| Evidencia | Resultado |
+|---|---|
+| Pruebas específicas | `npm.cmd run test:db -- tests/plataformaLista.test.ts tests/altaNegocio.test.ts tests/limitesSuspendido.test.ts tests/bloqueoConsumidores.test.ts` (semilla recargada): 88 de 88 en 4 archivos. `test:unit` de `filtrosReserva`, `matrizDePermisos`, `filtroReservaReal` y `controlClasificacion`: 464 de 464. `test:unit` completo con `DATABASE_URL` inalcanzable: 2327 de 2327 en 72 archivos. `npx.cmd tsc --noEmit`: sin errores |
+| Prueba en ejecución | N/A: supertest sobre la aplicación con la base `reservas_prueba` |
+| Reversa | Revertir los cinco archivos del tramo |
+
+### Desvíos y observaciones
+
+- Sin desvíos respecto de D10 y D18.
+- Los límites del filtro (termina justo ahora, vencimiento nulo, vigente o pasado) se prueban contra la base en `plataformaLista.test.ts` con un instante fijo; `filtrosReserva.test.ts` solo comprueba la forma del filtro, porque es del proyecto `unit`.
+- `bloqueoConsumidores.test.ts` no se modificó: el filtro nuevo admite solo `PENDING` y `CONFIRMED`, y el caso del bloqueo está en `plataformaLista.test.ts`.
+- Excluir los negocios eliminados sigue pendiente de T9.
+
+### Tamaño
+
+350 líneas agregadas más borradas sin `openspec/`: 100 de código y 250 de pruebas. Debajo del límite de 650.
+
+### Pendiente
+
+- 9.4: falta la suite `db` completa (la ejecuta el coordinador). 9.5: commit del usuario.
+- Siguiente: T5a (fase 10).
+
+### Cierre B de T6b (2026-12-29, ejecutado por el orquestador)
+
+- `test:unit` con `DATABASE_URL` inalcanzable: 2327 de 2327 en 72 archivos.
+- `test:db` completo en tres partes, cada una sobre una copia de `reservas_prueba` con la semilla recargada, borrada al terminar: 349, 312 y 358, en total 1019 de 1019 en 53 archivos.
+- Sin fallos ni pruebas omitidas. `tsc --noEmit` sin errores.
+- Lectura del diff completo, contrastado con D9, D10, D18, NEG-042 y PAG-023. Después de las pruebas solo se reubicó un comentario en `plataforma.dto.ts`, con `tsc` repetido.
+- Medición: 350 líneas (100 de código y 250 de pruebas).
+- Tarea 9.4 cumplida, y 8.6 marcada con el commit `4922b54`. Queda 9.5, el commit del usuario.

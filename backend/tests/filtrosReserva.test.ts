@@ -3,6 +3,7 @@ import {
   filtroNoVencida,
   filtroOcupaTurno,
   filtroReservaFutura,
+  filtroTurnoPorJugar,
 } from "../src/modules/bookings/filtrosReserva.js";
 
 const AHORA = new Date("2031-03-10T12:00:00.000Z");
@@ -71,5 +72,24 @@ describe("filtroReservaFutura (CAN-016)", () => {
   it("compara el vencimiento con el instante real, con las mismas ramas que filtroOcupaTurno", () => {
     expect(filtroReservaFutura(instante).OR).toEqual(filtroOcupaTurno(instante).OR);
     expect(filtroReservaFutura(instante).OR).toContainEqual({ expiresAt: { gt: instante } });
+  });
+});
+
+describe("filtroTurnoPorJugar (NEG-042)", () => {
+  // Instante real; en Buenos Aires son las 16:00 de ese día.
+  const instante = new Date("2030-01-15T19:00:00.000Z");
+
+  it("cuenta solo las PENDING y las CONFIRMED: ni bloqueos, ni canceladas, ni vencidas, ni jugadas", () => {
+    expect(filtroTurnoPorJugar(instante).status).toEqual({ in: ["PENDING", "CONFIRMED"] });
+  });
+
+  it("mira el fin del turno contra la hora del negocio: un turno en curso cuenta", () => {
+    expect(filtroTurnoPorJugar(instante).endTime).toEqual({ gt: new Date("2030-01-15T16:00:00.000Z") });
+    expect(filtroTurnoPorJugar(instante).startTime).toBeUndefined();
+  });
+
+  it("compara el vencimiento de la PENDING con el instante real", () => {
+    expect(filtroTurnoPorJugar(instante).OR).toEqual(filtroOcupaTurno(instante).OR);
+    expect(filtroTurnoPorJugar(instante).OR).toContainEqual({ expiresAt: { gt: instante } });
   });
 });

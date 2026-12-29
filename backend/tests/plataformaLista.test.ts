@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
-import type { PermisoEmpleado, Role } from "@prisma/client";
+import type { BookingStatus, PermisoEmpleado, RefundReason, Role } from "@prisma/client";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import app from "../src/app.js";
 import { prisma } from "../src/core/config/prisma.js";
+import { horaDelNegocio } from "../src/core/tiempo/horaNegocio.js";
+import { filtroTurnoPorJugar } from "../src/modules/bookings/filtrosReserva.js";
 import { PlataformaService } from "../src/modules/negocios/plataforma.service.js";
 import { borrarNegocioDePrueba, crearNegocioDePrueba, firmarToken } from "./ayudantes/negociosDePrueba.js";
 
@@ -14,6 +16,15 @@ const SECRETO_DE_PRUEBA = "secreto_de_prueba";
 const RUTA = "/api/v1/plataforma/negocios";
 const HASH_DE_PRUEBA = "hash_que_no_debe_salir";
 const TOKEN_CIFRADO = "token_que_no_debe_salir";
+const INVITADO = {
+  guestFirstName: "Invitado",
+  guestLastName: "Secreto",
+  guestPhone: "1166667777",
+  guestEmail: "invitado.secreto@lista.test",
+};
+const IMPORTE_DEL_TURNO = 87654321;
+const IMPORTE_DEL_PAGO = 43210987;
+const HORA = 3_600_000;
 
 interface NegocioListado {
   id: string;
@@ -23,6 +34,7 @@ interface NegocioListado {
 describe.skipIf(!URL_BASE_DE_PRUEBA)("Lista de negocios de la plataforma (NEG-042)", () => {
   const sufijo = randomUUID().slice(0, 8);
   const idsNegocios: string[] = [];
+  const idsJugadores: string[] = [];
   let tokenSuperAdmin: { Authorization: string };
 
   const crearNegocio = async (nombre: string, activo = true) => {
@@ -60,11 +72,12 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Lista de negocios de la plataforma (NEG-04
     });
 
   const crearCanchas = async (negocioId: string, activas: readonly boolean[]) => {
+    const ids: string[] = [];
     const { id: complexId } = await prisma.complex.create({
       data: { name: "Complejo", address: "Calle 1", negocioId },
     });
     for (const [indice, isActive] of activas.entries()) {
-      await prisma.court.create({
+      const { id } = await prisma.court.create({
         data: {
           complexId,
           name: `Cancha ${indice}`,
@@ -74,8 +87,55 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Lista de negocios de la plataforma (NEG-04
           isActive,
         },
       });
+      ids.push(id);
     }
+    return ids;
   };
+
+  // Turno de una hora en hora de reloj del negocio. Sin titular propio es de un invitado.
+  const crearReserva = async (
+    negocioId: string,
+    courtId: string,
+    datos: {
+      endTime: Date;
+      status?: BookingStatus;
+      expiresAt?: Date;
+      userId?: string;
+    },
+  ) => {
+    const { endTime, userId, status = "CONFIRMED", expiresAt } = datos;
+    const bloqueo = status === "BLOCKED";
+    const { id } = await prisma.booking.create({
+      data: {
+        negocioId,
+        courtId,
+        startTime: new Date(endTime.getTime() - HORA),
+        endTime,
+        status,
+        expiresAt,
+        totalPrice: bloqueo ? 0 : IMPORTE_DEL_TURNO,
+        ...(userId ? { userId } : INVITADO),
+      },
+      select: { id: true },
+    });
+    return id;
+  };
+
+  const crearPago = (bookingId: string, refundReason: RefundReason | null, refundedAt?: Date) =>
+    prisma.bookingPayment.create({
+      data: {
+        bookingId,
+        mpPaymentId: randomUUID().replaceAll("-", "").slice(0, 30),
+        amount: IMPORTE_DEL_PAGO,
+        isValid: refundReason === null || refundReason === "OWNER_DISCRETION",
+        refundReason,
+        refundedAt,
+      },
+      select: { mpPaymentId: true },
+    });
+
+  // Hora de reloj del negocio desplazada desde ahora.
+  const enHoras = (horas: number) => new Date(horaDelNegocio(new Date()).getTime() + horas * HORA);
 
   const crearConexion = (negocioId: string, estado: "CONECTADA" | "REVOCADA" | "DESCONECTADA") =>
     prisma.conexionMercadoPago.create({
@@ -110,6 +170,8 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Lista de negocios de la plataforma (NEG-04
     for (const id of idsNegocios) {
       await borrarNegocioDePrueba(id);
     }
+    // Después de los negocios: sus reservas ya no referencian a la cuenta.
+    await prisma.user.deleteMany({ where: { id: { in: idsJugadores } } });
   });
 
   afterEach(() => {
@@ -147,7 +209,9 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Lista de negocios de la plataforma (NEG-04
         phone: "1155550000",
       },
       canchasActivas: 2,
+      proximasReservas: 0,
       mercadoPagoConectado: true,
+      devoluciones: { obligatorias: 0, aCriterio: 0 },
       empleadosActivos: [{ id: empleado.id, firstName: "Elena", lastName: "Prueba", email: empleado.email }],
     });
     const texto = JSON.stringify(listado);
@@ -167,7 +231,9 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Lista de negocios de la plataforma (NEG-04
       createdAt: negocio.createdAt.toISOString(),
       dueno: null,
       canchasActivas: 0,
+      proximasReservas: 0,
       mercadoPagoConectado: false,
+      devoluciones: { obligatorias: 0, aCriterio: 0 },
       empleadosActivos: [],
     });
   });
@@ -202,6 +268,166 @@ describe.skipIf(!URL_BASE_DE_PRUEBA)("Lista de negocios de la plataforma (NEG-04
     await crearConexion(negocio.id, estado);
 
     expect(elegir(await listar(), negocio.id)).toMatchObject({ mercadoPagoConectado: false });
+  });
+
+  it("cuenta como próximas reservas las confirmadas y las pendientes vigentes, incluido el turno en curso", async () => {
+    const negocio = await crearNegocio("Por jugar");
+    const [cancha] = await crearCanchas(negocio.id, [true]);
+    await crearReserva(negocio.id, cancha, { endTime: enHoras(0.5) });
+    await crearReserva(negocio.id, cancha, { endTime: enHoras(24) });
+    await crearReserva(negocio.id, cancha, {
+      endTime: enHoras(48),
+      status: "PENDING",
+      expiresAt: new Date(Date.now() + HORA),
+    });
+
+    expect(elegir(await listar(), negocio.id)).toMatchObject({ proximasReservas: 3 });
+  });
+
+  it("no cuenta bloqueos, canceladas, vencidas, jugadas ni turnos terminados", async () => {
+    const negocio = await crearNegocio("Sin proximas");
+    const [cancha] = await crearCanchas(negocio.id, [true]);
+    const dueno = await crearPersona(negocio.id, "DUENO", { firstName: "Delia" });
+    await crearReserva(negocio.id, cancha, { endTime: enHoras(24), status: "BLOCKED", userId: dueno.id });
+    await crearReserva(negocio.id, cancha, { endTime: enHoras(48), status: "CANCELLED" });
+    await crearReserva(negocio.id, cancha, { endTime: enHoras(72), status: "EXPIRED" });
+    await crearReserva(negocio.id, cancha, { endTime: enHoras(96), status: "COMPLETED" });
+    await crearReserva(negocio.id, cancha, { endTime: enHoras(-24) });
+    await crearReserva(negocio.id, cancha, {
+      endTime: enHoras(120),
+      status: "PENDING",
+      expiresAt: new Date(Date.now() - HORA),
+    });
+
+    expect(elegir(await listar(), negocio.id)).toMatchObject({ proximasReservas: 0 });
+  });
+
+  // Instante real fijo: en Buenos Aires son las 12:00. El fin del turno es hora de reloj del negocio
+  // y el vencimiento es un instante real.
+  const AHORA = new Date("2031-03-10T15:00:00.000Z");
+  const reloj = (hora: string) => new Date(`2031-03-10T${hora}:00.000Z`);
+
+  it.each([
+    { caso: "termina justo ahora", endTime: reloj("12:00"), expiresAt: undefined, cuenta: 0 },
+    { caso: "termina un minuto después", endTime: reloj("12:01"), expiresAt: undefined, cuenta: 1 },
+    { caso: "pendiente sin vencimiento", endTime: reloj("18:00"), expiresAt: null, cuenta: 1 },
+    { caso: "pendiente que vence después", endTime: reloj("18:00"), expiresAt: reloj("15:01"), cuenta: 1 },
+    { caso: "pendiente que vence justo ahora", endTime: reloj("18:00"), expiresAt: AHORA, cuenta: 0 },
+    { caso: "pendiente vencida hace dos horas", endTime: reloj("18:00"), expiresAt: reloj("13:00"), cuenta: 0 },
+  ])("límite del turno por jugar: $caso", async ({ caso, endTime, expiresAt, cuenta }) => {
+    const negocio = await crearNegocio(`Limite ${caso}`);
+    const [cancha] = await crearCanchas(negocio.id, [true]);
+    await crearReserva(negocio.id, cancha, {
+      endTime,
+      ...(expiresAt === undefined ? {} : { status: "PENDING", expiresAt: expiresAt ?? undefined }),
+    });
+
+    const contadas = await prisma.booking.count({
+      where: { negocioId: negocio.id, ...filtroTurnoPorJugar(AHORA) },
+    });
+
+    expect(contadas).toBe(cuenta);
+  });
+
+  it("separa las devoluciones pendientes en obligatorias y a criterio, por pago", async () => {
+    const negocio = await crearNegocio("Devoluciones");
+    const [cancha] = await crearCanchas(negocio.id, [true]);
+    const cancelada = await crearReserva(negocio.id, cancha, { endTime: enHoras(-48), status: "CANCELLED" });
+    const jugada = await crearReserva(negocio.id, cancha, { endTime: enHoras(-24), status: "COMPLETED" });
+    const sinDevolucion = await crearReserva(negocio.id, cancha, { endTime: enHoras(-72), status: "COMPLETED" });
+    for (const motivo of ["AMOUNT_MISMATCH", "SLOT_TAKEN", "PAID_AFTER_CANCEL", "DUPLICATE_PAYMENT"] as const) {
+      await crearPago(cancelada, motivo);
+    }
+    await crearPago(cancelada, "OWNER_DISCRETION");
+    await crearPago(jugada, "OWNER_DISCRETION");
+    // Ni las ya devueltas ni los pagos sin motivo de devolución están pendientes.
+    await crearPago(cancelada, "SLOT_TAKEN", new Date());
+    await crearPago(cancelada, "OWNER_DISCRETION", new Date());
+    await crearPago(sinDevolucion, null);
+
+    expect(elegir(await listar(), negocio.id)).toMatchObject({
+      proximasReservas: 0,
+      devoluciones: { obligatorias: 4, aCriterio: 2 },
+    });
+  });
+
+  it("los turnos y las devoluciones de un negocio no incluyen los de otro (NEG-010)", async () => {
+    const a = await crearNegocio("Conteos A");
+    const b = await crearNegocio("Conteos B");
+    const [canchaA] = await crearCanchas(a.id, [true]);
+    const [canchaB] = await crearCanchas(b.id, [true]);
+    const reservaA = await crearReserva(a.id, canchaA, { endTime: enHoras(24) });
+    const reservaB = await crearReserva(b.id, canchaB, { endTime: enHoras(24) });
+    await crearReserva(b.id, canchaB, { endTime: enHoras(48) });
+    await crearPago(reservaA, "OWNER_DISCRETION");
+    await crearPago(reservaB, "SLOT_TAKEN");
+    await crearPago(reservaB, "DUPLICATE_PAYMENT");
+
+    const lista = await listar();
+
+    expect(elegir(lista, a.id)).toMatchObject({
+      proximasReservas: 1,
+      devoluciones: { obligatorias: 0, aCriterio: 1 },
+    });
+    expect(elegir(lista, b.id)).toMatchObject({
+      proximasReservas: 2,
+      devoluciones: { obligatorias: 2, aCriterio: 0 },
+    });
+  });
+
+  it("no incluye datos de clientes, importes, pagos, tokens ni mpUserId", async () => {
+    const negocio = await crearNegocio("Sin clientes");
+    const [cancha] = await crearCanchas(negocio.id, [true]);
+    const jugador = await prisma.user.create({
+      data: {
+        email: `jugador-secreto-${randomUUID()}@lista.test`,
+        passwordHash: HASH_DE_PRUEBA,
+        firstName: "Jugadora",
+        lastName: "Reservada",
+        phone: "1188889999",
+        role: "JUGADOR",
+      },
+    });
+    idsJugadores.push(jugador.id);
+    const deInvitado = await crearReserva(negocio.id, cancha, { endTime: enHoras(24) });
+    const deJugador = await crearReserva(negocio.id, cancha, { endTime: enHoras(48), userId: jugador.id });
+    const pagos = [await crearPago(deInvitado, "SLOT_TAKEN"), await crearPago(deJugador, null)];
+    await crearConexion(negocio.id, "CONECTADA");
+
+    const texto = JSON.stringify(elegir(await listar(), negocio.id));
+
+    expect(JSON.parse(texto)).toMatchObject({ proximasReservas: 2 });
+    for (const dato of [
+      ...Object.values(INVITADO),
+      jugador.firstName,
+      jugador.lastName,
+      jugador.email,
+      jugador.id,
+      "1188889999",
+      deInvitado,
+      deJugador,
+      ...pagos.map((pago) => pago.mpPaymentId),
+      String(IMPORTE_DEL_TURNO),
+      String(IMPORTE_DEL_PAGO),
+      TOKEN_CIFRADO,
+      "987654321987",
+      HASH_DE_PRUEBA,
+    ]) {
+      expect(texto).not.toContain(dato);
+    }
+  });
+
+  it("lee las devoluciones en una sola consulta, solo de los negocios que arma y sin importes", async () => {
+    const negocio = await crearNegocio("Una devolucion");
+    const lectura = vi.spyOn(prisma.bookingPayment, "findMany");
+
+    await new PlataformaService().obtener(negocio.id);
+
+    expect(lectura).toHaveBeenCalledTimes(1);
+    expect(lectura).toHaveBeenCalledWith({
+      where: { refundedAt: null, refundReason: { not: null }, booking: { negocioId: { in: [negocio.id] } } },
+      select: { refundReason: true, booking: { select: { negocioId: true } } },
+    });
   });
 
   it("ordena por nombre y, con el mismo nombre, por id", async () => {

@@ -192,14 +192,14 @@ npm run verificar:temas
 - [x] 8.3 GREEN: en `backend/src/modules/mercadopago/conexionMercadoPago.service.ts` agregar `negociosConectados(ids)`.
 - [x] 8.4 GREEN: crear `backend/src/modules/negocios/plataforma.service.ts` (`listar`, `obtener`, armado campo por campo, sin consultas por negocio), `plataforma.controller.ts` y `plataforma.dto.ts` en la misma carpeta, y la ruta en `plataforma.routes.ts`. Criterio de hecho: 8.1 y 8.2 en verde.
 - [x] 8.5 REFACTOR, Cierre B y medición. (Refactor, verificación focalizada, `test:unit` y medición hechos; falta la suite `db` completa, que ejecuta el coordinador.)
-- [ ] 8.6 (usuario) Commit de T6a.
+- [x] 8.6 (usuario) Commit de T6a.
 
 ## Fase 9: T6b, turnos por jugar y devoluciones (D10, D18; NEG-042)
 
-- [ ] 9.1 RED: en `backend/tests/filtrosReserva.test.ts` casos de `filtroTurnoPorJugar`: `CONFIRMED` y `PENDING` vigente con turno sin terminar (incluido en curso) cuentan; `PENDING` vencida, `BLOCKED`, `CANCELLED` y pasada no. Observar el fallo.
-- [ ] 9.2 RED: en `backend/tests/plataformaLista.test.ts` agregar `proximasReservas` y `devoluciones { obligatorias, aCriterio }` (solo `refundedAt` nulo; aislamiento entre negocios) y ausencia de clientes, importes, tokens y `mpUserId`. Criterio de hecho: fallo observado.
-- [ ] 9.3 GREEN: agregar `filtroTurnoPorJugar` en `backend/src/modules/bookings/filtrosReserva.ts` y completar `plataforma.service.ts` (`_count` filtrado y una consulta de `bookingPayment`). Criterio de hecho: 9.1 y 9.2 en verde.
-- [ ] 9.4 REFACTOR, Cierre B y medición.
+- [x] 9.1 RED: en `backend/tests/filtrosReserva.test.ts` casos de `filtroTurnoPorJugar`: `CONFIRMED` y `PENDING` vigente con turno sin terminar (incluido en curso) cuentan; `PENDING` vencida, `BLOCKED`, `CANCELLED` y pasada no. Observar el fallo.
+- [x] 9.2 RED: en `backend/tests/plataformaLista.test.ts` agregar `proximasReservas` y `devoluciones { obligatorias, aCriterio }` (solo `refundedAt` nulo; aislamiento entre negocios) y ausencia de clientes, importes, tokens y `mpUserId`. Criterio de hecho: fallo observado.
+- [x] 9.3 GREEN: agregar `filtroTurnoPorJugar` en `backend/src/modules/bookings/filtrosReserva.ts` y completar `plataforma.service.ts` (`_count` filtrado y una consulta de `bookingPayment`). Criterio de hecho: 9.1 y 9.2 en verde.
+- [x] 9.4 REFACTOR, Cierre B y medición. (Refactor, verificación focalizada, `test:unit` y medición hechos; falta la suite `db` completa, que ejecuta el coordinador.)
 - [ ] 9.5 (usuario) Commit de T6b.
 
 ## Fase 10: T5a, estado bajo bloqueo en las reservas (D6, D14; NEG-043, RES-001, RES-016, RES-023)

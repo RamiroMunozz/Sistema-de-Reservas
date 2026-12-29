@@ -64,3 +64,13 @@ export const filtroReservaFutura = (ahora: Date): Prisma.BookingWhereInput => ({
   startTime: { gt: horaDelNegocio(ahora) },
   OR: noVencidaPendiente(ahora),
 });
+
+/**
+ * Turnos por jugar (NEG-042): PENDING no vencida o CONFIRMED cuyo turno todavía no terminó, incluido el
+ * que está en curso. endTime es hora de reloj del negocio y expiresAt un instante real.
+ */
+export const filtroTurnoPorJugar = (ahora: Date): Prisma.BookingWhereInput => ({
+  status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
+  endTime: { gt: horaDelNegocio(ahora) },
+  OR: noVencidaPendiente(ahora),
+});
