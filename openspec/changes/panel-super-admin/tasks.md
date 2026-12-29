@@ -200,7 +200,7 @@ npm run verificar:temas
 - [x] 9.2 RED: en `backend/tests/plataformaLista.test.ts` agregar `proximasReservas` y `devoluciones { obligatorias, aCriterio }` (solo `refundedAt` nulo; aislamiento entre negocios) y ausencia de clientes, importes, tokens y `mpUserId`. Criterio de hecho: fallo observado.
 - [x] 9.3 GREEN: agregar `filtroTurnoPorJugar` en `backend/src/modules/bookings/filtrosReserva.ts` y completar `plataforma.service.ts` (`_count` filtrado y una consulta de `bookingPayment`). Criterio de hecho: 9.1 y 9.2 en verde.
 - [x] 9.4 REFACTOR, Cierre B y medición. (Refactor, verificación focalizada, `test:unit` y medición hechos; falta la suite `db` completa, que ejecuta el coordinador.)
-- [ ] 9.5 (usuario) Commit de T6b.
+- [x] 9.5 (usuario) Commit de T6b.
 
 ## Fase 10: T5a, estado bajo bloqueo en las reservas (D6, D14; NEG-043, RES-001, RES-016, RES-023)
 
